@@ -8,6 +8,8 @@ import { generateLayoutJwt } from "@/lib/jwt";
 export const LAYOUT_FILES = [
   "final_all.webp", "final_placement.webp", "final_routing.webp", "final_clocks.webp",
   "final_worst_path.webp", "final_congestion.webp", "final_all.png", "6_final.gds",
+  // KLayout's views of a LibreLane run (layout/render_views.py)
+  "view_final.png", "view_floorplan.png", "view_pdn.png", "view_placement.png", "view_cts.png", "view_routing.png",
 ] as const;
 
 export const layoutConfigured = () => !!process.env.LAYOUT_URL;

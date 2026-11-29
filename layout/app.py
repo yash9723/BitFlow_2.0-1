@@ -66,7 +66,7 @@ FILES = {
     "final_all.webp": "image/webp", "final_placement.webp": "image/webp", "final_routing.webp": "image/webp",
     "final_clocks.webp": "image/webp", "final_worst_path.webp": "image/webp", "final_congestion.webp": "image/webp",
     "final_all.png": "image/png", "6_final.gds": "application/octet-stream",
-}
+} | {f"view_{v}.png": "image/png" for v in ("final", "floorplan", "pdn", "placement", "cts", "routing")}   # render_views.py
 STAGES = [("1_", "synthesis"), ("2_", "floorplan"), ("3_", "placement"), ("4_", "clock tree"), ("5_", "routing"), ("6_", "finishing")]
 
 app = FastAPI(title="BitFlow layout", docs_url=None, redoc_url=None)
@@ -335,6 +335,18 @@ def ll_sources(run: Path) -> dict:
         return {}
 
 
+def ll_views(jid: str, run: Path) -> list[dict]:
+    """KLayout's pictures of the run (render_views.py, LanEx layoutview) into out/: the final chip at 2048 px and each
+    stage the run reached; [] if none could be drawn. Same lockdown as the flow; the run folder is read-only."""
+    out = JOBS / jid / "out"
+    out.mkdir(exist_ok=True)
+    rc, _ = _run(f"layout-{jid}-views", LL_IMAGE,
+                 [f"{run}:/run:ro", f"{out}:/out", f"{Path(__file__).parent}:/app:ro", f"{PDK_DIR}:/pdk:ro"],
+                 "python3 /app/render_views.py /run /out", 120, tmp="256m")
+    views = flow._json(out / "views.json")
+    return views if rc == 0 and isinstance(views, list) else []
+
+
 def ll_problems(run: Path) -> list[dict]:
     """The fix sheet (flow.fix_sheet over LanEx's run_problems); empty for a clean run or if the reader fails."""
     try:
@@ -375,7 +387,7 @@ def run_job_ll(jid: str, req: dict, t0: float):
             shutil.copy(src, out / name)
     results = flow.read_librelane(run) | {
         "lec": ll_lec(jid, run, top) if complete else None, "synth_area_um2": area, "core_um": core,
-        "problems": ll_problems(run), "overrides": ov, **ll_timing(run), "sources": ll_sources(run),
+        "problems": ll_problems(run), "overrides": ov, **ll_timing(run), "sources": ll_sources(run), "views": ll_views(jid, run),
         "seconds": round(time.time() - t0, 1), "image": LL_IMAGE, "engine": "librelane"}
     if complete:
         return finish(jid, state="done", stage=None, results=results)

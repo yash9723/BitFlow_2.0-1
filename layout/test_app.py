@@ -57,6 +57,7 @@ def test_stopped_run_is_failed():
                 return 0
             return 1                     # the full pass stops, as LibreLane does at GPL-0301
         app.ll_docker = fake_ll_docker
+        app.ll_views = lambda *_: []    # KLayout runs in the LibreLane image: not here
         app.write_status(jid, id=jid, state="running")
         app.run_job_ll(jid, {"top": "gcd", "clock": "clk", "period_ns": 10, "overrides": {"DIE_AREA": 60}}, 0)
         st = app.read_status(jid)

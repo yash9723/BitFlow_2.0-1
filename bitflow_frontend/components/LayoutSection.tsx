@@ -5,6 +5,7 @@
  * after its pre-layout estimates. Submits once, polls the job every 2 s, then shows the layout pictures
  * OpenROAD drew, the area, timing after routing and DRC count, and a GDS download.
  */
+import ChipViewer from "@/components/ChipViewer";
 import { PathSchematic, PathTable, type Path } from "@/components/CriticalPath";
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { PixelSpinner } from "@/components/pixel/PixelLoader";
@@ -22,6 +23,7 @@ export interface Results {
   timeline?: { when: string; signoff: boolean; setup: number | null; hold: number | null }[];
   worst_path?: (Path & { budget?: Record<string, number | null> }) | null;
   sources?: Record<string, Source>;
+  views?: { id: string; label: string; blurb: string | null; file: string; px: number; bbox_um: number[] | null }[];
 }
 interface Fix { var: string; from: string | null; to: string | null; label: string; why: string | null; apply: boolean }
 interface Problem { id: string; severity: "fail" | "warn"; title: string; plain: string | null; evidence: string[]; fixes: Fix[] }
@@ -90,8 +92,25 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
 
   const busy = job?.state === "queued" || job?.state === "running";
   const r = job?.results;
-  const shown = VIEWS.filter(([f]) => job?.files?.includes(f));
-  const cur = shown.some(([f]) => f === view) ? view : shown[0]?.[0];   // LibreLane has one picture, ORFS six
+  // the pictures: KLayout's views of a LibreLane run (layout/render_views.py, each stage it reached), else the files
+  // the flow drew (ORFS's six, LibreLane's one PNG); all zoomable
+  const pics = r?.views?.length
+    ? r.views.filter((p) => job?.files?.includes(p.file))
+             .map((p) => ({ file: p.file, label: p.label, blurb: p.blurb, um: p.bbox_um ? p.bbox_um[2] - p.bbox_um[0] : null }))
+    : VIEWS.filter(([f]) => job?.files?.includes(f)).map(([file, label]) => ({ file, label, blurb: null as string | null, um: null as number | null }));
+  const pic = pics.find((p) => p.file === view) ?? pics[0];
+  const pictures = pic && job ? (
+    <div className="space-y-1.5">
+      <div role="tablist" aria-label="Layout views" className="flex flex-wrap gap-1">
+        {pics.map((p) => (
+          <button key={p.file} role="tab" aria-selected={pic.file === p.file} onClick={() => setView(p.file)}
+                  className={`px-2 py-0.5 rounded font-mono text-[11px] border ${pic.file === p.file ? "border-phosphor/50 text-phosphor bg-phosphor/10" : "border-rim text-ghost hover:text-bright"}`}>{p.label}</button>
+        ))}
+      </div>
+      {pic.blurb && <p className="font-mono text-[11px] text-ghost">{pic.blurb}</p>}
+      <ChipViewer src={`/api/layout/${job.id}/files/${pic.file}`} alt={`${top}: ${pic.label} view of the layout`} widthUm={pic.um} />
+    </div>
+  ) : null;
   const slack = r ? r.slack_ns ?? r.wns_ns : null;
   const fixSheet = r?.problems?.length ? (
     <FixSheet problems={r.problems} busy={busy}
@@ -154,6 +173,7 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
 
       {/* a failed layout has only its fix sheet; a finished one shows it after its numbers */}
       {job?.state === "failed" && fixSheet}
+      {job?.state === "failed" && pictures}
 
       {job?.state === "done" && r && (
         <SourceCtx.Provider value={{ sources: r.sources ?? {}, open: srcOpen, setOpen: setSrcOpen }}>
@@ -175,17 +195,7 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
           {r.timeline && r.timeline.length > 1 && <TimingByStage timeline={r.timeline} periodNs={job.periodNs ?? periodNs} />}
           {r.worst_path && r.worst_path.stages.length > 0 && <WorstPath path={r.worst_path} />}
           {fixSheet}
-          <div role="tablist" aria-label="Layout views" className="flex flex-wrap gap-1">
-            {shown.map(([f, label]) => (
-              <button key={f} role="tab" aria-selected={cur === f} onClick={() => setView(f)}
-                      className={`px-2 py-0.5 rounded font-mono text-[11px] border ${cur === f ? "border-phosphor/50 text-phosphor bg-phosphor/10" : "border-rim text-ghost hover:text-bright"}`}>{label}</button>
-            ))}
-          </div>
-          {cur && <>
-            {/* eslint-disable-next-line @next/next/no-img-element -- a private, already-small image from our own route */}
-            <img src={`/api/layout/${job.id}/files/${cur}`} alt={`${top}: ${VIEWS.find(([f]) => f === cur)?.[1]} view of the layout`}
-                 className="w-full max-w-xl mx-auto rounded border border-rim bg-black" loading="lazy" />
-          </>}
+          {pictures}
           {job.files?.includes("6_final.gds") && (
             <a href={`/api/layout/${job.id}/files/6_final.gds`} className="inline-block font-mono text-[11px] text-bright hover:underline">
               Download the GDS (open it in KLayout)
