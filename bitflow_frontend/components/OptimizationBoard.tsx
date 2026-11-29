@@ -49,6 +49,7 @@ export default function OptimizationBoard({ slug, refreshKey, fastest = false }:
         sign-off (DRC, LVS, equivalence, antenna). Only layouts that pass every check rank. The score is the area of your
         design&apos;s cells after layout, including the clock tree and buffers the flow adds, but not fill or tap cells.
         Smaller wins; ties go to whoever got there first. Slack is the typical corner at 10 ns, shown but not ranked.
+        Scored with the LibreLane flow since 30 Nov 2026: an earlier entry ranks again once you lay it out again.
       </p>
       {board.entries.length > 0 ? (
         <table className="w-full text-[10px]">
