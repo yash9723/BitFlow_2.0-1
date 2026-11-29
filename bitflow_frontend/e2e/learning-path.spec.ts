@@ -128,6 +128,11 @@ test("continue, pass the quiz, return: the path moves on and keeps it after a re
   await expect(done).toHaveAttribute("aria-pressed", "true");
   await expect(done).toHaveAttribute("data-just-done", "true");   // finished since the last visit: its node pulsed
   await expect(node(page, "academy:number-systems")).toHaveAttribute("aria-current", "step");
+  // The wire is lit out of the finished lesson and into the next one, nowhere past it.
+  const lit = (key: string) => page.locator(`li:has(> button[data-lesson="${key}"]) > span.bg-phosphor`);
+  await expect(lit("academy:what-is-digital")).toHaveCount(1);
+  await expect(lit("academy:number-systems")).toHaveCount(1);
+  await expect(lit("academy:gates")).toHaveCount(0);
   await expect(continueBar(page).getByText("Number Systems")).toBeVisible();
   await shot(page, "desktop-after-quiz");
 
@@ -173,6 +178,7 @@ test("phones: one column, readable, big enough to tap, details under the node", 
   await node(page, "academy:gates").click();
   await expect(page.locator("#inline-detail-h")).toHaveText("Logic Gates");
   await expect(page.locator("#inline-detail-h")).toBeVisible();
+  await page.waitForTimeout(400);   // let the details finish opening
   await shot(page, "mobile-detail");
 });
 
