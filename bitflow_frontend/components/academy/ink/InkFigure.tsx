@@ -87,7 +87,7 @@ export default function InkFigure({ id }: { id: InkId }) {
       <div data-ink={id} data-ink-state={open ? (ready ? "ready" : "loading") : failed ? "failed" : "closed"}>
         {open ? (
           <div ref={wrap} className="space-y-3">
-            <div className="relative h-[620px] overflow-hidden rounded-lg border border-rim sm:h-[540px]">
+            <div className="relative -mx-4 h-[740px] overflow-hidden border-y border-rim sm:mx-0 sm:h-[540px] sm:rounded-lg sm:border">
               <iframe
                 ref={frame}
                 key={theme}

@@ -72,7 +72,7 @@ export default {
   speed: 2,
   speedNames: { 4: 'slow', 2: 'medium', 1: 'fast' },
   layers: [{ key: 'clock', label: 'Clock line', on: true }],
-  view: { target: [0, 0.1, 0], dir: [0.3, 0.55, 1], radius: 2.6, radiusFigure: 2.35, radiusCompact: 3.3, minDist: 5, maxDist: 28,
+  view: { target: [0, 0.1, 0], dir: [0.3, 0.55, 1], radius: 2.6, radiusFigure: 2.35, radiusCompact: 2.55, minDist: 5, maxDist: 28,
     box: [[-3.1, -0.9, -0.7], [3.1, 1.1, 0.7]] },
   compactCallouts: [1, 2, 4, 6],
 

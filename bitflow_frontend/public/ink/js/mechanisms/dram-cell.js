@@ -75,7 +75,7 @@ export default {
   speed: 2,
   speedNames: { 4: 'slow', 2: 'medium', 1: 'fast' },
   layers: [{ key: 'substrate', label: 'Silicon', on: true }],
-  view: { target: [-0.1, -0.35, 0], dir: [0.55, 0.42, 1], radius: 2.1, radiusFigure: 1.95, radiusCompact: 2.6, minDist: 4, maxDist: 24,
+  view: { target: [-0.1, -0.35, 0], dir: [0.55, 0.42, 1], radius: 2.1, radiusFigure: 1.95, radiusCompact: 2.15, minDist: 4, maxDist: 24,
     box: [[-2.0, -2.0, -0.6], [1.7, 1.3, 0.6]] },
   compactCallouts: [1, 2, 4, 5, 6],
 

@@ -287,3 +287,32 @@ test("the drawing page can't be framed by another site", async ({ request }) => 
   expect(res.headers()["x-frame-options"]).toBe("SAMEORIGIN");
   expect(res.headers()["content-security-policy"]).toContain("frame-ancestors 'self'");
 });
+
+test("the 3D drawing under reduced motion starts paused, and still steps", async ({ page }) => {
+  await quiet(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/academy/gates");
+  const card = page.locator('[data-ink="ink-cmos-inverter"]');
+  await card.scrollIntoViewIfNeeded();
+  await card.getByRole("button", { name: "Open the 3D drawing" }).click();
+  await expect(card).toHaveAttribute("data-ink-state", "ready", { timeout: 30_000 });
+  const sheet = page.frames().find((f) => f.url().includes("/ink/index.html"))!;
+  expect(await sheet.evaluate(() => (window as unknown as { __sheet: { state: { playing: boolean } } }).__sheet.state.playing)).toBe(false);
+  const frame = page.frameLocator('iframe[title="3D drawing: a CMOS inverter switching"]');
+  const before = await frame.locator("#phaseCaption").innerText();
+  await frame.getByRole("button", { name: "Forward one phase" }).click();
+  await expect(frame.locator("#phaseCaption")).not.toHaveText(before);
+});
+
+test("a drawing that can't start falls back to the words", async ({ page }) => {
+  await quiet(page);
+  await page.route("**/ink/js/main.js", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));   // the page loads, the model never does
+  await page.goto("/academy/registers");
+  const card = page.locator('[data-ink="ink-shift-register"]');
+  await card.scrollIntoViewIfNeeded();
+  await card.getByRole("button", { name: "Open the 3D drawing" }).click();
+  await expect(card).toHaveAttribute("data-ink-state", "failed", { timeout: 20_000 });
+  await expect(card.getByRole("status")).toContainText("couldn't start");
+  await expect(card.getByText("Rising edge.", { exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Try the 3D drawing again" })).toBeVisible();
+});

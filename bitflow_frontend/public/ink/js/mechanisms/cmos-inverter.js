@@ -99,7 +99,7 @@ export default {
   speed: 2,
   speedNames: { 4: 'slow', 2: 'medium', 1: 'fast' },
   layers: [{ key: 'well', label: 'Wells', on: true }],
-  view: { target: [0.15, 0, 0], dir: [0.42, 0.34, 1], radius: 2.2, radiusFigure: 2.15, radiusCompact: 2.7, minDist: 4, maxDist: 24,
+  view: { target: [0.15, 0, 0], dir: [0.42, 0.34, 1], radius: 2.2, radiusFigure: 2.15, radiusCompact: 2.25, minDist: 4, maxDist: 24,
     box: [[-2.25, -1.6, -0.45], [2.55, 1.6, 0.45]] },
   compactCallouts: [1, 3, 4, 7, 9],
 
