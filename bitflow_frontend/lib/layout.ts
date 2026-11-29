@@ -16,6 +16,12 @@ export const layoutConfigured = () => !!process.env.LAYOUT_URL;
 
 /** The clock period every leaderboard layout uses, so entries are compared at the same constraint. */
 export const BOARD_PERIOD_NS = 10;
+/** The flow the boards rank (layout/app.py ENGINE; a job's results.engine). Entries scored by another flow (null:
+ *  ORFS, before 2026-11-30) are kept but not ranked until their owner lays them out again. */
+export const BOARD_ENGINE = "librelane";
+/** The engine a finished job reports: LibreLane results say so; ORFS results have no engine field. */
+export const engineOf = (results: Record<string, unknown> | null | undefined) =>
+  typeof results?.engine === "string" ? results.engine : "orfs";
 
 /**
  * A finished job's results -> what the after-layout leaderboard stores. It ranks only when every sign-off check

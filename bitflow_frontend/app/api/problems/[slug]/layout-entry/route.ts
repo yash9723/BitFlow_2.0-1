@@ -12,7 +12,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { asicOnBackend, designAsVerilog } from "@/lib/backend";
-import { BOARD_PERIOD_NS, isJobId, layoutConfigured, layoutFetch, layoutVerdict } from "@/lib/layout";
+import { BOARD_ENGINE, BOARD_PERIOD_NS, engineOf, isJobId, layoutConfigured, layoutFetch, layoutVerdict } from "@/lib/layout";
 import { rateLimit } from "@/lib/rate-limit";
 import { getSessionUser, signInRequired } from "@/lib/auth-utils";
 import { reportError } from "@/lib/error-log";
@@ -20,7 +20,8 @@ import { reportError } from "@/lib/error-log";
 export const dynamic = "force-dynamic";
 
 const ENTRY = { id: true, layoutJobId: true, layoutState: true, layoutMessage: true, layoutAreaUm2: true,
-                layoutSlackNs: true, layoutPeriodNs: true, layoutClean: true, createdAt: true } as const;
+                layoutSlackNs: true, layoutPeriodNs: true, layoutClean: true, layoutEngine: true, createdAt: true } as const;
+const STALE = "Scored with the previous layout flow: lay it out again to be ranked.";
 
 async function latestAccepted(userId: string, slug: string) {
   const q = await prisma.question.findUnique({ where: { slug }, select: { id: true, problemType: true, archived: true } });
@@ -34,8 +35,12 @@ async function latestAccepted(userId: string, slug: string) {
   return { sub };
 }
 
-const view = (s: { layoutState: string | null; layoutMessage: string | null; layoutAreaUm2: number | null; layoutSlackNs: number | null; layoutPeriodNs: number | null; layoutClean: boolean | null } | null) =>
-  s ? { state: s.layoutState, message: s.layoutMessage, area: s.layoutAreaUm2, slack: s.layoutSlackNs, periodNs: s.layoutPeriodNs, ranked: s.layoutClean === true } : { state: null };
+const view = (s: { layoutState: string | null; layoutMessage: string | null; layoutAreaUm2: number | null; layoutSlackNs: number | null; layoutPeriodNs: number | null; layoutClean: boolean | null; layoutEngine: string | null } | null) => {
+  if (!s) return { state: null };
+  const stale = s.layoutState === "done" && s.layoutEngine !== BOARD_ENGINE;   // scored by an earlier flow
+  return { state: s.layoutState, message: stale ? STALE : s.layoutMessage, area: s.layoutAreaUm2, slack: s.layoutSlackNs,
+           periodNs: s.layoutPeriodNs, ranked: s.layoutClean === true && !stale };
+};
 
 export async function GET(_req: Request, { params }: { params: { slug: string } }) {
   const user = await getSessionUser();
@@ -55,7 +60,7 @@ export async function GET(_req: Request, { params }: { params: { slug: string } 
     if (!res.ok || job.state === "queued" || job.state === "running")
       return NextResponse.json({ ...view(sub), solved: true, stage: job.stage ?? null, position: job.position ?? null });
     const data = job.state === "done"
-      ? (() => { const v = layoutVerdict(job.results); return { layoutState: "done", layoutMessage: v.message, layoutAreaUm2: v.area, layoutSlackNs: v.slack, layoutClean: v.clean }; })()
+      ? (() => { const v = layoutVerdict(job.results); return { layoutState: "done", layoutMessage: v.message, layoutAreaUm2: v.area, layoutSlackNs: v.slack, layoutClean: v.clean, layoutEngine: engineOf(job.results) }; })()
       : { layoutState: "failed", layoutMessage: job.message || "The layout failed.", layoutClean: false };
     const s = await prisma.submission.update({ where: { id: sub.id }, data, select: ENTRY });
     return NextResponse.json({ ...view(s), solved: true });
@@ -99,7 +104,9 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     }
     const s = await prisma.submission.update({
       where: { id: sub.id },
-      data: { layoutJobId: data.id, layoutState: "pending", layoutMessage: null, layoutAreaUm2: null, layoutSlackNs: null, layoutPeriodNs: BOARD_PERIOD_NS, layoutClean: null },
+      // a new layout entry also clears the speed result: a speed score always belongs to the entry's current layout
+      data: { layoutJobId: data.id, layoutState: "pending", layoutMessage: null, layoutAreaUm2: null, layoutSlackNs: null, layoutPeriodNs: BOARD_PERIOD_NS, layoutClean: null,
+              layoutEngine: null, speedJobId: null, speedState: null, speedMessage: null, speedRuns: null, speedMhz: null, speedPeriodNs: null },
       select: ENTRY,
     });
     return NextResponse.json(view(s));

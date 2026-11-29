@@ -14,7 +14,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { asicOnBackend, designAsVerilog } from "@/lib/backend";
-import { isJobId, layoutConfigured, layoutFetch, layoutVerdict } from "@/lib/layout";
+import { BOARD_ENGINE, isJobId, layoutConfigured, layoutFetch, layoutVerdict } from "@/lib/layout";
 import { MAX_RUNS, nextPeriod, speedScore, type Base, type Run } from "@/lib/speed";
 import { rateLimit } from "@/lib/rate-limit";
 import { getSessionUser, signInRequired } from "@/lib/auth-utils";
@@ -25,15 +25,17 @@ export const dynamic = "force-dynamic";
 interface Sweep { top: string; clock: string; runs: Run[] }
 
 const FIELDS = { id: true, designCode: true, language: true, layoutState: true, layoutClean: true, layoutPeriodNs: true, layoutSlackNs: true,
-                 speedJobId: true, speedState: true, speedMessage: true, speedRuns: true, speedMhz: true, speedPeriodNs: true } as const;
+                 layoutEngine: true, speedJobId: true, speedState: true, speedMessage: true, speedRuns: true, speedMhz: true, speedPeriodNs: true } as const;
 interface Row {
-  id: string; designCode: string; language: string; layoutState: string | null; layoutClean: boolean | null;
+  id: string; designCode: string; language: string; layoutState: string | null; layoutClean: boolean | null; layoutEngine: string | null;
   layoutPeriodNs: number | null; layoutSlackNs: number | null; speedJobId: string | null; speedState: string | null;
   speedMessage: string | null; speedRuns: string | null; speedMhz: number | null; speedPeriodNs: number | null;
 }
 
 const parse = (s: string | null): Sweep | null => { try { return s ? JSON.parse(s) as Sweep : null; } catch { return null; } };
-const baseOf = (r: Row): Base | null => r.layoutState === "done" && r.layoutClean === true && r.layoutPeriodNs != null && r.layoutSlackNs != null
+// a speed run starts only from a clean entry scored by the current flow (an older one is laid out again first)
+const baseOf = (r: Row): Base | null => r.layoutState === "done" && r.layoutClean === true && r.layoutEngine === BOARD_ENGINE
+  && r.layoutPeriodNs != null && r.layoutSlackNs != null
   ? { periodNs: r.layoutPeriodNs, slackNs: r.layoutSlackNs } : null;
 
 function view(r: Row, extra: Record<string, unknown> = {}) {

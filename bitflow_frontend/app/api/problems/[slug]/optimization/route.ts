@@ -14,6 +14,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
 import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
+import { BOARD_ENGINE } from "@/lib/layout";
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +32,9 @@ export async function GET(request: Request, { params }: { params: { slug: string
     where:   { problemId: question.id, accepted: true, userId: { not: null },
                // after layout: only entries whose every sign-off check passed (app/api/problems/[slug]/layout-entry);
                // fastest after layout: only finished speed runs (speed-entry), which start from such an entry
-               ...(routed ? { layoutClean: true, layoutAreaUm2: { not: null } }
-                 : speed ? { layoutClean: true, speedState: "done", speedMhz: { not: null } }
+               // both: only entries scored by the current flow (lib/layout.ts BOARD_ENGINE)
+               ...(routed ? { layoutClean: true, layoutEngine: BOARD_ENGINE, layoutAreaUm2: { not: null } }
+                 : speed ? { layoutClean: true, layoutEngine: BOARD_ENGINE, speedState: "done", speedMhz: { not: null } }
                  : fastest ? { fmaxMhz: { not: null } } : smallest ? { areaUm2: { not: null } } : { gateCount: { not: null } }) },
     orderBy: speed    ? [{ speedMhz: "desc" }, { createdAt: "asc" }]
            : routed   ? [{ layoutAreaUm2: "asc" }, { createdAt: "asc" }]
