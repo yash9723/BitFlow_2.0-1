@@ -28,6 +28,18 @@
   "errors": [],
   "checkers": []
  },
+ "fix_sheet": [
+  {
+   "id": "halted",
+   "severity": "fail",
+   "title": "Syntax error in design.v, line 3",
+   "plain": "Verilator stopped reading design.v at line 3: syntax error, unexpected endmodule. The mistake is usually on that line or just before it: a missing semicolon, a missing end or endmodule, or an unbalanced bracket.",
+   "evidence": [
+    "%Error: design.v:3:1: syntax error, unexpected endmodule"
+   ],
+   "fixes": []
+  }
+ ],
  "checks": {
   "lint_errors": "not_run",
   "lint_timing_constructs": "not_run",

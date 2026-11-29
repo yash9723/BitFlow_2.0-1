@@ -218,14 +218,102 @@ LL_STAGES = [("openroad-floorplan", "floorplan"), ("openroad-globalplacement", "
              ("openroad-globalrouting", "routing"), ("openroad-fillinsertion", "finishing")]
 
 
-def ll_config(top: str, clock: str | None, period_ns: float, core_um: float | None = None) -> dict:
-    """LibreLane config.json. Constraints come from the server's own SDC (sdc()), the die from die_for_area()."""
+# Settings a learner may change from the fix sheet (LanEx's fixes, layout/lanex/problems.py): type and range. Anything
+# else LanEx suggests is shown without Apply. FP_CORE_UTIL and DIE_AREA feed BitFlow's own sizing (die_for_area);
+# the clock period is the job's period_ns, so CLOCK_PERIOD is never an override. Each name is read by a LibreLane
+# 3.0.4 step or script (checked 2026-11-29); MAX_FANOUT_CONSTRAINT is left out: it acts through LibreLane's own SDC,
+# which BitFlow replaces (sdc()), so changing it would do almost nothing.
+MAX_DIE_UM = 400      # a learner's die can't grow past this (or past BitFlow's own sizing): one worker, 3 GB server
+OVERRIDES: dict[str, tuple] = {
+    "FP_CORE_UTIL": ("num", 15, 80),                   # % of the core the cells fill
+    "DIE_AREA": ("die", 40, MAX_DIE_UM),               # "0 0 W H", µm; the die stays square at max(W, H)
+    "PL_TARGET_DENSITY_PCT": ("num", 10, 95),
+    "GPL_CELL_PADDING": ("int", 0, 4),
+    "PL_TIMING_DRIVEN": ("bool",),
+    "RUN_POST_GRT_RESIZER_TIMING": ("bool",),
+    "SYNTH_STRATEGY": ("enum", "AREA 0", "AREA 1", "AREA 2", "AREA 3", "DELAY 0", "DELAY 1", "DELAY 2", "DELAY 3", "DELAY 4"),
+    "DESIGN_REPAIR_MAX_SLEW_PCT": ("num", 0, 50),
+    "DESIGN_REPAIR_MAX_CAP_PCT": ("num", 0, 50),
+    "PL_RESIZER_SETUP_SLACK_MARGIN": ("num", 0, 2),
+    "PL_RESIZER_HOLD_SLACK_MARGIN": ("num", 0, 2),
+    "GRT_RESIZER_HOLD_SLACK_MARGIN": ("num", 0, 2),
+    "GRT_ANTENNA_REPAIR_ITERS": ("int", 1, 10),
+    "GRT_ANTENNA_REPAIR_MARGIN": ("num", 0, 50),
+    "DRT_OPT_ITERS": ("int", 1, 64),
+}
+MAX_OVERRIDES = 6
+
+
+def check_overrides(ov: dict) -> tuple[dict, list[str]]:
+    """(normalized settings, problems). Values may come as LanEx writes them ("true", "0 0 120 120", "35")."""
+    out, errs = {}, []
+    if len(ov) > MAX_OVERRIDES:
+        return {}, [f"At most {MAX_OVERRIDES} changed settings."]
+    for var, raw in ov.items():
+        spec = OVERRIDES.get(var)
+        if not spec:
+            errs.append(f"{var} can't be changed here.")
+            continue
+        kind, s = spec[0], str(raw).strip()
+        try:
+            if kind == "bool":
+                if s.lower() not in ("true", "false", "1", "0"):
+                    raise ValueError
+                out[var] = s.lower() in ("true", "1")
+            elif kind == "enum":
+                if s not in spec[1:]:
+                    raise ValueError
+                out[var] = s
+            elif kind == "die":
+                n = [float(x) for x in s.replace(",", " ").split()]
+                side = max(n[2] - n[0], n[3] - n[1]) if len(n) == 4 else (n[0] if len(n) == 1 else float("nan"))
+                if not spec[1] <= side <= spec[2]:
+                    raise ValueError
+                out[var] = math.ceil(side)
+            else:
+                v = float(s)
+                if not spec[1] <= v <= spec[2] or (kind == "int" and v != int(v)):
+                    raise ValueError
+                out[var] = int(v) if kind == "int" else v
+        except (ValueError, IndexError):
+            rng = "true or false" if kind == "bool" else ", ".join(spec[1:]) if kind == "enum" else f"{spec[1]} to {spec[2]}"
+            errs.append(f"{var} must be {rng}" + (" µm across" if kind == "die" else "") + ".")
+    return out, errs
+
+
+def ll_core(area_um2: float | None, ov: dict) -> float:
+    """Core side: the learner's die (DIE_AREA, already a side) or BitFlow's sizing at their utilization, never past
+    MAX_DIE_UM unless BitFlow's own sizing already needs more."""
+    default = die_for_area(area_um2 or 1.0)[0]
+    if "DIE_AREA" in ov:
+        core = ov["DIE_AREA"] - 2 * MARGIN_UM
+    else:
+        core = die_for_area(area_um2 or 1.0, ov.get("FP_CORE_UTIL", TARGET_UTIL * 100) / 100)[0]
+    return max(10, min(core, max(default, MAX_DIE_UM - 2 * MARGIN_UM)))
+
+
+def ll_config(top: str, clock: str | None, period_ns: float, core_um: float | None = None, ov: dict | None = None) -> dict:
+    """LibreLane config.json. Constraints come from the server's own SDC (sdc()), the die from ll_core()."""
     c = {"DESIGN_NAME": top, "VERILOG_FILES": ["dir::design.v"], "CLOCK_PORT": clock, "CLOCK_PERIOD": period_ns,
          "PNR_SDC_FILE": "dir::constraint.sdc", "SIGNOFF_SDC_FILE": "dir::constraint.sdc"}
     if core_um:
         die, hi = core_um + 2 * MARGIN_UM, core_um + MARGIN_UM
         c |= {"FP_SIZING": "absolute", "DIE_AREA": [0, 0, die, die], "CORE_AREA": [MARGIN_UM, MARGIN_UM, hi, hi]}
+    c |= {k: v for k, v in (ov or {}).items() if k not in ("FP_CORE_UTIL", "DIE_AREA")}
     return c
+
+
+def fix_sheet(run_problems: dict) -> list[dict]:
+    """LanEx's problems (problems.run_problems), worst first, as the site shows them: cause, the tool's words, and the
+    setting fixes, each marked whether Apply can run it. Its links into LanEx's own UI are dropped."""
+    out = []
+    for p in (run_problems or {}).get("problems") or []:
+        fixes = [{"var": f["var"], "from": f.get("from"), "to": f.get("to"), "label": f.get("label") or f["var"], "why": f.get("why"),
+                  "apply": f["var"] in OVERRIDES or f["var"] == "CLOCK_PERIOD"}
+                 for f in p.get("fixes") or [] if f.get("kind") == "setting" and f.get("var")]
+        out.append({"id": p.get("id"), "severity": p.get("severity"), "title": p.get("title"), "plain": p.get("plain"),
+                    "evidence": (p.get("evidence") or [])[:3], "fixes": fixes[:4]})
+    return out[:5]
 
 
 def ll_stage(step_dirs: list[str]) -> str:

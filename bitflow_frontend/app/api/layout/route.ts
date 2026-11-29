@@ -2,7 +2,8 @@
  * POST /api/layout — place and route a design into a chip layout (RTL to GDS) on the layout service
  * (lib/layout.ts, layout/app.py: OpenROAD-flow-scripts on SkyWater 130 nm).
  *
- * Body: { designCode, top, clock?: string | "" (no clock), periodNs?: 1..1000, language?: "verilog" | "vhdl" }
+ * Body: { designCode, top, clock?: string | "" (no clock), periodNs?: 1..1000, language?: "verilog" | "vhdl",
+ *         overrides?: { SETTING: value } (fix-sheet Apply; LibreLane only, at most 6) }
  * Returns { id, state, cached } at once; poll GET /api/layout/<id>. Signed-in learners only, one job at a time
  * (the service enforces that per learner), and rate-limited like /api/asic.
  */
@@ -33,6 +34,12 @@ export async function POST(request: Request) {
   const clock = body.clock === "" ? "" : typeof body.clock === "string" && IDENT.test(body.clock) ? body.clock : undefined;
   const period = Number(body.periodNs);
   const periodNs = Number.isFinite(period) ? Math.min(1000, Math.max(1, period)) : 10;
+  // fix-sheet settings: shape checked here, names and ranges by the service (layout/flow.py check_overrides)
+  const ov = body.overrides;
+  const overrides = ov && typeof ov === "object" && !Array.isArray(ov) && Object.keys(ov).length <= 6 &&
+    Object.entries(ov).every(([k, v]) => /^[A-Z][A-Z0-9_]{0,39}$/.test(k) && ["string", "number", "boolean"].includes(typeof v) && String(v).length <= 40)
+    ? ov as Record<string, string | number | boolean> : undefined;
+  if (ov !== undefined && !overrides) return NextResponse.json({ error: "Those settings can't be used." }, { status: 400 });
 
   try {
     const converted = await designAsVerilog(designCode, body.language);
@@ -40,7 +47,7 @@ export async function POST(request: Request) {
     const res = await layoutFetch("/jobs", user.id, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ verilog: converted.verilog, top, clock, period_ns: periodNs, platform: "sky130hd" }),
+      body: JSON.stringify({ verilog: converted.verilog, top, clock, period_ns: periodNs, platform: "sky130hd", ...(overrides ? { overrides } : {}) }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {

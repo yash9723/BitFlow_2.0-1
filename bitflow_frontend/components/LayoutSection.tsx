@@ -15,7 +15,11 @@ export interface Results {
   antenna_violations?: number | null; lec?: boolean | null; drc_deck_violations?: number | null; lvs?: boolean | null;
   corners?: Record<"ss" | "tt" | "ff", { setup: number; hold: number } | null> | null;
   engine?: "librelane";   // absent: OpenROAD-flow-scripts
+  // LibreLane only: LanEx's fix sheet (layout/flow.py fix_sheet) and the settings this layout changed
+  problems?: Problem[]; overrides?: Record<string, string | number | boolean>;
 }
+interface Fix { var: string; from: string | null; to: string | null; label: string; why: string | null; apply: boolean }
+interface Problem { id: string; severity: "fail" | "warn"; title: string; plain: string | null; evidence: string[]; fixes: Fix[] }
 // the slow corner differs by flow: ORFS's ss library vs LibreLane's (layout/flow.py CORNERS, LL_CORNERS)
 const cornersOf = (r: Results): [keyof NonNullable<Results["corners"]>, string][] => [
   ["ss", r.engine === "librelane" ? "slow · 100 °C, 1.60 V" : "slow · −40 °C, 1.40 V"],
@@ -59,12 +63,17 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
     }, 2000);
   };
 
-  const start = async () => {
+  // fix-sheet changes: flow settings, and the clock period when a fix slows the clock (kept until Reset)
+  const [changes, setChanges] = useState<{ ov: Record<string, string>; periodNs: number | null }>({ ov: {}, periodNs: null });
+
+  const start = async (next = changes) => {
     clearTimeout(timer.current);
+    setChanges(next);
     setError(null); setJob(null); setView("final_all.webp"); onDone?.(null);
     const res = await fetch("/api/layout", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ designCode, top, clock: clock ?? "", periodNs, language }),
+      body: JSON.stringify({ designCode, top, clock: clock ?? "", periodNs: next.periodNs ?? periodNs, language,
+                             ...(Object.keys(next.ov).length ? { overrides: next.ov } : {}) }),
     }).catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : {};
     if (!res?.ok) { setError(data.error ?? "The layout couldn't start."); return; }
@@ -92,7 +101,7 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
             OpenROAD places every cell and routes every wire on SkyWater 130 nm, then checks timing with real wire delays. About a minute.
           </p>
         </div>
-        <button onClick={start} disabled={busy}
+        <button onClick={() => start()} disabled={busy}
                 className="sig-press shrink-0 px-3 py-1.5 rounded-lg bg-phosphor text-void font-mono text-[11px] font-semibold disabled:opacity-50">
           {busy ? "Laying out…" : job?.state === "done" ? "Run again" : `Lay out ${top}`}
         </button>
@@ -114,7 +123,28 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
         </div>
       )}
 
-      {job?.state === "failed" && <p role="alert" className="font-mono text-[11px] text-danger">{job.message}</p>}
+      {(Object.keys(changes.ov).length > 0 || changes.periodNs != null) && (
+        <p className="font-mono text-[11px] text-warn">
+          Changed settings: {[...(changes.periodNs != null ? [`clock ${changes.periodNs} ns`] : []),
+                              ...Object.entries(changes.ov).map(([k, v]) => `${k} = ${v}`)].join(" · ")}{" "}
+          <button onClick={() => start({ ov: {}, periodNs: null })} disabled={busy} className="underline text-ghost hover:text-bright disabled:opacity-50">
+            Reset and lay out again
+          </button>
+        </p>
+      )}
+
+      {/* with a fix sheet, its first card says the same as the message, and more */}
+      {job?.state === "failed" && !r?.problems?.length && <p role="alert" className="font-mono text-[11px] text-danger">{job.message}</p>}
+
+      {(job?.state === "failed" || job?.state === "done") && r?.problems?.length ? (
+        <FixSheet problems={r.problems} busy={busy}
+                  onApply={(f, value) => {
+                    if (f.var !== "CLOCK_PERIOD") return start({ ...changes, ov: { ...changes.ov, [f.var]: value } });
+                    const ns = Number(value);
+                    if (!Number.isFinite(ns) || ns < 1 || ns > 1000) return setError("The clock period must be between 1 and 1000 ns.");
+                    start({ ...changes, periodNs: ns });
+                  }} />
+      ) : null}
 
       {job?.state === "done" && r && (
         <div className="space-y-2">
@@ -149,6 +179,43 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
         </div>
       )}
     </section>
+  );
+}
+
+/** LanEx's reading of what went wrong: the cause in plain words, the tool's own lines, and settings to try. A fix
+ *  BitFlow can run has an editable value and Apply, which lays the design out again with it (never for board entries). */
+function FixSheet({ problems, busy, onApply }: { problems: Problem[]; busy: boolean; onApply: (f: Fix, value: string) => void }) {
+  return (
+    <div className="space-y-2">
+      {problems.map((p) => (
+        <div key={p.id} role={p.severity === "fail" ? "alert" : undefined} className={`space-y-1.5 rounded border px-2 py-2 font-term text-[11px] ${p.severity === "fail" ? "border-danger/40" : "border-warn/40"}`}>
+          <p className={p.severity === "fail" ? "text-danger" : "text-warn"}>{p.title}</p>
+          {p.plain && <p className="text-ghost">{p.plain}</p>}
+          {p.evidence.length > 0 && (
+            <pre className="whitespace-pre-wrap break-words rounded bg-void/60 px-2 py-1 text-dim" aria-label="From the tool's log">{p.evidence.join("\n")}</pre>
+          )}
+          {p.fixes.map((f) => <FixRow key={f.var} f={f} busy={busy} onApply={onApply} />)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function FixRow({ f, busy, onApply }: { f: Fix; busy: boolean; onApply: (f: Fix, value: string) => void }) {
+  const [value, setValue] = useState(f.to ?? "");
+  const id = `fix-${f.var}`;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <label htmlFor={id} className="text-bright">{f.label}</label>
+      <span className="text-dim">{f.var}{f.from != null ? ` ${f.from} →` : ""}</span>
+      {f.apply ? <>
+        <input id={id} value={value} onChange={(e) => setValue(e.target.value)} disabled={busy}
+               className="w-28 rounded border border-rim bg-void px-1.5 py-0.5 text-bright" />
+        <button onClick={() => onApply(f, value.trim())} disabled={busy || !value.trim()}
+                className="sig-press px-2 py-0.5 rounded border border-phosphor/50 text-phosphor hover:bg-phosphor/10 disabled:opacity-50">Apply</button>
+      </> : <span className="text-ghost">{f.to}</span>}
+      {f.why && <p className="w-full text-dim">{f.why}{f.apply ? "" : " (not a setting BitFlow lets you change)"}</p>}
+    </div>
   );
 }
 

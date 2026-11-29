@@ -118,6 +118,32 @@ def test_librelane():
     assert flow.read_lec("") is None
 
 
+def test_fix_sheet_and_overrides():
+    import pathlib, tempfile
+    import goldens
+    from lanex import problems
+    ok, errs = flow.check_overrides({"PL_TIMING_DRIVEN": "true", "DIE_AREA": "0 0 135 130", "SYNTH_STRATEGY": "DELAY 0", "GPL_CELL_PADDING": "2"})
+    assert errs == [] and ok == {"PL_TIMING_DRIVEN": True, "DIE_AREA": 135, "SYNTH_STRATEGY": "DELAY 0", "GPL_CELL_PADDING": 2}, (ok, errs)
+    _, errs = flow.check_overrides({"CLOCK_PERIOD": 5, "GPL_CELL_PADDING": 2.5, "FP_CORE_UTIL": 99, "SYNTH_STRATEGY": "FAST", "VERILOG_FILES": "/etc/passwd"})
+    assert len(errs) == 5, errs
+    assert flow.check_overrides({f"x{i}": 1 for i in range(7)})[1], "too many"
+    assert flow.ll_core(171, {}) == 80 and flow.ll_core(171, {"DIE_AREA": 135}) == 115
+    assert flow.ll_core(20_000, {"FP_CORE_UTIL": 20}) == 317, "lower utilization, bigger core"
+    assert flow.ll_core(20_000, {"FP_CORE_UTIL": 15}) == 366, "under the cap: as asked"
+    assert flow.ll_core(60_000, {"FP_CORE_UTIL": 15}) == 415 == flow.die_for_area(60_000)[0], "past the cap: BitFlow's own size"
+    assert flow.ll_core(1_000, {"FP_CORE_UTIL": 15}) == 82 and flow.ll_core(200_000, {}) == 756, "no override: unchanged"
+    assert flow.check_overrides({"DIE_AREA": "0 0 2000 2000"})[1] and flow.check_overrides({"FP_CORE_UTIL": 5})[1]
+    c = flow.ll_config("gcd", "clk", 10, 115, {"PL_TIMING_DRIVEN": True, "DIE_AREA": 135, "FP_CORE_UTIL": 20})
+    assert c["PL_TIMING_DRIVEN"] is True and c["DIE_AREA"] == [0, 0, 135, 135] and "FP_CORE_UTIL" not in c
+    with tempfile.TemporaryDirectory() as t:     # the recorded gcd timing miss (goldens)
+        sheet = flow.fix_sheet(problems.run_problems(goldens.unpack(goldens.DIR / "gcd_timing_miss.tgz", pathlib.Path(t))))
+    assert sheet[0]["id"] == "timing-setup" and sheet[0]["severity"] == "fail" and sheet[0]["evidence"]
+    fixes = {f["var"]: f for f in sheet[0]["fixes"]}
+    assert fixes["CLOCK_PERIOD"]["apply"] and fixes["CLOCK_PERIOD"]["to"] == "6.4" and fixes["PL_TIMING_DRIVEN"]["apply"]
+    assert all(f["var"] for p in sheet for f in p["fixes"]), "links into LanEx's own UI are dropped"
+    assert flow.fix_sheet({"problems": []}) == [] and flow.fix_sheet({}) == []
+
+
 def test_goldens():
     """Recorded LibreLane runs (goldens.py) still read as they did when recorded."""
     import json, pathlib, tempfile

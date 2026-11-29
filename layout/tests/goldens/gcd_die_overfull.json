@@ -1,0 +1,112 @@
+{
+ "results": {
+  "area_um2": null,
+  "utilization_pct": null,
+  "wns_ns": null,
+  "tns_ns": null,
+  "slack_ns": null,
+  "cells": 319,
+  "drc_violations": null,
+  "antenna_violations": null,
+  "drc_deck_violations": null,
+  "lvs": null,
+  "xor_differences": null,
+  "corners": null,
+  "logic_area_um2": null
+ },
+ "explain": {
+  "kind": "halted",
+  "state": "stopped",
+  "title": "Placement ran out of room",
+  "code": "GPL-0301",
+  "fixes": [
+   [
+    "FP_SIZING",
+    "relative"
+   ],
+   [
+    "DIE_AREA",
+    "0 0 145 145"
+   ]
+  ],
+  "errors": [
+   "[GPL-0301] Utilization 287.552 % exceeds 100%."
+  ],
+  "checkers": []
+ },
+ "fix_sheet": [
+  {
+   "id": "halted",
+   "severity": "fail",
+   "title": "Placement ran out of room",
+   "plain": "The cells need 288 % of the core area, so they can't all be placed. The die is fixed by DIE_AREA (0 0 60 60 \u00b5m), so LibreLane can't make room.",
+   "evidence": [
+    "[GPL-0301] Utilization 287.552 % exceeds 100%."
+   ],
+   "fixes": [
+    {
+     "var": "FP_SIZING",
+     "from": "absolute",
+     "to": "relative",
+     "label": "Let LibreLane size the die",
+     "why": "LibreLane sizes the die from the cells' area and FP_CORE_UTIL (50 %).",
+     "apply": false
+    },
+    {
+     "var": "DIE_AREA",
+     "from": "0 0 60 60",
+     "to": "0 0 145 145",
+     "label": "Make the die bigger",
+     "why": "A die big enough for these cells at about half the core.",
+     "apply": true
+    }
+   ]
+  }
+ ],
+ "checks": {
+  "lint_errors": "pass",
+  "lint_timing_constructs": "pass",
+  "lint_warnings": "pass",
+  "unmapped": "pass",
+  "synth_check": "pass",
+  "assign": "pass",
+  "latch": "pass",
+  "eqy": "skipped",
+  "pdn": "not_run",
+  "route_drc": "not_run",
+  "disc_pin": "not_run",
+  "wire_length": "not_run",
+  "antenna": "not_run",
+  "setup": "not_run",
+  "hold": "not_run",
+  "slew": "not_run",
+  "cap": "not_run",
+  "fanout": "not_run",
+  "xor": "not_run",
+  "magic_drc": "not_run",
+  "klayout_drc": "not_run",
+  "overlap": "not_run",
+  "lvs": "not_run"
+ },
+ "stages": [
+  {
+   "id": "OpenROAD.STAPrePNR",
+   "when": "before placement",
+   "signoff": false,
+   "corners": {
+    "nom_ff_n40C_1v95": [
+     7.178,
+     0.285
+    ],
+    "nom_ss_100C_1v60": [
+     2.157,
+     0.856
+    ],
+    "nom_tt_025C_1v80": [
+     6.192,
+     0.438
+    ]
+   }
+  }
+ ]
+}

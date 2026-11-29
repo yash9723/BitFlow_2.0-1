@@ -38,6 +38,94 @@
    "Checker.SetupViolations"
   ]
  },
+ "fix_sheet": [
+  {
+   "id": "timing-setup",
+   "severity": "fail",
+   "title": "Setup fails only after routing: a physical problem",
+   "plain": "Worst slack \u22124.86 ns in max_ss_100C_1v60 (after routing): 67 endpoints miss the clock there, 221.36 ns short in all (TNS). Register-to-register paths already failed before placement (\u22126.34 ns, 50 endpoints, ideal clocks and no wires): too much logic between registers for this clock (logic depth). Placement and routing settings can't fix that. It passed before placement and fails after routing: wires, clock skew or fanout, a physical problem. (LibreLane times this corner only before placement and after routing.)",
+   "evidence": [
+    "Failing at sign-off in max_ss_100C_1v60: 50 register to register, 17 to an output.",
+    "Failing before placement in nom_ss_100C_1v60: 50 register to register."
+   ],
+   "fixes": [
+    {
+     "var": "CLOCK_PERIOD",
+     "from": "1.5",
+     "to": "6.4",
+     "label": "Slow the clock",
+     "why": "The direct fix: 6.4 ns is about 156 MHz. The worst path needs about 4.86 ns more.",
+     "apply": true
+    },
+    {
+     "var": "SYNTH_STRATEGY",
+     "from": "AREA 0",
+     "to": "DELAY 0",
+     "label": "Synthesise for speed",
+     "why": "Synthesis that favours speed over area. LibreLane: there is no way to know which strategy is best before trying them.",
+     "apply": true
+    },
+    {
+     "var": "PL_TIMING_DRIVEN",
+     "from": "false",
+     "to": "true",
+     "label": "Timing-driven placement",
+     "why": "Placement that keeps the slow paths' cells close (off by default).",
+     "apply": true
+    },
+    {
+     "var": "RUN_POST_GRT_RESIZER_TIMING",
+     "from": "false",
+     "to": "true",
+     "label": "Repair timing after routing too",
+     "why": "A second timing repair with the real routing estimates (off by default).",
+     "apply": true
+    }
+   ]
+  },
+  {
+   "id": "check-slew",
+   "severity": "warn",
+   "title": "Max slew violations",
+   "plain": "Slew violations only in corners LibreLane warns about: max_ss_100C_1v60. Signals that change too slowly at some nets: a weak driver or too much load. Design repair resizes or buffers them.",
+   "evidence": [],
+   "fixes": [
+    {
+     "var": "MAX_FANOUT_CONSTRAINT",
+     "from": "10",
+     "to": "6",
+     "label": "MAX_FANOUT_CONSTRAINT",
+     "why": "Fewer inputs per driver: design repair splits bigger nets with buffers, so each edge is faster, in the slow corners too.",
+     "apply": false
+    },
+    {
+     "var": "DESIGN_REPAIR_MAX_SLEW_PCT",
+     "from": "20",
+     "to": "30",
+     "label": "DESIGN_REPAIR_MAX_SLEW_PCT",
+     "why": "Design repair aims this much under the slew limit (%).",
+     "apply": true
+    }
+   ]
+  },
+  {
+   "id": "check-cap",
+   "severity": "warn",
+   "title": "Max capacitance violations",
+   "plain": "Capacitance violations only in corners LibreLane warns about: max_ss_100C_1v60. Nets driving more capacitance than their driver is rated for. Design repair splits or buffers them.",
+   "evidence": [],
+   "fixes": [
+    {
+     "var": "DESIGN_REPAIR_MAX_CAP_PCT",
+     "from": "20",
+     "to": "30",
+     "label": "DESIGN_REPAIR_MAX_CAP_PCT",
+     "why": "Design repair aims this much under the capacitance limit (%).",
+     "apply": true
+    }
+   ]
+  }
+ ],
  "checks": {
   "lint_errors": "pass",
   "lint_timing_constructs": "pass",

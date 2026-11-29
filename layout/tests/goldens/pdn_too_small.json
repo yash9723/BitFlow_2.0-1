@@ -30,6 +30,27 @@
   ],
   "checkers": []
  },
+ "fix_sheet": [
+  {
+   "id": "halted",
+   "severity": "fail",
+   "title": "The die is too small for the power grid",
+   "plain": "The power grid needs 21.2 \u00b5m across for its met4 straps (4.9 \u00b5m of straps after an offset of 16.3 \u00b5m), and the core is only 18.40 \u00b5m across there. Make the die bigger (a lower FP_CORE_UTIL), or ask for a finer grid (PDN_VPITCH, PDN_HPITCH).",
+   "evidence": [
+    "[PDN-0185] Insufficient width (18.40 um) to add straps on layer met4 in grid \"stdcell_grid\" with total strap width 4.9 um and offset 16.3 um."
+   ],
+   "fixes": [
+    {
+     "var": "FP_CORE_UTIL",
+     "from": "50",
+     "to": "35",
+     "label": "Make the core bigger",
+     "why": "A bigger core has room for the power straps.",
+     "apply": true
+    }
+   ]
+  }
+ ],
  "checks": {
   "lint_errors": "pass",
   "lint_timing_constructs": "pass",

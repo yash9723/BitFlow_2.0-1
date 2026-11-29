@@ -114,6 +114,7 @@ class JobIn(BaseModel):
     clock: str | None = None         # None: guess from the ports; "": no clock (combinational)
     period_ns: float = 10.0
     platform: str = "sky130hd"
+    overrides: dict[str, str | float | int | bool] | None = None    # fix-sheet settings (flow.OVERRIDES), LibreLane only
 
 
 @app.get("/health")
@@ -129,7 +130,16 @@ def submit(body: JobIn, claims: dict = Depends(auth)):
         raise HTTPException(422, {"problems": problems})
     if ENGINE == "librelane" and body.platform != "sky130hd":
         raise HTTPException(422, {"problems": ["Only SkyWater 130 nm is set up for this flow."]})
-    jid = flow.job_id(body.verilog, body.top, clock, body.period_ns, body.platform, ENGINE_KEY)
+    ov: dict = {}
+    if body.overrides:
+        if ENGINE != "librelane":
+            raise HTTPException(422, {"problems": ["Changing flow settings needs the LibreLane flow."]})
+        ov, errs = flow.check_overrides(body.overrides)
+        if errs:
+            raise HTTPException(422, {"problems": errs})
+    # changed settings are part of the job: the same code with other settings is another layout
+    key = ENGINE_KEY + ("|" + json.dumps(ov, sort_keys=True) if ov else "")
+    jid = flow.job_id(body.verilog, body.top, clock, body.period_ns, body.platform, key)
     user = str(claims.get("sub") or claims.get("userId") or "anon")
     with _lock:
         st = read_status(jid)
@@ -144,9 +154,10 @@ def submit(body: JobIn, claims: dict = Depends(auth)):
         d.mkdir(parents=True)
         (d / "design.v").write_text(body.verilog)
         (d / "constraint.sdc").write_text(flow.sdc(clock, body.period_ns))
-        (d / "request.json").write_text(json.dumps({"top": body.top, "clock": clock, "period_ns": body.period_ns, "platform": body.platform, "user": user}))
+        (d / "request.json").write_text(json.dumps({"top": body.top, "clock": clock, "period_ns": body.period_ns, "platform": body.platform,
+                                                    "user": user, "overrides": ov}))
         write_status(jid, id=jid, state="queued", stage=None, message=None, results=None, created=time.time(),
-                     top=body.top, clock=clock, period_ns=body.period_ns, platform=body.platform)
+                     top=body.top, clock=clock, period_ns=body.period_ns, platform=body.platform, overrides=ov)
         _active[user] = jid
         _q.put(jid)
     return {"id": jid, "state": "queued", "cached": False}
@@ -306,21 +317,35 @@ def ll_explain(run: Path, text: str) -> tuple[dict, str]:
     return ex, msg
 
 
+def ll_problems(run: Path) -> list[dict]:
+    """The fix sheet (flow.fix_sheet over LanEx's run_problems); empty for a clean run or if the reader fails."""
+    try:
+        from lanex import problems
+        return flow.fix_sheet(problems.run_problems(run))
+    except Exception:
+        log.exception("run_problems %s", run)
+        return []
+
+
 def run_job_ll(jid: str, req: dict, t0: float):
     """Synthesis, then the rest of LibreLane's Classic flow on a die sized from the synthesized area (flow.die_for_area),
     then the equivalence check. A run that reaches the end is done (a timing miss or a failed check shows in the
     numbers, as with ORFS); one that stops partway is failed, explained by LanEx."""
     d = JOBS / jid
-    top, clock, period = req["top"], req["clock"], req["period_ns"]
+    top, clock, period, ov = req["top"], req["clock"], req["period_ns"], req.get("overrides") or {}
     run = d / "runs" / LL_TAG
-    cfg = lambda core=None: (d / "config.json").write_text(json.dumps(flow.ll_config(top, clock, period, core), indent=1))
+    cfg = lambda core=None: (d / "config.json").write_text(json.dumps(flow.ll_config(top, clock, period, core, ov), indent=1))
     cfg()
     rc = ll_docker(jid, "--to Yosys.Synthesis", "synth.log")
     if rc:
-        return finish(jid, state="failed", message="Synthesis took too long." if rc == 124 else ll_explain(run, _read(d / "synth.log"))[1])
+        return finish(jid, state="failed", message="Synthesis took too long." if rc == 124 else ll_explain(run, _read(d / "synth.log"))[1],
+                      results={"problems": ll_problems(run), "overrides": ov, "engine": "librelane"} if rc != 124 else None)
     area, _ = flow.ll_synth(run)
-    core = flow.die_for_area(area or 1.0)[0]
+    core = flow.ll_core(area, ov)
     cfg(core)
+    # the synthesis-only pass saved its views to final/; left there, a run that stops during place-and-route would
+    # read as finished (LanEx: complete_with_errors), so only the full pass may write final/
+    shutil.rmtree(run / "final", ignore_errors=True)
     rc = ll_docker(jid, "--from Checker.YosysUnmappedCells", "flow.log")
     ex, msg = ll_explain(run, _read(d / "flow.log"))
     complete = rc == 0 or (rc != 124 and ex.get("kind") in ("clean", "checks-failed"))   # deferred checker errors exit non-zero
@@ -332,6 +357,7 @@ def run_job_ll(jid: str, req: dict, t0: float):
             shutil.copy(src, out / name)
     results = flow.read_librelane(run) | {
         "lec": ll_lec(jid, run, top) if complete else None, "synth_area_um2": area, "core_um": core,
+        "problems": ll_problems(run), "overrides": ov,
         "seconds": round(time.time() - t0, 1), "image": LL_IMAGE, "engine": "librelane"}
     if complete:
         return finish(jid, state="done", stage=None, results=results)
