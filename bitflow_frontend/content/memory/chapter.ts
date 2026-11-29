@@ -36,6 +36,7 @@ const chapter: AcademyTopic = {
         p("**RAM** loses its contents without power, and comes in two kinds. **SRAM** stores each bit in the same kind of loop as a latch: two cross-coupled inverters, plus two access transistors. **DRAM** stores a bit as charge on a tiny capacitor, reached through a single transistor."),
         { kind: "anim", id: "memory-array-3d" },
         { kind: "anim", id: "dram-refresh" },
+        { kind: "anim", id: "ink-dram-cell" },
         { kind: "table", headers: ["", "SRAM", "DRAM"], rows: [["Transistors per bit", "6", "1, plus a capacitor"], ["Refresh", "Not needed", "Needed, about every 64 ms"], ["Speed", "Fast", "Slower"], ["Density and cost", "Low density, expensive", "High density, cheap"], ["Reads", "Don't disturb the bit", "Destroy the bit, so it's written back"], ["Used for", "Caches, registers", "Main memory"]] },
         { kind: "callout", tone: "note", text: "That's why every computer uses both: a little fast SRAM cache close to the processor, and a lot of DRAM behind it." },
       ],

@@ -200,3 +200,84 @@ test("a failed progress load locks nothing and offers a retry", async ({ page })
   await expect(alert).toHaveCount(0);
   await expect(page.locator('button[data-lesson][aria-label*="Locked."]').first()).toBeAttached();
 });
+
+test("the 3D drawing in a chapter: words first, then play, pause, step, scrub, and pause when hidden", async ({ page }) => {
+  await quiet(page);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/academy/gates");
+  const card = page.locator('[data-ink="ink-cmos-inverter"]');
+  await card.scrollIntoViewIfNeeded();
+  // Before it's opened: a schematic and every phase in words, nothing heavy loaded.
+  await expect(card).toHaveAttribute("data-ink-state", "closed");
+  await expect(card.getByRole("img", { name: /Schematic: a PMOS transistor/ })).toBeVisible();
+  for (const p of ["Output high", "Switching down", "Output low", "Switching up"]) await expect(card.getByText(`${p}.`, { exact: true })).toBeVisible();
+  expect(await page.locator("iframe").count()).toBe(0);
+  await shot(page, "ink-fallback");
+
+  await card.getByRole("button", { name: "Open the 3D drawing" }).click();
+  await expect(card).toHaveAttribute("data-ink-state", "ready", { timeout: 30_000 });
+  const frame = page.frameLocator('iframe[title="3D drawing: a CMOS inverter switching"]');
+  const sheet = () => page.frames().find((f) => f.url().includes("/ink/index.html"))!;
+  const playing = () => sheet().evaluate(() => (window as unknown as { __sheet: { state: { playing: boolean } } }).__sheet.state.playing);
+
+  // Pause, then step: the caption says what changes in each phase.
+  const play = frame.locator("#playBtn");
+  if (await playing()) await play.click();
+  expect(await playing()).toBe(false);
+  const caption = frame.locator("#phaseCaption");
+  await expect(caption).toHaveAttribute("role", "status");
+  await sheet().evaluate(() => { const s = (window as unknown as { __sheet: { state: { theta: number } } }).__sheet; s.state.theta = 60; });
+  await expect(caption).toContainText("Output high.");
+  await frame.getByRole("button", { name: "Forward one phase" }).click();
+  await expect(caption).toContainText("Switching down.");
+  await frame.getByRole("button", { name: "Forward one phase" }).click();
+  await expect(caption).toContainText("Output low.");
+  await frame.getByRole("button", { name: "Back one phase" }).click();
+  await expect(caption).toContainText("Switching down.");
+  // Scrub to the middle of "switching up" (300° to 360°).
+  await frame.locator("#scrub").fill("330");
+  await expect(caption).toContainText("Switching up.");
+  await expect(frame.locator("#readout")).toContainText("both");
+  // Play.
+  await play.click();
+  expect(await playing()).toBe(true);
+  await shot(page, "ink-open-paper");
+
+  // Scrolled out of view it pauses; back in view it carries on.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect.poll(playing).toBe(false);
+  await card.scrollIntoViewIfNeeded();
+  await expect.poll(playing).toBe(true);
+
+  // Blueprint: the same drawing, restyled, and remembered.
+  await card.getByRole("button", { name: "Blueprint" }).click();
+  await expect(card.getByRole("button", { name: "Blueprint" })).toHaveAttribute("aria-pressed", "true");
+  await expect(card).toHaveAttribute("data-ink-state", "ready", { timeout: 30_000 });
+  expect(await sheet().evaluate(() => document.documentElement.dataset.theme)).toBe("blueprint");
+  expect(await page.evaluate(() => localStorage.getItem("bitflow_ink_theme"))).toBe("blueprint");
+  await shot(page, "ink-open-blueprint");
+
+  // Closing brings the words back and focus to the button that opens it.
+  await card.getByRole("button", { name: "Close the drawing" }).click();
+  await expect(card.getByRole("button", { name: "Open the 3D drawing" })).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+test("the 3D drawings for memory and registers start too", async ({ page }) => {
+  await quiet(page);
+  for (const [slug, id] of [["memory", "ink-dram-cell"], ["registers", "ink-shift-register"]]) {
+    await page.goto(`/academy/${slug}`);
+    const card = page.locator(`[data-ink="${id}"]`);
+    await card.scrollIntoViewIfNeeded();
+    await card.getByRole("button", { name: "Open the 3D drawing" }).click();
+    await expect(card).toHaveAttribute("data-ink-state", "ready", { timeout: 30_000 });
+  }
+});
+
+test("the drawing page can't be framed by another site", async ({ request }) => {
+  const res = await request.get("/ink/index.html");
+  expect(res.status()).toBe(200);
+  expect(res.headers()["x-frame-options"]).toBe("SAMEORIGIN");
+  expect(res.headers()["content-security-policy"]).toContain("frame-ancestors 'self'");
+});

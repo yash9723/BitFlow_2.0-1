@@ -1,0 +1,62 @@
+/**
+ * lib/academy/ink.ts — the Academy's 3D drawings (Inkworks, public/ink): which mechanism each one
+ * runs, and its phases in words. The words are shown before the drawing loads and when it can't run,
+ * so a reader gets the same steps either way. scripts/inkworks.check.ts keeps them equal to the
+ * mechanism files in public/ink/js/mechanisms.
+ */
+
+export const INK_IDS = ["ink-cmos-inverter", "ink-dram-cell", "ink-shift-register"] as const;
+export type InkId = (typeof INK_IDS)[number];
+
+export interface InkPhase { name: string; text: string }
+export interface InkFigureData {
+  /** The file in public/ink/js/mechanisms (without .js). */
+  mechanism: string;
+  title: string;
+  hint: string;
+  /** What the iframe holds, for screen readers. */
+  frameTitle: string;
+  phases: InkPhase[];
+}
+
+export const INK_FIGURES: Record<InkId, InkFigureData> = {
+  "ink-cmos-inverter": {
+    mechanism: "cmos-inverter",
+    title: "A CMOS inverter switching, step by step",
+    hint: "Follow one input pulse through the two transistors. Change the load to see the output lag.",
+    frameTitle: "3D drawing: a CMOS inverter switching",
+    phases: [
+      { name: "Output high", text: "The input is near 0 V, so the PMOS at the top conducts and the NMOS at the bottom is off. The output is joined to VDD and the load stays charged. No current flows, because the path to ground is open." },
+      { name: "Switching down", text: "The input rises past the NMOS threshold. For a moment both transistors conduct and current runs straight from VDD to ground. As the input keeps climbing the NMOS wins and drains the load." },
+      { name: "Output low", text: "The input is near VDD, so the NMOS conducts and the PMOS is off. The output sits at 0 V. Again no current flows, since one of the two switches is always open." },
+      { name: "Switching up", text: "The input falls back past the PMOS threshold. Both conduct for a moment, then the PMOS takes over and charges the load from VDD. A bigger load takes longer to charge, so the output lags behind." },
+    ],
+  },
+  "ink-dram-cell": {
+    mechanism: "dram-cell",
+    title: "Reading and refreshing a DRAM cell",
+    hint: "Watch a stored 1 leak, get read and get written back. Wait too long between refreshes and it reads as 0.",
+    frameTitle: "3D drawing: a DRAM cell being read and refreshed",
+    phases: [
+      { name: "Hold", text: "The word line is off, so the access transistor cuts the capacitor off from the bit line. The stored charge slowly leaks away. A real cell waits milliseconds here; the drawing squeezes that into part of one turn." },
+      { name: "Share", text: "The word line turns the transistor on. The capacitor shares its charge with the bit line, which was waiting at half the supply. The bit line moves only a little, because it is about four times bigger than the cell." },
+      { name: "Sense and restore", text: "The sense amplifier sees whether the bit line ended up above or below halfway and drives it all the way there. The word line is still on, so this refills the capacitor: reading a DRAM cell also rewrites it. If too much charge leaked, the 1 is read, and rewritten, as a 0." },
+      { name: "Precharge", text: "The word line turns off and traps the restored charge. The bit line is pulled back to half the supply, ready for the next read. Each turn of the drawing starts from a freshly stored 1." },
+    ],
+  },
+  "ink-shift-register": {
+    mechanism: "shift-register",
+    title: "A shift register, one clock at a time",
+    hint: "Four D flip-flops on one clock. Step through an edge and watch every bit move one place.",
+    frameTitle: "3D drawing: a 4-bit shift register on one clock",
+    phases: [
+      { name: "Setup", text: "The clock is low. Each flip-flop's D input already shows the bit to its left, and the next serial bit waits at the input. The D values must stay steady for a short setup time before the edge." },
+      { name: "Rising edge", text: "The clock rises. At that instant all four flip-flops sample their D input together. Because they sample at the same moment, each one takes its neighbour's old value, not the new one." },
+      { name: "Clock to Q", text: "A short delay after the edge, each Q output changes to the value it sampled. Every bit has moved one place to the right, and the bit at the far end has left the register." },
+      { name: "Wait", text: "Nothing changes until the next rising edge, even when the clock falls. The new Q values settle on the next D inputs, ready for the next clock." },
+    ],
+  },
+};
+
+/** The drawing's address. Paper is Inkworks' own look; blueprint matches BitFlow's dark pages. */
+export const inkSrc = (fig: InkFigureData, theme: "paper" | "blueprint") => `/ink/index.html?m=${fig.mechanism}&theme=${theme}`;

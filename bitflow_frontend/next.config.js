@@ -14,7 +14,8 @@ const pairSyncOrigin = (() => {
 function securityHeaders(frameAncestors) {
   return [
     // Blocks the page from being embedded in an iframe (clickjacking); /embed relies on CSP frame-ancestors alone
-    ...(frameAncestors === "'none'" ? [{ key: "X-Frame-Options", value: "DENY" }] : []),
+    ...(frameAncestors === "'none'" ? [{ key: "X-Frame-Options", value: "DENY" }]
+      : frameAncestors === "'self'" ? [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] : []),
     // Stops browsers from guessing the MIME type (MIME-sniffing attacks)
     { key: "X-Content-Type-Options", value: "nosniff" },
     // Limits referrer info sent to external sites
@@ -63,9 +64,11 @@ const nextConfig = {
 
   async headers() {
     return [
-      // Every page but /embed/*: never framed. (scripts/share.check.ts checks both rules.)
-      { source: "/((?!embed/).*)", headers: securityHeaders("'none'") },
+      // Every page but /embed/* and /ink/*: never framed. (scripts/share.check.ts checks all three rules.)
+      { source: "/((?!embed/|ink/).*)", headers: securityHeaders("'none'") },
       { source: "/embed/:path*", headers: securityHeaders("*") },
+      // The Academy's 3D drawings (public/ink, components/academy/ink): framed by BitFlow's own pages only.
+      { source: "/ink/:path*", headers: securityHeaders("'self'") },
       // Gowin chip databases (scripts/vendor-gowin.mjs): the path names the tool version, so they never change
       { source: "/fpga/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       // openFPGALoader (scripts/vendor-openfpgaloader.mjs), same: versioned path

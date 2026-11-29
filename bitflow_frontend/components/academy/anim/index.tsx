@@ -54,6 +54,10 @@ const ANIMS: Record<AnimId, ComponentType> = {
   "fpga-fabric-3d": dynamic(() => import("./scene3d").then((m) => m.FpgaFabric3D), { ssr: false, loading }),
   "memory-array-3d": dynamic(() => import("./scene3d").then((m) => m.MemoryArray3D), { ssr: false, loading }),
   "chip-layers-3d": dynamic(() => import("./scene3d").then((m) => m.ChipLayers3D), { ssr: false, loading }),
+  // Inkworks drawings: a schematic and the phases in words load here; the 3D model only when opened.
+  "ink-cmos-inverter": dynamic(() => import("../ink/InkFigure").then((m) => { const F = () => <m.default id="ink-cmos-inverter" />; return F; }), { ssr: false, loading }),
+  "ink-dram-cell": dynamic(() => import("../ink/InkFigure").then((m) => { const F = () => <m.default id="ink-dram-cell" />; return F; }), { ssr: false, loading }),
+  "ink-shift-register": dynamic(() => import("../ink/InkFigure").then((m) => { const F = () => <m.default id="ink-shift-register" />; return F; }), { ssr: false, loading }),
 };
 
 export default function Animation({ id }: { id: AnimId }) {

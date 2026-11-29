@@ -13,6 +13,8 @@ export const ANIM_IDS = [
   "sampling", "quantize", "sar-adc", "dac-bits", "blocking-nonblocking", "circuit-to-verilog",
   "walk-assign-gates", "walk-mux-always", "walk-register", "walk-counter", "walk-fsm-101",
   "cmos-cutaway-3d", "fpga-fabric-3d", "memory-array-3d", "chip-layers-3d",
+  // Inkworks 3D drawings (lib/academy/ink.ts, components/academy/ink)
+  "ink-cmos-inverter", "ink-dram-cell", "ink-shift-register",
 ] as const;
 export type AnimId = (typeof ANIM_IDS)[number];
 

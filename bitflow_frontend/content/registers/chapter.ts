@@ -34,6 +34,7 @@ const chapter: AcademyTopic = {
       blocks: [
         p("Connect each flip-flop's output to the next one's input, and on every clock edge the bits all move along by one place. That's a **shift register**."),
         { kind: "anim", id: "shift-register" },
+        { kind: "anim", id: "ink-shift-register" },
         { kind: "table", headers: ["Type", "In", "Out", "Used for"], rows: [["SISO", "Serial", "Serial", "Delaying a bit stream"], ["SIPO", "Serial", "Parallel", "Receiving: a serial line into a word"], ["PISO", "Parallel", "Serial", "Transmitting: a word onto a serial line"], ["PIPO", "Parallel", "Parallel", "An ordinary register"]] },
         p("A **universal shift register** does all of this, choosing with mode inputs what each flip-flop's input MUX selects. The classic part is the 74194."),
         { kind: "table", headers: ["s1 s0", "Action"], rows: [["0 0", "Hold"], ["0 1", "Shift right"], ["1 0", "Shift left"], ["1 1", "Parallel load"]] },
