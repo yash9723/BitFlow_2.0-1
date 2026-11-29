@@ -366,6 +366,61 @@ def read_librelane(run: Path) -> dict:
     }
 
 
+# one row of a LibreLane report_checks path: [fanout cap] slew delay time edge pin (cell); the net on the line below
+_ROW = re.compile(r"(-?\d+\.\d+)\s+(-?\d+\.\d+)\s+([\^v])\s+(\S+)\s+\((\S+)\)\s*$")
+_NETLINE = re.compile(r"^\s*(\S+)\s+\(net\)\s*$")
+
+
+def path_from_report(text: str) -> dict | None:
+    """One OpenSTA path (LanEx timing.parse_report_checks path_text) in the ASIC panel's shape (api/routes/asic.py
+    parse_path): stages from the startpoint on, so the clock tree before it isn't drawn as logic."""
+    start = re.search(r"Startpoint:\s+(\S+)\s+\((.*?)\)", text)
+    end = re.search(r"Endpoint:\s+(\S+)\s+\((.*?)\)", text)
+    if not start:
+        return None
+    stages: list[dict] = []
+    for line in text.partition("data arrival time")[0].splitlines():
+        if m := _ROW.search(line):
+            pin, kind = m.group(4), m.group(5)
+            if not stages and pin != start.group(1) and not pin.startswith(start.group(1) + "/"):
+                continue                      # clock source and clock tree, before the launching pin
+            cell = {"in": "input port", "out": "output port"}.get(kind, kind.replace("sky130_fd_sc_hd__", ""))
+            stages.append({"pin": pin, "cell": cell, "edge": "rise" if m.group(3) == "^" else "fall",
+                           "delay": float(m.group(1)), "arrival": float(m.group(2)), "net": None})
+        elif (n := _NETLINE.match(line)) and stages:
+            stages[-1]["net"] = n.group(1)
+    arrival = re.search(r"(-?\d+\.\d+)\s+data arrival time", text)
+    slack = re.search(r"(-?\d+\.\d+)\s+slack \((MET|VIOLATED)\)", text)
+    return {"startpoint": start.group(1), "startKind": start.group(2), "endpoint": end.group(1) if end else None,
+            "endKind": end.group(2) if end else None, "stages": stages,
+            "arrival": float(arrival.group(1)) if arrival else None, "slack": float(slack.group(1)) if slack else None,
+            "met": bool(slack and slack.group(2) == "MET")}
+
+
+def ll_timing(run: Path) -> dict:
+    """Timing by stage (LanEx timing.sta_history) at the typical corner, every analysis having timed it, and the worst
+    setup path after routing there, with LanEx's delay budget. Empty lists / None where the run didn't get that far."""
+    from lanex import timing
+    tt = LL_CORNERS["tt"]
+    r3 = lambda v: round(v, 3) if isinstance(v, (int, float)) else None
+    timeline = []
+    for h in timing.sta_history(run):
+        c = (h.get("corners") or {}).get(tt)
+        if c:
+            timeline.append({"when": h.get("when"), "signoff": bool(h.get("signoff")), "setup": r3(c.get("setup_ws")), "hold": r3(c.get("hold_ws"))})
+    worst = None
+    rpt = next(iter(sorted(run.glob(f"*-openroad-stapostpnr/{tt}/max.rpt"))), None)
+    if rpt:
+        paths = [p for p in timing.parse_report_checks(rpt.read_text(errors="replace")) if p.get("slack") is not None]
+        if paths:
+            p = min(paths, key=lambda x: x["slack"])
+            worst = path_from_report(p.get("path_text") or "")
+            if worst:
+                b = timing.path_budget(p.get("path_text") or "") or {}
+                worst["budget"] = {k: r3(b.get(k)) for k in ("launch", "io_in", "clk_q", "cells", "wires", "io_out", "setup", "capture", "period")} | {"levels": b.get("levels")}
+    return {"timeline": timeline, "worst_path": worst}
+
+
 def lec_script(top: str, synth_nl: str, final_nl: str, pdk_models: str) -> str:
     """Yosys equivalence check, synthesized netlist vs finished netlist (what ORFS's 6_final_lec_check proves).
     LibreLane's own Yosys.EQY compares RTL instead, needs make (missing from the image) and fails on sky130.

@@ -51,6 +51,17 @@
    ]
   }
  ],
+ "timing": {
+  "timeline": [
+   {
+    "when": "before placement",
+    "signoff": false,
+    "setup": 7.205,
+    "hold": 0.355
+   }
+  ],
+  "worst_path": null
+ },
  "checks": {
   "lint_errors": "pass",
   "lint_timing_constructs": "pass",

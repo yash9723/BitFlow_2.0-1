@@ -37,6 +37,429 @@
   "checkers": []
  },
  "fix_sheet": [],
+ "timing": {
+  "timeline": [
+   {
+    "when": "before placement",
+    "signoff": false,
+    "setup": 13.387,
+    "hold": 0.686
+   },
+   {
+    "when": "after global placement",
+    "signoff": false,
+    "setup": 12.763,
+    "hold": 0.758
+   },
+   {
+    "when": "after clock tree synthesis",
+    "signoff": false,
+    "setup": 12.74,
+    "hold": 0.761
+   },
+   {
+    "when": "after timing repair",
+    "signoff": false,
+    "setup": 12.74,
+    "hold": 0.761
+   },
+   {
+    "when": "after global routing",
+    "signoff": false,
+    "setup": 12.597,
+    "hold": 0.786
+   },
+   {
+    "when": "after routing",
+    "signoff": true,
+    "setup": 12.199,
+    "hold": 0.827
+   }
+  ],
+  "worst_path": {
+   "startpoint": "_2706_",
+   "startKind": "rising edge-triggered flip-flop clocked by core_clock",
+   "endpoint": "_2687_",
+   "endKind": "rising edge-triggered flip-flop clocked by core_clock",
+   "stages": [
+    {
+     "pin": "_2706_/CLK",
+     "cell": "dfxtp_2",
+     "edge": "rise",
+     "delay": 0.000948,
+     "arrival": 0.347366,
+     "net": null
+    },
+    {
+     "pin": "_2706_/Q",
+     "cell": "dfxtp_2",
+     "edge": "rise",
+     "delay": 0.854972,
+     "arrival": 1.202337,
+     "net": "rb[2]"
+    },
+    {
+     "pin": "_1344_/B",
+     "cell": "and4_2",
+     "edge": "rise",
+     "delay": 0.016572,
+     "arrival": 1.218909,
+     "net": null
+    },
+    {
+     "pin": "_1344_/X",
+     "cell": "and4_2",
+     "edge": "rise",
+     "delay": 0.41888,
+     "arrival": 1.637789,
+     "net": "_1122_"
+    },
+    {
+     "pin": "_1346_/A_N",
+     "cell": "and4bb_2",
+     "edge": "rise",
+     "delay": 0.000246,
+     "arrival": 1.638036,
+     "net": null
+    },
+    {
+     "pin": "_1346_/X",
+     "cell": "and4bb_2",
+     "edge": "fall",
+     "delay": 0.288764,
+     "arrival": 1.926799,
+     "net": "_1143_"
+    },
+    {
+     "pin": "_1349_/B",
+     "cell": "or3_2",
+     "edge": "fall",
+     "delay": 0.000381,
+     "arrival": 1.927181,
+     "net": null
+    },
+    {
+     "pin": "_1349_/X",
+     "cell": "or3_2",
+     "edge": "fall",
+     "delay": 0.477331,
+     "arrival": 2.404511,
+     "net": "_1176_"
+    },
+    {
+     "pin": "_1359_/A",
+     "cell": "and3_2",
+     "edge": "fall",
+     "delay": 0.000165,
+     "arrival": 2.404676,
+     "net": null
+    },
+    {
+     "pin": "_1359_/X",
+     "cell": "and3_2",
+     "edge": "fall",
+     "delay": 0.229606,
+     "arrival": 2.634282,
+     "net": "_1285_"
+    },
+    {
+     "pin": "_1361_/A",
+     "cell": "or2_2",
+     "edge": "fall",
+     "delay": 0.000177,
+     "arrival": 2.634459,
+     "net": null
+    },
+    {
+     "pin": "_1361_/X",
+     "cell": "or2_2",
+     "edge": "fall",
+     "delay": 0.341452,
+     "arrival": 2.97591,
+     "net": "_1306_"
+    },
+    {
+     "pin": "_1366_/A",
+     "cell": "xor2_2",
+     "edge": "fall",
+     "delay": 0.000213,
+     "arrival": 2.976123,
+     "net": null
+    },
+    {
+     "pin": "_1366_/X",
+     "cell": "xor2_2",
+     "edge": "fall",
+     "delay": 0.194545,
+     "arrival": 3.170668,
+     "net": "_0064_"
+    },
+    {
+     "pin": "_1367_/B",
+     "cell": "xnor2_2",
+     "edge": "fall",
+     "delay": 0.000258,
+     "arrival": 3.170926,
+     "net": null
+    },
+    {
+     "pin": "_1367_/Y",
+     "cell": "xnor2_2",
+     "edge": "rise",
+     "delay": 0.216599,
+     "arrival": 3.387525,
+     "net": "_0075_"
+    },
+    {
+     "pin": "_1373_/D_N",
+     "cell": "or4b_2",
+     "edge": "rise",
+     "delay": 0.000394,
+     "arrival": 3.387919,
+     "net": null
+    },
+    {
+     "pin": "_1373_/X",
+     "cell": "or4b_2",
+     "edge": "fall",
+     "delay": 0.59486,
+     "arrival": 3.98278,
+     "net": "_0140_"
+    },
+    {
+     "pin": "_1398_/B1_N",
+     "cell": "a21bo_2",
+     "edge": "fall",
+     "delay": 5.4e-05,
+     "arrival": 3.982833,
+     "net": null
+    },
+    {
+     "pin": "_1398_/X",
+     "cell": "a21bo_2",
+     "edge": "rise",
+     "delay": 0.248197,
+     "arrival": 4.23103,
+     "net": "_0408_"
+    },
+    {
+     "pin": "_1428_/A2",
+     "cell": "a21oi_2",
+     "edge": "rise",
+     "delay": 0.000599,
+     "arrival": 4.231629,
+     "net": null
+    },
+    {
+     "pin": "_1428_/Y",
+     "cell": "a21oi_2",
+     "edge": "fall",
+     "delay": 0.089849,
+     "arrival": 4.321478,
+     "net": "_0475_"
+    },
+    {
+     "pin": "_1463_/A2",
+     "cell": "o21ai_2",
+     "edge": "fall",
+     "delay": 0.000361,
+     "arrival": 4.321839,
+     "net": null
+    },
+    {
+     "pin": "_1463_/Y",
+     "cell": "o21ai_2",
+     "edge": "rise",
+     "delay": 0.221843,
+     "arrival": 4.543683,
+     "net": "_0509_"
+    },
+    {
+     "pin": "_1504_/A2",
+     "cell": "a21boi_2",
+     "edge": "rise",
+     "delay": 0.000806,
+     "arrival": 4.544488,
+     "net": null
+    },
+    {
+     "pin": "_1504_/Y",
+     "cell": "a21boi_2",
+     "edge": "fall",
+     "delay": 0.148299,
+     "arrival": 4.692788,
+     "net": "_0549_"
+    },
+    {
+     "pin": "_1604_/A2",
+     "cell": "o221a_2",
+     "edge": "fall",
+     "delay": 0.000867,
+     "arrival": 4.693655,
+     "net": null
+    },
+    {
+     "pin": "_1604_/X",
+     "cell": "o221a_2",
+     "edge": "fall",
+     "delay": 0.326639,
+     "arrival": 5.020294,
+     "net": "_0647_"
+    },
+    {
+     "pin": "_1665_/C",
+     "cell": "or4_2",
+     "edge": "fall",
+     "delay": 0.000598,
+     "arrival": 5.020892,
+     "net": null
+    },
+    {
+     "pin": "_1665_/X",
+     "cell": "or4_2",
+     "edge": "fall",
+     "delay": 0.749097,
+     "arrival": 5.769989,
+     "net": "_0706_"
+    },
+    {
+     "pin": "_2021_/A1",
+     "cell": "a2111oi_2",
+     "edge": "fall",
+     "delay": 0.001136,
+     "arrival": 5.771125,
+     "net": null
+    },
+    {
+     "pin": "_2021_/Y",
+     "cell": "a2111oi_2",
+     "edge": "rise",
+     "delay": 0.646499,
+     "arrival": 6.417624,
+     "net": "_1067_"
+    },
+    {
+     "pin": "_2285_/A2",
+     "cell": "o211ai_2",
+     "edge": "rise",
+     "delay": 0.001644,
+     "arrival": 6.419268,
+     "net": null
+    },
+    {
+     "pin": "_2285_/Y",
+     "cell": "o211ai_2",
+     "edge": "fall",
+     "delay": 0.267733,
+     "arrival": 6.687,
+     "net": "_0057_"
+    },
+    {
+     "pin": "_2486_/A1",
+     "cell": "a311o_2",
+     "edge": "fall",
+     "delay": 0.002323,
+     "arrival": 6.689323,
+     "net": null
+    },
+    {
+     "pin": "_2486_/X",
+     "cell": "a311o_2",
+     "edge": "fall",
+     "delay": 0.479174,
+     "arrival": 7.168498,
+     "net": "_0273_"
+    },
+    {
+     "pin": "_2620_/A1",
+     "cell": "a211o_2",
+     "edge": "fall",
+     "delay": 0.004825,
+     "arrival": 7.173323,
+     "net": null
+    },
+    {
+     "pin": "_2620_/X",
+     "cell": "a211o_2",
+     "edge": "fall",
+     "delay": 0.341345,
+     "arrival": 7.514668,
+     "net": "_0416_"
+    },
+    {
+     "pin": "_2639_/B2",
+     "cell": "o221a_2",
+     "edge": "fall",
+     "delay": 0.000206,
+     "arrival": 7.514874,
+     "net": null
+    },
+    {
+     "pin": "_2639_/X",
+     "cell": "o221a_2",
+     "edge": "fall",
+     "delay": 0.235408,
+     "arrival": 7.750282,
+     "net": "_0434_"
+    },
+    {
+     "pin": "_2648_/A_N",
+     "cell": "and2b_2",
+     "edge": "fall",
+     "delay": 0.000148,
+     "arrival": 7.750431,
+     "net": null
+    },
+    {
+     "pin": "_2648_/X",
+     "cell": "and2b_2",
+     "edge": "rise",
+     "delay": 0.229544,
+     "arrival": 7.979974,
+     "net": "_0444_"
+    },
+    {
+     "pin": "_2653_/C1",
+     "cell": "a2111o_2",
+     "edge": "rise",
+     "delay": 0.000221,
+     "arrival": 7.980196,
+     "net": null
+    },
+    {
+     "pin": "_2653_/X",
+     "cell": "a2111o_2",
+     "edge": "rise",
+     "delay": 0.111577,
+     "arrival": 8.091773,
+     "net": "_0025_"
+    },
+    {
+     "pin": "_2687_/D",
+     "cell": "dfxtp_2",
+     "edge": "rise",
+     "delay": 0.000358,
+     "arrival": 8.092131,
+     "net": null
+    }
+   ],
+   "arrival": 8.092131,
+   "slack": 12.198533,
+   "met": true,
+   "budget": {
+    "launch": 0.347,
+    "io_in": 0.0,
+    "clk_q": 0.855,
+    "cells": 6.857,
+    "wires": 0.033,
+    "io_out": 0.0,
+    "setup": 0.059,
+    "capture": 0.35,
+    "period": 20.0,
+    "levels": 21
+   }
+  }
+ },
  "checks": {
   "lint_errors": "pass",
   "lint_timing_constructs": "pass",

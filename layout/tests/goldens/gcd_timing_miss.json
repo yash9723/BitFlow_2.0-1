@@ -126,6 +126,269 @@
    ]
   }
  ],
+ "timing": {
+  "timeline": [
+   {
+    "when": "before placement",
+    "signoff": false,
+    "setup": -2.308,
+    "hold": 0.355
+   },
+   {
+    "when": "after global placement",
+    "signoff": false,
+    "setup": -2.672,
+    "hold": 0.354
+   },
+   {
+    "when": "after clock tree synthesis",
+    "signoff": false,
+    "setup": -2.552,
+    "hold": 0.408
+   },
+   {
+    "when": "after timing repair",
+    "signoff": false,
+    "setup": -1.696,
+    "hold": 0.408
+   },
+   {
+    "when": "after global routing",
+    "signoff": false,
+    "setup": -1.751,
+    "hold": 0.419
+   },
+   {
+    "when": "after routing",
+    "signoff": true,
+    "setup": -1.767,
+    "hold": 0.449
+   }
+  ],
+  "worst_path": {
+   "startpoint": "_542_",
+   "startKind": "rising edge-triggered flip-flop clocked by core_clock",
+   "endpoint": "_544_",
+   "endKind": "rising edge-triggered flip-flop clocked by core_clock",
+   "stages": [
+    {
+     "pin": "_542_/CLK",
+     "cell": "dfxtp_4",
+     "edge": "rise",
+     "delay": 0.000852,
+     "arrival": 0.284919,
+     "net": null
+    },
+    {
+     "pin": "_542_/Q",
+     "cell": "dfxtp_4",
+     "edge": "fall",
+     "delay": 0.373077,
+     "arrival": 0.657996,
+     "net": "a[4]"
+    },
+    {
+     "pin": "_312_/A",
+     "cell": "xnor2_4",
+     "edge": "fall",
+     "delay": 0.001119,
+     "arrival": 0.659115,
+     "net": null
+    },
+    {
+     "pin": "_312_/Y",
+     "cell": "xnor2_4",
+     "edge": "rise",
+     "delay": 0.197394,
+     "arrival": 0.856508,
+     "net": "_093_"
+    },
+    {
+     "pin": "_313_/A",
+     "cell": "inv_2",
+     "edge": "rise",
+     "delay": 0.000306,
+     "arrival": 0.856815,
+     "net": null
+    },
+    {
+     "pin": "_313_/Y",
+     "cell": "inv_2",
+     "edge": "fall",
+     "delay": 0.051754,
+     "arrival": 0.908569,
+     "net": "_094_"
+    },
+    {
+     "pin": "_318_/C",
+     "cell": "or4_4",
+     "edge": "fall",
+     "delay": 0.000134,
+     "arrival": 0.908703,
+     "net": null
+    },
+    {
+     "pin": "_318_/X",
+     "cell": "or4_4",
+     "edge": "fall",
+     "delay": 0.468988,
+     "arrival": 1.377691,
+     "net": "_099_"
+    },
+    {
+     "pin": "_319_/C1",
+     "cell": "a311o_2",
+     "edge": "fall",
+     "delay": 0.000143,
+     "arrival": 1.377834,
+     "net": null
+    },
+    {
+     "pin": "_319_/X",
+     "cell": "a311o_2",
+     "edge": "fall",
+     "delay": 0.350352,
+     "arrival": 1.728186,
+     "net": "_100_"
+    },
+    {
+     "pin": "_335_/A2",
+     "cell": "a21o_4",
+     "edge": "fall",
+     "delay": 0.000534,
+     "arrival": 1.72872,
+     "net": null
+    },
+    {
+     "pin": "_335_/X",
+     "cell": "a21o_4",
+     "edge": "fall",
+     "delay": 0.231865,
+     "arrival": 1.960585,
+     "net": "_116_"
+    },
+    {
+     "pin": "_340_/A2",
+     "cell": "a31o_4",
+     "edge": "fall",
+     "delay": 0.000453,
+     "arrival": 1.961039,
+     "net": null
+    },
+    {
+     "pin": "_340_/X",
+     "cell": "a31o_4",
+     "edge": "fall",
+     "delay": 0.237937,
+     "arrival": 2.198976,
+     "net": "_121_"
+    },
+    {
+     "pin": "_344_/A1",
+     "cell": "a311oi_4",
+     "edge": "fall",
+     "delay": 0.000577,
+     "arrival": 2.199553,
+     "net": null
+    },
+    {
+     "pin": "_344_/Y",
+     "cell": "a311oi_4",
+     "edge": "rise",
+     "delay": 0.244876,
+     "arrival": 2.444429,
+     "net": "_125_"
+    },
+    {
+     "pin": "_346_/A2",
+     "cell": "o21a_4",
+     "edge": "rise",
+     "delay": 0.000486,
+     "arrival": 2.444916,
+     "net": null
+    },
+    {
+     "pin": "_346_/X",
+     "cell": "o21a_4",
+     "edge": "rise",
+     "delay": 0.218995,
+     "arrival": 2.66391,
+     "net": "_127_"
+    },
+    {
+     "pin": "_390_/S",
+     "cell": "mux2_4",
+     "edge": "rise",
+     "delay": 0.001403,
+     "arrival": 2.665313,
+     "net": null
+    },
+    {
+     "pin": "_390_/X",
+     "cell": "mux2_4",
+     "edge": "fall",
+     "delay": 0.306995,
+     "arrival": 2.972308,
+     "net": "_165_"
+    },
+    {
+     "pin": "_391_/A1",
+     "cell": "mux2_4",
+     "edge": "fall",
+     "delay": 0.000143,
+     "arrival": 2.972451,
+     "net": null
+    },
+    {
+     "pin": "_391_/X",
+     "cell": "mux2_4",
+     "edge": "fall",
+     "delay": 0.258989,
+     "arrival": 3.23144,
+     "net": "_166_"
+    },
+    {
+     "pin": "_393_/A2",
+     "cell": "o211a_4",
+     "edge": "fall",
+     "delay": 0.00014,
+     "arrival": 3.23158,
+     "net": null
+    },
+    {
+     "pin": "_393_/X",
+     "cell": "o211a_4",
+     "edge": "fall",
+     "delay": 0.217009,
+     "arrival": 3.448589,
+     "net": "_009_"
+    },
+    {
+     "pin": "_544_/D",
+     "cell": "dfxtp_2",
+     "edge": "fall",
+     "delay": 6.2e-05,
+     "arrival": 3.448651,
+     "net": null
+    }
+   ],
+   "arrival": 3.448651,
+   "slack": -1.766695,
+   "met": false,
+   "budget": {
+    "launch": 0.285,
+    "io_in": 0.0,
+    "clk_q": 0.373,
+    "cells": 2.785,
+    "wires": 0.005,
+    "io_out": 0.0,
+    "setup": 0.103,
+    "capture": 0.285,
+    "period": 1.5,
+    "levels": 11
+   }
+  }
+ },
  "checks": {
   "lint_errors": "pass",
   "lint_timing_constructs": "pass",

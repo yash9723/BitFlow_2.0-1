@@ -37,6 +37,109 @@
   "checkers": []
  },
  "fix_sheet": [],
+ "timing": {
+  "timeline": [
+   {
+    "when": "before placement",
+    "signoff": false,
+    "setup": 7.5,
+    "hold": 0.436
+   },
+   {
+    "when": "after global placement",
+    "signoff": false,
+    "setup": 7.483,
+    "hold": 0.464
+   },
+   {
+    "when": "after clock tree synthesis",
+    "signoff": false,
+    "setup": 7.158,
+    "hold": 0.474
+   },
+   {
+    "when": "after timing repair",
+    "signoff": false,
+    "setup": 7.158,
+    "hold": 0.474
+   },
+   {
+    "when": "after global routing",
+    "signoff": false,
+    "setup": 7.138,
+    "hold": 0.484
+   },
+   {
+    "when": "after routing",
+    "signoff": true,
+    "setup": 7.137,
+    "hold": 0.482
+   }
+  ],
+  "worst_path": {
+   "startpoint": "_20_",
+   "startKind": "rising edge-triggered flip-flop clocked by core_clock",
+   "endpoint": "count[0]",
+   "endKind": "output port clocked by core_clock",
+   "stages": [
+    {
+     "pin": "_20_/CLK",
+     "cell": "dfxtp_2",
+     "edge": "rise",
+     "delay": 8.9e-05,
+     "arrival": 0.218726,
+     "net": null
+    },
+    {
+     "pin": "_20_/Q",
+     "cell": "dfxtp_2",
+     "edge": "rise",
+     "delay": 0.380663,
+     "arrival": 0.599389,
+     "net": "net3"
+    },
+    {
+     "pin": "output3/A",
+     "cell": "clkdlybuf4s25_1",
+     "edge": "rise",
+     "delay": 0.000582,
+     "arrival": 0.599971,
+     "net": null
+    },
+    {
+     "pin": "output3/X",
+     "cell": "clkdlybuf4s25_1",
+     "edge": "rise",
+     "delay": 0.26333,
+     "arrival": 0.863302,
+     "net": "count[0]"
+    },
+    {
+     "pin": "count[0]",
+     "cell": "output port",
+     "edge": "rise",
+     "delay": 2.8e-05,
+     "arrival": 0.863329,
+     "net": null
+    }
+   ],
+   "arrival": 0.863329,
+   "slack": 7.136671,
+   "met": true,
+   "budget": {
+    "launch": 0.219,
+    "io_in": 0.0,
+    "clk_q": 0.381,
+    "cells": 0.263,
+    "wires": 0.001,
+    "io_out": 2.0,
+    "setup": 0.0,
+    "capture": 0.0,
+    "period": 10.0,
+    "levels": 1
+   }
+  }
+ },
  "checks": {
   "lint_errors": "pass",
   "lint_timing_constructs": "pass",

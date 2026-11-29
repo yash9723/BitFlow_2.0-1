@@ -317,6 +317,15 @@ def ll_explain(run: Path, text: str) -> tuple[dict, str]:
     return ex, msg
 
 
+def ll_timing(run: Path) -> dict:
+    """Timing by stage and the worst path (flow.ll_timing); empty if the reader fails."""
+    try:
+        return flow.ll_timing(run)
+    except Exception:
+        log.exception("ll_timing %s", run)
+        return {"timeline": [], "worst_path": None}
+
+
 def ll_problems(run: Path) -> list[dict]:
     """The fix sheet (flow.fix_sheet over LanEx's run_problems); empty for a clean run or if the reader fails."""
     try:
@@ -357,7 +366,7 @@ def run_job_ll(jid: str, req: dict, t0: float):
             shutil.copy(src, out / name)
     results = flow.read_librelane(run) | {
         "lec": ll_lec(jid, run, top) if complete else None, "synth_area_um2": area, "core_um": core,
-        "problems": ll_problems(run), "overrides": ov,
+        "problems": ll_problems(run), "overrides": ov, **ll_timing(run),
         "seconds": round(time.time() - t0, 1), "image": LL_IMAGE, "engine": "librelane"}
     if complete:
         return finish(jid, state="done", stage=None, results=results)

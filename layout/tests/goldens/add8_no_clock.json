@@ -37,6 +37,213 @@
   "checkers": []
  },
  "fix_sheet": [],
+ "timing": {
+  "timeline": [
+   {
+    "when": "before placement",
+    "signoff": false,
+    "setup": 4.483,
+    "hold": 4.13
+   },
+   {
+    "when": "after global placement",
+    "signoff": false,
+    "setup": 4.439,
+    "hold": 4.14
+   },
+   {
+    "when": "after clock tree synthesis",
+    "signoff": false,
+    "setup": 3.942,
+    "hold": 4.643
+   },
+   {
+    "when": "after timing repair",
+    "signoff": false,
+    "setup": 3.942,
+    "hold": 4.643
+   },
+   {
+    "when": "after global routing",
+    "signoff": false,
+    "setup": 3.916,
+    "hold": 4.66
+   },
+   {
+    "when": "after routing",
+    "signoff": true,
+    "setup": 3.918,
+    "hold": 4.659
+   }
+  ],
+  "worst_path": {
+   "startpoint": "a[1]",
+   "startKind": "input port clocked by core_clock",
+   "endpoint": "s[8]",
+   "endKind": "output port clocked by core_clock",
+   "stages": [
+    {
+     "pin": "a[1]",
+     "cell": "input port",
+     "edge": "fall",
+     "delay": 0.0,
+     "arrival": 2.0,
+     "net": "a[1]"
+    },
+    {
+     "pin": "input2/A",
+     "cell": "clkdlybuf4s25_1",
+     "edge": "fall",
+     "delay": 5.2e-05,
+     "arrival": 2.000051,
+     "net": null
+    },
+    {
+     "pin": "input2/X",
+     "cell": "clkdlybuf4s25_1",
+     "edge": "fall",
+     "delay": 0.24708,
+     "arrival": 2.247131,
+     "net": "net2"
+    },
+    {
+     "pin": "_46_/B",
+     "cell": "and2_2",
+     "edge": "fall",
+     "delay": 9.6e-05,
+     "arrival": 2.247228,
+     "net": null
+    },
+    {
+     "pin": "_46_/X",
+     "cell": "and2_2",
+     "edge": "fall",
+     "delay": 0.205938,
+     "arrival": 2.453166,
+     "net": "_14_"
+    },
+    {
+     "pin": "_49_/B1_N",
+     "cell": "o21bai_2",
+     "edge": "fall",
+     "delay": 0.000131,
+     "arrival": 2.453297,
+     "net": null
+    },
+    {
+     "pin": "_49_/Y",
+     "cell": "o21bai_2",
+     "edge": "fall",
+     "delay": 0.218473,
+     "arrival": 2.67177,
+     "net": "_17_"
+    },
+    {
+     "pin": "_51_/B2",
+     "cell": "a221o_2",
+     "edge": "fall",
+     "delay": 0.000252,
+     "arrival": 2.672022,
+     "net": null
+    },
+    {
+     "pin": "_51_/X",
+     "cell": "a221o_2",
+     "edge": "fall",
+     "delay": 0.411971,
+     "arrival": 3.083994,
+     "net": "_19_"
+    },
+    {
+     "pin": "_56_/A3",
+     "cell": "a31o_2",
+     "edge": "fall",
+     "delay": 0.000482,
+     "arrival": 3.084476,
+     "net": null
+    },
+    {
+     "pin": "_56_/X",
+     "cell": "a31o_2",
+     "edge": "fall",
+     "delay": 0.273262,
+     "arrival": 3.357738,
+     "net": "_24_"
+    },
+    {
+     "pin": "_58_/A3",
+     "cell": "a32o_2",
+     "edge": "fall",
+     "delay": 0.000271,
+     "arrival": 3.35801,
+     "net": null
+    },
+    {
+     "pin": "_58_/X",
+     "cell": "a32o_2",
+     "edge": "fall",
+     "delay": 0.288413,
+     "arrival": 3.646422,
+     "net": "_26_"
+    },
+    {
+     "pin": "_59_/A2",
+     "cell": "a21bo_2",
+     "edge": "fall",
+     "delay": 0.000185,
+     "arrival": 3.646607,
+     "net": null
+    },
+    {
+     "pin": "_59_/X",
+     "cell": "a21bo_2",
+     "edge": "fall",
+     "delay": 0.208096,
+     "arrival": 3.854704,
+     "net": "net25"
+    },
+    {
+     "pin": "output25/A",
+     "cell": "clkdlybuf4s25_1",
+     "edge": "fall",
+     "delay": 4.1e-05,
+     "arrival": 3.854745,
+     "net": null
+    },
+    {
+     "pin": "output25/X",
+     "cell": "clkdlybuf4s25_1",
+     "edge": "fall",
+     "delay": 0.227272,
+     "arrival": 4.082016,
+     "net": "s[8]"
+    },
+    {
+     "pin": "s[8]",
+     "cell": "output port",
+     "edge": "fall",
+     "delay": 2.8e-05,
+     "arrival": 4.082044,
+     "net": null
+    }
+   ],
+   "arrival": 4.082044,
+   "slack": 3.917956,
+   "met": true,
+   "budget": {
+    "launch": 0.0,
+    "io_in": 2.0,
+    "clk_q": 0.0,
+    "cells": 2.081,
+    "wires": 0.002,
+    "io_out": 2.0,
+    "setup": 0.0,
+    "capture": 0.0,
+    "period": 10.0,
+    "levels": 8
+   }
+  }
+ },
  "checks": {
   "lint_errors": "pass",
   "lint_timing_constructs": "pass",

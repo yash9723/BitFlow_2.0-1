@@ -5,7 +5,8 @@
  * after its pre-layout estimates. Submits once, polls the job every 2 s, then shows the layout pictures
  * OpenROAD drew, the area, timing after routing and DRC count, and a GDS download.
  */
-import { useEffect, useRef, useState } from "react";
+import { PathSchematic, PathTable, type Path } from "@/components/CriticalPath";
+import { useEffect, useId, useRef, useState } from "react";
 import { PixelSpinner } from "@/components/pixel/PixelLoader";
 
 export interface Results {
@@ -17,6 +18,9 @@ export interface Results {
   engine?: "librelane";   // absent: OpenROAD-flow-scripts
   // LibreLane only: LanEx's fix sheet (layout/flow.py fix_sheet) and the settings this layout changed
   problems?: Problem[]; overrides?: Record<string, string | number | boolean>;
+  // LibreLane only: slack at the typical corner after each timing analysis, and the worst path after routing
+  timeline?: { when: string; signoff: boolean; setup: number | null; hold: number | null }[];
+  worst_path?: (Path & { budget?: Record<string, number | null> }) | null;
 }
 interface Fix { var: string; from: string | null; to: string | null; label: string; why: string | null; apply: boolean }
 interface Problem { id: string; severity: "fail" | "warn"; title: string; plain: string | null; evidence: string[]; fixes: Fix[] }
@@ -160,6 +164,8 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
                   sub={`${r.seconds} s run`} />
           </dl>
           <SignOff r={r} />
+          {r.timeline && r.timeline.length > 1 && <TimingByStage timeline={r.timeline} periodNs={job.periodNs ?? periodNs} />}
+          {r.worst_path && r.worst_path.stages.length > 0 && <WorstPath path={r.worst_path} />}
           <div role="tablist" aria-label="Layout views" className="flex flex-wrap gap-1">
             {shown.map(([f, label]) => (
               <button key={f} role="tab" aria-selected={cur === f} onClick={() => setView(f)}
@@ -203,19 +209,103 @@ function FixSheet({ problems, busy, onApply }: { problems: Problem[]; busy: bool
 
 function FixRow({ f, busy, onApply }: { f: Fix; busy: boolean; onApply: (f: Fix, value: string) => void }) {
   const [value, setValue] = useState(f.to ?? "");
-  const id = `fix-${f.var}`;
+  const id = useId();
   return (
     <div className="flex flex-wrap items-center gap-2">
       <label htmlFor={id} className="text-bright">{f.label}</label>
       <span className="text-dim">{f.var}{f.from != null ? ` ${f.from} →` : ""}</span>
       {f.apply ? <>
         <input id={id} value={value} onChange={(e) => setValue(e.target.value)} disabled={busy}
-               className="w-28 rounded border border-rim bg-void px-1.5 py-0.5 text-bright" />
+               className="basis-40 grow sm:grow-0 sm:basis-36 rounded border border-rim bg-void px-1.5 py-0.5 text-bright" />
         <button onClick={() => onApply(f, value.trim())} disabled={busy || !value.trim()}
                 className="sig-press px-2 py-0.5 rounded border border-phosphor/50 text-phosphor hover:bg-phosphor/10 disabled:opacity-50">Apply</button>
       </> : <span className="text-ghost">{f.to}</span>}
       {f.why && <p className="w-full text-dim">{f.why}{f.apply ? "" : " (not a setting BitFlow lets you change)"}</p>}
     </div>
+  );
+}
+
+const STAGE_SHORT: Record<string, string> = {
+  "before placement": "before placing", "after global placement": "placed", "after clock tree synthesis": "clock tree",
+  "after timing repair": "repaired", "after global routing": "routed (est.)", "after routing": "routed",
+};
+
+/** Setup slack at the typical corner after each timing analysis: where the flow lost or won time. One series, so no
+ *  legend; the zero line is the clock period; the numbers are in the table below it. */
+function TimingByStage({ timeline, periodNs }: { timeline: NonNullable<Results["timeline"]>; periodNs: number }) {
+  const pts = timeline.filter((t) => t.setup != null) as (typeof timeline[number] & { setup: number })[];
+  if (pts.length < 2) return null;
+  const W = 600, H = 130, L = 48, R = 84, T = 14, B = 30;   // room for centred stage labels and the end value
+  const lo = Math.min(0, ...pts.map((p) => p.setup)), hi = Math.max(0, ...pts.map((p) => p.setup));
+  const span = hi - lo || 1;
+  const x = (i: number) => L + (i * (W - L - R)) / (pts.length - 1);
+  const y = (v: number) => T + ((hi - v) * (H - T - B)) / span;
+  const last = pts[pts.length - 1];
+  return (
+    <figure className="space-y-1 rounded border border-rim bg-void/50 px-2 py-2 font-term text-[11px]">
+      <figcaption className="text-dim uppercase">Setup slack through the flow · typical corner, {periodNs} ns clock</figcaption>
+      <div className="overflow-x-auto">{/* keeps labels readable on a phone: scrolls instead of shrinking */}
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[480px] h-auto" role="img"
+           aria-label={`Setup slack from ${pts[0].setup} ns ${pts[0].when} to ${last.setup} ns ${last.when}`}>
+        <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} className="stroke-ghost" strokeWidth={1} strokeDasharray="4 3" />
+        <text x={W - R + 4} y={y(0) + 3} fontSize={10} className="fill-ghost">0 ns</text>
+        <polyline points={pts.map((p, i) => `${x(i)},${y(p.setup)}`).join(" ")} fill="none" className="stroke-phosphor" strokeWidth={2} strokeLinejoin="round" />
+        {pts.map((p, i) => (
+          <g key={i}>
+            <circle cx={x(i)} cy={y(p.setup)} r={4} className={p.setup < 0 ? "fill-danger" : "fill-phosphor"} />
+            <circle cx={x(i)} cy={y(p.setup)} r={14} fill="transparent">
+              <title>{`${p.when}: setup ${p.setup} ns, hold ${p.hold ?? "—"} ns`}</title>
+            </circle>
+            <text x={x(i)} y={H - 8} fontSize={10} textAnchor="middle" className="fill-dim">
+              {STAGE_SHORT[p.when] ?? p.when}
+            </text>
+          </g>
+        ))}
+        <text x={x(pts.length - 1) + 8} y={y(last.setup) + 4} fontSize={11} className="fill-bright">{last.setup} ns</text>
+      </svg>
+      </div>
+      <details>
+        <summary className="cursor-pointer text-ghost hover:text-bright">The numbers</summary>
+        <table className="mt-1 w-full text-left">
+          <thead className="text-dim"><tr><th className="font-normal">after</th><th className="font-normal">setup slack</th><th className="font-normal">hold slack</th></tr></thead>
+          <tbody>
+            {timeline.map((t, i) => (
+              <tr key={i}>
+                <td className="text-ghost">{t.when}{t.signoff ? " (sign-off)" : ""}</td>
+                <td className={t.setup != null && t.setup < 0 ? "text-danger" : "text-pale"}>{t.setup ?? "—"} ns</td>
+                <td className={t.hold != null && t.hold < 0 ? "text-danger" : "text-pale"}>{t.hold ?? "—"} ns</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    </figure>
+  );
+}
+
+/** The worst setup path after routing, at the typical corner: where its time goes, then cell by cell. */
+function WorstPath({ path }: { path: NonNullable<Results["worst_path"]> }) {
+  const b = path.budget ?? {};
+  const ns = (v: number | null | undefined) => (v ? `${v} ns` : null);
+  const parts = [
+    ns(b.launch) && `clock arrives ${ns(b.launch)}`, ns(b.io_in) && `input delay ${ns(b.io_in)}`,
+    ns(b.clk_q) && `register output ${ns(b.clk_q)}`,
+    ns(b.cells) && `${b.levels ?? "?"} levels of cells ${ns(b.cells)}`, ns(b.wires) && `wires ${ns(b.wires)}`,
+    ns(b.io_out) && `output delay ${ns(b.io_out)}`, ns(b.setup) && `setup ${ns(b.setup)}`,
+  ].filter(Boolean);
+  return (
+    <details className="rounded border border-rim bg-void/50 px-2 py-2 font-term text-[11px]">
+      <summary className="cursor-pointer">
+        <span className="text-dim uppercase">Worst path after routing</span>{" "}
+        <span className="text-pale">{path.startpoint} → {path.endpoint}</span>{" "}
+        <span className={path.slack != null && path.slack < 0 ? "text-danger" : "text-phosphor"}>{path.slack?.toFixed(3)} ns slack</span>
+      </summary>
+      <div className="mt-2 space-y-2">
+        {parts.length > 0 && <p className="text-ghost">{parts.join(" · ")}{b.period ? ` (of a ${b.period} ns clock)` : ""}</p>}
+        <PathSchematic path={path} />
+        <PathTable path={path} />
+      </div>
+    </details>
   );
 }
 

@@ -40,6 +40,7 @@ def snapshot(run: Path) -> dict:
                     "fixes": [(f.get("var"), f.get("to")) for f in card.get("fixes") or []],
                     "errors": (ex.get("errors") or [])[:1], "checkers": [c.get("id") for c in ex.get("raised_checkers") or []]},
         "fix_sheet": flow.fix_sheet(problems.run_problems(run)),      # what the layout panel shows (app.ll_problems)
+        "timing": flow.ll_timing(run),                               # timeline and worst path (app.ll_timing)
         "checks": {c["id"]: c["status"] for c in v["checks"]},
         "stages": [{"id": h["id"], "when": h.get("when"), "signoff": h.get("signoff"),
                     "corners": {k: [r3(c.get("setup_ws")), r3(c.get("hold_ws"))] for k, c in sorted((h.get("corners") or {}).items())}}
