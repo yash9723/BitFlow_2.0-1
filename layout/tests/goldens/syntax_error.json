@@ -1,0 +1,57 @@
+{
+ "results": {
+  "area_um2": null,
+  "utilization_pct": null,
+  "wns_ns": null,
+  "tns_ns": null,
+  "slack_ns": null,
+  "cells": null,
+  "drc_violations": null,
+  "antenna_violations": null,
+  "drc_deck_violations": null,
+  "lvs": null,
+  "xor_differences": null,
+  "corners": null,
+  "logic_area_um2": null
+ },
+ "explain": {
+  "kind": "halted",
+  "state": "stopped",
+  "title": "Syntax error in design.v, line 3",
+  "code": null,
+  "fixes": [
+   [
+    null,
+    null
+   ]
+  ],
+  "errors": [],
+  "checkers": []
+ },
+ "checks": {
+  "lint_errors": "not_run",
+  "lint_timing_constructs": "not_run",
+  "lint_warnings": "not_run",
+  "unmapped": "not_run",
+  "synth_check": "not_run",
+  "assign": "not_run",
+  "latch": "not_run",
+  "eqy": "skipped",
+  "pdn": "not_run",
+  "route_drc": "not_run",
+  "disc_pin": "not_run",
+  "wire_length": "not_run",
+  "antenna": "not_run",
+  "setup": "not_run",
+  "hold": "not_run",
+  "slew": "not_run",
+  "cap": "not_run",
+  "fanout": "not_run",
+  "xor": "not_run",
+  "magic_drc": "not_run",
+  "klayout_drc": "not_run",
+  "overlap": "not_run",
+  "lvs": "not_run"
+ },
+ "stages": []
+}

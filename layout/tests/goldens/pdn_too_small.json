@@ -1,0 +1,79 @@
+{
+ "results": {
+  "area_um2": null,
+  "utilization_pct": null,
+  "wns_ns": null,
+  "tns_ns": null,
+  "slack_ns": null,
+  "cells": 14,
+  "drc_violations": null,
+  "antenna_violations": null,
+  "drc_deck_violations": null,
+  "lvs": null,
+  "xor_differences": null,
+  "corners": null,
+  "logic_area_um2": null
+ },
+ "explain": {
+  "kind": "halted",
+  "state": "stopped",
+  "title": "The die is too small for the power grid",
+  "code": "PDN-0185",
+  "fixes": [
+   [
+    "FP_CORE_UTIL",
+    "35"
+   ]
+  ],
+  "errors": [
+   "[PDN-0185] Insufficient width (18.40 um) to add straps on layer met4 in grid \"stdcell_grid\" with total strap width 4.9 um and offset 16.3 um."
+  ],
+  "checkers": []
+ },
+ "checks": {
+  "lint_errors": "pass",
+  "lint_timing_constructs": "pass",
+  "lint_warnings": "pass",
+  "unmapped": "pass",
+  "synth_check": "pass",
+  "assign": "pass",
+  "latch": "pass",
+  "eqy": "skipped",
+  "pdn": "not_run",
+  "route_drc": "not_run",
+  "disc_pin": "not_run",
+  "wire_length": "not_run",
+  "antenna": "not_run",
+  "setup": "not_run",
+  "hold": "not_run",
+  "slew": "not_run",
+  "cap": "not_run",
+  "fanout": "not_run",
+  "xor": "not_run",
+  "magic_drc": "not_run",
+  "klayout_drc": "not_run",
+  "overlap": "not_run",
+  "lvs": "not_run"
+ },
+ "stages": [
+  {
+   "id": "OpenROAD.STAPrePNR",
+   "when": "before placement",
+   "signoff": false,
+   "corners": {
+    "nom_ff_n40C_1v95": [
+     7.41,
+     0.132
+    ],
+    "nom_ss_100C_1v60": [
+     6.57,
+     0.902
+    ],
+    "nom_tt_025C_1v80": [
+     7.205,
+     0.355
+    ]
+   }
+  }
+ ]
+}

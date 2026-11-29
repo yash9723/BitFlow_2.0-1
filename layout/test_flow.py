@@ -118,6 +118,20 @@ def test_librelane():
     assert flow.read_lec("") is None
 
 
+def test_goldens():
+    """Recorded LibreLane runs (goldens.py) still read as they did when recorded."""
+    import json, pathlib, tempfile
+    import goldens
+    cases = sorted(goldens.DIR.glob("*.tgz"))
+    assert cases, "no recorded runs in layout/tests/goldens"
+    for tgz in cases:
+        with tempfile.TemporaryDirectory() as t:
+            got = goldens.snapshot(goldens.unpack(tgz, pathlib.Path(t)))
+        want = json.loads(tgz.with_suffix(".json").read_text())
+        for k in want:
+            assert got[k] == want[k], f"{tgz.stem}: {k} changed\n  was {want[k]}\n  now {got[k]}"
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

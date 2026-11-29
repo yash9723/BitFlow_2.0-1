@@ -1,0 +1,172 @@
+{
+ "results": {
+  "area_um2": 16397,
+  "utilization_pct": 39.3,
+  "wns_ns": 0,
+  "tns_ns": 0,
+  "slack_ns": 12.199,
+  "cells": 1392,
+  "drc_violations": 0,
+  "antenna_violations": 0,
+  "drc_deck_violations": 0,
+  "lvs": true,
+  "xor_differences": 0,
+  "corners": {
+   "ss": {
+    "setup": 3.849,
+    "hold": 1.584
+   },
+   "tt": {
+    "setup": 12.199,
+    "hold": 0.827
+   },
+   "ff": {
+    "setup": 15.205,
+    "hold": 0.516
+   }
+  },
+  "logic_area_um2": 15672.496
+ },
+ "explain": {
+  "kind": "clean",
+  "state": "complete",
+  "title": null,
+  "code": null,
+  "fixes": [],
+  "errors": [],
+  "checkers": []
+ },
+ "checks": {
+  "lint_errors": "pass",
+  "lint_timing_constructs": "pass",
+  "lint_warnings": "pass",
+  "unmapped": "pass",
+  "synth_check": "pass",
+  "assign": "pass",
+  "latch": "pass",
+  "eqy": "skipped",
+  "pdn": "pass",
+  "route_drc": "pass",
+  "disc_pin": "pass",
+  "wire_length": "info",
+  "antenna": "pass",
+  "setup": "pass",
+  "hold": "pass",
+  "slew": "pass",
+  "cap": "pass",
+  "fanout": "pass",
+  "xor": "pass",
+  "magic_drc": "pass",
+  "klayout_drc": "pass",
+  "overlap": "pass",
+  "lvs": "pass"
+ },
+ "stages": [
+  {
+   "id": "OpenROAD.STAPrePNR",
+   "when": "before placement",
+   "signoff": false,
+   "corners": {
+    "nom_ff_n40C_1v95": [
+     15.827,
+     0.425
+    ],
+    "nom_ss_100C_1v60": [
+     6.079,
+     1.315
+    ],
+    "nom_tt_025C_1v80": [
+     13.387,
+     0.686
+    ]
+   }
+  },
+  {
+   "id": "OpenROAD.STAMidPNR",
+   "when": "after global placement",
+   "signoff": false,
+   "corners": {
+    "nom_tt_025C_1v80": [
+     12.763,
+     0.758
+    ]
+   }
+  },
+  {
+   "id": "OpenROAD.STAMidPNR-1",
+   "when": "after clock tree synthesis",
+   "signoff": false,
+   "corners": {
+    "nom_tt_025C_1v80": [
+     12.74,
+     0.761
+    ]
+   }
+  },
+  {
+   "id": "OpenROAD.STAMidPNR-2",
+   "when": "after timing repair",
+   "signoff": false,
+   "corners": {
+    "nom_tt_025C_1v80": [
+     12.74,
+     0.761
+    ]
+   }
+  },
+  {
+   "id": "OpenROAD.STAMidPNR-3",
+   "when": "after global routing",
+   "signoff": false,
+   "corners": {
+    "nom_tt_025C_1v80": [
+     12.597,
+     0.786
+    ]
+   }
+  },
+  {
+   "id": "OpenROAD.STAPostPNR",
+   "when": "after routing",
+   "signoff": true,
+   "corners": {
+    "max_ff_n40C_1v95": [
+     15.145,
+     0.523
+    ],
+    "max_ss_100C_1v60": [
+     3.683,
+     1.609
+    ],
+    "max_tt_025C_1v80": [
+     12.113,
+     0.838
+    ],
+    "min_ff_n40C_1v95": [
+     15.279,
+     0.507
+    ],
+    "min_ss_100C_1v60": [
+     4.063,
+     1.558
+    ],
+    "min_tt_025C_1v80": [
+     12.31,
+     0.813
+    ],
+    "nom_ff_n40C_1v95": [
+     15.205,
+     0.516
+    ],
+    "nom_ss_100C_1v60": [
+     3.849,
+     1.584
+    ],
+    "nom_tt_025C_1v80": [
+     12.199,
+     0.827
+    ]
+   }
+  }
+ ]
+}
