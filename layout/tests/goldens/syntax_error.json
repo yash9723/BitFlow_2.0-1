@@ -44,6 +44,7 @@
   "timeline": [],
   "worst_path": null
  },
+ "sources": {},
  "checks": {
   "lint_errors": "not_run",
   "lint_timing_constructs": "not_run",

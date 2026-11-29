@@ -62,6 +62,36 @@
   ],
   "worst_path": null
  },
+ "sources": {
+  "cells": {
+   "file": "06-yosys-synthesis/state_out.json",
+   "line": 9,
+   "text": "\"design__instance__count\": 14,",
+   "writer": "LibreLane (metrics after step 06-yosys-synthesis)",
+   "context": [
+    [
+     7,
+     "        \"design__lint_warning__count\": 0,"
+    ],
+    [
+     8,
+     "        \"design__inferred_latch__count\": 0,"
+    ],
+    [
+     9,
+     "        \"design__instance__count\": 14,"
+    ],
+    [
+     10,
+     "        \"design__instance__area\": 171.4144,"
+    ],
+    [
+     11,
+     "        \"design__instance_unmapped__count\": 0,"
+    ]
+   ]
+  }
+ },
  "checks": {
   "lint_errors": "pass",
   "lint_timing_constructs": "pass",

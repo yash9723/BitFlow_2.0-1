@@ -460,6 +460,396 @@
    }
   }
  },
+ "sources": {
+  "slack_ns": {
+   "file": "55-openroad-stapostpnr/nom_tt_025C_1v80/max.rpt",
+   "line": 111,
+   "text": "12.198533   slack (MET)",
+   "writer": "tool report",
+   "context": [
+    [
+     109,
+     "                                             -8.092131   data arrival time"
+    ],
+    [
+     110,
+     "---------------------------------------------------------------------------------------------"
+    ],
+    [
+     111,
+     "                                             12.198533   slack (MET)"
+    ],
+    [
+     112,
+     ""
+    ],
+    [
+     113,
+     ""
+    ]
+   ]
+  },
+  "corners.ss.setup": {
+   "file": "final/metrics.json",
+   "line": 37,
+   "text": "\"timing__setup__ws__corner:nom_ss_100C_1v60\": 3.848550032035486,",
+   "writer": "LibreLane (flow metrics)",
+   "context": [
+    [
+     35,
+     "    \"clock__skew__worst_setup__corner:nom_ss_100C_1v60\": -0.030647762972706608,"
+    ],
+    [
+     36,
+     "    \"timing__hold__ws__corner:nom_ss_100C_1v60\": 1.5835579962205786,"
+    ],
+    [
+     37,
+     "    \"timing__setup__ws__corner:nom_ss_100C_1v60\": 3.848550032035486,"
+    ],
+    [
+     38,
+     "    \"timing__hold__tns__corner:nom_ss_100C_1v60\": 0,"
+    ],
+    [
+     39,
+     "    \"timing__setup__tns__corner:nom_ss_100C_1v60\": 0,"
+    ]
+   ]
+  },
+  "corners.ss.hold": {
+   "file": "final/metrics.json",
+   "line": 36,
+   "text": "\"timing__hold__ws__corner:nom_ss_100C_1v60\": 1.5835579962205786,",
+   "writer": "LibreLane (flow metrics)",
+   "context": [
+    [
+     34,
+     "    \"clock__skew__worst_hold__corner:nom_ss_100C_1v60\": -0.030647762972706608,"
+    ],
+    [
+     35,
+     "    \"clock__skew__worst_setup__corner:nom_ss_100C_1v60\": -0.030647762972706608,"
+    ],
+    [
+     36,
+     "    \"timing__hold__ws__corner:nom_ss_100C_1v60\": 1.5835579962205786,"
+    ],
+    [
+     37,
+     "    \"timing__setup__ws__corner:nom_ss_100C_1v60\": 3.848550032035486,"
+    ],
+    [
+     38,
+     "    \"timing__hold__tns__corner:nom_ss_100C_1v60\": 0,"
+    ]
+   ]
+  },
+  "corners.tt.setup": {
+   "file": "final/metrics.json",
+   "line": 20,
+   "text": "\"timing__setup__ws__corner:nom_tt_025C_1v80\": 12.198533195502842,",
+   "writer": "LibreLane (flow metrics)",
+   "context": [
+    [
+     18,
+     "    \"clock__skew__worst_setup__corner:nom_tt_025C_1v80\": -0.02020544899696343,"
+    ],
+    [
+     19,
+     "    \"timing__hold__ws__corner:nom_tt_025C_1v80\": 0.8265088292153865,"
+    ],
+    [
+     20,
+     "    \"timing__setup__ws__corner:nom_tt_025C_1v80\": 12.198533195502842,"
+    ],
+    [
+     21,
+     "    \"timing__hold__tns__corner:nom_tt_025C_1v80\": 0,"
+    ],
+    [
+     22,
+     "    \"timing__setup__tns__corner:nom_tt_025C_1v80\": 0,"
+    ]
+   ]
+  },
+  "corners.tt.hold": {
+   "file": "final/metrics.json",
+   "line": 19,
+   "text": "\"timing__hold__ws__corner:nom_tt_025C_1v80\": 0.8265088292153865,",
+   "writer": "LibreLane (flow metrics)",
+   "context": [
+    [
+     17,
+     "    \"clock__skew__worst_hold__corner:nom_tt_025C_1v80\": -0.02020544899696343,"
+    ],
+    [
+     18,
+     "    \"clock__skew__worst_setup__corner:nom_tt_025C_1v80\": -0.02020544899696343,"
+    ],
+    [
+     19,
+     "    \"timing__hold__ws__corner:nom_tt_025C_1v80\": 0.8265088292153865,"
+    ],
+    [
+     20,
+     "    \"timing__setup__ws__corner:nom_tt_025C_1v80\": 12.198533195502842,"
+    ],
+    [
+     21,
+     "    \"timing__hold__tns__corner:nom_tt_025C_1v80\": 0,"
+    ]
+   ]
+  },
+  "corners.ff.setup": {
+   "file": "final/metrics.json",
+   "line": 54,
+   "text": "\"timing__setup__ws__corner:nom_ff_n40C_1v95\": 15.2049470651198,",
+   "writer": "LibreLane (flow metrics)",
+   "context": [
+    [
+     52,
+     "    \"clock__skew__worst_setup__corner:nom_ff_n40C_1v95\": -0.01703931488579302,"
+    ],
+    [
+     53,
+     "    \"timing__hold__ws__corner:nom_ff_n40C_1v95\": 0.5155266914831126,"
+    ],
+    [
+     54,
+     "    \"timing__setup__ws__corner:nom_ff_n40C_1v95\": 15.2049470651198,"
+    ],
+    [
+     55,
+     "    \"timing__hold__tns__corner:nom_ff_n40C_1v95\": 0,"
+    ],
+    [
+     56,
+     "    \"timing__setup__tns__corner:nom_ff_n40C_1v95\": 0,"
+    ]
+   ]
+  },
+  "corners.ff.hold": {
+   "file": "final/metrics.json",
+   "line": 53,
+   "text": "\"timing__hold__ws__corner:nom_ff_n40C_1v95\": 0.5155266914831126,",
+   "writer": "LibreLane (flow metrics)",
+   "context": [
+    [
+     51,
+     "    \"clock__skew__worst_hold__corner:nom_ff_n40C_1v95\": -0.01703931488579302,"
+    ],
+    [
+     52,
+     "    \"clock__skew__worst_setup__corner:nom_ff_n40C_1v95\": -0.01703931488579302,"
+    ],
+    [
+     53,
+     "    \"timing__hold__ws__corner:nom_ff_n40C_1v95\": 0.5155266914831126,"
+    ],
+    [
+     54,
+     "    \"timing__setup__ws__corner:nom_ff_n40C_1v95\": 15.2049470651198,"
+    ],
+    [
+     55,
+     "    \"timing__hold__tns__corner:nom_ff_n40C_1v95\": 0,"
+    ]
+   ]
+  },
+  "area_um2": {
+   "file": "final/metrics.json",
+   "line": 88,
+   "text": "\"design__instance__area__stdcell\": 16397,",
+   "writer": "LibreLane (flow metrics)",
+   "context": [
+    [
+     86,
+     "    \"design__core__area\": 41758.8,"
+    ],
+    [
+     87,
+     "    \"design__instance__count__stdcell\": 2050,"
+    ],
+    [
+     88,
+     "    \"design__instance__area__stdcell\": 16397,"
+    ],
+    [
+     89,
+     "    \"design__instance__count__macros\": 0,"
+    ],
+    [
+     90,
+     "    \"design__instance__area__macros\": 0,"
+    ]
+   ]
+  },
+  "drc_violations": {
+   "file": "final/metrics.json",
+   "line": 155,
+   "text": "\"route__drc_errors\": 0,",
+   "writer": "LibreLane (flow metrics)",
+   "context": [
+    [
+     153,
+     "    \"route__drc_errors__iter:3\": 0,"
+    ],
+    [
+     154,
+     "    \"route__wirelength__iter:3\": 35112,"
+    ],
+    [
+     155,
+     "    \"route__drc_errors\": 0,"
+    ],
+    [
+     156,
+     "    \"route__wirelength\": 35112,"
+    ],
+    [
+     157,
+     "    \"route__vias\": 10819,"
+    ]
+   ]
+  },
+  "drc_deck_violations.klayout": {
+   "file": "final/metrics.json",
+   "line": 305,
+   "text": "\"klayout__drc_error__count\": 0,",
+   "writer": "LibreLane (flow metrics)",
+   "context": [
+    [
+     303,
+     "    \"design__xor_difference__count\": 0,"
+    ],
+    [
+     304,
+     "    \"magic__drc_error__count\": 0,"
+    ],
+    [
+     305,
+     "    \"klayout__drc_error__count\": 0,"
+    ],
+    [
+     306,
+     "    \"magic__illegal_overlap__count\": 0,"
+    ],
+    [
+     307,
+     "    \"design__lvs_device_difference__count\": 0,"
+    ]
+   ]
+  },
+  "drc_deck_violations.magic": {
+   "file": "final/metrics.json",
+   "line": 304,
+   "text": "\"magic__drc_error__count\": 0,",
+   "writer": "LibreLane (flow metrics)",
+   "context": [
+    [
+     302,
+     "    \"ir__drop__worst\": 0.000483,"
+    ],
+    [
+     303,
+     "    \"design__xor_difference__count\": 0,"
+    ],
+    [
+     304,
+     "    \"magic__drc_error__count\": 0,"
+    ],
+    [
+     305,
+     "    \"klayout__drc_error__count\": 0,"
+    ],
+    [
+     306,
+     "    \"magic__illegal_overlap__count\": 0,"
+    ]
+   ]
+  },
+  "antenna_violations": {
+   "file": "final/metrics.json",
+   "line": 141,
+   "text": "\"antenna__violating__nets\": 0,",
+   "writer": "LibreLane (flow metrics)",
+   "context": [
+    [
+     139,
+     "    \"global_route__vias\": 80,"
+    ],
+    [
+     140,
+     "    \"global_route__wirelength\": 56752,"
+    ],
+    [
+     141,
+     "    \"antenna__violating__nets\": 0,"
+    ],
+    [
+     142,
+     "    \"antenna__violating__pins\": 0,"
+    ],
+    [
+     143,
+     "    \"route__antenna_violation__count\": 0,"
+    ]
+   ]
+  },
+  "lvs": {
+   "file": "70-netgen-lvs/reports/lvs.netgen.rpt",
+   "line": 1764,
+   "text": "Final result: Circuits match uniquely.",
+   "writer": "tool report",
+   "context": [
+    [
+     1762,
+     "Device classes mul16 and mul16 are equivalent."
+    ],
+    [
+     1763,
+     ""
+    ],
+    [
+     1764,
+     "Final result: Circuits match uniquely."
+    ],
+    [
+     1765,
+     "."
+    ]
+   ]
+  },
+  "cells": {
+   "file": "06-yosys-synthesis/state_out.json",
+   "line": 9,
+   "text": "\"design__instance__count\": 1392,",
+   "writer": "LibreLane (metrics after step 06-yosys-synthesis)",
+   "context": [
+    [
+     7,
+     "        \"design__lint_warning__count\": 0,"
+    ],
+    [
+     8,
+     "        \"design__inferred_latch__count\": 0,"
+    ],
+    [
+     9,
+     "        \"design__instance__count\": 1392,"
+    ],
+    [
+     10,
+     "        \"design__instance__area\": 14700.3488,"
+    ],
+    [
+     11,
+     "        \"design__instance_unmapped__count\": 0,"
+    ]
+   ]
+  }
+ },
  "checks": {
   "lint_errors": "pass",
   "lint_timing_constructs": "pass",

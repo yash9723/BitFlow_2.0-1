@@ -6,7 +6,7 @@
  * OpenROAD drew, the area, timing after routing and DRC count, and a GDS download.
  */
 import { PathSchematic, PathTable, type Path } from "@/components/CriticalPath";
-import { useEffect, useId, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { PixelSpinner } from "@/components/pixel/PixelLoader";
 
 export interface Results {
@@ -21,6 +21,7 @@ export interface Results {
   // LibreLane only: slack at the typical corner after each timing analysis, and the worst path after routing
   timeline?: { when: string; signoff: boolean; setup: number | null; hold: number | null }[];
   worst_path?: (Path & { budget?: Record<string, number | null> }) | null;
+  sources?: Record<string, Source>;
 }
 interface Fix { var: string; from: string | null; to: string | null; label: string; why: string | null; apply: boolean }
 interface Problem { id: string; severity: "fail" | "warn"; title: string; plain: string | null; evidence: string[]; fixes: Fix[] }
@@ -69,10 +70,12 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
 
   // fix-sheet changes: flow settings, and the clock period when a fix slows the clock (kept until Reset)
   const [changes, setChanges] = useState<{ ov: Record<string, string>; periodNs: number | null }>({ ov: {}, periodNs: null });
+  const [srcOpen, setSrcOpen] = useState<string | null>(null);     // which number's source is shown (SourceView)
 
   const start = async (next = changes) => {
     clearTimeout(timer.current);
     setChanges(next);
+    setSrcOpen(null);
     setError(null); setJob(null); setView("final_all.webp"); onDone?.(null);
     const res = await fetch("/api/layout", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -89,7 +92,16 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
   const r = job?.results;
   const shown = VIEWS.filter(([f]) => job?.files?.includes(f));
   const cur = shown.some(([f]) => f === view) ? view : shown[0]?.[0];   // LibreLane has one picture, ORFS six
-  const slack = r ? r.slack_ns ?? r.wns_ns : null;   // wns is 0 whenever timing is met; worst slack is the real margin
+  const slack = r ? r.slack_ns ?? r.wns_ns : null;
+  const fixSheet = r?.problems?.length ? (
+    <FixSheet problems={r.problems} busy={busy}
+              onApply={(f, value) => {
+                if (f.var !== "CLOCK_PERIOD") return start({ ...changes, ov: { ...changes.ov, [f.var]: value } });
+                const ns = Number(value);
+                if (!Number.isFinite(ns) || ns < 1 || ns > 1000) return setError("The clock period must be between 1 and 1000 ns.");
+                start({ ...changes, periodNs: ns });
+              }} />
+  ) : null;   // wns is 0 whenever timing is met; worst slack is the real margin
   // the headline is the typical corner; name any other corner that misses so the two never contradict
   const cornerMiss = r?.corners
     ? cornersOf(r).filter(([c]) => { const s = r.corners?.[c]; return s && (s.setup < 0 || s.hold < 0); }).map(([c]) => c === "ss" ? "slow" : c === "ff" ? "fast" : "typical").filter((n) => n !== "typical").join(" and ") || null
@@ -140,32 +152,29 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
       {/* with a fix sheet, its first card says the same as the message, and more */}
       {job?.state === "failed" && !r?.problems?.length && <p role="alert" className="font-mono text-[11px] text-danger">{job.message}</p>}
 
-      {(job?.state === "failed" || job?.state === "done") && r?.problems?.length ? (
-        <FixSheet problems={r.problems} busy={busy}
-                  onApply={(f, value) => {
-                    if (f.var !== "CLOCK_PERIOD") return start({ ...changes, ov: { ...changes.ov, [f.var]: value } });
-                    const ns = Number(value);
-                    if (!Number.isFinite(ns) || ns < 1 || ns > 1000) return setError("The clock period must be between 1 and 1000 ns.");
-                    start({ ...changes, periodNs: ns });
-                  }} />
-      ) : null}
+      {/* a failed layout has only its fix sheet; a finished one shows it after its numbers */}
+      {job?.state === "failed" && fixSheet}
 
       {job?.state === "done" && r && (
+        <SourceCtx.Provider value={{ sources: r.sources ?? {}, open: srcOpen, setOpen: setSrcOpen }}>
         <div className="space-y-2">
           <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-term text-[11px]">
-            <Stat k="Cell area" v={r.area_um2 !== null ? `${r.area_um2} µm²` : "—"} />
+            <Stat k="Cell area" v={r.area_um2 !== null ? `${r.area_um2} µm²` : "—"} src="area_um2" />
             <Stat k="Chip" v={`${r.core_um + 20} × ${r.core_um + 20} µm`} sub={r.utilization_pct !== null ? `${r.utilization_pct}% full` : undefined} />
             <Stat k="Slack after routing · typical" v={slack != null ? `${slack} ns` : "—"}
                   tone={slack != null && slack < 0 ? "text-danger" : cornerMiss ? "text-warn" : "text-phosphor"}
                   sub={slack != null && slack < 0 ? `misses ${job.periodNs ?? periodNs} ns`
-                       : cornerMiss ? `meets ${job.periodNs ?? periodNs} ns here; misses at ${cornerMiss}` : `meets ${job.periodNs ?? periodNs} ns`} />
+                       : cornerMiss ? `meets ${job.periodNs ?? periodNs} ns here; misses at ${cornerMiss}` : `meets ${job.periodNs ?? periodNs} ns`}
+                  src="slack_ns" />
             <Stat k="Routing DRC" v={r.drc_violations == null ? "not checked" : r.drc_violations === 0 ? "clean" : `${r.drc_violations} violations`}
                   tone={r.drc_violations == null ? "text-dim" : r.drc_violations ? "text-danger" : "text-phosphor"}
-                  sub={`${r.seconds} s run`} />
+                  sub={`${r.seconds} s run`} src="drc_violations" />
           </dl>
           <SignOff r={r} />
+          <SourceView />
           {r.timeline && r.timeline.length > 1 && <TimingByStage timeline={r.timeline} periodNs={job.periodNs ?? periodNs} />}
           {r.worst_path && r.worst_path.stages.length > 0 && <WorstPath path={r.worst_path} />}
+          {fixSheet}
           <div role="tablist" aria-label="Layout views" className="flex flex-wrap gap-1">
             {shown.map(([f, label]) => (
               <button key={f} role="tab" aria-selected={cur === f} onClick={() => setView(f)}
@@ -183,6 +192,7 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
             </a>
           )}
         </div>
+        </SourceCtx.Provider>
       )}
     </section>
   );
@@ -213,7 +223,7 @@ function FixRow({ f, busy, onApply }: { f: Fix; busy: boolean; onApply: (f: Fix,
   return (
     <div className="flex flex-wrap items-center gap-2">
       <label htmlFor={id} className="text-bright">{f.label}</label>
-      <span className="text-dim">{f.var}{f.from != null ? ` ${f.from} →` : ""}</span>
+      <span className="text-dim">{f.label !== f.var ? f.var : ""}{f.from != null ? ` ${f.from} →` : ""}</span>
       {f.apply ? <>
         <input id={id} value={value} onChange={(e) => setValue(e.target.value)} disabled={busy}
                className="basis-40 grow sm:grow-0 sm:basis-36 rounded border border-rim bg-void px-1.5 py-0.5 text-bright" />
@@ -328,7 +338,8 @@ function SignOff({ r }: { r: Results }) {
               return (
                 <tr key={c}>
                   <td className="text-ghost">{label}</td>
-                  {s ? <><td className={tone(s.setup)}>{ns(s.setup)}</td><td className={tone(s.hold)}>{ns(s.hold)}</td></>
+                  {s ? <><td className={tone(s.setup)}>{ns(s.setup)}<Src k={`corners.${c}.setup`} /></td>
+                         <td className={tone(s.hold)}>{ns(s.hold)}<Src k={`corners.${c}.hold`} /></td></>
                      : <td colSpan={2} className="text-dim">not checked</td>}
                 </tr>
               );
@@ -336,20 +347,60 @@ function SignOff({ r }: { r: Results }) {
           </tbody>
         </table>
       ) : <p className="text-dim">Corner timing: not checked for this run.</p>}
-      <p className="text-ghost">DRC, SkyWater rule deck ({r.engine === "librelane" ? "KLayout and Magic" : "KLayout"}): {check(r.drc_deck_violations == null ? null : r.drc_deck_violations === 0, "clean", `${r.drc_deck_violations} violations`)}</p>
-      <p className="text-ghost">LVS: {check(r.lvs, "the layout matches the netlist", "the layout doesn't match the netlist")}</p>
+      <p className="text-ghost">DRC, SkyWater rule deck ({r.engine === "librelane" ? "KLayout and Magic" : "KLayout"}): {check(r.drc_deck_violations == null ? null : r.drc_deck_violations === 0, "clean", `${r.drc_deck_violations} violations`)}
+        <Src k="drc_deck_violations.klayout" label="KLayout" /><Src k="drc_deck_violations.magic" label="Magic" /></p>
+      <p className="text-ghost">LVS: {check(r.lvs, "the layout matches the netlist", "the layout doesn't match the netlist")}<Src k="lvs" /></p>
       <p className="text-ghost">Netlist equivalence: {check(r.lec, "the routed netlist matches synthesis", "the routed netlist differs from synthesis")}</p>
-      <p className="text-ghost">Antenna: {check(r.antenna_violations == null ? null : r.antenna_violations === 0, "no violations", `${r.antenna_violations} nets at risk`)}</p>
+      <p className="text-ghost">Antenna: {check(r.antenna_violations == null ? null : r.antenna_violations === 0, "no violations", `${r.antenna_violations} nets at risk`)}<Src k="antenna_violations" /></p>
       <p className="text-dim">The flow optimised at the typical corner only, so a miss at slow or fast is a real finding: lengthen the clock or shorten the path.</p>
     </div>
   );
 }
 
-function Stat({ k, v, sub, tone = "text-bright" }: { k: string; v: string; sub?: string; tone?: string }) {
+// ── the tool's own words: where each number came from (layout/flow.py ll_sources, kept with the results) ─────────
+interface Source { file: string; line: number; text: string; writer: string | null; context: [number, string][] }
+const SourceCtx = createContext<{ sources: Record<string, Source>; open: string | null; setOpen: (k: string | null) => void }>(
+  { sources: {}, open: null, setOpen: () => {} });
+
+/** A small "source" button beside a number, when the run recorded where it came from; opens SourceView. */
+function Src({ k, label = "source" }: { k: string; label?: string }) {
+  const { sources, open, setOpen } = useContext(SourceCtx);
+  const s = sources[k];
+  if (!s) return null;
+  return (
+    <button onClick={() => setOpen(open === k ? null : k)} aria-expanded={open === k} aria-controls="layout-source"
+            aria-label={`Show where this came from: ${s.file}, line ${s.line}`}
+            className="ml-1 align-baseline font-mono text-[9px] text-dim underline decoration-dotted hover:text-bright">{label}</button>
+  );
+}
+
+/** The open source: the file, the line, a few lines around it, as the tool wrote them. */
+function SourceView() {
+  const { sources, open, setOpen } = useContext(SourceCtx);
+  const s = open ? sources[open] : null;
+  if (!s) return null;
+  return (
+    <div id="layout-source" className="space-y-1 rounded border border-info/40 bg-void/60 px-2 py-2 font-term text-[11px]">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-ghost"><span className="text-bright">{s.file}</span>, line {s.line}{s.writer ? ` · written by ${s.writer === "tool report" ? "the tool itself" : s.writer}` : ""}</p>
+        <button onClick={() => setOpen(null)} className="text-dim hover:text-bright" aria-label="Close the source">close</button>
+      </div>
+      <pre className="overflow-x-auto text-dim">
+        {s.context.map(([n, t]) => (
+          <div key={n} className={n === s.line ? "bg-info/15 text-bright" : undefined}>
+            <span className="inline-block w-12 select-none pr-2 text-right text-dim">{n}</span>{t}
+          </div>
+        ))}
+      </pre>
+    </div>
+  );
+}
+
+function Stat({ k, v, sub, tone = "text-bright", src }: { k: string; v: string; sub?: string; tone?: string; src?: string }) {
   return (
     <div className="rounded border border-rim bg-void/50 px-2 py-1.5">
       <dt className="text-dim uppercase">{k}</dt>
-      <dd className={tone}>{v}</dd>
+      <dd className={tone}>{v}{src && <Src k={src} />}</dd>
       {sub && <dd className="text-dim">{sub}</dd>}
     </div>
   );

@@ -421,6 +421,52 @@ def ll_timing(run: Path) -> dict:
     return {"timeline": timeline, "worst_path": worst}
 
 
+CONTEXT = 2          # lines kept either side of a source line
+
+
+def ll_sources(run: Path) -> dict[str, dict]:
+    """Where each shown number came from, in the file LibreLane or the tool wrote (LanEx provenance: the exact line,
+    never a guess): {result key: {file, line, text, writer, context: [[n, text], ...]}}. Kept with the results so the
+    run folder can still be deleted. A number that can't be located has no entry (the site shows no link)."""
+    from lanex import provenance
+    out: dict[str, dict] = {}
+
+    def keep(key: str, hit: dict) -> None:
+        if not hit.get("ok") or not hit.get("line"):
+            return
+        try:
+            with (run / hit["rel"]).open(errors="replace") as f:
+                lines = f.read(provenance._MAX_BYTES).splitlines()
+        except OSError:
+            return
+        n = hit["line"]
+        out[key] = {"file": hit["rel"], "line": n, "text": hit["text"].strip()[:200], "writer": hit.get("writer"),
+                    "context": [[i, lines[i - 1][:200]] for i in range(max(1, n - CONTEXT), min(len(lines), n + CONTEXT) + 1)]}
+
+    metric = lambda key, m: keep(key, provenance.metric_provenance(run, m))
+    tt = LL_CORNERS["tt"]
+    sta = next(iter(sorted(run.glob(f"*-openroad-stapostpnr/{tt}/max.rpt"))), None)
+    if sta:     # the worst path's own slack line, as OpenSTA printed it
+        keep("slack_ns", provenance.report_provenance(run, sta.relative_to(run).as_posix(), "slack ("))
+    else:
+        metric("slack_ns", f"timing__setup__ws__corner:{tt}")
+    for c, pvt in LL_CORNERS.items():
+        metric(f"corners.{c}.setup", f"timing__setup__ws__corner:{pvt}")
+        metric(f"corners.{c}.hold", f"timing__hold__ws__corner:{pvt}")
+    metric("area_um2", "design__instance__area__stdcell")
+    metric("drc_violations", "route__drc_errors")
+    metric("drc_deck_violations.klayout", "klayout__drc_error__count")
+    metric("drc_deck_violations.magic", "magic__drc_error__count")
+    metric("antenna_violations", "antenna__violating__nets")
+    lvs = next(iter(sorted(run.glob("*-netgen-lvs/reports/lvs.netgen.rpt"))), None)
+    if lvs:     # Netgen prints a result per subcircuit; the last "Final result" is the one that counts
+        keep("lvs", provenance.report_provenance(run, lvs.relative_to(run).as_posix(), "Final result", last=True))
+    synth = next(iter(sorted(run.glob("*-yosys-synthesis"))), None)
+    if synth:
+        keep("cells", provenance.metric_provenance(run, "design__instance__count", step=synth.name))
+    return out
+
+
 def lec_script(top: str, synth_nl: str, final_nl: str, pdk_models: str) -> str:
     """Yosys equivalence check, synthesized netlist vs finished netlist (what ORFS's 6_final_lec_check proves).
     LibreLane's own Yosys.EQY compares RTL instead, needs make (missing from the image) and fails on sky130.
