@@ -126,6 +126,27 @@
 .anim-fade { animation: anim-fade 240ms cubic-bezier(0.23, 1, 0.32, 1) both; }
 @keyframes anim-fade { from { opacity: 0; } }
 
+/* ── Learning path (components/path). Each plays once, on a state change. ── */
+/* The wire into the current lesson draws in, segment by segment (delays set inline). */
+.path-wire-draw { transform-origin: top; animation: path-wire-draw 140ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes path-wire-draw { from { transform: scaleY(0); } }
+/* The current lesson's node settles into place. */
+.path-settle { animation: path-settle 200ms cubic-bezier(0.23, 1, 0.32, 1) 120ms both; }
+@keyframes path-settle { from { opacity: 0; transform: scale(0.96); } }
+/* A lesson finished since the last visit: one ring goes out from its node. */
+.path-pulse::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid #00e87a; opacity: 0; animation: path-pulse 300ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes path-pulse { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.6); } }
+/* The selected lesson's details. */
+.path-detail-in { animation: path-detail-in 180ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes path-detail-in { from { opacity: 0; transform: translateY(6px); } }
+/* Under a node on phones: the details open downward and the node above stays put. */
+.path-open { grid-template-rows: 1fr; animation: path-open 200ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes path-open { from { grid-template-rows: 0fr; opacity: 0; } }
+/* Reduced motion: straight to the end state (no delays either, so nothing waits half-drawn). */
+@media (prefers-reduced-motion: reduce) {
+  .path-wire-draw, .path-settle, .path-pulse::after, .path-detail-in, .path-open { animation: none !important; }
+}
+
 /* Pixel UI (components/pixel): frame strips and block chases move in whole steps, never smoothly */
 .px-frames { animation: px-frames 1s steps(var(--px-n)) infinite; }
 @keyframes px-frames { to { transform: translateX(var(--px-w)); } }

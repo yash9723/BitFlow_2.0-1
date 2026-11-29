@@ -23,6 +23,7 @@ import SiteHeader from "@/components/SiteHeader";
 import HelpfulBlock from "@/components/feedback/HelpfulBlock";
 import { useAuth } from "@/hooks/useAuth";
 import { LESSONS_SYNCED, reportLesson } from "@/lib/lesson-sync";
+import { chapterKey, pathHref } from "@/lib/path/state";
 
 type Tab = "learn" | "quiz" | "flashcards" | "videos";
 
@@ -83,6 +84,11 @@ export default function TopicView({ topic, prev, next }: Props) {
             </span>
           )}
         </div>
+        {user && (
+          <Link href={pathHref(chapterKey(topic.slug))} className="shrink-0 text-[12px] text-ghost hover:text-bright">
+            Your learning path
+          </Link>
+        )}
       </header>
 
       <div className="px-6 py-8 border-b border-rim/30 bg-gradient-to-b from-surface/15 to-transparent">
@@ -174,6 +180,14 @@ export default function TopicView({ topic, prev, next }: Props) {
               }
             }}
           />
+        )}
+        {tab === "quiz" && !!user && completed && (
+          <div className="mt-6 flex flex-col gap-3 rounded-xl border border-phosphor/30 bg-phosphor/5 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[14px] text-bright">Chapter done. It&apos;s ticked off on your learning path.</p>
+            <Link href={pathHref(chapterKey(topic.slug))} className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-phosphor px-5 text-[14px] font-semibold text-void hover:bg-phosphor-glow">
+              Back to your path
+            </Link>
+          </div>
         )}
         {tab === "flashcards" && !!user && <FlashcardDeck cards={topic.flashcards} />}
         {tab === "videos" && <VideoList videos={topic.videos} />}

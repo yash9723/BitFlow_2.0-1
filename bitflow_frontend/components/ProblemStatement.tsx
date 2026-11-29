@@ -24,6 +24,9 @@ import { designReviewPrompt, type DesignScores } from "@/lib/ai-prompts";
 import Discussion from "./Discussion";
 import { CounterexampleView, FailingWaveformView } from "./WaveformPanel";
 import SubmissionReceipt from "./SubmissionReceipt";
+import Link from "next/link";
+import { ALL_MODULES } from "@/lib/path/curriculum";
+import { pathHref, problemKey } from "@/lib/path/state";
 
 interface ProblemStatementProps {
   problem:    Problem;
@@ -205,6 +208,11 @@ export default function ProblemStatement({
             <SubmissionReceipt result={submission} title={problem.title} />
             {!submission.accepted && onExplainFailure && <ExplainFailureButton onClick={onExplainFailure} />}
             {submission.accepted && onReviewDesign && history && <ReviewDesignButton slug={history.slug} submission={submission} onAsk={onReviewDesign} />}
+            {submission.accepted && ALL_MODULES.some((m) => m.id === problem.moduleId) && (
+              <Link href={pathHref(problemKey(problem.id))} className="mt-2 inline-flex min-h-[44px] items-center rounded-md border border-phosphor/40 px-4 font-ui text-[13px] text-phosphor hover:bg-phosphor/10">
+                Back to your learning path
+              </Link>
+            )}
             {submission.counterexample && <CounterexampleView data={submission.counterexample} />}
             {submission.failingWaveform && <FailingWaveformView data={submission.failingWaveform} />}
           </Section>

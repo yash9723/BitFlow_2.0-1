@@ -4,7 +4,7 @@ import AuthGate from "@/components/AuthGate";
 export const metadata = {
   ...GATED,
   title: "Learning path",
-  description: "A guided path of graded Verilog problems from beginner to advanced, with hints, waveforms and an AI tutor.",
+  description: "One guided path through digital design: read each Academy chapter, then practise it with graded Verilog problems, from logic gates to a RISC-V CPU.",
 };
 
 export default function LearnLayout({ children }: { children: React.ReactNode }) {
