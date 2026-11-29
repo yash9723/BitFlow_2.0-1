@@ -14,6 +14,8 @@ numbers. A job's id is a hash of its inputs and the tool image, so a resubmit re
 
 Settings (env): JWT_PUBLIC_KEY, ORFS_IMAGE (pin a digest), JOBS_DIR, WORKERS, MAX_QUEUE, JOB_TIMEOUT_S,
 JOB_MEMORY, JOB_CPUS, KEEP_DAYS, LIBS_DIR (slow/fast corner libraries for sign-off timing).
+ENGINE=librelane runs LibreLane's Classic flow instead (LIBRELANE_IMAGE, PDK_DIR holding sky130A, LEC_TIMEOUT_S): same
+API and result keys, read by flow.read_librelane, failures explained by LanEx (layout/lanex).
 """
 from __future__ import annotations
 
@@ -21,6 +23,7 @@ import json
 import logging
 import os
 import queue
+import shlex
 import shutil
 import subprocess
 import threading
@@ -51,11 +54,18 @@ PUBLIC_KEY = os.environ.get("JWT_PUBLIC_KEY", "").replace("\\n", "\n")
 LIBS_DIR = Path(os.environ.get("LIBS_DIR", "/opt/bitflow-layout/libs"))      # ss/ff Liberty files for sign-off timing
 CHECKS_VERSION = "signoff-3"      # in the cache key: bump when the checks change so old results are recomputed
 TT_LIB = "/OpenROAD-flow-scripts/flow/platforms/sky130hd/lib/" + flow.CORNERS["tt"][0]
+ENGINE = os.environ.get("ENGINE", "orfs")                                     # orfs | librelane
+LL_IMAGE = os.environ.get("LIBRELANE_IMAGE", "ghcr.io/librelane/librelane:3.0.4")
+PDK_DIR = Path(os.environ.get("PDK_DIR", "/opt/bitflow-layout/pdk"))          # holds sky130A, the open_pdks build for LL_IMAGE
+LEC_TIMEOUT_S = int(os.environ.get("LEC_TIMEOUT_S", "120"))
+LL_CHECKS = "ll-1"
+KEEP_RUNS = os.environ.get("KEEP_RUNS") == "1"      # calibration only: keep the tool run folders
+ENGINE_KEY = f"{LL_IMAGE}|{LL_CHECKS}" if ENGINE == "librelane" else f"{IMAGE}|{CHECKS_VERSION}"   # in the job id
 
 FILES = {
     "final_all.webp": "image/webp", "final_placement.webp": "image/webp", "final_routing.webp": "image/webp",
     "final_clocks.webp": "image/webp", "final_worst_path.webp": "image/webp", "final_congestion.webp": "image/webp",
-    "6_final.gds": "application/octet-stream",
+    "final_all.png": "image/png", "6_final.gds": "application/octet-stream",
 }
 STAGES = [("1_", "synthesis"), ("2_", "floorplan"), ("3_", "placement"), ("4_", "clock tree"), ("5_", "routing"), ("6_", "finishing")]
 
@@ -108,7 +118,7 @@ class JobIn(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"ok": True, "queued": _q.qsize(), "image": IMAGE}
+    return {"ok": True, "queued": _q.qsize(), "engine": ENGINE, "image": LL_IMAGE if ENGINE == "librelane" else IMAGE}
 
 
 @app.post("/jobs")
@@ -117,7 +127,9 @@ def submit(body: JobIn, claims: dict = Depends(auth)):
     problems = flow.check_request(body.verilog, body.top, clock, body.period_ns, body.platform)
     if problems:
         raise HTTPException(422, {"problems": problems})
-    jid = flow.job_id(body.verilog, body.top, clock, body.period_ns, body.platform, f"{IMAGE}|{CHECKS_VERSION}")
+    if ENGINE == "librelane" and body.platform != "sky130hd":
+        raise HTTPException(422, {"problems": ["Only SkyWater 130 nm is set up for this flow."]})
+    jid = flow.job_id(body.verilog, body.top, clock, body.period_ns, body.platform, ENGINE_KEY)
     user = str(claims.get("sub") or claims.get("userId") or "anon")
     with _lock:
         st = read_status(jid)
@@ -165,23 +177,34 @@ def file(jid: str, name: str, _: dict = Depends(auth)):
 
 # ── the runner ────────────────────────────────────────────────────────────────
 
+def _run(name: str, image: str, mounts: list[str], script: str, timeout: int, tmp: str = "512m", pids: int = 1024,
+         env: dict | None = None) -> tuple[int, str]:
+    """Run `script` in a locked-down container (no network, non-root, no capabilities, read-only image, limits);
+    (exit code, stdout). On timeout the container is killed by name and the code is 124."""
+    cmd = ["docker", "run", "--rm", "--name", name, "--network", "none", "--user", UID, "--cap-drop", "ALL",
+           "--security-opt", "no-new-privileges", "--read-only", "--tmpfs", f"/tmp:rw,size={tmp}", "-e", "HOME=/tmp",
+           "--memory", MEMORY, "--memory-swap", MEMORY, "--cpus", CPUS, "--pids-limit", str(pids),
+           *(a for m in mounts for a in ("-v", m)), *(a for k, v in (env or {}).items() for a in ("-e", f"{k}={v}")),
+           image, "bash", "-c", script]
+    try:
+        p = subprocess.run(cmd, timeout=timeout, capture_output=True, text=True, errors="replace")
+        return p.returncode, p.stdout
+    except subprocess.TimeoutExpired:
+        subprocess.run(["docker", "kill", name], capture_output=True)
+        return 124, ""
+
+
+def _read(p: Path) -> str:
+    return p.read_text(errors="replace") if p.exists() else ""
+
+
 def docker(jid: str, target: str, logname: str) -> tuple[int, str]:
     """Run one `make <target>` in a locked-down container; returns (exit code, log text)."""
     d = JOBS / jid
-    name = f"layout-{jid}"
-    cmd = ["docker", "run", "--rm", "--name", name, "--network", "none", "--user", UID,
-           "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only",
-           "--tmpfs", "/tmp:rw,size=512m", "-e", "HOME=/tmp", "--memory", MEMORY, "--memory-swap", MEMORY, "--cpus", CPUS,
-           "--pids-limit", "1024", "-v", f"{d}:/work", IMAGE, "bash", "-c",
-           f"cd /OpenROAD-flow-scripts/flow && source ../env.sh >/dev/null 2>&1; "
-           f"make DESIGN_CONFIG=/work/config.mk WORK_HOME=/work/run {target} > /work/{logname} 2>&1"]
-    try:
-        rc = subprocess.run(cmd, timeout=TIMEOUT_S, capture_output=True).returncode
-    except subprocess.TimeoutExpired:
-        subprocess.run(["docker", "kill", name], capture_output=True)
-        rc = 124
-    text = (d / logname).read_text(errors="replace") if (d / logname).exists() else ""
-    return rc, text
+    rc, _ = _run(f"layout-{jid}", IMAGE, [f"{d}:/work"],
+                 f"cd /OpenROAD-flow-scripts/flow && source ../env.sh >/dev/null 2>&1; "
+                 f"make DESIGN_CONFIG=/work/config.mk WORK_HOME=/work/run {target} > /work/{logname} 2>&1", TIMEOUT_S)
+    return rc, _read(d / logname)
 
 
 def signoff_timing(jid: str, plat: str, top: str) -> dict | None:
@@ -198,7 +221,7 @@ def signoff_timing(jid: str, plat: str, top: str) -> dict | None:
         if corner != "tt" and not (LIBS_DIR / lib).exists():
             out[corner] = None
             continue
-        stdout = openroad_script(res, "corners.tcl", {"LIB": path})
+        stdout = openroad_script(jid, res, "corners.tcl", {"LIB": path}, corner)
         out[corner] = flow.worst_slack(stdout) if stdout is not None else None
     return out
 
@@ -208,30 +231,30 @@ def logic_area(jid: str, plat: str, top: str) -> float | None:
     res = JOBS / jid / "run" / "results" / plat / top / "base"
     if not (res / "6_final.odb").exists():
         return None
-    stdout = openroad_script(res, "logic_area.tcl", {})
+    stdout = openroad_script(jid, res, "logic_area.tcl", {})
     return flow.logic_area(stdout) if stdout is not None else None
 
 
-def openroad_script(res: Path, script: str, env: dict) -> str | None:
-    """Run one of this directory's OpenROAD scripts on a finished layout, read-only, same lockdown as the flow."""
-    cmd = ["docker", "run", "--rm", "--network", "none", "--user", UID, "--cap-drop", "ALL",
-           "--security-opt", "no-new-privileges", "--read-only", "--tmpfs", "/tmp:rw,size=64m",
-           "--memory", MEMORY, "--memory-swap", MEMORY, "--cpus", CPUS, "--pids-limit", "256",
-           "-v", f"{res}:/r:ro", "-v", f"{LIBS_DIR}:/libs:ro", "-v", f"{Path(__file__).parent / script}:/script.tcl:ro",
-           "-e", "RESULTS=/r", *(a for k, v in env.items() for a in ("-e", f"{k}={v}")), IMAGE, "bash", "-c",
-           "source /OpenROAD-flow-scripts/env.sh >/dev/null 2>&1; openroad -no_init -no_splash -exit /script.tcl 2>&1"]
-    try:
-        return subprocess.run(cmd, timeout=120, capture_output=True, text=True).stdout
-    except subprocess.TimeoutExpired:
-        return None
+def openroad_script(jid: str, res: Path, script: str, env: dict, label: str = "") -> str | None:
+    """Run one of this directory's OpenROAD scripts on a finished layout, read-only, same lockdown as the flow.
+    `label` keeps container names distinct between runs of the same script (one per corner)."""
+    rc, out = _run(f"layout-{jid}-{Path(script).stem}{'-' + label if label else ''}", IMAGE,
+                   [f"{res}:/r:ro", f"{LIBS_DIR}:/libs:ro", f"{Path(__file__).parent / script}:/script.tcl:ro"],
+                   "source /OpenROAD-flow-scripts/env.sh >/dev/null 2>&1; openroad -no_init -no_splash -exit /script.tcl 2>&1",
+                   120, tmp="64m", pids=256, env={"RESULTS": "/r", **env})
+    return None if rc == 124 else out
 
 
 def stage_watch(jid: str, req: dict, stop: threading.Event):
-    """Report the stage as ORFS writes each step's result file."""
+    """Report the stage as ORFS writes each step's result file (LibreLane: as it makes each step's folder)."""
     res = JOBS / jid / "run" / "results" / req["platform"] / req["top"] / "base"
+    llrun = JOBS / jid / "runs" / LL_TAG
     while not stop.wait(2):
-        done = {p.name[:2] for p in res.glob("[1-6]_*")} if res.exists() else set()
-        current = next((label for prefix, label in STAGES if prefix not in done), "finishing")
+        if ENGINE == "librelane":
+            current = flow.ll_stage([p.name for p in llrun.iterdir()] if llrun.exists() else [])
+        else:
+            done = {p.name[:2] for p in res.glob("[1-6]_*")} if res.exists() else set()
+            current = next((label for prefix, label in STAGES if prefix not in done), "finishing")
         with _lock:
             if (read_status(jid) or {}).get("state") == "running":
                 write_status(jid, stage=current)
@@ -240,6 +263,80 @@ def stage_watch(jid: str, req: dict, stop: threading.Event):
 def finish(jid: str, **kv) -> dict:
     with _lock:      # the stage watcher writes under the same lock, so it can't overwrite a final state
         return write_status(jid, **kv)
+
+
+# ── LibreLane (ENGINE=librelane) ───────────────────────────────────────────────
+
+LL_TAG = "r"
+LL_CMD = "librelane --manual-pdk --pdk-root /pdk --pdk sky130A --run-tag " + LL_TAG
+
+
+def ll_docker(jid: str, args: str, logname: str) -> int:
+    d = JOBS / jid
+    rc, _ = _run(f"layout-{jid}", LL_IMAGE, [f"{d}:/work", f"{PDK_DIR}:/pdk:ro"],
+                 f"cd /work && {LL_CMD} {args} config.json > /work/{logname} 2>&1", TIMEOUT_S)
+    return rc
+
+
+def ll_lec(jid: str, run: Path, top: str) -> bool | None:
+    """Synthesized vs finished netlist (flow.lec_script), in its own container; None if it can't prove it in time."""
+    synth = next(iter(sorted(run.glob("*-yosys-synthesis"))), None)
+    models = flow._json(run / "resolved.json").get("CELL_VERILOG_MODELS") or []
+    if not synth or not (synth / f"{top}.nl.v").exists() or not (run / "final" / "nl" / f"{top}.nl.v").exists() or not models:
+        return None
+    w = f"/work/runs/{LL_TAG}"
+    (JOBS / jid / "lec.ys").write_text(flow.lec_script(top, f"{w}/{synth.name}/{top}.nl.v", f"{w}/final/nl/{top}.nl.v", "/tmp/pdk.v"))
+    rc, out = _run(f"layout-{jid}-lec", LL_IMAGE, [f"{JOBS / jid}:/work:ro", f"{PDK_DIR}:/pdk:ro"],
+                   f"eqy.formal_pdk_proc --output /tmp/pdk.v {' '.join(shlex.quote(m) for m in models)} >/dev/null 2>&1; "
+                   "yosys -q -l /tmp/lec.log /work/lec.ys >/dev/null 2>&1; cat /tmp/lec.log", LEC_TIMEOUT_S)
+    return None if rc == 124 else flow.read_lec(out)
+
+
+def ll_explain(run: Path, text: str) -> tuple[dict, str]:
+    """LanEx's reading of the run, and the learner's message: its card, else the first error, else our own."""
+    try:
+        from lanex import runexplain      # only the LibreLane path needs it: ORFS start-up can't depend on it
+        ex = runexplain.explain_run(run)
+    except Exception:      # a reader bug must not lose the job
+        log.exception("explain_run %s", run)
+        ex = {}
+    card = ex.get("card") or {}
+    msg = f"{card['title']}. {card.get('plain', '')}".strip() if card.get("title") else (
+        (ex.get("errors") or [None])[0] or flow.explain(text))
+    return ex, msg
+
+
+def run_job_ll(jid: str, req: dict, t0: float):
+    """Synthesis, then the rest of LibreLane's Classic flow on a die sized from the synthesized area (flow.die_for_area),
+    then the equivalence check. A run that reaches the end is done (a timing miss or a failed check shows in the
+    numbers, as with ORFS); one that stops partway is failed, explained by LanEx."""
+    d = JOBS / jid
+    top, clock, period = req["top"], req["clock"], req["period_ns"]
+    run = d / "runs" / LL_TAG
+    cfg = lambda core=None: (d / "config.json").write_text(json.dumps(flow.ll_config(top, clock, period, core), indent=1))
+    cfg()
+    rc = ll_docker(jid, "--to Yosys.Synthesis", "synth.log")
+    if rc:
+        return finish(jid, state="failed", message="Synthesis took too long." if rc == 124 else ll_explain(run, _read(d / "synth.log"))[1])
+    area, _ = flow.ll_synth(run)
+    core = flow.die_for_area(area or 1.0)[0]
+    cfg(core)
+    rc = ll_docker(jid, "--from Checker.YosysUnmappedCells", "flow.log")
+    ex, msg = ll_explain(run, _read(d / "flow.log"))
+    complete = rc == 0 or (rc != 124 and ex.get("kind") in ("clean", "checks-failed"))   # deferred checker errors exit non-zero
+    out = d / "out"
+    out.mkdir(exist_ok=True)
+    pics = sorted(run.glob(f"*-klayout-render/{top}.png"))
+    for src, name in ((run / "final" / "gds" / f"{top}.gds", "6_final.gds"), (pics[-1] if pics else None, "final_all.png")):
+        if src and src.exists():
+            shutil.copy(src, out / name)
+    results = flow.read_librelane(run) | {
+        "lec": ll_lec(jid, run, top) if complete else None, "synth_area_um2": area, "core_um": core,
+        "seconds": round(time.time() - t0, 1), "image": LL_IMAGE, "engine": "librelane"}
+    if complete:
+        return finish(jid, state="done", stage=None, results=results)
+    return finish(jid, state="failed", results=results,
+                  message="The layout took too long (over the time limit)." if rc == 124 else msg)
 
 
 def run_job(jid: str):
@@ -251,6 +348,8 @@ def run_job(jid: str):
     stop = threading.Event()
     threading.Thread(target=stage_watch, args=(jid, req, stop), daemon=True).start()
     try:
+        if ENGINE == "librelane":
+            return run_job_ll(jid, req, t0)
         (d / "config.mk").write_text(flow.config_mk(top, plat))
         rc, text = docker(jid, "synth", "synth.log")
         if rc:
@@ -295,7 +394,9 @@ def run_job(jid: str):
         finish(jid, state="failed", message=f"Internal error: {type(e).__name__}")
     finally:
         stop.set()
-        shutil.rmtree(d / "run", ignore_errors=True)      # keep only the inputs, the logs and out/
+        if not KEEP_RUNS:      # keep only the inputs, the logs and out/
+            shutil.rmtree(d / "run", ignore_errors=True)
+            shutil.rmtree(d / "runs", ignore_errors=True)
         with _lock:
             for u, j in list(_active.items()):
                 if j == jid:

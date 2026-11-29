@@ -14,9 +14,12 @@ export interface Results {
   // sign-off checks (older cached jobs lack them: shown as not checked)
   antenna_violations?: number | null; lec?: boolean | null; drc_deck_violations?: number | null; lvs?: boolean | null;
   corners?: Record<"ss" | "tt" | "ff", { setup: number; hold: number } | null> | null;
+  engine?: "librelane";   // absent: OpenROAD-flow-scripts
 }
-const CORNERS: [keyof NonNullable<Results["corners"]>, string][] = [
-  ["ss", "slow · −40 °C, 1.40 V"], ["tt", "typical · 25 °C, 1.80 V"], ["ff", "fast · −40 °C, 1.95 V"],
+// the slow corner differs by flow: ORFS's ss library vs LibreLane's (layout/flow.py CORNERS, LL_CORNERS)
+const cornersOf = (r: Results): [keyof NonNullable<Results["corners"]>, string][] => [
+  ["ss", r.engine === "librelane" ? "slow · 100 °C, 1.60 V" : "slow · −40 °C, 1.40 V"],
+  ["tt", "typical · 25 °C, 1.80 V"], ["ff", "fast · −40 °C, 1.95 V"],
 ];
 interface Job {
   id: string; state: "queued" | "running" | "done" | "failed"; stage: string | null; message: string | null;
@@ -27,6 +30,7 @@ const STAGES = ["synthesis", "floorplan", "placement", "clock tree", "routing", 
 const VIEWS: [string, string][] = [
   ["final_all.webp", "Chip"], ["final_placement.webp", "Placement"], ["final_routing.webp", "Routing"],
   ["final_clocks.webp", "Clock tree"], ["final_worst_path.webp", "Worst path"], ["final_congestion.webp", "Congestion"],
+  ["final_all.png", "Chip"],
 ];
 
 /** A finished layout and exactly what was laid out, so the Tiny Tapeout section can use it only for that code. */
@@ -70,10 +74,12 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
 
   const busy = job?.state === "queued" || job?.state === "running";
   const r = job?.results;
+  const shown = VIEWS.filter(([f]) => job?.files?.includes(f));
+  const cur = shown.some(([f]) => f === view) ? view : shown[0]?.[0];   // LibreLane has one picture, ORFS six
   const slack = r ? r.slack_ns ?? r.wns_ns : null;   // wns is 0 whenever timing is met; worst slack is the real margin
   // the headline is the typical corner; name any other corner that misses so the two never contradict
   const cornerMiss = r?.corners
-    ? CORNERS.filter(([c]) => { const s = r.corners?.[c]; return s && (s.setup < 0 || s.hold < 0); }).map(([c]) => c === "ss" ? "slow" : c === "ff" ? "fast" : "typical").filter((n) => n !== "typical").join(" and ") || null
+    ? cornersOf(r).filter(([c]) => { const s = r.corners?.[c]; return s && (s.setup < 0 || s.hold < 0); }).map(([c]) => c === "ss" ? "slow" : c === "ff" ? "fast" : "typical").filter((n) => n !== "typical").join(" and ") || null
     : null;
   const stageIdx = job?.stage ? STAGES.indexOf(job.stage) : 0;
 
@@ -125,14 +131,16 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
           </dl>
           <SignOff r={r} />
           <div role="tablist" aria-label="Layout views" className="flex flex-wrap gap-1">
-            {VIEWS.filter(([f]) => job.files?.includes(f)).map(([f, label]) => (
-              <button key={f} role="tab" aria-selected={view === f} onClick={() => setView(f)}
-                      className={`px-2 py-0.5 rounded font-mono text-[11px] border ${view === f ? "border-phosphor/50 text-phosphor bg-phosphor/10" : "border-rim text-ghost hover:text-bright"}`}>{label}</button>
+            {shown.map(([f, label]) => (
+              <button key={f} role="tab" aria-selected={cur === f} onClick={() => setView(f)}
+                      className={`px-2 py-0.5 rounded font-mono text-[11px] border ${cur === f ? "border-phosphor/50 text-phosphor bg-phosphor/10" : "border-rim text-ghost hover:text-bright"}`}>{label}</button>
             ))}
           </div>
-          {/* eslint-disable-next-line @next/next/no-img-element -- a private, already-small image from our own route */}
-          <img src={`/api/layout/${job.id}/files/${view}`} alt={`${top}: ${VIEWS.find(([f]) => f === view)?.[1]} view of the layout`}
-               className="w-full max-w-xl mx-auto rounded border border-rim bg-black" loading="lazy" />
+          {cur && <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- a private, already-small image from our own route */}
+            <img src={`/api/layout/${job.id}/files/${cur}`} alt={`${top}: ${VIEWS.find(([f]) => f === cur)?.[1]} view of the layout`}
+                 className="w-full max-w-xl mx-auto rounded border border-rim bg-black" loading="lazy" />
+          </>}
           {job.files?.includes("6_final.gds") && (
             <a href={`/api/layout/${job.id}/files/6_final.gds`} className="inline-block font-mono text-[11px] text-bright hover:underline">
               Download the GDS (open it in KLayout)
@@ -158,7 +166,7 @@ function SignOff({ r }: { r: Results }) {
           <caption className="sr-only">Worst slack after routing at each process corner</caption>
           <thead className="text-dim"><tr><th className="font-normal">corner</th><th className="font-normal">setup slack</th><th className="font-normal">hold slack</th></tr></thead>
           <tbody>
-            {CORNERS.map(([c, label]) => {
+            {cornersOf(r).map(([c, label]) => {
               const s = r.corners?.[c];
               return (
                 <tr key={c}>
@@ -171,7 +179,7 @@ function SignOff({ r }: { r: Results }) {
           </tbody>
         </table>
       ) : <p className="text-dim">Corner timing: not checked for this run.</p>}
-      <p className="text-ghost">DRC, SkyWater rule deck (KLayout): {check(r.drc_deck_violations == null ? null : r.drc_deck_violations === 0, "clean", `${r.drc_deck_violations} violations`)}</p>
+      <p className="text-ghost">DRC, SkyWater rule deck ({r.engine === "librelane" ? "KLayout and Magic" : "KLayout"}): {check(r.drc_deck_violations == null ? null : r.drc_deck_violations === 0, "clean", `${r.drc_deck_violations} violations`)}</p>
       <p className="text-ghost">LVS: {check(r.lvs, "the layout matches the netlist", "the layout doesn't match the netlist")}</p>
       <p className="text-ghost">Netlist equivalence: {check(r.lec, "the routed netlist matches synthesis", "the routed netlist differs from synthesis")}</p>
       <p className="text-ghost">Antenna: {check(r.antenna_violations == null ? null : r.antenna_violations === 0, "no violations", `${r.antenna_violations} nets at risk`)}</p>

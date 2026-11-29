@@ -1,4 +1,4 @@
-/** GET /api/layout/<id>/files/<name> — a finished job's layout picture (.webp) or GDS, streamed from the service. */
+/** GET /api/layout/<id>/files/<name> — a finished job's layout picture (.webp, or .png from LibreLane) or GDS, streamed from the service. */
 import { NextResponse } from "next/server";
 import { LAYOUT_FILES, isJobId, layoutFetch } from "@/lib/layout";
 import { getSessionUser, signInRequired } from "@/lib/auth-utils";
@@ -17,7 +17,7 @@ export async function GET(_req: Request, { params }: { params: { id: string; nam
     const gds = params.name.endsWith(".gds");
     return new NextResponse(res.body, {
       headers: {
-        "Content-Type": gds ? "application/octet-stream" : "image/webp",
+        "Content-Type": gds ? "application/octet-stream" : params.name.endsWith(".png") ? "image/png" : "image/webp",
         "Cache-Control": "private, max-age=86400, immutable",   // a job id is a hash of its inputs: the file never changes
         ...(gds ? { "Content-Disposition": `attachment; filename="${params.id.slice(0, 8)}.gds"` } : {}),
       },

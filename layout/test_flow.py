@@ -79,6 +79,45 @@ def test_reports_and_errors():
     assert flow.recovery("something else", 80, 0.6) is None
 
 
+def test_librelane():
+    import json, pathlib, tempfile
+    c = flow.ll_config("counter", "clk", 10, 80)
+    assert c["DIE_AREA"] == [0, 0, 100, 100] and c["CORE_AREA"] == [10, 10, 90, 90] and c["FP_SIZING"] == "absolute"
+    assert c["PNR_SDC_FILE"] == c["SIGNOFF_SDC_FILE"] == "dir::constraint.sdc" and "DIE_AREA" not in flow.ll_config("a", None, 5)
+    assert flow.ll_stage([]) == "synthesis" and flow.ll_stage(["06-yosys-synthesis", "13-openroad-floorplan"]) == "floorplan"
+    assert flow.ll_stage(["28-openroad-globalplacement", "35-openroad-cts"]) == "clock tree"
+    assert flow.ll_stage(["39-openroad-globalrouting", "52-openroad-fillinsertion", "64-magic-drc"]) == "finishing"
+    with tempfile.TemporaryDirectory() as t:
+        run = pathlib.Path(t)
+        assert flow.read_librelane(run)["lvs"] is None and flow.read_librelane(run)["corners"] is None, "no metrics: not run"
+        (run / "06-yosys-synthesis").mkdir(); (run / "final").mkdir()
+        (run / "06-yosys-synthesis" / "state_out.json").write_text(json.dumps({"metrics": {"design__instance__area": 171.4144, "design__instance__count": 14}}))
+        # the 4-bit counter's final/metrics.json from LibreLane 3.0.4 (2026-11-29), the keys read
+        m = {"design__instance__area": 6277.27, "design__instance__area__stdcell": 422.906, "design__instance__utilization": 0.0661,
+             "design__instance__area__class:sequential_cell": 85.082, "design__instance__area__class:multi_input_combinational_cell": 86.333,
+             "design__instance__area__class:fill_cell": 5854.36, "design__instance__area__class:tap_cell": 116.362,
+             "design__instance__area__class:timing_repair_buffer": 60.058, "design__instance__area__class:clock_buffer": 75.072,
+             "route__drc_errors": 0, "antenna__violating__nets": 0, "klayout__drc_error__count": 0, "magic__drc_error__count": 2,
+             "design__lvs_error__count": 0, "design__xor_difference__count": 0, "timing__setup__wns__corner:nom_tt_025C_1v80": 0,
+             "timing__setup__ws__corner:max_ss_100C_1v60": 6.334}
+        for c, (s, h) in {"tt": (7.137, 0.482), "ss": (6.342, 1.006), "ff": (7.437, 0.3)}.items():
+            m[f"timing__setup__ws__corner:{flow.LL_CORNERS[c]}"], m[f"timing__hold__ws__corner:{flow.LL_CORNERS[c]}"] = s, h
+        (run / "final" / "metrics.json").write_text(json.dumps(m))
+        r = flow.read_librelane(run)
+        assert r["logic_area_um2"] == 306.545, "classes minus fill and taps, as logic_area.tcl"
+        assert (r["area_um2"], r["utilization_pct"], r["cells"]) == (422.906, 6.6, 14)
+        assert r["slack_ns"] == r["corners"]["tt"]["setup"] == 7.137, "typical corner, nominal RC; not the worst over corners"
+        assert r["corners"]["ss"] == {"setup": 6.342, "hold": 1.006}
+        assert (r["drc_violations"], r["antenna_violations"], r["drc_deck_violations"], r["lvs"]) == (0, 0, 2, True)
+        assert flow.ll_synth(run) == (171.4144, 14)
+    s = flow.lec_script("gcd", "/a/gcd.nl.v", "/b/gcd.nl.v", "/tmp/pdk.v")
+    assert "rename gcd gold" in s and "rename gcd gate" in s and s.rstrip().endswith("equiv_status -assert")
+    assert s.count("opt_clean -purge") == 2, "pair only ports and registers (timing repair reuses internal net names)"
+    assert flow.read_lec("  Equivalence successfully proven!\n") is True
+    assert flow.read_lec("ERROR: Found 66 unproven $equiv cells in 'equiv_status -assert'.\n") is None, "unproven is not 'differs'"
+    assert flow.read_lec("") is None
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

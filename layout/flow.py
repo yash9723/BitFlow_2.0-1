@@ -207,6 +207,95 @@ def explain(log: str) -> str:
     return f"{code}: {text.strip()[:300]}"
 
 
+# ── LibreLane (ENGINE=librelane): the same job, run by LibreLane's Classic flow, read from its run folder ──────────
+# Calibrated on LibreLane 3.0.4 with counter, gcd, mul16 (2026-11-29). Its sky130 corners are named for the PVT point;
+# the nominal-RC variant of each is used, so slack_ns == corners["tt"]["setup"] as with ORFS.
+LL_CORNERS = {"ss": "nom_ss_100C_1v60", "tt": "nom_tt_025C_1v80", "ff": "nom_ff_n40C_1v95"}
+# physical-only cell classes, left out of the logic area as layout/logic_area.tcl does (OpenROAD's "Fill cell", "Tap
+# cell", "Endcap cell", "Antenna cell" labels, snake-cased into the metric key; fill includes decaps). Tie cells count.
+LL_NOT_LOGIC = {"fill_cell", "tap_cell", "endcap_cell", "antenna_cell"}
+LL_STAGES = [("openroad-floorplan", "floorplan"), ("openroad-globalplacement", "placement"), ("openroad-cts", "clock tree"),
+             ("openroad-globalrouting", "routing"), ("openroad-fillinsertion", "finishing")]
+
+
+def ll_config(top: str, clock: str | None, period_ns: float, core_um: float | None = None) -> dict:
+    """LibreLane config.json. Constraints come from the server's own SDC (sdc()), the die from die_for_area()."""
+    c = {"DESIGN_NAME": top, "VERILOG_FILES": ["dir::design.v"], "CLOCK_PORT": clock, "CLOCK_PERIOD": period_ns,
+         "PNR_SDC_FILE": "dir::constraint.sdc", "SIGNOFF_SDC_FILE": "dir::constraint.sdc"}
+    if core_um:
+        die, hi = core_um + 2 * MARGIN_UM, core_um + MARGIN_UM
+        c |= {"FP_SIZING": "absolute", "DIE_AREA": [0, 0, die, die], "CORE_AREA": [MARGIN_UM, MARGIN_UM, hi, hi]}
+    return c
+
+
+def ll_stage(step_dirs: list[str]) -> str:
+    """The stage a LibreLane run is in, from the step folders it has made so far."""
+    return next((label for marker, label in reversed(LL_STAGES) if any(marker in d for d in step_dirs)), "synthesis")
+
+
+def _json(p: Path) -> dict:
+    try:
+        return json.loads(p.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def ll_synth(run: Path) -> tuple[float | None, int | None]:
+    """(cell area µm², cell count) after synthesis, from the synthesis step's state."""
+    d = next(iter(sorted(run.glob("*-yosys-synthesis"))), None)
+    m = _json(d / "state_out.json").get("metrics", {}) if d else {}
+    n = m.get("design__instance__count")
+    return m.get("design__instance__area"), int(n) if n is not None else None
+
+
+def read_librelane(run: Path) -> dict:
+    """Today's result keys from a finished LibreLane run (final/metrics.json). Missing -> None ("not run")."""
+    m = _json(run / "final" / "metrics.json")
+    corners = {}
+    for c, pvt in LL_CORNERS.items():
+        s, h = m.get(f"timing__setup__ws__corner:{pvt}"), m.get(f"timing__hold__ws__corner:{pvt}")
+        corners[c] = None if s is None or h is None else {"setup": round(s, 3), "hold": round(h, 3)}
+    classes = {k.split(":", 1)[1]: v for k, v in m.items() if k.startswith("design__instance__area__class:")}
+    kl, mg = m.get("klayout__drc_error__count"), m.get("magic__drc_error__count")
+    lvs = m.get("design__lvs_error__count")
+    util = m.get("design__instance__utilization")
+    rnd = lambda v: round(v, 3) if isinstance(v, (int, float)) else None
+    tt = LL_CORNERS["tt"]
+    return {
+        "area_um2": rnd(m.get("design__instance__area__stdcell")),     # without fill, as ORFS's "Design area"
+        "utilization_pct": round(util * 100, 1) if util is not None else None,
+        "wns_ns": rnd(m.get(f"timing__setup__wns__corner:{tt}")),
+        "tns_ns": rnd(m.get(f"timing__setup__tns__corner:{tt}")),
+        "slack_ns": corners["tt"]["setup"] if corners["tt"] else None,
+        "cells": ll_synth(run)[1],
+        "drc_violations": m.get("route__drc_errors"),
+        "antenna_violations": m.get("antenna__violating__nets"),
+        "drc_deck_violations": None if kl is None or mg is None else kl + mg,      # KLayout and Magic, sky130 decks
+        "lvs": None if lvs is None else lvs == 0,
+        "xor_differences": m.get("design__xor_difference__count"),                 # Magic vs KLayout GDS
+        "corners": corners if any(corners.values()) else None,
+        "logic_area_um2": rnd(sum(v for k, v in classes.items() if k not in LL_NOT_LOGIC)) if classes else None,
+    }
+
+
+def lec_script(top: str, synth_nl: str, final_nl: str, pdk_models: str) -> str:
+    """Yosys equivalence check, synthesized netlist vs finished netlist (what ORFS's 6_final_lec_check proves).
+    LibreLane's own Yosys.EQY compares RTL instead, needs make (missing from the image) and fails on sky130.
+    opt_clean -purge drops the names of nets nothing needs, so far fewer internal nets are paired (gcd: 451 pairs, 1975
+    without): timing repair restructures logic under kept net names, which gave gcd at 1.5 ns 57 false 'unproven'.
+    Measured 2026-11-29: counter, gcd (10 and 1.5 ns), mul16 proven; one and2->or2 swap in gcd still caught."""
+    read = lambda nl, name: (f"read_verilog -formal -sv {pdk_models} {nl}\nprep -flatten -top {top}\nasync2sync\nopt_clean -purge\n"
+                             f"rename {top} {name}\ndesign -stash {name}\n")
+    return (read(synth_nl, "gold") + read(final_nl, "gate") +
+            "design -copy-from gold -as gold gold\ndesign -copy-from gate -as gate gate\n"
+            "equiv_make gold gate equiv\nhierarchy -top equiv\nequiv_simple\nequiv_induct\nequiv_status -assert\n")
+
+
+def read_lec(log: str) -> bool | None:
+    """True when proven; anything else (unproven, timed out, crashed) is None, never False: unproven isn't 'differs'."""
+    return True if "Equivalence successfully proven!" in log else None
+
+
 def recovery(log: str, core_um: float, density: float) -> tuple[float, float] | None:
     """A changed (core size, density) worth one more try, or None."""
     if "PDN-0185" in log:

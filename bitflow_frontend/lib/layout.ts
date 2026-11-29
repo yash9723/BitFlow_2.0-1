@@ -7,7 +7,7 @@ import { generateLayoutJwt } from "@/lib/jwt";
 /** The files a finished job can serve (must match FILES in layout/app.py). */
 export const LAYOUT_FILES = [
   "final_all.webp", "final_placement.webp", "final_routing.webp", "final_clocks.webp",
-  "final_worst_path.webp", "final_congestion.webp", "6_final.gds",
+  "final_worst_path.webp", "final_congestion.webp", "final_all.png", "6_final.gds",
 ] as const;
 
 export const layoutConfigured = () => !!process.env.LAYOUT_URL;
