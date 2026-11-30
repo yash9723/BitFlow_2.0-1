@@ -1,0 +1,74 @@
+name: BitFlow check
+description: >-
+  Run a Verilog/SystemVerilog project's checks on BitFlow (lint, testbenches, clock-domain crossings, synthesis,
+  Sky130 timing, equivalence). Findings become annotations; pull requests get one comment with the change in tests,
+  lint, gates, area, Fmax, slack and power against the base branch.
+branding:
+  icon: cpu
+  color: green
+
+inputs:
+  token:
+    description: A BitFlow token (make one at https://bitflowvlsi.com/tokens). Store it as a secret.
+    required: true
+  manifest:
+    description: Path to the project's bitflow.json.
+    default: bitflow.json
+  url:
+    description: The BitFlow to use.
+    default: https://bitflowvlsi.com
+  comment:
+    description: On pull requests, keep one comment with the results and the change against the base branch.
+    default: "true"
+  github-token:
+    description: Token used to write the pull-request comment (needs pull-requests write).
+    default: ${{ github.token }}
+
+outputs:
+  exit-code:
+    description: 0 all passed, 1 a check failed, 2 a check couldn't run.
+    value: ${{ steps.run.outputs.exit-code }}
+  junit:
+    description: Path of the JUnit XML report.
+    value: ${{ steps.run.outputs.junit }}
+
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        BITFLOW_TOKEN: ${{ inputs.token }}
+        BITFLOW_URL: ${{ inputs.url }}
+        MANIFEST: ${{ inputs.manifest }}
+        EVENT: ${{ github.event_name }}
+        REPO: ${{ github.repository }}
+        REF_NAME: ${{ github.ref_name }}
+        BASE_REF: ${{ github.base_ref }}
+        PR: ${{ github.event.pull_request.number }}
+        SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      run: |
+        # Inputs arrive as environment variables, never pasted into this script.
+        set +e
+        if [ -n "$PR" ]; then LABEL="github:$REPO#pr-$PR"; BASELINE="github:$REPO@$BASE_REF"; else LABEL="github:$REPO@$REF_NAME"; BASELINE=""; fi
+        args=(check --manifest "$MANIFEST" --format github --label "$LABEL" --commit "$SHA"
+              --junit "$RUNNER_TEMP/bitflow-junit.xml" --summary "$RUNNER_TEMP/bitflow-summary.md")
+        if [ -n "$BASELINE" ]; then args+=(--baseline "$BASELINE"); fi
+        node "$GITHUB_ACTION_PATH/../cli/bitflow.mjs" "${args[@]}"
+        code=$?
+        if [ -f "$RUNNER_TEMP/bitflow-summary.md" ]; then cat "$RUNNER_TEMP/bitflow-summary.md" >> "$GITHUB_STEP_SUMMARY"; fi
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        echo "junit=$RUNNER_TEMP/bitflow-junit.xml" >> "$GITHUB_OUTPUT"
+
+    - if: ${{ inputs.comment == 'true' && github.event.pull_request.number }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        PR: ${{ github.event.pull_request.number }}
+      run: node "$GITHUB_ACTION_PATH/comment.mjs" "$RUNNER_TEMP/bitflow-summary.md"
+
+    - shell: bash
+      env:
+        CODE: ${{ steps.run.outputs.exit-code }}
+      run: exit "${CODE:-2}"

@@ -10,6 +10,10 @@
  *     --format text|github|json   github: annotations on a pull request (the default inside GitHub Actions)
  *     --junit <file>              also write a JUnit XML report
  *     --url <origin>              another BitFlow (default https://bitflowvlsi.com, or BITFLOW_URL)
+ *     --label <name>              where this run happened, e.g. github:owner/repo@main (kept with the run)
+ *     --baseline <label>          compare with that label's latest run (tests, lint, gates, area, Fmax, slack, power)
+ *     --commit <sha>              the commit checked
+ *     --summary <file>            also write the report as Markdown (job summary, pull-request comment)
  *
  * The token comes from BITFLOW_TOKEN, else the file `bitflow login` wrote. Exit code: 0 pass, 1 fail, 2 couldn't run.
  */
@@ -17,7 +21,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
-import { exitCode, filesOf, github, junit, text } from "./format.mjs";
+import { exitCode, filesOf, github, junit, markdown, text } from "./format.mjs";
 
 const VERSION = "0.1.0";
 const tokenFile = () => join(process.env.APPDATA ?? process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "bitflow", "token");
@@ -67,7 +71,8 @@ async function check(args) {
     res = await fetch(`${origin}/api/checks`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token()}`, "User-Agent": `bitflow-cli/${VERSION}` },
-      body: JSON.stringify({ manifest, files, source: process.env.GITHUB_ACTIONS === "true" ? "github" : "cli" }),
+      body: JSON.stringify({ manifest, files, source: process.env.GITHUB_ACTIONS === "true" ? "github" : "cli",
+                             label: arg("--label", args), baseline: arg("--baseline", args), commit: arg("--commit", args) }),
     });
     body = await res.json().catch(() => ({}));
   } catch (e) {
@@ -84,6 +89,8 @@ async function check(args) {
   }
   const junitPath = arg("--junit", args);
   if (junitPath) writeFileSync(junitPath, junit(report));
+  const summaryPath = arg("--summary", args);
+  if (summaryPath) writeFileSync(summaryPath, markdown(report, body.comparison, url, arg("--baseline", args)));
   process.exit(exitCode(report));
 }
 
@@ -93,6 +100,7 @@ else if (cmd === "logout") { rmSync(tokenFile(), { force: true }); console.error
 else if (cmd === "check") await check(rest);
 else if (cmd === "--version" || cmd === "-v") console.log(VERSION);
 else {
-  console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(2, 16).map((l) => l.replace(/^ \*\s?/, "")).join("\n"));
+  const doc = readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(2);
+  console.log(doc.slice(0, doc.findIndex((l) => l.startsWith(" */"))).map((l) => l.replace(/^ \*\s?/, "")).join("\n"));
   process.exit(cmd && cmd !== "--help" && cmd !== "-h" ? 2 : 0);
 }

@@ -77,3 +77,43 @@ export function filesOf(manifest) {
   if (manifest.checks?.equivalence?.reference) list.push(manifest.checks.equivalence.reference);
   return [...new Set(list.filter((p) => typeof p === "string"))];
 }
+
+export const COMMENT_MARKER = "<!-- bitflow-check -->";
+const HEAD = { pass: "✅ All checks passed", fail: "❌ Checks failed", error: "⚠️ Some checks couldn't run" };
+const cell = (s) => String(s).replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+const num = (v) => (v === null || v === undefined ? "–" : String(v));
+const signed = (v) => (v > 0 ? `+${v}` : String(v));
+
+/**
+ * Markdown for a job summary or a pull-request comment: each step, the change from the baseline run
+ * (comparison from POST /api/checks), and the first findings. Starts with COMMENT_MARKER so the Action can find
+ * and update its own comment instead of adding one per push.
+ */
+export function markdown(report, comparison, url, baselineName) {
+  const out = [COMMENT_MARKER, `### BitFlow: ${HEAD[report.status] ?? report.status}`, "", "| Check | Result |", "|---|---|"];
+  for (const s of report.steps) out.push(`| ${MARK[s.status] ?? "?"} ${cell(s.name)} | ${cell(s.summary)} |`);
+  if (comparison?.baseline && comparison.changes.length) {
+    const b = comparison.baseline;
+    out.push("", `**Compared with ${baselineName ? `\`${cell(baselineName)}\`` : "the baseline"}${b.commit ? ` (${b.commit.slice(0, 7)})` : ""}**`, "",
+      "| Metric | Base | Now | Change |", "|---|---:|---:|---:|");
+    for (const c of comparison.changes) {
+      const mark = c.better === true ? " 🟢" : c.better === false ? " 🔴" : "";
+      const change = c.change === null ? "–" : `${signed(c.change)}${c.percent !== null && c.change !== 0 ? ` (${signed(c.percent)}%)` : ""}${mark}`;
+      out.push(`| ${cell(c.label)} | ${num(c.base)} | ${num(c.head)} | ${change} |`);
+    }
+  } else if (comparison?.baseline) {
+    out.push("", `_The last run of ${baselineName ? `\`${cell(baselineName)}\`` : "the baseline"} has no numbers to compare with (its checks didn't run)._`);
+  } else if (comparison) {
+    out.push("", `_No earlier run of ${baselineName ? `\`${cell(baselineName)}\`` : "the baseline"} to compare with yet: it appears once that branch has been checked._`);
+  }
+  const findings = report.steps.flatMap((s) => s.findings.filter((f) => f.severity !== "note").map((f) => ({ ...f, step: s.name })));
+  if (findings.length) {
+    out.push("", "<details><summary>Findings</summary>", "");
+    for (const f of findings.slice(0, 20)) out.push(`- **${f.severity}** ${f.file ? `\`${f.file}${f.line ? `:${f.line}` : ""}\` ` : ""}${cell(f.message)} _(${cell(f.step)})_`);
+    if (findings.length > 20) out.push(`- …and ${findings.length - 20} more in the full report.`);
+    out.push("", "</details>");
+  }
+  if (url) out.push("", `[Full report](${url})`);
+  return out.join("\n") + "\n";
+}
+

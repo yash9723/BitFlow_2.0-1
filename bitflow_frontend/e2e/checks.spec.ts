@@ -54,7 +54,7 @@ test("the CLI runs a project's checks with a token, and a revoked token stops wo
   expect(JSON.stringify(list.body)).not.toContain(token);
 
   const junitPath = info.outputPath("bitflow-junit.xml");
-  const run = cli(["check", "--manifest", PROJECT, "--format", "github", "--junit", junitPath], token, baseURL!);
+  const run = cli(["check", "--manifest", PROJECT, "--format", "github", "--junit", junitPath, "--label", "github:e2e/demo@main"], token, baseURL!);
   const out = run.stdout + run.stderr;
   expect(run.status, out).toBe(1);                                         // a test fails
   expect(out).toContain("✗ Testbenches: 1 of 2 failed.");
@@ -69,6 +69,20 @@ test("the CLI runs a project's checks with a token, and a revoked token stops wo
   await page.goto(new URL(url!).pathname);
   await expect(page.getByRole("status")).toHaveText("FAIL", { timeout: 30_000 });
   await expect(page.getByText("wants or", { exact: false }).first()).toBeVisible();
+
+  // A pull request's run against the branch's: the summary (the PR comment) has the change table.
+  const summaryPath = info.outputPath("bitflow-summary.md");
+  const pr = cli(["check", "--manifest", PROJECT, "--label", "github:e2e/demo#pr-1", "--baseline", "github:e2e/demo@main", "--summary", summaryPath], token, baseURL!);
+  expect(pr.status, pr.stdout + pr.stderr).toBe(1);
+  const summary = readFileSync(summaryPath, "utf8");
+  expect(summary).toContain("<!-- bitflow-check -->");
+  expect(summary).toContain("Compared with `github:e2e/demo@main`");
+  expect(summary).toMatch(/\| Gates \| \d+ \| \d+ \| 0 \|/);   // same design: no change
+
+  // The badge says nothing about a learner whose profile is private.
+  const badge = await page.request.get(`/api/badge?user=chk_${stamp}&label=${encodeURIComponent("github:e2e/demo@main")}`);
+  expect(badge.headers()["content-type"]).toContain("image/svg+xml");
+  expect(await badge.text()).toContain("unknown");
 
   // Revoked: the next run is refused before anything runs.
   const id = list.body.tokens[0].id as string;

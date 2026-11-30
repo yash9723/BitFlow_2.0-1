@@ -104,7 +104,7 @@ export async function runChecks(m: Manifest, files: Record<string, string>): Pro
     const met = wns === null || wns >= 0;
     return {
       status: met ? "pass" : "fail", findings: met ? [] : [{ file: null, line: null, severity: "error", message: `Misses ${sta.clockPeriodNs} ns by ${(-wns!).toFixed(3)} ns (worst negative slack).` }],
-      metrics: { areaUm2: r.data.areaUm2 ?? null, cells: r.data.cells ?? null, fmaxMhz: t.fmaxMhz ?? null, wnsNs: wns, powerMw: r.data.power?.total ?? null },
+      metrics: { areaUm2: r.data.areaUm2 ?? null, cells: r.data.cells ?? null, fmaxMhz: t.fmaxMhz ?? null, wnsNs: wns, powerMw: typeof r.data.power?.total === "number" ? +(r.data.power.total * 1000).toPrecision(4) : null },   // OpenSTA reports watts
       summary: `${r.data.areaUm2} µm², ${t.fmaxMhz ? `Fmax ${t.fmaxMhz} MHz` : "no clock path"}${met ? "" : `, misses ${sta.clockPeriodNs} ns`}.`,
     };
   }));

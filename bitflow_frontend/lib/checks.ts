@@ -150,3 +150,52 @@ export const STEP_NAMES: Record<StepId, string> = {
   lint: "Lint (Verilator)", tests: "Testbenches", cdc: "Clock-domain crossings", synth: "Synthesis",
   sta: "Sky130 timing and area", equivalence: "Equivalence to the reference",
 };
+
+/**
+ * The numbers a pull request is judged on, from one report. null where the step didn't run.
+ * `higher`: which way is better (null: neither, e.g. flip-flop bits can rightly grow).
+ */
+export const METRICS: { key: string; label: string; higher: boolean | null; digits: number }[] = [
+  { key: "testsPassed", label: "Tests passing", higher: true, digits: 0 },
+  { key: "lintErrors", label: "Lint errors", higher: false, digits: 0 },
+  { key: "lintWarnings", label: "Lint warnings", higher: false, digits: 0 },
+  { key: "cdcErrors", label: "Unsafe clock crossings", higher: false, digits: 0 },
+  { key: "gates", label: "Gates", higher: false, digits: 0 },
+  { key: "ffBits", label: "Flip-flop bits", higher: null, digits: 0 },
+  { key: "depth", label: "Logic depth", higher: false, digits: 0 },
+  { key: "areaUm2", label: "Sky130 area (µm²)", higher: false, digits: 1 },
+  { key: "fmaxMhz", label: "Fmax (MHz)", higher: true, digits: 1 },
+  { key: "wnsNs", label: "Worst slack (ns)", higher: true, digits: 3 },
+  { key: "powerMw", label: "Power (mW)", higher: false, digits: 4 },
+];
+
+export function metricsOf(report: CheckReport): Record<string, number | null> {
+  const step = (id: StepId) => report.steps.find((s) => s.id === id && s.status !== "skip" && s.status !== "error");
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const lint = step("lint"), tests = step("tests"), cdc = step("cdc"), synth = step("synth"), sta = step("sta");
+  return {
+    testsPassed: tests?.tests ? tests.tests.filter((t) => t.passed).length : null,
+    lintErrors: lint ? lint.findings.filter((f) => f.severity === "error").length : null,
+    lintWarnings: lint ? lint.findings.filter((f) => f.severity === "warning").length : null,
+    cdcErrors: cdc ? cdc.findings.filter((f) => f.severity === "error").length : null,
+    gates: num(synth?.metrics?.gates), ffBits: num(synth?.metrics?.ffBits), depth: num(synth?.metrics?.depth),
+    areaUm2: num(sta?.metrics?.areaUm2), fmaxMhz: num(sta?.metrics?.fmaxMhz), wnsNs: num(sta?.metrics?.wnsNs), powerMw: num(sta?.metrics?.powerMw),
+  };
+}
+
+export interface MetricChange { key: string; label: string; base: number | null; head: number | null; change: number | null; percent: number | null; better: boolean | null }
+
+/** Each metric either run has, base against head: the change, as a percent when the base isn't 0, and whether it's better. */
+export function compareMetrics(base: Record<string, number | null>, head: Record<string, number | null>): MetricChange[] {
+  return METRICS.flatMap(({ key, label, higher, digits }) => {
+    const b = base[key] ?? null, h = head[key] ?? null;
+    if (b === null && h === null) return [];
+    const change = b !== null && h !== null ? +(h - b).toFixed(digits) : null;
+    return [{
+      key, label, base: b, head: h, change,
+      percent: change !== null && b ? +((100 * change) / Math.abs(b)).toFixed(1) : null,
+      better: change === null || change === 0 || higher === null ? null : higher ? change > 0 : change < 0,
+    }];
+  });
+}
+

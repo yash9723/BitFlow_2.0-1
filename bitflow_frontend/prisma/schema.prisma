@@ -802,10 +802,15 @@ model CheckRun {
   inputsSha   String    // sha256 of the manifest and every file it read, so the same inputs can be recognised
   status      String    @default("running") // "running" | "pass" | "fail" | "error"
   report      String?   // JSON CheckReport, when finished
+  // Where it ran, e.g. "github:owner/repo@main" or "github:owner/repo#pr-12": a pull request's run is compared with
+  // the latest finished run of its base branch's label (lib/checks.ts compareMetrics), and badges show a label's latest.
+  label       String?
+  commitSha   String?
   createdAt   DateTime  @default(now())
   finishedAt  DateTime?
 
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+  @@index([userId, label, createdAt])
 }
