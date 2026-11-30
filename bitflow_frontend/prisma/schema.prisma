@@ -59,6 +59,7 @@ model User {
   apiTokens        ApiToken[]
   checkRuns        CheckRun[]
   ipPackages       IpPackage[]
+  stormRuns        StormRun[]
 
   @@index([guardianTokenHash])
 }
@@ -855,3 +856,20 @@ model IpVersion {
   @@unique([packageId, version])
 }
 
+/// A BitStorm design-space sweep (lib/storm.ts): the spec, and every variant's result. Browser stage numbers
+/// (gates, depth, flip-flop bits, the browser test run) are the author's; finalists' Sky130 numbers and serverPassed
+/// were measured by the server when the run was saved. The /storm/<id> report is public by its id.
+model StormRun {
+  id          String    @id        // short random id, the /storm/<id> URL
+  userId      String
+  title       String
+  spec        String    // JSON StormSpec
+  points      String    // JSON StormPoint[]
+  status      String    @default("measuring") // "measuring" | "done"
+  createdAt   DateTime  @default(now())
+  finishedAt  DateTime?
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}

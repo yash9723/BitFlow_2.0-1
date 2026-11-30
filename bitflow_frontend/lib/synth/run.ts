@@ -17,8 +17,8 @@ export type RunYosys = (args: string[], files: Tree, options: {
   stderr?: ((b: Uint8Array | null) => void) | null;
 }) => Promise<Tree | undefined> | Tree | undefined;
 
-/** synth: the Synth panel; board: the virtual board's netlist; lint: parse only, for the editor's squiggles; rtl: the flattened RTL netlist (CDC check). */
-export type SynthKind = "synth" | "board" | "lint" | "rtl";
+/** synth: the Synth panel; board: the virtual board's netlist; lint: parse only, for the editor's squiggles; rtl: the flattened RTL netlist (CDC check); metrics: gates, flip-flop bits and depth (BitStorm). */
+export type SynthKind = "synth" | "board" | "lint" | "rtl" | "metrics";
 
 const text = (v: Tree[string] | undefined) => (typeof v === "string" ? v : v instanceof Uint8Array ? new TextDecoder().decode(v) : "");
 
@@ -60,6 +60,10 @@ export async function synthesize(
   if (kind === "rtl") {
     const r = await yosys(run, design, RTL_SCRIPT);
     return r.ok ? { ok: true as const, netlist: JSON.parse(text(r.files["rtl.json"]) || "{}") } : r;
+  }
+  if (kind === "metrics") {
+    const r = await yosys(run, design, METRICS_SCRIPT);
+    return r.ok ? { ok: true as const, ...gateMetrics(JSON.parse(text(r.files["stat.json"]) || "{}"), text(r.files["ltp.txt"])) } : r;
   }
   if (kind === "board") {
     const r = await yosys(run, design, BOARD_SCRIPT);

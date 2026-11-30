@@ -90,6 +90,16 @@ export async function rtlNetlist(design: string): Promise<{ ok: true; netlist: a
   }
 }
 
+/** Gates, flip-flop bits and logic depth (the /metrics scores) for BitStorm. Browser only; never throws. One at a time: a run that times out stops the worker. */
+export async function gateMetricsInBrowser(design: string): Promise<{ ok: true; gates: number; ffBits: number; depth: number } | { ok: false; error: string }> {
+  if (!canRunHere()) return { ok: false, error: "BitStorm runs Yosys in your browser, which needs WebAssembly." };
+  try {
+    return await inBrowser("metrics", design);
+  } catch (err) {
+    return { ok: false, error: String(err).includes("timeout") ? "Yosys took too long on this variant." : "Yosys couldn't start in your browser. Check your connection and try again." };
+  }
+}
+
 /** kind "synth": the Synth panel's result; kind "board": the board netlist. Never throws. */
 export async function synthesizeDesign(kind: SynthKind, designCode: string, language: "verilog" | "vhdl" = "verilog"): Promise<any> {
   if (language === "vhdl" || !canRunHere()) return onServer(kind, designCode, language);
