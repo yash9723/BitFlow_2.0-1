@@ -82,7 +82,7 @@ export default function SkillsPage() {
         <h1 className="font-serif text-3xl">Verified skills</h1>
         <p className="text-[13px] text-ghost mt-2 max-w-3xl">
           Levels come only from problems BitFlow graded against hidden tests. An assessment is a faster way to prove a
-          level: {skills.minutes} minutes, two problems you haven&apos;t seen if possible, with hints, editorials and the AI
+          level: {skills.minutes} minutes, two problems you haven&apos;t solved if possible, with hints, editorials and the AI
           tutor closed. Each level, assessment and graded track can become a signed credential anyone can check.
         </p>
       </div>

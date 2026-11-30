@@ -3,7 +3,7 @@
  * GET:  { now, minutes, skills, attempts, retakeAt } for the signed-in learner.
  * POST { skill, level, acknowledged: true }: starts a timed assessment, a MockInterview with a skill, so the
  *       mock's window, grading and closed tutor/hints/editorials (lib/interview-server.ts) apply as they are.
- *       `acknowledged` is the learner confirming they were told the editor timeline is recorded.
+ *       `acknowledged` is the learner confirming they were told the editor timeline is recorded. Adults only.
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -14,6 +14,7 @@ import { activeMock } from "@/lib/interview-server";
 import { isLevel, pickAssessment, RETAKE_HOURS, skillById } from "@/lib/skills";
 import { assessmentReports, skillBank, userSkills } from "@/lib/skills-server";
 import { solvedSlugs } from "@/lib/unlock";
+import { isMinor } from "@/lib/privacy";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,9 @@ export async function GET() {
 export async function POST(request: Request) {
   const me = await getSessionUser();
   if (!me) return NextResponse.json({ error: "Sign in to take an assessment." }, { status: 401 });
+  // ponytail: an assessment records a behavioural timeline; learners under 18 can't take one until there's a
+  // guardian-consent decision for it (lib/privacy.ts). Practice levels and certificates are open to everyone.
+  if (isMinor(me)) return NextResponse.json({ error: "Verified assessments are for learners 18 and over." }, { status: 403 });
   const body = await request.json().catch(() => ({}));
   const skill = skillById(String(body?.skill ?? ""));
   const level = String(body?.level ?? "");
