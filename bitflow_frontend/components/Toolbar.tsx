@@ -43,6 +43,8 @@ interface ToolbarProps {
   onCdc?:         () => void;
   /** Equivalence check against a reference (components/EquivalencePanel.tsx). */
   onEquiv?:       () => void;
+  /** Regression tests for the open project (components/TestsPanel.tsx). */
+  onTests?:       () => void;
   /** Opens ASIC analysis (Sky130 area, timing, power, gate-level simulation). */
   onAsic?:        () => void;
   /** Saves the design as a read-only share link (/s/[id]). */
@@ -92,6 +94,7 @@ export default function Toolbar({
   onProve,
   onCdc,
   onEquiv,
+  onTests,
   onAsic,
   onShare,
   onExportZip,
@@ -283,6 +286,16 @@ export default function Toolbar({
             className="px-3 py-1.5 rounded-lg font-mono text-[11px] font-semibold tracking-wider border border-rim/60 bg-pit/30 text-ghost hover:border-phosphor/40 hover:text-phosphor/80 transition-all duration-150"
           >
             Equiv
+          </button>
+        )}
+
+        {onTests && (
+          <button
+            onClick={onTests}
+            title="Regression tests: keep several testbenches for this project, run them all, and see which change broke one"
+            className="px-3 py-1.5 rounded-lg font-mono text-[11px] font-semibold tracking-wider border border-rim/60 bg-pit/30 text-ghost hover:border-phosphor/40 hover:text-phosphor/80 transition-all duration-150"
+          >
+            Tests
           </button>
         )}
 

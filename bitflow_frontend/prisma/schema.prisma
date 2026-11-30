@@ -417,6 +417,8 @@ model Project {
 
   owner             User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   versions          ProjectVersion[]
+  testCases         TestCase[]
+  testRuns          TestRun[]
   pairInvite        PairInvite?
 
   @@index([ownerId, updatedAt])
@@ -709,4 +711,38 @@ model AiUsage {
 
   @@index([createdAt])
   @@index([userId, createdAt])
+}
+
+// Regression suites (components/TestsPanel.tsx): a project's named testbenches, and each run of them.
+model TestCase {
+  id                String   @id @default(uuid())
+  projectId         String
+  name              String
+  testbenchCode     String
+  testbenchLanguage String   @default("verilog")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  runs              TestRun[]
+
+  @@index([projectId])
+}
+
+// One test's result in one "Run all" (batchId); versionId is the saved version the design matched, if any.
+model TestRun {
+  id          String   @id @default(uuid())
+  projectId   String
+  testCaseId  String
+  batchId     String
+  versionId   String?
+  passed      Boolean
+  durationMs  Int?
+  summary     String?
+  createdAt   DateTime @default(now())
+
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  testCase    TestCase @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
 }

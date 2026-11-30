@@ -7,6 +7,8 @@
  */
 
 import { dutScope, traceBug, type TraceStep } from "@/lib/trace";
+import { sentinelPassed } from "@/lib/regression";
+export { sentinelPassed };
 export { dutScope };
 import type { Testcase, TestcaseVerdict } from "@/lib/problem-types";
 import type { SimulateResponse, TestbenchLanguage } from "@/lib/types";
@@ -118,14 +120,6 @@ export function gradingTestbenches(q: GradableQuestion): string[] {
   return [q.publicTestbench, q.hiddenTestbench ?? "", ...cases.map((c) => c.testbench)].filter(Boolean);
 }
 
-/** Single-testbench verdict: "ALL TESTS PASSED" or no FAIL lines. */
-export function sentinelPassed(success: boolean, stdout: string): boolean {
-  return (
-    success &&
-    (stdout.includes("ALL TESTS PASSED") ||
-      (!stdout.includes("FAIL") && !stdout.includes("TESTS FAILED")))
-  );
-}
 
 /** Whether hidden testcases are judged by comparing stdout with `expected`. */
 export function usesStdoutCompare(q: { learningLevel: string; expectedOutputMode: string }): boolean {

@@ -122,6 +122,7 @@ const AIAssistantPanel = dynamic(() => import("@/components/AIAssistantPanel"), 
 const TimeTravel = dynamic(() => import("@/components/debug/TimeTravel"), { ssr: false });
 const CdcPanel = dynamic(() => import("@/components/CdcPanel"), { ssr: false });
 const EquivalencePanel = dynamic(() => import("@/components/EquivalencePanel"), { ssr: false });
+const TestsPanel = dynamic(() => import("@/components/TestsPanel"), { ssr: false });
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Layout constants
@@ -391,6 +392,7 @@ function SandboxContent() {
   const [proveOpen, setProveOpen] = useState(false);
   const [cdcOpen, setCdcOpen] = useState(false);
   const [equivOpen, setEquivOpen] = useState(false);
+  const [testsOpen, setTestsOpen] = useState(false);
   // The waveform area shows the waves, or the time-travel debugger (Verilog only).
   const [lowerView, setLowerView] = useState<"waves" | "debug">("waves");
   const editorContent = useMemo(() => ({ designCode, testbenchCode, files: extraFiles, designLanguage, testbenchLanguage }),
@@ -790,6 +792,7 @@ function SandboxContent() {
         onProve={() => setProveOpen(true)}
         onCdc={designLanguage === "verilog" ? () => setCdcOpen(true) : undefined}
         onEquiv={designLanguage === "verilog" ? () => setEquivOpen(true) : undefined}
+        onTests={designLanguage === "verilog" ? () => setTestsOpen(true) : undefined}
         onAsic={() => setAsicOpen(true)}
         onShare={handleShare}
         onExportZip={result ? handleExportZip : undefined}
@@ -1097,6 +1100,9 @@ function SandboxContent() {
                    files={[{ name: DESIGN_FILES[designLanguage][0], content: designCode }, { name: TESTBENCH_FILES[testbenchLanguage][0], content: testbenchCode }, ...extraFiles]} />
       )}
       <BoardPanel isOpen={boardOpen} onClose={() => setBoardOpen(false)} designCode={projectDesign} language={designLanguage} />
+      <TestsPanel isOpen={testsOpen} onClose={() => setTestsOpen(false)} design={projectDesign} designCode={designCode} files={dataFiles(extraFiles)}
+        projectId={(() => { try { return JSON.parse(localStorage.getItem(CURRENT_KEY) ?? "null")?.id ?? null; } catch { return null; } })()}
+        testbench={testbenchCode} testbenchLanguage={testbenchLanguage} onLoadTestbench={setTestbenchCode} />
       <EquivalencePanel isOpen={equivOpen} onClose={() => setEquivOpen(false)} design={projectDesign}
         projectId={(() => { try { return JSON.parse(localStorage.getItem(CURRENT_KEY) ?? "null")?.id ?? null; } catch { return null; } })()} />
       <CdcPanel isOpen={cdcOpen} onClose={() => setCdcOpen(false)} design={projectDesign}
