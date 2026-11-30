@@ -78,7 +78,7 @@ export default {
   layers: [{ key: 'clock', label: 'Clock wiring', on: true }],
   view: { target: [-0.3, 0.1, 0], dir: [0.3, 0.55, 1], radius: 2.6, radiusFigure: 2.05, radiusCompact: 2.55, minDist: 5, maxDist: 28,
     box: [[-3.1, -0.9, -0.7], [2.4, 1.1, 0.7]] },
-  compactCallouts: [1, 3, 6],
+  compactCallouts: [1, 6],
 
   build(kit) {
     const { THREE, part, ghost, M, toon, scene, flash } = kit;
@@ -137,7 +137,7 @@ export default {
         { label: 'Count shown', value: ({ s }) => { const v = shown(startOf(s.input), s.theta); return `${bin(v)} (${v})`; } },
         { label: 'Should be', value: ({ s }) => { const v = settled(startOf(s.input), edges(s.theta)); return v === shown(startOf(s.input), s.theta) ? `${bin(v)} (${v})` : { text: `${bin(v)} (${v})`, cls: 'on' }; } },
         { label: 'Clock', value: ({ s }) => (clockHigh(s.theta) ? { text: 'high', cls: 'on' } : 'low') },
-        { label: 'Edges so far', value: ({ s }) => String(edges(s.theta)) },
+        { label: 'Edges counted', value: ({ s }) => String(Math.max(0, edges(s.theta) - 1)) },   // the drawing starts just after edge 1
       ],
     };
   },

@@ -78,7 +78,7 @@ export default {
   layers: [{ key: 'clock', label: 'Clock lines', on: true }],
   view: { target: [0, 0.15, 0], dir: [0.3, 0.55, 1], radius: 2.6, radiusFigure: 2.05, radiusCompact: 2.55, minDist: 5, maxDist: 28,
     box: [[-2.6, -0.9, -0.7], [2.6, 1.3, 0.7]] },
-  compactCallouts: [1, 6, 8],
+  compactCallouts: [1, 8],
 
   build(kit) {
     const { THREE, part, ghost, M, toon, scene, flash } = kit;
@@ -122,10 +122,11 @@ export default {
     function pose(theta, _dt, s) {
       const pat = patternOf(s.input), phi = mod(theta, 360), high = clockHigh(theta);
       clkMat.color.set(high ? M.copper.color : M.steel.color);
-      // the gates move over the 15 degrees after each clock change; the master opens as the slave shuts
-      const open = phi < EDGE ? smooth(0, 15, phi) : 1 - smooth(EDGE, EDGE + 15, phi);
-      gateM.position.y = 0.12 + 0.62 * open;
-      gateS.position.y = 0.12 + 0.62 * (1 - open);
+      // after each clock change one gate shuts fully before the other starts to open, so they are never open together
+      const openM = phi < EDGE ? smooth(8, 16, phi) : 1 - smooth(EDGE, EDGE + 10, phi);
+      const openS = phi < EDGE ? 1 - smooth(0, 8, phi) : smooth(EDGE + 10, EDGE + 20, phi);
+      gateM.position.y = 0.12 + 0.62 * openM;
+      gateS.position.y = 0.12 + 0.62 * openS;
       const pulse = phi >= EDGE && phi < EDGE + 25 ? 0.4 * (1 - (phi - EDGE) / 25) + 0.001 : 0.001;
       flashM.scale.setScalar(pulse); flashS.scale.setScalar(pulse);
 

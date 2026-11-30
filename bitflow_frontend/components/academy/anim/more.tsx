@@ -72,7 +72,8 @@ export function ThresholdRead() {
 
 // ── Binary Arithmetic: negating in two's complement ───────────────────────────
 export function TwosNegate() {
-  const [v, setV] = useState(104);
+  const [raw, setRaw] = useState("104");
+  const v = Math.max(-128, Math.min(127, Math.trunc(Number(raw)) || 0));
   const w = 8, n = negateSteps(v, w), s = useSteps(4, v, 1300), weights = signedWeights(w);
   const rows: [string, number, boolean][] = [["Start", n.bits, true], ["Invert", n.inverted, s.step >= 1], ["Add 1", n.result, s.step >= 2]];
   const changed = n.inverted ^ n.result;   // the bits the +1 touched: the trailing 1s and the first 0
@@ -80,7 +81,7 @@ export function TwosNegate() {
   return (
     <AnimCard title="Negating a number: invert, then add 1" hint="Pick any number from −128 to 127 and step through making its negative.">
       <label className="flex items-center gap-2 text-[14px] text-ghost">
-        Number <input type="number" className={field} min={-128} max={127} value={v} onChange={(e) => setV(Math.max(-128, Math.min(127, Math.trunc(+e.target.value) || 0)))} />
+        Number <input type="text" inputMode="numeric" className={field} value={raw} onChange={(e) => setRaw(e.target.value.replace(/[^0-9-]/g, "").slice(0, 4))} />
       </label>
       <div className="space-y-1.5 overflow-x-auto">
         <div className="flex gap-1 items-center"><span className="w-14 shrink-0" />
@@ -192,7 +193,7 @@ export function RippleStages() {
       <Caption>
         {t === 0 ? `New inputs, ${A} + ${B}. Every carry still says 0, so the adder shows ${now.sum + 16 * now.cout}${ok ? ", which happens to be right already" : ""}.`
           : t < w ? `After ${t} carry ${t === 1 ? "delay" : "delays"}, the first ${t} ${t === 1 ? "carry has" : "carries have"} arrived. The adder shows ${now.sum + 16 * now.cout}${ok ? ", which is right" : ", which is wrong"}.`
-          : `After ${w} delays the carry out is final, and the sum is ${A + B}. ${settledAt > 0 ? `It was right from delay ${settledAt}, but` : "It was right all along here, but"} the circuit can't know that, so it must always wait the full ${w} delays. A 32-bit ripple adder waits 32.`}
+          : `After ${w} delays the carry out is final too, and the answer is ${A + B}. The sum bits only needed ${w - 1} carry delays plus the adder's own sum delay, which is the formula below. ${settledAt > 0 ? `This time it was right from delay ${settledAt}` : "This time it was right all along"}, but the circuit can't tell, so it always allows for the worst case.`}
       </Caption>
     </AnimCard>
   );
