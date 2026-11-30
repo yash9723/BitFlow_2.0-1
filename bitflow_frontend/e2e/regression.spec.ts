@@ -33,17 +33,25 @@ async function register(page: Page, username: string) {
   await page.waitForURL((url) => /^\/(learn|dashboard)/.test(url.pathname), { timeout: 90_000 });
 }
 
+// API calls go through the page's fetch: CI serves a production build over http, where the session
+// cookie is Secure, and page.request (Node) won't send a Secure cookie to http://127.0.0.1.
+async function api(page: Page, method: string, url: string, body?: unknown) {
+  return page.evaluate(async ([m, u, b]) => {
+    const r = await fetch(u as string, { method: m as string, headers: { "Content-Type": "application/json" }, body: b === undefined ? undefined : JSON.stringify(b) });
+    return { status: r.status, body: await r.json().catch(() => ({})) };
+  }, [method, url, body] as const);
+}
+
 test("a test suite runs every testbench and shows what passes and what broke", async ({ page, browser }) => {
   test.setTimeout(300_000);
   await register(page, `reg_${stamp}`);
-  const created = await page.request.post("/api/projects", { data: { name: "and gate", designCode: DESIGN, testbenchCode: tb("0"), designLanguage: "verilog", testbenchLanguage: "verilog" } });
-  expect(created.ok()).toBeTruthy();
-  const body = await created.json();
-  const projectId = body.project?.id ?? body.id;
+  const created = await api(page, "POST", "/api/projects", { name: "and gate", designCode: DESIGN, testbenchCode: tb("0"), designLanguage: "verilog", testbenchLanguage: "verilog" });
+  expect(created.status, JSON.stringify(created.body)).toBe(201);
+  const projectId = created.body.project?.id;
   expect(projectId).toBeTruthy();
   for (const [name, want] of [["holds for 1,0", "0"], ["behaves like OR", "1"]]) {
-    const r = await page.request.post(`/api/projects/${projectId}/tests`, { data: { name, testbenchCode: tb(want) } });
-    expect(r.status()).toBe(201);
+    const r = await api(page, "POST", `/api/projects/${projectId}/tests`, { name, testbenchCode: tb(want) });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
   }
 
   // Open the project in the sandbox and run the suite there.
@@ -68,6 +76,6 @@ test("a test suite runs every testbench and shows what passes and what broke", a
   // Someone else can't read it.
   const other = await browser.newPage();
   await register(other, `reg2_${stamp}`);
-  expect((await other.request.get(`/api/projects/${projectId}/tests`)).status()).toBe(404);
+  expect((await api(other, "GET", `/api/projects/${projectId}/tests`)).status).toBe(404);
   await other.close();
 });
