@@ -1,0 +1,8 @@
+{
+  "sources": ["rtl/gate.v"],
+  "tests": [
+    { "name": "and holds", "testbench": "tb/and_tb.v" },
+    { "name": "wants or", "testbench": "tb/or_tb.v" }
+  ],
+  "checks": { "cdc": true, "synth": true }
+}

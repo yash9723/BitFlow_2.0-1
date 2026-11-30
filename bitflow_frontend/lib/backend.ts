@@ -14,6 +14,8 @@ export interface SimulateBody {
   design_language?:    "verilog" | "vhdl";
   testbench_language?: "verilog" | "vhdl" | "python";
   simulator?:          "icarus" | "verilator";
+  /** Also run Verilator lint on design_v; findings are appended to stdout (lib/diagnostics.ts reads them). */
+  lint?:               boolean;
 }
 
 export type FormalMode = "bmc" | "prove" | "cover";
@@ -225,6 +227,11 @@ export function formalOnBackend(design_v: string, harness_v: string | null, mode
 /** POST /synthesize (Yosys) on the backend. */
 export function synthesizeOnBackend(design_v: string): Promise<{ status: number; data: any }> {
   return postToBackend("/synthesize", { design_v });
+}
+
+/** POST /rtl: the flattened RTL netlist (Yosys JSON) that lib/cdc.ts reads, for check runs (lib/checks-server.ts). */
+export function rtlOnBackend(design_v: string): Promise<{ status: number; data: any }> {
+  return postToBackend("/rtl", { design_v });
 }
 
 /** POST /asic: Sky130 area, static timing and power; with a testbench, gate-level simulation too. */

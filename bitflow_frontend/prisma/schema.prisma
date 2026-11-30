@@ -56,6 +56,8 @@ model User {
   liveSnapshots    LiveSnapshot[]
   mockInterviews   MockInterview[]
   credentials      Credential[]
+  apiTokens        ApiToken[]
+  checkRuns        CheckRun[]
 
   @@index([guardianTokenHash])
 }
@@ -771,4 +773,39 @@ model TestRun {
   testCase    TestCase @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
 
   @@index([projectId, createdAt])
+}
+
+/// A personal access token for the CLI and CI (lib/api-tokens.ts). Only its SHA-256 is stored; the token itself
+/// is shown once, when it's made. Scopes: "checks" (run checks). Revoked tokens stop working at once.
+model ApiToken {
+  id         String    @id @default(uuid())
+  userId     String
+  name       String
+  hash       String    @unique   // sha256 hex of the whole token
+  prefix     String              // the token's first characters, to tell tokens apart in the list
+  scopes     String    @default("checks")   // space-separated
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// One check run (lib/checks.ts): a project's lint, tests, CDC, synthesis, timing and equivalence, run on the server.
+model CheckRun {
+  id          String    @id        // short random id, the /checks/<id> URL
+  userId      String
+  source      String    @default("cli")   // "cli" | "web" | "github"
+  manifest    String    // JSON, as parsed (lib/checks.ts Manifest)
+  inputsSha   String    // sha256 of the manifest and every file it read, so the same inputs can be recognised
+  status      String    @default("running") // "running" | "pass" | "fail" | "error"
+  report      String?   // JSON CheckReport, when finished
+  createdAt   DateTime  @default(now())
+  finishedAt  DateTime?
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }

@@ -883,6 +883,31 @@ def test_gate_metrics_parsing():
 
 
 @needs_yosys
+class TestRtl:
+
+    def test_requires_jwt(self, anon_client):
+        assert anon_client.post("/rtl", json={"design_v": "module m; endmodule"}).status_code == 401
+
+    def test_flattened_netlist_keeps_flip_flops_and_source_lines(self, client):
+        design = ("module sync(input clk, input d, output reg q); always @(posedge clk) q <= d; endmodule\n"
+                  "module top(input clk, input d, output q); sync u(.clk(clk), .d(d), .q(q)); endmodule\n")
+        r = client.post("/rtl", json={"design_v": design})
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d["ok"] is True
+        mods = d["netlist"]["modules"]
+        assert "top" in mods                               # the top holds the flattened design
+        cells = mods["top"]["cells"].values()
+        assert any(c["type"] in ("$dff", "$adff") for c in cells)
+        assert any("design.v:1" in c.get("attributes", {}).get("src", "") for c in cells)
+
+    def test_bad_design_is_an_error(self, client):
+        r = client.post("/rtl", json={"design_v": "module broken(; endmodule"})
+        assert r.status_code == 200
+        assert r.json()["ok"] is False
+
+
+@needs_yosys
 class TestMetrics:
 
     def _m(self, client, design):
