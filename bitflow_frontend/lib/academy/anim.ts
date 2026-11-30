@@ -14,7 +14,9 @@ export const ANIM_IDS = [
   "walk-assign-gates", "walk-mux-always", "walk-register", "walk-counter", "walk-fsm-101",
   "cmos-cutaway-3d", "fpga-fabric-3d", "memory-array-3d", "chip-layers-3d",
   // Inkworks 3D drawings (lib/academy/ink.ts, components/academy/ink)
-  "ink-cmos-inverter", "ink-dram-cell", "ink-shift-register",
+  "ink-cmos-inverter", "ink-dram-cell", "ink-shift-register", "ink-master-slave", "ink-ripple-counter",
+  // The second batch: one more for each chapter that had few
+  "threshold-read", "twos-negate", "hamming-fix", "ripple-stages", "truth-to-sop", "kmap-group", "qm-chart", "decoder-demux",
 ] as const;
 export type AnimId = (typeof ANIM_IDS)[number];
 
@@ -347,4 +349,103 @@ export function qmSteps(ones: number[], dontCares: number[]) {
   });
   steps.push({ kind: "done", primes: primeImplicants(ones, dontCares) });
   return { passes, steps };
+}
+
+// ── Reading a smooth signal (What Is Digital?) ─────────────────────────────────
+/**
+ * One period of a signal, sampled 16 times between LEVEL.low and LEVEL.high: a slow sine, or the
+ * same swing with fast edges. The slow one spends time between the thresholds, where reads() is null.
+ */
+export function waveSamples(shape: "slow" | "fast", n = 16): number[] {
+  const mid = (LEVEL.high + LEVEL.low) / 2, half = (LEVEL.high - LEVEL.low) / 2;
+  return Array.from({ length: n }, (_, i) => {
+    const s = Math.sin((2 * Math.PI * (i + 0.5)) / n);
+    const v = shape === "slow" ? s : Math.tanh(6 * s) / Math.tanh(6);
+    return Math.round((mid + half * v) * 100) / 100;
+  });
+}
+
+// ── Negating in two's complement (Binary Arithmetic) ───────────────────────────
+/** -v in w bits: invert every bit, then add 1. The most negative value has no positive partner. */
+export function negateSteps(v: number, w = 8) {
+  const mask = 2 ** w - 1, bits = v & mask, inverted = ~bits & mask, result = (inverted + 1) & mask;
+  return { bits, inverted, result, stuck: bits === 2 ** (w - 1) };
+}
+/** Position values of a w-bit two's complement number, top bit first: the top one is negative. */
+export const signedWeights = (w: number) => Array.from({ length: w }, (_, i) => (i === 0 ? -(2 ** (w - 1)) : 2 ** (w - 1 - i)));
+
+// ── Hamming(7,4) (Codes) ───────────────────────────────────────────────────────
+/** Positions 1 to 7 each parity bit checks. Data d1..d4 sit in positions 3, 5, 6, 7. */
+export const HAMMING_GROUPS = { 1: [1, 3, 5, 7], 2: [2, 3, 6, 7], 4: [4, 5, 6, 7] } as const;
+/** The 7-bit word, position 1 first: p1 p2 d1 p4 d2 d3 d4, each parity bit making its group even. */
+export function hammingEncode(d: number[]): number[] {
+  const w = [0, 0, d[0], 0, d[1], d[2], d[3]];
+  for (const p of [1, 2, 4] as const) w[p - 1] = HAMMING_GROUPS[p].filter((q) => q !== p).reduce((s, q) => s ^ w[q - 1], 0);
+  return w;
+}
+/** Recompute each check on a received word; c4c2c1 read as binary is the bad position (0: none). */
+export function hammingCheck(w: number[]) {
+  const c = (p: 1 | 2 | 4) => HAMMING_GROUPS[p].reduce((s, q) => s ^ w[q - 1], 0);
+  const c1 = c(1), c2 = c(2), c4 = c(4);
+  return { c1, c2, c4, position: c4 * 4 + c2 * 2 + c1 };
+}
+
+// ── A ripple-carry adder settling (Adders) ─────────────────────────────────────
+/**
+ * What a w-bit ripple-carry adder shows t carry delays after new inputs arrive, for t = 0..w.
+ * Every carry starts at 0, and each delay every stage recomputes its carry from the one before,
+ * so the sum passes through wrong values until the last carry arrives. Sums are taken as instant.
+ */
+export function rippleTrace(a: number, b: number, w: number) {
+  let c = Array<number>(w + 1).fill(0);
+  const out: { sum: number; cout: number; carries: number[] }[] = [];
+  for (let t = 0; t <= w; t++) {
+    if (t > 0) {
+      const next = [0];
+      for (let i = 0; i < w; i++) { const x = (a >> i) & 1, y = (b >> i) & 1; next.push((x & y) | (c[i] & (x ^ y))); }
+      c = next;
+    }
+    let sum = 0;
+    for (let i = 0; i < w; i++) sum |= (((a >> i) ^ (b >> i) ^ c[i]) & 1) << i;
+    out.push({ sum, cout: c[w], carries: c.slice() });
+  }
+  return out;
+}
+
+// ── A decoder and a demultiplexer (Combinational) ──────────────────────────────
+/** The 2^n outputs of an n-to-2^n decoder: only output `code` is 1, and only when enabled. Fed data, it's a DEMUX. */
+export const decoderOut = (code: number, n: number, enable: number) => Array.from({ length: 2 ** n }, (_, i) => (enable && i === code ? 1 : 0));
+
+// ── Is it a valid K-map group? (Karnaugh Maps) ─────────────────────────────────
+/** The map the group checker uses: F = c' + d' on a b c d, so groups of 8, wrap-arounds and corners all exist. */
+export const KMAP_TOUR_ONES = [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14];
+/** Groups to try, in the order Play shows them: good, bad, and good but too small. */
+export const KMAP_TOUR = [
+  { label: "A pair", cells: [0, 1] },
+  { label: "Three cells", cells: [0, 1, 5] },
+  { label: "An L shape", cells: [0, 1, 4, 8] },
+  { label: "Wrapping round", cells: [0, 2, 4, 6] },
+  { label: "The corners", cells: [0, 2, 8, 10] },
+  { label: "Eight cells", cells: [0, 2, 4, 6, 8, 10, 12, 14] },
+  { label: "A 0 inside", cells: [2, 3] },
+];
+export type GroupVerdict =
+  | { ok: true; term: Implicant; bigger: Implicant | null }
+  | { ok: false; why: "empty" | "size" | "shape" | "zero"; zero?: number };
+/**
+ * Whether a set of cells on an n-variable map of `ones` is a group: only 1s, a power-of-two size,
+ * and one rectangle (wrapping allowed), which is the same as being exactly one product term's cells.
+ * A valid group that sits inside a bigger possible group says which.
+ */
+export function groupVerdict(cells: number[], ones: number[], n: number): GroupVerdict {
+  if (!cells.length) return { ok: false, why: "empty" };
+  const zero = cells.find((m) => !ones.includes(m));
+  if (zero !== undefined) return { ok: false, why: "zero", zero };
+  if (cells.length & (cells.length - 1)) return { ok: false, why: "size" };
+  const mask = cells.reduce((acc, m) => acc | (m ^ cells[0]), 0), term = { value: cells[0] & ~mask, mask };
+  let free = 0; for (let x = mask; x; x &= x - 1) free++;
+  if (2 ** free !== cells.length) return { ok: false, why: "shape" };
+  const contains = (big: Implicant) => (big.mask & mask) === mask && (term.value & ~big.mask) === big.value;
+  const bigger = primeImplicants(ones, []).filter((p) => p.mask !== mask && contains(p)).sort((a, b) => b.mask - a.mask)[0] ?? null;
+  return { ok: true, term, bigger };
 }

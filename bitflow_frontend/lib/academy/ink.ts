@@ -5,7 +5,7 @@
  * mechanism files in public/ink/js/mechanisms.
  */
 
-export const INK_IDS = ["ink-cmos-inverter", "ink-dram-cell", "ink-shift-register"] as const;
+export const INK_IDS = ["ink-cmos-inverter", "ink-dram-cell", "ink-shift-register", "ink-master-slave", "ink-ripple-counter"] as const;
 export type InkId = (typeof INK_IDS)[number];
 
 export interface InkPhase { name: string; text: string }
@@ -54,6 +54,32 @@ export const INK_FIGURES: Record<InkId, InkFigureData> = {
       { name: "Rising edge", text: "The clock rises. At that instant all four flip-flops sample their D input together. Because they sample at the same moment, each one takes its neighbour's old value, not the new one." },
       { name: "Clock to Q", text: "A short delay after the edge, each Q output changes to the value it sampled. Every bit has moved one place to the right, and the bit at the far end has left the register." },
       { name: "Wait", text: "Nothing changes until the next rising edge, even when the clock falls. The new Q values settle on the next D inputs, ready for the next clock." },
+    ],
+  },
+  "ink-master-slave": {
+    mechanism: "master-slave",
+    title: "A master-slave flip-flop catching one edge",
+    hint: "Two latches on opposite halves of the clock. Watch D get in while the clock is low, and get shut out while it is high.",
+    frameTitle: "3D drawing: a master-slave D flip-flop",
+    phases: [
+      { name: "Master follows", text: "The clock is low. The master's gate is open, so the master copies D and follows it when it changes. The slave's gate is shut, so Q keeps the value from the last edge." },
+      { name: "Rising edge", text: "The clock rises. The master's gate shuts on whatever D was at that instant, and the slave's gate opens. The two gates are never open together, so D never has a straight path to Q." },
+      { name: "Slave copies", text: "With its gate open, the slave copies the master. After a short clock-to-Q delay, Q shows the bit the edge caught." },
+      { name: "Hold", text: "The clock stays high. D can change now, but the master's gate is shut, so the change gets nowhere and Q stays put. Only the next rising edge can change Q." },
+    ],
+  },
+  "ink-ripple-counter": {
+    mechanism: "ripple-counter",
+    title: "A ripple counter, one flip-flop at a time",
+    hint: "Only the first flip-flop hears the clock. Start at 0111 and step through an edge to watch the carry ripple.",
+    frameTitle: "3D drawing: a 4-bit ripple counter",
+    phases: [
+      { name: "Clock edge", text: "The clock rises, but only the first flip-flop hears it. Its output can't change at once: there is a short clock-to-Q delay first. For now the count still shows the old value." },
+      { name: "Bit 0 toggles", text: "Bit 0 flips, as it does on every clock. If it fell from 1 to 0, that fall is the clock for bit 1, which now starts its own delay." },
+      { name: "Bit 1 toggles", text: "Bit 1 flips if bit 0 fell. Until it has, the count reads a value that is neither the old count nor the new one. A fall here clocks bit 2." },
+      { name: "Bit 2 toggles", text: "Bit 2 flips if bit 1 fell. Going from 0111 to 1000, the count passes 0110, 0100 and 0000 on the way, one wrong value per delay." },
+      { name: "Bit 3 toggles", text: "Bit 3 flips if bit 2 fell. The worst case waits four delays, one per flip-flop, which is why a long ripple counter can't run fast if you need to read it." },
+      { name: "Settled", text: "Every flip-flop has had time to answer, so the count is right again. It stays put until the next rising edge." },
     ],
   },
 };

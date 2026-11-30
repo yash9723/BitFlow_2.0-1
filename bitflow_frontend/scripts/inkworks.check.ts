@@ -80,5 +80,41 @@ const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps;
   assert.equal(sr.patternOf(0), "10110010");
   assert.equal(sr.patternOf(1), "10000000");
 
+  // ── Master-slave: Q changes only after a rising edge, to what D was just before it ──
+  const ms = await import(pathToFileURL(path.join(MECH, "master-slave.js")).href);
+  for (const pat of ms.PATTERNS) {
+    for (let k = 0; k < 6; k++) {
+      const edge = k * 360 + ms.EDGE;
+      assert.equal(ms.caught(pat, k), ms.dAt(pat, edge - 1e-6), `${pat}: edge ${k} catches D as it was just before`);
+      assert.equal(ms.master(pat, edge + 100), ms.caught(pat, k), `${pat}: the shut master ignores D's change while the clock is high`);
+      assert.equal(ms.q(pat, edge + 50), ms.caught(pat, k), `${pat}: after clock-to-Q, Q is what the edge caught`);
+      assert.equal(ms.q(pat, edge + 10), k ? ms.caught(pat, k - 1) : 0, `${pat}: just after the edge, Q hasn't moved yet`);
+      for (let phi = 0; phi < 180; phi += 5) assert.equal(ms.master(pat, k * 360 + phi), ms.dAt(pat, k * 360 + phi), "the open master follows D");
+    }
+    // Q changes nowhere except right after a rising edge
+    for (let th = 1; th < 360 * 6; th += 1) {
+      if (ms.q(pat, th) !== ms.q(pat, th - 1)) assert.ok(((th % 360) + 360) % 360 === 200, `${pat}: Q changed at ${th}`);
+    }
+  }
+  // D really does change while the clock is high, so the drawing shows the master ignoring it
+  assert.ok(ms.PATTERNS.every((pat: string) => [0, 1, 2, 3].some((k) => ms.dAt(pat, k * 360 + ms.D_HIGH) !== ms.dAt(pat, k * 360 + ms.D_HIGH - 1))));
+
+  // ── Ripple counter: counts up by one per edge, passing through the ripple's wrong values ──
+  const rc = await import(pathToFileURL(path.join(MECH, "ripple-counter.js")).href);
+  assert.equal(rc.startOf(7.5 / 16), 7);
+  assert.equal(rc.shown(7, 220), 7, "the drawing starts showing the start count");
+  assert.deepEqual([370, 410, 450, 490, 530].map((th) => rc.shown(7, th)), [7, 6, 4, 0, 8], "0111 to 1000 ripples through 0110, 0100, 0000");
+  for (let start = 0; start < 16; start++) for (let k = 1; k < 20; k++) {
+    assert.equal(rc.shown(start, k * 360 + 300), (start + k) % 16, `start ${start}, ${k} edges: settled count`);
+    // during the ripple only bits that really change move, low ones first
+    const before = (start + k - 1) % 16, after = (start + k) % 16;
+    for (let r = 0; r <= 4; r++) {
+      const v = rc.shown(start, k * 360 + r * rc.DELAY + 1), low = (1 << r) - 1;
+      assert.equal(v, (after & low) | (before & ~low & 15));
+    }
+  }
+  assert.equal(rc.shown(15, 360 + 300), 0, "it wraps from 1111 to 0000");
+  assert.ok(rc.BOUNDS.every((b: number, i: number) => b === i * rc.DELAY), "one phase per clock-to-Q delay");
+
   console.log("inkworks: ok");
 })().catch((e) => { console.error(e); process.exit(1); });

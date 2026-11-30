@@ -41,6 +41,7 @@ const chapter: AcademyTopic = {
         p("The first two have an awkward flaw: two different patterns mean zero (0000 and 1000 in sign-magnitude, 0000 and 1111 in 1's complement), and adding signed numbers needs special cases. **Two's complement** has one zero, and the plain binary adder works on it unchanged. Nearly every computer uses it."),
         p("The easiest way to read a two's complement number is to give the top bit a **negative weight**. In 4 bits the position values are −8, 4, 2, 1. So 1011 = −8 + 2 + 1 = −5."),
         { kind: "formula", text: "n-bit two's complement range: −2ⁿ⁻¹ to 2ⁿ⁻¹ − 1", note: "8 bits hold −128 to 127. There's one more negative value than positive, because 0 uses up one of the patterns with a 0 on top." },
+        { kind: "anim", id: "twos-negate" },
         { kind: "example", title: "Negating a number", problem: "What is −104 in 8-bit two's complement?", steps: ["104 = 0110 1000.", "Invert every bit: 1001 0111.", "Add 1: 1001 1000.", "Check with weights: −128 + 16 + 8 = −104."], answer: "**1001 1000**" },
         { kind: "callout", tone: "tip", text: "A shortcut for negating: copy the bits from the right up to and including the first 1, then invert everything to its left. From 0110 1000, keep 1000 and invert 0110 to get 1001 1000." },
         p("To fit a number into more bits, copy its sign bit into the new positions. This is **sign extension**: 1011 and 1111 1011 are both −5, and 0101 and 0000 0101 are both +5."),

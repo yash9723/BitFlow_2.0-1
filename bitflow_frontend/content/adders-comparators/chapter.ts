@@ -66,6 +66,7 @@ const chapter: AcademyTopic = {
             d.led("carry", 680, 350, carry);
           }), caption: "Four full adders in a chain, already in slow motion. Displays are in hex.", tryThis: ["Set a to F and b to 0. Now flip **cin** on, and watch the carry travel through every adder in turn. That's the worst case.", "Set a to 3 and b to 5, and flip **cin**. Much less happens, so it settles sooner."],
           checks: [{ set: { a: 3, b: 5, cin: 0 }, expect: { sum: 8, carry: 0 } }, { set: { a: 15, b: 0, cin: 1 }, expect: { sum: 0, carry: 1 } }, { set: { a: 9, b: 9, cin: 1 }, expect: { sum: 3, carry: 1 } }] },
+        { kind: "anim", id: "ripple-stages" },
         p("So the carry sets the speed limit. If one full adder's carry takes t_c and its sum takes t_s, the worst case for an n-bit ripple adder is:"),
         { kind: "formula", text: "t = (n − 1) × t_c + t_s", note: "Chapter 12 shows how lookahead logic beats this." },
         { kind: "practice", question: "A full adder has a carry delay of 2 ns and a sum delay of 3 ns. What's the worst-case delay of an 8-bit ripple adder?", options: ["16 ns", "17 ns", "24 ns", "40 ns"], correctIndex: 1, explanation: "(8 − 1) × 2 + 3 = **17 ns**." },

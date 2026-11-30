@@ -41,6 +41,7 @@ const chapter: AcademyTopic = {
         p("Now you have every prime, but you may not need them all. Draw a chart with the primes as rows and the minterms as columns, and mark which prime covers which minterm."),
         { kind: "list", ordered: true, items: ["Find columns with only one mark. That row is an **essential** prime, so take it.", "Cross off every minterm those primes cover.", "Choose from the remaining primes to cover what's left, as cheaply as you can."] },
         { kind: "qm", names: ["a", "b", "c", "d"], cells: FN },
+        { kind: "anim", id: "qm-chart" },
         { kind: "kmap", names: ["a", "b", "c", "d"], cells: FN, output: "F", caption: "The same function on a K-map, to compare. Six primes reduce to three terms: b'c' and cd' are essential, and a'bd picks up the last two cells, 5 and 7, in one term.", expect: "b'c' + cd' + a'bd" },
       ],
     },

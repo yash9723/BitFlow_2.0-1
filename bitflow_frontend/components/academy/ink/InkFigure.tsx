@@ -185,6 +185,40 @@ function Diagram({ id }: { id: InkId }) {
       </svg>
     );
   }
+  if (id === "ink-master-slave") {
+    return (
+      <svg viewBox="0 0 360 150" className="w-full max-w-md" role="img" aria-label="Schematic: D into a master latch, the master into a slave latch, the slave to Q; the slave is clocked directly and the master through an inverter">
+        {[0, 1].map((i) => (
+          <g key={i}>
+            <rect x={90 + i * 110} y={34} width={60} height={56} rx={3} {...w} />
+            <text x={96 + i * 110} y={58} {...t}>D</text><text x={134 + i * 110} y={58} {...t}>Q</text><text x={96 + i * 110} y={82} {...t}>EN</text>
+          </g>
+        ))}
+        <path d="M30 54h60M150 54h50M260 54h60" {...w} />
+        <path d="M120 90v18M230 90v28M60 118h170" stroke={WARN} strokeWidth={2} />
+        <circle cx={120} cy={112} r={4} stroke={WARN} strokeWidth={2} fill="none" />
+        <text x={14} y={58} {...t}>D</text><text x={326} y={58} {...t} fill={ON}>Q</text>
+        <text x={98} y={28} {...t}>master</text><text x={212} y={28} {...t}>slave</text><text x={22} y={122} {...t} fill={WARN}>clock</text>
+      </svg>
+    );
+  }
+  if (id === "ink-ripple-counter") {
+    return (
+      <svg viewBox="0 0 360 150" className="w-full max-w-md" role="img" aria-label="Schematic: four toggle flip-flops in a row; the clock goes to the first only, and each Q goes to the next flip-flop's clock">
+        {[0, 1, 2, 3].map((i) => (
+          <g key={i}>
+            <rect x={42 + i * 76} y={36} width={46} height={52} rx={3} {...w} />
+            <text x={48 + i * 76} y={60} {...t}>T</text><text x={72 + i * 76} y={60} {...t}>Q</text>
+            <text x={50 + i * 76} y={104} {...t} fill={ON}>Q{i}</text>
+            {i < 3 && <path d={`M${88 + i * 76} 72h10v40h44v-24`} stroke={WARN} strokeWidth={2} fill="none" />}
+          </g>
+        ))}
+        <path d="M14 112h51v-24" stroke={WARN} strokeWidth={2} fill="none" />
+        <text x={6} y={128} {...t} fill={WARN}>clock</text><text x={40} y={22} {...t}>each toggles when the output before it falls</text>
+      </svg>
+    );
+  }
+  // ink-shift-register
   return (
     <svg viewBox="0 0 360 150" className="w-full max-w-md" role="img" aria-label="Schematic: four D flip-flops in a row, each Q wired to the next D, all clocked by one line">
       {[0, 1, 2, 3].map((i) => (

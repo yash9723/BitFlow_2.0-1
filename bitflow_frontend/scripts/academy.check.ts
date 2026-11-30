@@ -17,7 +17,7 @@ import { compile, toBits, validate } from "../lib/studio/circuit";
 import { challengeById } from "../lib/studio/circuit-challenges";
 import { crossesPart, routeAll } from "../lib/studio/circuit-route";
 import { wireRoute } from "../lib/studio/circuit-edit";
-import { ANIM_IDS, LEVEL, addColumns, asSigned, MEALY_101, MOORE_101, REDUCIBLE, boothSteps, claCarryTime, claLevels, cmosState, compareSteps, divideSteps, encoderError, fromGray, inverterOut, inverterState, johnsonNext, latchFfTick, loadModel, mealyOut, neighbours, noiseChain, partitionSteps, qmSteps, rcWave, reads, ringNext, rippleCarryTime, rippleSteps, shiftAddSteps, shiftStep, srSteps, toGray, wheelMove, PLA_FULL_ADDER, aliasFreq, assignSteps, captureResult, chipsNeeded, dacOut, dramLeak, dramRefresh, lutRead, memoryBits, mtbfSeconds, plaEval, quantizeCode, resolveTime, sarSteps, snrDb, timingBudget } from "../lib/academy/anim";
+import { ANIM_IDS, KMAP_TOUR, KMAP_TOUR_ONES, groupVerdict, LEVEL, decoderOut, hammingCheck, hammingEncode, negateSteps, rippleTrace, signedWeights, waveSamples, addColumns, asSigned, MEALY_101, MOORE_101, REDUCIBLE, boothSteps, claCarryTime, claLevels, cmosState, compareSteps, divideSteps, encoderError, fromGray, inverterOut, inverterState, johnsonNext, latchFfTick, loadModel, mealyOut, neighbours, noiseChain, partitionSteps, qmSteps, rcWave, reads, ringNext, rippleCarryTime, rippleSteps, shiftAddSteps, shiftStep, srSteps, toGray, wheelMove, PLA_FULL_ADDER, aliasFreq, assignSteps, captureResult, chipsNeeded, dacOut, dramLeak, dramRefresh, lutRead, memoryBits, mtbfSeconds, plaEval, quantizeCode, resolveTime, sarSteps, snrDb, timingBudget } from "../lib/academy/anim";
 import { FABRIC, FABRIC_FROM, FABRIC_INPUTS, FABRIC_LUT, FABRIC_TO, LAYERS, MEM, MEM_DATA, MEM_ROW, cmosCutawaySteps, fabricRoute, fabricSteps, layerSteps, memorySteps } from "../lib/academy/scene3d";
 import { type Cell, type Implicant, minimizationSteps, primeImplicants } from "../lib/studio/logic-min";
 import { type Parsed, counterexample, parseBool } from "../lib/studio/boolexpr";
@@ -25,7 +25,7 @@ import { draw } from "../lib/academy/draw";
 import { DEFAULT_DELAYS, findHazards } from "../lib/studio/delay-sim";
 import { HAZARD } from "../content/timing/chapter";
 import { DelaySim } from "../lib/studio/delay-sim";
-import { minimizePos, minimizeSop, posText, sopText } from "../lib/studio/logic-min";
+import { minimizePos, minimizeSop, posText, realizes, sopText } from "../lib/studio/logic-min";
 
 const ROOT = process.cwd();
 
@@ -451,6 +451,50 @@ function walk(dir: string, out: string[] = []): string[] {
 for (const f of ["app", "components", "hooks"].flatMap((d) => (fs.existsSync(path.join(ROOT, d)) ? walk(path.join(ROOT, d)) : []))) {
   const src = fs.readFileSync(f, "utf8");
   if (/^\s*["']use client["']/.test(src)) assert.ok(!src.includes("academy-content"), `${path.relative(ROOT, f)} is client code importing lib/academy-content`);
+}
+
+// ── The second batch of animations ────────────────────────────────────────────
+{
+  // A slow signal spends time where it can't be read; the same swing with fast edges never does.
+  const slow = waveSamples("slow"), fast = waveSamples("fast");
+  assert.ok(slow.filter((v) => reads(v) === null).length >= 2, "the slow wave has unreadable samples");
+  assert.equal(fast.filter((v) => reads(v) === null).length, 0, "fast edges are always readable");
+  assert.ok([...slow, ...fast].every((v) => v >= LEVEL.low - 1e-9 && v <= LEVEL.high + 1e-9));
+  // Negating: the chapter's -104, every value round-trips, and -128 has no partner.
+  const n104 = negateSteps(104);
+  assert.equal(n104.inverted, 0b10010111); assert.equal(n104.result, 0b10011000);
+  assert.equal(signedWeights(8).reduce((s, w, i) => s + ((n104.result >> (7 - i)) & 1 ? w : 0), 0), -104);
+  for (let v = -127; v < 128; v++) assert.equal(asSigned(negateSteps(v).result, 8), -v || 0, `negate ${v}`);
+  assert.ok(negateSteps(-128).stuck); assert.equal(asSigned(negateSteps(-128).result, 8), -128);
+  assert.equal(negateSteps(0).result, 0);
+  // Hamming(7,4): the chapter's word and its error at position 5; every single error is found.
+  assert.deepEqual(hammingEncode([1, 0, 1, 1]), [0, 1, 1, 0, 0, 1, 1]);
+  assert.equal(hammingCheck([0, 1, 1, 0, 1, 1, 1]).position, 5);
+  for (let d = 0; d < 16; d++) {
+    const w = hammingEncode([3, 2, 1, 0].map((i) => (d >> i) & 1));
+    assert.equal(hammingCheck(w).position, 0);
+    for (let p = 1; p <= 7; p++) { const bad = w.slice(); bad[p - 1] ^= 1; assert.equal(hammingCheck(bad).position, p); }
+  }
+  // Ripple carry: 0111 + 0001 shows 6, 4, 0, then 8; every trace ends at the true sum.
+  assert.deepEqual(rippleTrace(7, 1, 4).map((s) => s.sum), [6, 4, 0, 8, 8]);
+  for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) {
+    const end = rippleTrace(a, b, 4).at(-1)!;
+    assert.equal(end.sum + 16 * end.cout, a + b, `${a} + ${b}`);
+  }
+  assert.deepEqual(decoderOut(5, 3, 1), [0, 0, 0, 0, 0, 1, 0, 0]);
+  assert.ok(decoderOut(5, 3, 0).every((v) => v === 0), "a disabled decoder lights nothing");
+  // The K-map group checker: each tour stop gets the verdict its caption promises.
+  const names4 = ["a", "b", "c", "d"], verdict = (cells: number[]) => groupVerdict(cells, KMAP_TOUR_ONES, 4);
+  const said = KMAP_TOUR.map((t) => { const v = verdict(t.cells); return v.ok ? `${sopText([v.term], names4, "math")}${v.bigger ? ` < ${sopText([v.bigger], names4, "math")}` : ""}` : v.why; });
+  assert.deepEqual(said, ["a'b'c' < c'", "size", "shape", "a'd' < d'", "b'd' < d'", "d'", "zero"]);
+  assert.equal(verdict([]).ok, false);
+  // Every product term's cells pass, and nothing else of that size does.
+  for (let value = 0; value < 16; value++) for (let mask = 0; mask < 16; mask++) {
+    if (value & mask) continue;
+    const cells = Array.from({ length: 16 }, (_, m) => m).filter((m) => (m & ~mask) === value);
+    const v = groupVerdict(cells, cells, 4);
+    assert.ok(v.ok && v.term.value === value && v.term.mask === mask, `term ${value}/${mask}`);
+  }
 }
 
 // ── The 3D animations' state (lib/academy/scene3d.ts) ──────────────────────

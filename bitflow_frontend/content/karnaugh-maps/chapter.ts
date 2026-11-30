@@ -35,6 +35,7 @@ const chapter: AcademyTopic = {
       blocks: [
         { kind: "list", ordered: true, items: ["Circle only 1s (for SOP).", "A group is a rectangle, and it may wrap around the edges.", "Its size must be a power of 2: 1, 2, 4, 8 or 16.", "Make each group as **large** as possible, because a bigger group means a simpler term.", "Use as **few** groups as possible, because each group is one more term.", "Groups may overlap, and every 1 must be in at least one group."] },
         p("To read a group, look at which variables stay the same across all its cells. Those stay in the term, inverted if they stay 0. Any variable that changes drops out. A group of 2ᵏ cells removes k variables."),
+        { kind: "anim", id: "kmap-group" },
         { kind: "kmap", editable: true, names: ["a", "b", "c"], cells: cells(3, [0, 2, 5, 7]), output: "F", caption: "A 3-variable map you can edit. Press **Play** to see the groups form. Notice that a'c' wraps around the left and right edges.", expect: "a'c' + ac" },
         { kind: "callout", tone: "tip", text: "Try making the whole map 1s, or a checkerboard. A checkerboard is XOR: no two 1s touch, so nothing simplifies at all." },
       ],

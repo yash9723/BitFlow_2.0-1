@@ -16,6 +16,7 @@ const chapter: AcademyTopic = {
       blocks: [
         p("A **signal** is a quantity that carries information, and in electronics it is usually a voltage on a wire. A microphone turns your voice into a voltage that rises and falls smoothly. Every tiny change in that voltage means something. This is an **analog** signal: it can take any value in a range."),
         p("A **digital** signal only cares which of two ranges the voltage is in. We call the ranges **low** and **high**, and write them as **0** and **1**. Whether the wire is at 3.1 V or 3.2 V makes no difference, because both are simply high."),
+        { kind: "anim", id: "threshold-read" },
         p("Think of a dimmer knob against a light switch. The knob has endless positions, and it is hard to set it to exactly the same brightness twice. The switch is on or off, and anybody can read it correctly from across the room."),
         { kind: "callout", tone: "note", text: "The physical world is analog: sound, temperature, light. Digital systems measure it, turn it into numbers, work on the numbers, and turn the result back. Chapter 19 covers those conversions." },
       ],

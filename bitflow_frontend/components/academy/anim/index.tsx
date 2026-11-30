@@ -58,6 +58,17 @@ const ANIMS: Record<AnimId, ComponentType> = {
   "ink-cmos-inverter": dynamic(() => import("../ink/InkFigure").then((m) => { const F = () => <m.default id="ink-cmos-inverter" />; return F; }), { ssr: false, loading }),
   "ink-dram-cell": dynamic(() => import("../ink/InkFigure").then((m) => { const F = () => <m.default id="ink-dram-cell" />; return F; }), { ssr: false, loading }),
   "ink-shift-register": dynamic(() => import("../ink/InkFigure").then((m) => { const F = () => <m.default id="ink-shift-register" />; return F; }), { ssr: false, loading }),
+  "ink-master-slave": dynamic(() => import("../ink/InkFigure").then((m) => { const F = () => <m.default id="ink-master-slave" />; return F; }), { ssr: false, loading }),
+  "ink-ripple-counter": dynamic(() => import("../ink/InkFigure").then((m) => { const F = () => <m.default id="ink-ripple-counter" />; return F; }), { ssr: false, loading }),
+  // The second batch (more.tsx)
+  "threshold-read": dynamic(() => import("./more").then((m) => m.ThresholdRead), { ssr: false, loading }),
+  "twos-negate": dynamic(() => import("./more").then((m) => m.TwosNegate), { ssr: false, loading }),
+  "hamming-fix": dynamic(() => import("./more").then((m) => m.HammingFix), { ssr: false, loading }),
+  "ripple-stages": dynamic(() => import("./more").then((m) => m.RippleStages), { ssr: false, loading }),
+  "truth-to-sop": dynamic(() => import("./more").then((m) => m.TruthToSop), { ssr: false, loading }),
+  "kmap-group": dynamic(() => import("./more").then((m) => m.KmapGroup), { ssr: false, loading }),
+  "qm-chart": dynamic(() => import("./more").then((m) => m.QmChart), { ssr: false, loading }),
+  "decoder-demux": dynamic(() => import("./more").then((m) => m.DecoderDemux), { ssr: false, loading }),
 };
 
 export default function Animation({ id }: { id: AnimId }) {

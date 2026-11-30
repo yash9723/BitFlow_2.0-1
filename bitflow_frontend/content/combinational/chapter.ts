@@ -65,6 +65,7 @@ const chapter: AcademyTopic = {
             [3, 2, 1, 0].forEach((i, k) => d.led(`y${i}`, 450, 10 + k * 70, d.pin("lines", `b${i}`)));
           }), caption: "A 2:4 decoder. One light is on at a time.", tryThis: ["Click **code** to count from 0 to 3 and watch the light step along."],
           checks: [{ set: { code: 0 }, expect: { y0: 1, y1: 0, y2: 0, y3: 0 } }, { set: { code: 2 }, expect: { y0: 0, y1: 0, y2: 1, y3: 0 } }, { set: { code: 3 }, expect: { y0: 0, y1: 0, y2: 0, y3: 1 } }] },
+        { kind: "anim", id: "decoder-demux" },
         p("Each output of a decoder is one **minterm**. So a decoder plus OR gates can build any function, because a sum of minterms is all you need."),
         { kind: "circuit", circuit: draw("decoder_full_adder", (d) => {
             const abc = d.hex("abc", 3, 20, 170);

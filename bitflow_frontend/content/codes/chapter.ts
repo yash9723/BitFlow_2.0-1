@@ -99,6 +99,7 @@ const chapter: AcademyTopic = {
           }), caption: "A Hamming(7,4) checker. The switches are the received bits and the display gives the position of the wrong one, or 0 if the word is fine.", tryThis: ["Enter the codeword from above: p1=0, p2=1, d1=1, p4=0, d2=0, d3=1, d4=1. The display shows 0.", "Now flip **d2**, which is position 5. The display shows 5.", "Flip it back, then flip any other switch. The display always names the switch you flipped."],
           checks: [{ set: { p1: 0, p2: 1, d1: 1, p4: 0, d2: 0, d3: 1, d4: 1 }, expect: { wrong_bit: 0 } }, { set: { p1: 0, p2: 1, d1: 1, p4: 0, d2: 1, d3: 1, d4: 1 }, expect: { wrong_bit: 5 } }, { set: { p1: 1, p2: 1, d1: 1, p4: 0, d2: 0, d3: 1, d4: 1 }, expect: { wrong_bit: 1 } }] },
         { kind: "example", title: "Finding an error", problem: "You sent 0110011 and received 0110111. Which bit is wrong?", steps: ["c1 checks positions 1, 3, 5, 7: 0, 1, 1, 1 has three 1s, so c1 = 1.", "c2 checks positions 2, 3, 6, 7: 1, 1, 1, 1 has four 1s, so c2 = 0.", "c4 checks positions 4, 5, 6, 7: 0, 1, 1, 1 has three 1s, so c4 = 1.", "c4c2c1 = 101, which is 5."], answer: "**Position 5** is wrong. Flip it to get back 0110011." },
+        { kind: "anim", id: "hamming-fix" },
         p("How many parity bits do you need? With m data bits and p parity bits, the checks must be able to name each of the m + p positions, plus \"no error\":"),
         { kind: "formula", text: "2ᵖ ≥ m + p + 1", note: "For m = 4, p = 3 works because 8 ≥ 8. For m = 8 you need p = 4 because 16 ≥ 13, while p = 3 gives only 8." },
       ],

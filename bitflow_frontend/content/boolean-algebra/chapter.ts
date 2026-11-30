@@ -85,6 +85,7 @@ const chapter: AcademyTopic = {
           ["4", "1", "0", "0", "0", "AB'C'", "A' + B + C"], ["5", "1", "0", "1", "0", "AB'C", "A' + B + C'"], ["6", "1", "1", "0", "**1**", "**ABC'**", "A' + B' + C"], ["7", "1", "1", "1", "0", "ABC", "A' + B' + C'"],
         ] },
         ul("**Sum of products (SOP):** OR together the minterms of the rows where F = 1. F = A'B'C + A'BC' + ABC', written F = Σm(1, 2, 6).", "**Product of sums (POS):** AND together the maxterms of the rows where F = 0. A **maxterm** is an OR that is 0 on exactly one row. F = ΠM(0, 3, 4, 5, 7)."),
+        { kind: "anim", id: "truth-to-sop" },
         { kind: "callout", tone: "tip", text: "Going between the two is quick: the numbers in Σ and Π together list every row exactly once. In a maxterm, a variable is inverted where its bit is 1, the opposite of a minterm." },
         { kind: "simplify", title: "Now simplify Σm(1, 2, 6)", steps: [
           { expr: "A'B'C + A'BC' + ABC'", law: "the sum of minterms" },
