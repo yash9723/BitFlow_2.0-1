@@ -41,6 +41,8 @@ interface ToolbarProps {
   onProve?:       () => void;
   /** Clock-domain-crossing check (components/CdcPanel.tsx). */
   onCdc?:         () => void;
+  /** Equivalence check against a reference (components/EquivalencePanel.tsx). */
+  onEquiv?:       () => void;
   /** Opens ASIC analysis (Sky130 area, timing, power, gate-level simulation). */
   onAsic?:        () => void;
   /** Saves the design as a read-only share link (/s/[id]). */
@@ -89,6 +91,7 @@ export default function Toolbar({
   onBoard,
   onProve,
   onCdc,
+  onEquiv,
   onAsic,
   onShare,
   onExportZip,
@@ -270,6 +273,16 @@ export default function Toolbar({
             className="px-3 py-1.5 rounded-lg font-mono text-[11px] font-semibold tracking-wider border border-rim/60 bg-pit/30 text-ghost hover:border-phosphor/40 hover:text-phosphor/80 transition-all duration-150"
           >
             CDC
+          </button>
+        )}
+
+        {onEquiv && (
+          <button
+            onClick={onEquiv}
+            title="Equivalence: is your design still equivalent to a saved version or a reference? Proved, or the shortest input sequence that shows the difference"
+            className="px-3 py-1.5 rounded-lg font-mono text-[11px] font-semibold tracking-wider border border-rim/60 bg-pit/30 text-ghost hover:border-phosphor/40 hover:text-phosphor/80 transition-all duration-150"
+          >
+            Equiv
           </button>
         )}
 
