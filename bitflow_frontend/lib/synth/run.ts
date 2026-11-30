@@ -5,7 +5,7 @@
  * POST /api/synthesize returns, so callers can fall back to it unchanged.
  */
 import {
-  BOARD_SCRIPT, MAX_SCHEMATIC_CELLS, METRICS_SCRIPT, SYNTH_SCRIPT,
+  BOARD_SCRIPT, MAX_SCHEMATIC_CELLS, METRICS_SCRIPT, RTL_SCRIPT, SYNTH_SCRIPT,
   boardNetlist, gateMetrics, latchesFromLog, paramNames, parseFsmInfo, summarize, warningsFromOutput,
 } from "./yosys";
 import { parseYosysMessages } from "../verilog-lang";
@@ -17,8 +17,8 @@ export type RunYosys = (args: string[], files: Tree, options: {
   stderr?: ((b: Uint8Array | null) => void) | null;
 }) => Promise<Tree | undefined> | Tree | undefined;
 
-/** synth: the Synth panel; board: the virtual board's netlist; lint: parse only, for the editor's squiggles. */
-export type SynthKind = "synth" | "board" | "lint";
+/** synth: the Synth panel; board: the virtual board's netlist; lint: parse only, for the editor's squiggles; rtl: the flattened RTL netlist (CDC check). */
+export type SynthKind = "synth" | "board" | "lint" | "rtl";
 
 const text = (v: Tree[string] | undefined) => (typeof v === "string" ? v : v instanceof Uint8Array ? new TextDecoder().decode(v) : "");
 
@@ -56,6 +56,10 @@ export async function synthesize(
   if (kind === "lint") {
     const r = await yosys(run, design, "read_verilog -sv design.v");
     return { ok: true as const, messages: parseYosysMessages(r.ok ? r.output : r.error) };
+  }
+  if (kind === "rtl") {
+    const r = await yosys(run, design, RTL_SCRIPT);
+    return r.ok ? { ok: true as const, netlist: JSON.parse(text(r.files["rtl.json"]) || "{}") } : r;
   }
   if (kind === "board") {
     const r = await yosys(run, design, BOARD_SCRIPT);

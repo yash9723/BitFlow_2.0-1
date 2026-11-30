@@ -80,6 +80,16 @@ async function withDiagrams(r: any): Promise<any> {
 
 const canRunHere = () => typeof Worker !== "undefined" && typeof WebAssembly !== "undefined";
 
+/** The flattened RTL netlist for the clock-domain-crossing check (lib/cdc.ts). Browser only; never throws. */
+export async function rtlNetlist(design: string): Promise<{ ok: true; netlist: any } | { ok: false; error: string }> {
+  if (!canRunHere()) return { ok: false, error: "The clock-domain-crossing check runs Yosys in your browser, which needs WebAssembly." };
+  try {
+    return await inBrowser("rtl", design);
+  } catch {
+    return { ok: false, error: "Yosys couldn't start in your browser. Check your connection and try again." };
+  }
+}
+
 /** kind "synth": the Synth panel's result; kind "board": the board netlist. Never throws. */
 export async function synthesizeDesign(kind: SynthKind, designCode: string, language: "verilog" | "vhdl" = "verilog"): Promise<any> {
   if (language === "vhdl" || !canRunHere()) return onServer(kind, designCode, language);

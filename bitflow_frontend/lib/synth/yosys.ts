@@ -23,6 +23,15 @@ fsm_extract
 tee -q -o fsm.txt fsm_info
 `;
 
+/** The flattened RTL netlist, flip-flops still flip-flops: what the clock-domain-crossing check reads (lib/cdc.ts). */
+export const RTL_SCRIPT = `read_verilog -sv design.v
+hierarchy -auto-top
+proc
+flatten
+opt_clean
+write_json rtl.json
+`;
+
 export const METRICS_SCRIPT = `read_verilog -sv design.v
 synth -auto-top -flatten -noabc
 abc -g AND,NAND,OR,NOR,XOR,XNOR,MUX

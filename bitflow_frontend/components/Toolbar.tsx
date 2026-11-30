@@ -39,6 +39,8 @@ interface ToolbarProps {
   onBoard?:       () => void;
   /** Opens formal verification (assertions proved by a solver). */
   onProve?:       () => void;
+  /** Clock-domain-crossing check (components/CdcPanel.tsx). */
+  onCdc?:         () => void;
   /** Opens ASIC analysis (Sky130 area, timing, power, gate-level simulation). */
   onAsic?:        () => void;
   /** Saves the design as a read-only share link (/s/[id]). */
@@ -86,6 +88,7 @@ export default function Toolbar({
   onReport,
   onBoard,
   onProve,
+  onCdc,
   onAsic,
   onShare,
   onExportZip,
@@ -257,6 +260,16 @@ export default function Toolbar({
             className="px-3 py-1.5 rounded-lg font-mono text-[11px] font-semibold tracking-wider border border-rim/60 bg-pit/30 text-ghost hover:border-phosphor/40 hover:text-phosphor/80 transition-all duration-150"
           >
             Prove
+          </button>
+        )}
+
+        {onCdc && (
+          <button
+            onClick={onCdc}
+            title="Clock-domain crossings: every place data moves between clocks, and whether it's synchronised safely"
+            className="px-3 py-1.5 rounded-lg font-mono text-[11px] font-semibold tracking-wider border border-rim/60 bg-pit/30 text-ghost hover:border-phosphor/40 hover:text-phosphor/80 transition-all duration-150"
+          >
+            CDC
           </button>
         )}
 

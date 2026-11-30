@@ -120,6 +120,7 @@ const AsicPanel = dynamic(() => import("@/components/AsicPanel"), { ssr: false }
 const LabReport      = dynamic(() => import("@/components/LabReport"), { ssr: false });
 const AIAssistantPanel = dynamic(() => import("@/components/AIAssistantPanel"), { ssr: false });
 const TimeTravel = dynamic(() => import("@/components/debug/TimeTravel"), { ssr: false });
+const CdcPanel = dynamic(() => import("@/components/CdcPanel"), { ssr: false });
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Layout constants
@@ -387,6 +388,7 @@ function SandboxContent() {
     clearResult,
   } = useSimulation();
   const [proveOpen, setProveOpen] = useState(false);
+  const [cdcOpen, setCdcOpen] = useState(false);
   // The waveform area shows the waves, or the time-travel debugger (Verilog only).
   const [lowerView, setLowerView] = useState<"waves" | "debug">("waves");
   const editorContent = useMemo(() => ({ designCode, testbenchCode, files: extraFiles, designLanguage, testbenchLanguage }),
@@ -784,6 +786,7 @@ function SandboxContent() {
         onReport={() => setReportOpen(true)}
         onBoard={() => setBoardOpen(true)}
         onProve={() => setProveOpen(true)}
+        onCdc={designLanguage === "verilog" ? () => setCdcOpen(true) : undefined}
         onAsic={() => setAsicOpen(true)}
         onShare={handleShare}
         onExportZip={result ? handleExportZip : undefined}
@@ -1091,6 +1094,9 @@ function SandboxContent() {
                    files={[{ name: DESIGN_FILES[designLanguage][0], content: designCode }, { name: TESTBENCH_FILES[testbenchLanguage][0], content: testbenchCode }, ...extraFiles]} />
       )}
       <BoardPanel isOpen={boardOpen} onClose={() => setBoardOpen(false)} designCode={projectDesign} language={designLanguage} />
+      <CdcPanel isOpen={cdcOpen} onClose={() => setCdcOpen(false)} design={projectDesign}
+        files={[{ name: "design.v", text: designCode }, ...extraFiles.filter((f) => CODE_FILE.test(f.name)).map((f) => ({ name: f.name, text: f.content }))]}
+        reveal={(file, line) => { setCdcOpen(false); revealInProject(file, line, 1); }} />
       <FormalPanel isOpen={proveOpen} onClose={() => setProveOpen(false)} designCode={projectDesign} language={designLanguage}
                    testbenchCode={testbenchLanguage === "verilog" ? testbenchCode : ""}
                    onLoadExample={() => {

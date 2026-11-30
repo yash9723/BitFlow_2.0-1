@@ -23,6 +23,7 @@ const article: Article = {
         p("For one level signal (a flag that stays high for many cycles), pass it through two flip-flops in the destination domain. The first may go metastable; the second samples it a full clock period later, by which time it has almost certainly settled."),
         { kind: "code", text: "module sync2 (input clk_dst, input d_async, output q);\n  (* ASYNC_REG = \"TRUE\" *) reg s1, s2;\n  always @(posedge clk_dst) begin\n    s1 <= d_async;   // may go metastable\n    s2 <= s1;        // safe to use\n  end\n  assign q = s2;\nendmodule" },
         { kind: "callout", tone: "warning", text: "The source signal must come straight from a flip-flop. Combinational logic before the crossing can glitch, and the synchronizer may catch the glitch." },
+        { kind: "link", href: "/sandbox", label: "Check your own design for CDC problems", text: "In the Sandbox, press **CDC**: every crossing between clocks is listed, unsynchronised ones, logic before a synchronizer and multi-bit crossings are flagged, and each links to its line." },
       ],
     },
     {
