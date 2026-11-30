@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { parseSlugs } from "@/lib/contests";
 import { mockClosesAt, mockResults, tierOf } from "@/lib/interview";
 import { problemHref } from "@/lib/problem-href";
+import { assessmentPassed } from "@/lib/skills";
+import { eventsOf, parseTimeline, summarize } from "@/lib/timeline";
 
 export function activeMock(userId: string) {
   return prisma.mockInterview.findFirst({
@@ -19,8 +21,12 @@ export async function closedByMock(userId: string, slug: string): Promise<boolea
   return !!mock && parseSlugs(mock.problems).includes(slug);
 }
 
-type MockRow = { id: string; userId: string; problems: string; startedAt: Date; endsAt: Date; finishedAt: Date | null };
+type MockRow = {
+  id: string; userId: string; problems: string; startedAt: Date; endsAt: Date; finishedAt: Date | null;
+  skill?: string | null; level?: string | null; repeats?: string | null; timeline?: string | null; replayShared?: boolean;
+};
 
+/** A mock's report; for a verified assessment (skill set) also whether it passed and the timeline's signals. */
 export async function mockReport(m: MockRow, now: Date = new Date()) {
   const slugs = parseSlugs(m.problems);
   const closesAt = mockClosesAt(m);
@@ -37,14 +43,28 @@ export async function mockReport(m: MockRow, now: Date = new Date()) {
   });
   const results = mockResults(slugs, m.startedAt, closesAt, subs.map((s) => ({ ...s, slug: s.question.slug })));
   const bySlug = new Map(questions.map((q) => [q.slug, q]));
+  const repeats = new Set(m.skill ? parseSlugs(m.repeats ?? "[]") : []);
+  const timeline = m.skill ? parseTimeline(m.timeline) : {};
+  const running = closesAt > now;
   const problems = results.flatMap((r) => {
     const q = bySlug.get(r.slug);
-    return q ? [{ ...r, title: q.title, difficulty: tierOf(q.difficulty) ?? q.difficulty, href: problemHref(q) }] : [];
+    if (!q) return [];
+    const events = m.skill ? eventsOf(timeline, r.slug) : [];
+    return [{
+      ...r, title: q.title, difficulty: tierOf(q.difficulty) ?? q.difficulty, href: problemHref(q),
+      repeat: repeats.has(r.slug),
+      // Signals only for assessments, and only once the window has closed (a running one is still being written).
+      signals: m.skill && !running ? summarize(events, closesAt.getTime(), r.attempts > 0).signals : [],
+      events: events.length,
+    }];
   });
   return {
     id: m.id, startedAt: m.startedAt, endsAt: closesAt,
-    running: closesAt > now,
+    running,
     solved: problems.filter((p) => p.solved).length,
     problems,
+    skill: m.skill ?? null, level: m.level ?? null,
+    passed: !!m.skill && !running && problems.length === slugs.length && assessmentPassed(problems),
+    replayShared: !!m.replayShared,
   };
 }

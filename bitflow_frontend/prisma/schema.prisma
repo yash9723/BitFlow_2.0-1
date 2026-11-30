@@ -55,6 +55,7 @@ model User {
   xpEvents         XpEvent[]
   liveSnapshots    LiveSnapshot[]
   mockInterviews   MockInterview[]
+  credentials      Credential[]
 
   @@index([guardianTokenHash])
 }
@@ -580,10 +581,35 @@ model MockInterview {
   startedAt  DateTime  @default(now())
   endsAt     DateTime
   finishedAt DateTime? // set when the learner ends it early
+  // A verified assessment (lib/skills.ts) is a mock with a skill: same window, same closed tutor/hints/editorials.
+  skill        String?  // lib/skills.ts SKILLS[].id; null = an ordinary mock interview
+  level        String?  // "Foundation" | "Practitioner" | "Advanced"
+  repeats      String?  // JSON string[]: set problems the learner had solved before (the report says so)
+  timeline     String?  // JSON { [slug]: { at: number, events: TimelineEvent[] }[] } (lib/timeline.ts), server-stamped batches
+  replayShared Boolean  @default(false) // the learner lets anyone holding its credential link replay the timeline
 
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, startedAt])
+  @@index([userId, skill, level, startedAt])
+}
+
+/// A signed credential (lib/credentials.ts): the JWT is what anyone verifies; revokedAt and the holder's account
+/// are checked live on /verify/<id>. One per learner and thing: a track, a skill at a level, an assessment.
+model Credential {
+  id        String    @id        // short random id, the public /verify/<id> URL
+  userId    String
+  kind      String    // "track" | "skill" | "assessment"
+  ref       String    // track id | "<skill>:<level>" | MockInterview.id
+  jwt       String
+  shown     Boolean   @default(true)  // on the public profile (the /verify link works either way)
+  issuedAt  DateTime  @default(now())
+  revokedAt DateTime? // the holder (or an admin) withdrew it
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, ref])
+  @@index([userId])
 }
 
 // What students are told about updates (lib/announcements.ts). Release posts are seeded from

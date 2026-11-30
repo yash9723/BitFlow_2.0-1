@@ -23,7 +23,7 @@ export async function GET(request: Request) {
   if (!success) return NextResponse.json({ error: "You can download your data 3 times an hour. Please try again later." }, { status: 429 });
 
   const id = me.id;
-  const [user, xp, progress, submissions, projects, shares, certificates, comments, memberships, owned, guardians, events, lessons, mocks, oauth, xpLog, live] = await Promise.all([
+  const [user, xp, progress, submissions, projects, shares, certificates, comments, memberships, owned, guardians, events, lessons, mocks, oauth, xpLog, live, credentials] = await Promise.all([
     prisma.user.findUnique({ where: { id }, select: {
       username: true, role: true, publicProfile: true, createdAt: true, announcementsSeenAt: true,
       birthYear: true, birthMonth: true, consentVersion: true, consentAt: true, guardianStatus: true, guardianAllowAi: true, nomineeName: true, nomineeContact: true } }),
@@ -45,10 +45,11 @@ export async function GET(request: Request) {
     prisma.guardianConsent.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { guardianName: true, relationship: true, allowAi: true, createdAt: true } }),
     prisma.auditLog.findMany({ where: { targetId: id }, orderBy: { createdAt: "asc" }, take: 1000, select: { action: true, detail: true, createdAt: true } }),
     prisma.lessonProgress.findMany({ where: { userId: id }, select: { kind: true, slug: true, done: true, quizScore: true, hwBoard: true, draft: true, xpAwarded: true, completedAt: true, updatedAt: true } }),
-    prisma.mockInterview.findMany({ where: { userId: id }, orderBy: { startedAt: "asc" }, select: { problems: true, startedAt: true, endsAt: true, finishedAt: true } }),
+    prisma.mockInterview.findMany({ where: { userId: id }, orderBy: { startedAt: "asc" }, select: { problems: true, startedAt: true, endsAt: true, finishedAt: true, skill: true, level: true, timeline: true, replayShared: true } }),
     prisma.oAuthAccount.findMany({ where: { userId: id }, select: { provider: true, providerAccountId: true, createdAt: true } }),
     prisma.xpEvent.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { amount: true, source: true, createdAt: true } }),
     prisma.liveSnapshot.findMany({ where: { userId: id }, select: { files: true, run: true, note: true, joinedAt: true, updatedAt: true, lab: { select: { classroom: { select: { name: true } } } } } }),
+    prisma.credential.findMany({ where: { userId: id }, orderBy: { issuedAt: "asc" }, select: { id: true, kind: true, ref: true, jwt: true, shown: true, issuedAt: true, revokedAt: true } }),
   ]);
   if (!user) return NextResponse.json({ error: "Account not found." }, { status: 404 });
   await audit(id, "data.exported", id);
@@ -76,7 +77,8 @@ export async function GET(request: Request) {
     shareLinks: shares.map((s) => ({ ...s, url: `/s/${s.id}`, files: parse(s.files) })),
     certificates: certificates.map((c) => ({ ...c, url: `/c/${c.id}` })),
     comments: comments.map(({ question, ...c }) => ({ problem: question.slug, ...c })),
-    mockInterviews: mocks.map((m) => ({ ...m, problems: parse(m.problems) })),
+    mockInterviews: mocks.map((m) => ({ ...m, problems: parse(m.problems), timeline: parse(m.timeline) })),
+    credentials: credentials.map((c) => ({ ...c, url: `/verify/${c.id}` })),
     classes: { member: memberships.map((m) => ({ name: m.classroom.name, role: m.role, joined: m.joinedAt })), teaching: owned },
   };
   const date = new Date().toISOString().slice(0, 10);

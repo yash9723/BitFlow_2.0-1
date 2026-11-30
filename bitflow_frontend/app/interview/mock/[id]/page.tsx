@@ -4,9 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { formatDuration, useServerClock } from "../../../contests/clock";
 import PixelLoader from "@/components/pixel/PixelLoader";
+import { skillById } from "@/lib/skills";
 
-type Problem = { slug: string; title: string; difficulty: string; href: string; solved: boolean; attempts: number; minutes: number | null; gateCount: number | null };
-type Mock = { id: string; startedAt: string; endsAt: string; running: boolean; solved: number; problems: Problem[] };
+type Problem = { slug: string; title: string; difficulty: string; href: string; solved: boolean; attempts: number; minutes: number | null; gateCount: number | null;
+                 repeat: boolean; signals: string[] };
+type Mock = { id: string; startedAt: string; endsAt: string; running: boolean; solved: number; problems: Problem[];
+              skill: string | null; level: string | null; passed: boolean; replayShared: boolean };
 type Data = { now: string; mock: Mock };
 
 const REFRESH_MS = 15_000;
@@ -55,12 +58,25 @@ export default function MockInterviewPage({ params }: { params: { id: string } }
 
   const { mock } = data;
   const took = Math.max(0, end - new Date(mock.startedAt).getTime());
+  const skillName = mock.skill ? skillById(mock.skill)?.name ?? mock.skill : null;
+  const what = skillName ? "Assessment" : "Mock interview";
+
+  async function getCredential() {
+    setError(null);
+    const r = await fetch("/api/credentials", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "assessment", ref: mock.id }) });
+    const b = await r.json().catch(() => ({}));
+    if (r.ok) window.location.href = b.url; else setError(b.error ?? "Couldn't issue the credential.");
+  }
+  async function shareReplay(on: boolean) {
+    const r = await fetch(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ replayShared: on }) });
+    if (r.ok) setData({ ...data!, mock: { ...mock, replayShared: on } });
+  }
 
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/interview" className="text-[11px] text-dim hover:text-ghost">← Interview prep</Link>
-        <h1 className="font-serif text-3xl mt-1">{running ? "Mock interview" : "Mock interview report"}</h1>
+        <Link href={skillName ? "/skills" : "/interview"} className="text-[11px] text-dim hover:text-ghost">{skillName ? "← Verified skills" : "← Interview prep"}</Link>
+        <h1 className="font-serif text-3xl mt-1">{running ? what : `${what} report`}{skillName && <span className="text-ghost">: {skillName}, {mock.level}</span>}</h1>
         <p className="text-[12px] text-ghost mt-1">Started {new Date(mock.startedAt).toLocaleString()}</p>
       </div>
 
@@ -76,8 +92,24 @@ export default function MockInterviewPage({ params }: { params: { id: string } }
         </div>
       ) : (
         <div className="border border-rim rounded-xl p-4 bg-pit">
-          <div className="font-mono text-2xl text-bright">{mock.solved} of {mock.problems.length} solved</div>
+          <div className="font-mono text-2xl text-bright">
+            {mock.solved} of {mock.problems.length} solved
+            {skillName && <span className={`ml-3 text-[14px] ${mock.passed ? "text-phosphor" : "text-danger"}`}>{mock.passed ? "Passed" : "Not passed"}</span>}
+          </div>
           <p className="text-[12px] text-ghost mt-1">Finished after {formatDuration(took)}.</p>
+          {skillName && (
+            <div className="flex flex-wrap items-center gap-3 mt-3 text-[12px]">
+              {mock.passed && (
+                <button onClick={getCredential} className="px-3 py-1.5 rounded-lg border border-phosphor/50 text-phosphor hover:bg-phosphor/10">Get signed credential</button>
+              )}
+              <Link href={`/replay/${mock.id}`} className="text-info hover:underline">Replay the timeline</Link>
+              <label className="flex items-center gap-1.5 text-ghost">
+                <input type="checkbox" checked={mock.replayShared} onChange={(e) => shareReplay(e.target.checked)} />
+                Let people with the credential link replay it
+              </label>
+            </div>
+          )}
+          {error && <p className="text-[12px] text-danger mt-2" role="alert">{error}</p>}
         </div>
       )}
 
@@ -91,6 +123,7 @@ export default function MockInterviewPage({ params }: { params: { id: string } }
               <th className="font-normal px-3 py-2 text-right" title="Minutes from the start of the mock to the accepted Submit">Solved at</th>
               <th className="font-normal px-3 py-2 text-right">Submits</th>
               <th className="font-normal px-3 py-2 text-right" title="Two-input gates and muxes after synthesis">Gates</th>
+              {skillName && !running && <th className="font-normal px-3 py-2">Notes</th>}
             </tr>
           </thead>
           <tbody>
@@ -102,6 +135,11 @@ export default function MockInterviewPage({ params }: { params: { id: string } }
                 <td className="px-3 py-2 text-right font-mono">{p.minutes === null ? "–" : `${p.minutes} min`}</td>
                 <td className="px-3 py-2 text-right font-mono">{p.attempts}</td>
                 <td className="px-3 py-2 text-right font-mono">{p.gateCount ?? "–"}</td>
+                {skillName && !running && (
+                  <td className="px-3 py-2 text-ghost">
+                    {[...(p.repeat ? ["Solved before the assessment."] : []), ...p.signals].join(" ") || "–"}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -110,8 +148,8 @@ export default function MockInterviewPage({ params }: { params: { id: string } }
 
       <p className="text-[11px] text-dim">
         {running
-          ? "Only Submit counts, not Run, even on a problem you solved before. The AI tutor is off until the mock ends, and hints and editorials are closed on these problems."
-          : "Only Submits made during the mock are counted. Hints, editorials and the AI tutor are open again."}
+          ? `Only Submit counts, not Run, even on a problem you solved before. The AI tutor is off until the ${skillName ? "assessment" : "mock"} ends, and hints and editorials are closed on these problems.${skillName ? " Your edits, pastes and time away from these problems' pages are recorded for the report." : ""}`
+          : `Only Submits made during the ${skillName ? "assessment" : "mock"} are counted. Hints, editorials and the AI tutor are open again.${skillName ? " Notes are what the editor timeline shows; they're for a reviewer to weigh, not a verdict." : ""}`}
       </p>
     </div>
   );

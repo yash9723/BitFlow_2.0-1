@@ -68,6 +68,8 @@ interface EditorProps {
   /** Pair mode: keep this editor in step with a shared text, and show the partner's cursor (lib/pair-binding.ts). */
   collabText?: YText | null;
   collabAwareness?: PairAwareness | null;
+  /** Called once with the Monaco editor when it mounts (hooks/useAssessmentTimeline.ts listens to its edits). */
+  onEditorMount?: (editor: MonacoEditorNS.IStandaloneCodeEditor) => void;
 }
 
 const LINT_DELAY_MS = 1200;
@@ -312,8 +314,11 @@ export default function Editor({
   revealLines = false,
   collabText = null,
   collabAwareness = null,
+  onEditorMount,
 }: EditorProps) {
   const editorRef = useRef<MonacoEditorNS.IStandaloneCodeEditor | null>(null);
+  const onEditorMountRef = useRef(onEditorMount);
+  onEditorMountRef.current = onEditorMount;
   const monacoRef = useRef<Parameters<OnMount>[1] | null>(null);
   const [mounted, setMounted] = useState(false);
   const diagnosticsRef = useRef(diagnostics);
@@ -434,6 +439,7 @@ export default function Editor({
       editor.revealLineInCenter(at.line);
       editor.focus();
     }
+    onEditorMountRef.current?.(editor);
   }, [applyMarkers, path]);
 
   const canFormat = VERILOG_LANGUAGES.includes(language) && !readOnly;

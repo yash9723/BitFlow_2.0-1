@@ -20,9 +20,11 @@ export async function GET() {
   const now = new Date();
   const me = await getSessionUser();
   if (!me) return NextResponse.json({ now, active: null, history: [] });
+  // A running assessment (lib/skills.ts) is the "active" one too (the banner, the closed tutor); finished ones are
+  // listed on /skills, not in the mock history.
   const rows = await prisma.mockInterview.findMany({ where: { userId: me.id }, orderBy: { startedAt: "desc" }, take: 10 });
   const reports = await Promise.all(rows.map((r) => mockReport(r, now)));
-  return NextResponse.json({ now, active: reports.find((r) => r.running) ?? null, history: reports.filter((r) => !r.running) });
+  return NextResponse.json({ now, active: reports.find((r) => r.running) ?? null, history: reports.filter((r) => !r.running && !r.skill) });
 }
 
 export async function POST(request: Request) {

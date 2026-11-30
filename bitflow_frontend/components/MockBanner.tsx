@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { formatDuration, useServerClock } from "@/app/contests/clock";
 
-type Active = { id: string; endsAt: string };
+type Active = { id: string; endsAt: string; skill?: string | null };
 
 export default function MockBanner() {
   const pathname = usePathname() ?? "/";
@@ -28,7 +28,7 @@ export default function MockBanner() {
     <Link href={`/interview/mock/${active.id}`}
           className="fixed bottom-4 left-4 z-40 flex items-center gap-2 px-3 py-1.5 rounded-full border border-phosphor/50 bg-pit shadow-2xl font-mono text-[12px] text-pale hover:text-bright">
       <span className={left > 0 ? "text-phosphor" : "text-danger"}>{left > 0 ? formatDuration(left) : "Time's up"}</span>
-      <span>Back to the mock</span>
+      <span>{active.skill ? "Back to the assessment" : "Back to the mock"}</span>
     </Link>
   );
 }

@@ -93,6 +93,11 @@ const nextConfig = {
     return [{ source: "/learn/:slug((?!roadmap$)[^/]+)", destination: "/problems/:slug", permanent: true }];
   },
 
+  // The credential-signing public key at its conventional address (app/api/credentials/jwks/route.ts).
+  async rewrites() {
+    return [{ source: "/.well-known/jwks.json", destination: "/api/credentials/jwks" }];
+  },
+
   // elkjs (schematic/FSM layout in /api/synthesize) is a large prebuilt
   // bundle: load it from node_modules at runtime instead of re-bundling it.
   experimental: {

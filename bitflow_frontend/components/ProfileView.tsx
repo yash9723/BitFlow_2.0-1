@@ -214,6 +214,40 @@ function CertificatesCard({ tracks, own }: { tracks: ProfileData["tracks"]; own:
   );
 }
 
+/** Verified skills (lib/skills.ts) and the signed credentials the learner chose to show. */
+function SkillsCard({ skills, credentials, own }: { skills: ProfileData["skills"]; credentials: ProfileData["credentials"]; own: boolean }) {
+  if (!own && !skills.length && !credentials.length) return null;
+  return (
+    <div className="border border-rim rounded-xl p-6 bg-pit">
+      <div className="flex items-baseline justify-between gap-3 mb-1">
+        <div className="text-[11px] font-bold uppercase tracking-wider text-bright">Verified skills</div>
+        {own && <Link href="/skills" className="text-[11px] text-info hover:underline">Skills and assessments →</Link>}
+      </div>
+      {own && <p className="text-[11px] text-ghost mb-3">Levels from problems BitFlow graded, and timed assessments. Signed credentials can be checked by anyone at their link.</p>}
+      {skills.length > 0 ? (
+        <ul className="flex flex-wrap gap-2 mt-3">
+          {skills.map((s) => (
+            <li key={s.id} className="text-[11.5px] px-2.5 py-1 rounded-full border border-phosphor/40 text-phosphor">
+              {s.name}: {s.assessed && (!s.level || LEVEL_RANK[s.assessed] >= LEVEL_RANK[s.level]) ? `${s.assessed}, assessed` : s.level}
+            </li>
+          ))}
+        </ul>
+      ) : own ? <p className="text-[12px] text-ghost mt-2">No skill levels yet. Solve graded problems, or take an assessment.</p> : null}
+      {credentials.length > 0 && (
+        <ul className="mt-4 space-y-1.5">
+          {credentials.map((c) => (
+            <li key={c.id} className="text-[12px]">
+              <Link href={`/verify/${c.id}`} className="text-info hover:underline">✓ {c.name}</Link>
+              <span className="text-dim ml-2">signed credential</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+const LEVEL_RANK: Record<string, number> = { Foundation: 0, Practitioner: 1, Advanced: 2 };
+
 export default function ProfileView({ data, own }: { data: ProfileData; own: boolean }) {
   const { logout } = useAuth();
   const [loggingOut, setLoggingOut] = useState(false);
@@ -397,6 +431,7 @@ export default function ProfileView({ data, own }: { data: ProfileData; own: boo
           </div>
 
           <CertificatesCard tracks={data.tracks} own={own} />
+          <SkillsCard skills={data.skills} credentials={data.credentials} own={own} />
 
           {/* Activity heatmap */}
           <div className="border border-rim rounded-xl p-6 bg-pit overflow-x-auto">

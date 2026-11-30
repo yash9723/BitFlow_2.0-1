@@ -26,6 +26,7 @@ import ProblemStatement       from "../../../components/ProblemStatement";
 import Terminal               from "../../../components/Terminal";
 import WaveformPanel          from "../../../components/WaveformPanel";
 import { useProblem }         from "../../../hooks/useProblem";
+import { useAssessmentTimeline } from "../../../hooks/useAssessmentTimeline";
 import { useProgress }        from "../../../hooks/useProgress";
 import { useSplitter }        from "../../../hooks/useSplitter";
 import { parseVcd }           from "@/lib/vcd-parser";
@@ -99,6 +100,7 @@ function ProblemSolverInner({ problem }: { problem: any }) {
     submit,
   } = useProblem(problem);
   const diagnostics = useMemo(() => parseDiagnostics(runResult?.stdout), [runResult]);
+  const timeline = useAssessmentTimeline(problem.slug);
   const [aiAsk, setAiAsk] = useState<{ id: number; prompt: string } | null>(null);
 
   const {
@@ -305,7 +307,14 @@ function ProblemSolverInner({ problem }: { problem: any }) {
               style={{ flex: `0 0 ${designFrac * 100}%` }}
             >
               <div className="flex items-center justify-between px-4 h-9 shrink-0 bg-surface border-b border-rim">
-                <span className="font-mono text-[11px] text-pale">{language === "vhdl" ? "design.vhd" : "design.v"}</span>
+                <span className="font-mono text-[11px] text-pale">
+                  {language === "vhdl" ? "design.vhd" : "design.v"}
+                  {timeline.recording && (
+                    <span className="ml-3 text-[9px] text-phosphor" title="This problem is in your running assessment: edits, pastes and time away from the page are recorded for its report.">
+                      ● recording
+                    </span>
+                  )}
+                </span>
                 {vhdlAvailable ? (
                   <div className="flex gap-1 font-mono text-[9px]" role="radiogroup" aria-label="Design language">
                     {([["verilog", "Verilog / SV"], ["vhdl", "VHDL"]] as const).map(([id, label]) => (
@@ -330,6 +339,7 @@ function ProblemSolverInner({ problem }: { problem: any }) {
                   diagnostics={diagnostics.design}
                   lint={language !== "vhdl"}
                   revealLines
+                  onEditorMount={timeline.onDesignMount}
                 />
               </div>
             </div>
@@ -356,6 +366,7 @@ function ProblemSolverInner({ problem }: { problem: any }) {
                   language="verilog"
                   readOnly={isRunning || isSubmitting}
                   diagnostics={diagnostics.tb}
+                  onEditorMount={timeline.onTestbenchMount}
                 />
               </div>
             </div>

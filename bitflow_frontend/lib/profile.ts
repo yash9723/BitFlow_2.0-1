@@ -1,6 +1,6 @@
 /**
  * lib/profile.ts — a learner's profile stats: XP, solved counts, activity,
- * streaks, badges and certificate tracks. Used by GET /api/profile (your own
+ * streaks, badges, certificate tracks, verified skills and shown credentials. Used by GET /api/profile (your own
  * profile) and the public page /u/<username> (only for opted-in profiles).
  */
 
@@ -9,6 +9,8 @@ import { problemHref } from "@/lib/problem-href";
 import { currentStreak } from "@/lib/daily";
 import { parseSlugs } from "@/lib/contests";
 import { trackProgress, type TrackProgress } from "@/lib/tracks";
+import { userSkills } from "@/lib/skills-server";
+import { credentialName } from "@/lib/credentials";
 import type { LearningLevel } from "@/lib/problem-types";
 
 const BEGINNER: LearningLevel = "Verilog Beginner";
@@ -35,6 +37,10 @@ export interface ProfileData {
   badges: Array<{ id: string; label: string; description: string; earned: boolean }>;
   dailyStreak: number;
   tracks: TrackProgress[];
+  /** Skills with a level or a passed assessment (lib/skills.ts). */
+  skills: Array<{ id: string; name: string; level: string | null; assessed: string | null }>;
+  /** Signed credentials the learner shows on their profile (lib/credentials.ts), not withdrawn. */
+  credentials: Array<{ id: string; name: string; kind: string }>;
 }
 
 export async function profileStats(userId: string): Promise<ProfileData | null> {
@@ -47,7 +53,7 @@ export async function profileStats(userId: string): Promise<ProfileData | null> 
   const oneYearAgo = new Date();
   oneYearAgo.setDate(oneYearAgo.getDate() - 365);
 
-  const [xpRecord, solvedProgress, questionCounts, activitySubs, recentAcceptedRaw, totalSubmissions, beginnerTotal, contests, tracks] =
+  const [xpRecord, solvedProgress, questionCounts, activitySubs, recentAcceptedRaw, totalSubmissions, beginnerTotal, contests, tracks, skills, credentials] =
     await Promise.all([
       prisma.userXp.findUnique({ where: { userId } }),
       prisma.userProgress.findMany({
@@ -73,6 +79,8 @@ export async function profileStats(userId: string): Promise<ProfileData | null> 
       prisma.question.count({ where: { learningLevel: BEGINNER, archived: false } }),
       prisma.contest.findMany({ where: { startsAt: { lte: new Date() } }, select: { startsAt: true, endsAt: true, problemSlugs: true }, take: 200 }),
       trackProgress(userId),
+      userSkills(userId),
+      prisma.credential.findMany({ where: { userId, shown: true, revokedAt: null }, orderBy: { issuedAt: "desc" }, select: { id: true, kind: true, jwt: true } }),
     ]);
 
   // Took part in a contest: any SUBMIT to one of its problems inside its window
@@ -163,5 +171,7 @@ export async function profileStats(userId: string): Promise<ProfileData | null> 
     activity,
     recentAC,
     tracks,
+    skills: skills.filter((s) => s.level || s.assessed).map((s) => ({ id: s.id, name: s.name, level: s.level, assessed: s.assessed })),
+    credentials: credentials.map((c) => ({ id: c.id, kind: c.kind, name: credentialName(c.jwt) })),
   };
 }

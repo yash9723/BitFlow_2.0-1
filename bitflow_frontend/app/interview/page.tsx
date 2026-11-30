@@ -74,6 +74,13 @@ export default async function InterviewPage() {
 
       <MockPanel />
 
+      <Link href="/skills" className="block border border-rim rounded-xl p-4 bg-pit hover:border-muted">
+        <div className="text-[13px] text-bright">Verified skills →</div>
+        <p className="text-[12px] text-ghost mt-1">
+          Prove a skill to an employer: timed assessments with the editor timeline recorded, and signed credentials anyone can check.
+        </p>
+      </Link>
+
       <section className="space-y-2">
         <h2 className="text-[11px] font-bold uppercase tracking-wider text-bright">Problems by topic</h2>
         <TopicList open title="Top 25" blurb="A starting set across every topic, chosen by BitFlow."
