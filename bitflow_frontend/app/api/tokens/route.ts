@@ -33,6 +33,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: `You have ${MAX_ACTIVE_TOKENS} tokens. Revoke one first.` }, { status: 409 });
   }
   const token = newToken();
-  const row = await prisma.apiToken.create({ data: { userId: me.id, name, hash: hashToken(token), prefix: tokenPrefix(token), scopes: "checks" }, select: { id: true } });
+  const row = await prisma.apiToken.create({ data: { userId: me.id, name, hash: hashToken(token), prefix: tokenPrefix(token), scopes: "checks ip" }, select: { id: true } });
   return NextResponse.json({ id: row.id, token }, { status: 201, headers: { "Cache-Control": "no-store" } });
 }

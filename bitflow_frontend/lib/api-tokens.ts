@@ -11,8 +11,8 @@ import { PRIVACY_SELECT } from "@/lib/privacy";
 
 export const TOKEN_PREFIX = "bf_";
 export const MAX_ACTIVE_TOKENS = 10;
-export type Scope = "checks";
-export const SCOPES: Scope[] = ["checks"];
+export type Scope = "checks" | "ip";   // run checks; publish IP (lib/ip.ts)
+export const SCOPES: Scope[] = ["checks", "ip"];
 
 export const newToken = () => TOKEN_PREFIX + crypto.randomBytes(32).toString("base64url");   // bf_ + 43 chars
 export const hashToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");

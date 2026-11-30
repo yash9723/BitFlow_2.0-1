@@ -3,11 +3,36 @@
  * and turns each answer into findings at file:line. Server only (lib/backend.ts signs every call).
  * A step that can't run (backend down, timeout) is "error", never "pass".
  */
+import crypto from "crypto";
+import { prisma } from "@/lib/prisma";
 import { asicOnBackend, equivalenceOnBackend, metricsOnBackend, rtlOnBackend, simulateOnBackend } from "@/lib/backend";
 import { checkCdc } from "@/lib/cdc";
 import { parseDiagnostics, type Diagnostic } from "@/lib/diagnostics";
 import { failureSummary, sentinelPassed } from "@/lib/regression";
-import { combineSources, locate, overall, STEP_NAMES, type CheckReport, type Finding, type Manifest, type Origin, type Step, type StepId } from "@/lib/checks";
+import { combineSources, locate, neededFiles, overall, STEP_NAMES, type CheckReport, type Finding, type Manifest, type Origin, type Step, type StepId } from "@/lib/checks";
+
+/** sha256 of a manifest and every file it reads: the same inputs give the same hash (CheckRun.inputsSha, IpVersion.sha256). */
+export function inputsSha(m: Manifest, files: Record<string, string>): string {
+  const hash = crypto.createHash("sha256").update(JSON.stringify(m));
+  for (const p of neededFiles(m)) hash.update(`\0${p}\0${files[p]}`);
+  return hash.digest("hex");
+}
+
+/**
+ * A check run, recorded: the row is written as "running" first (so one that outlives the function's time limit still
+ * shows), then the checks run and the report is stored. Used by POST /api/checks and IP publishing (app/api/ip).
+ */
+export async function recordRun(userId: string, m: Manifest, files: Record<string, string>,
+                                meta: { source: string; label: string | null; commitSha: string | null }) {
+  const sha = inputsSha(m, files);
+  const run = await prisma.checkRun.create({
+    data: { id: crypto.randomBytes(9).toString("base64url"), userId, ...meta, manifest: JSON.stringify(m), inputsSha: sha },
+    select: { id: true },
+  });
+  const report = await runChecks(m, files);
+  await prisma.checkRun.update({ where: { id: run.id }, data: { status: report.status, report: JSON.stringify(report), finishedAt: new Date() } });
+  return { id: run.id, report, sha };
+}
 
 /** design.v diagnostics as findings in the source files they came from. */
 const designFindings = (diags: Diagnostic[], origin: Origin[]): Finding[] => diags.map((d) => {

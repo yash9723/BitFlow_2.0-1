@@ -58,6 +58,7 @@ model User {
   credentials      Credential[]
   apiTokens        ApiToken[]
   checkRuns        CheckRun[]
+  ipPackages       IpPackage[]
 
   @@index([guardianTokenHash])
 }
@@ -810,7 +811,47 @@ model CheckRun {
   finishedAt  DateTime?
 
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ipVersion   IpVersion?
 
   @@index([userId, createdAt])
   @@index([userId, label, createdAt])
 }
+
+/// A hardware IP block in the library (lib/ip.ts): a name its owner holds, and its published versions.
+model IpPackage {
+  id          String      @id @default(uuid())
+  name        String      @unique   // lowercase, e.g. "sync-fifo"
+  ownerId     String
+  description String
+  license     String      // SPDX id (lib/ip.ts LICENSES)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  owner       User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  versions    IpVersion[]
+
+  @@index([ownerId])
+}
+
+/// One published version: its files never change. It exists only because its server check run (checkRunId) passed,
+/// and its badges are read from that run's report, never from the publisher.
+model IpVersion {
+  id         String    @id @default(uuid())
+  packageId  String
+  version    String    // semver x.y.z
+  manifest   String    // JSON bitflow.json (lib/checks.ts Manifest)
+  files      String    // JSON { path: text }: the sources, testbenches and reference the checks ran on
+  sha256     String    // of the manifest and files, as CheckRun.inputsSha
+  readme     String?
+  top        String?   // JSON ModuleInfo of the top module (ports, parameters), for the interface table
+  badges     String    // JSON Badge[] from the check run (lib/ip.ts badgesFrom)
+  checkRunId String    @unique
+  yankedAt   DateTime? // withdrawn by its owner: still readable, no longer offered
+  createdAt  DateTime  @default(now())
+
+  package    IpPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  checkRun   CheckRun  @relation(fields: [checkRunId], references: [id], onDelete: Cascade)
+
+  @@unique([packageId, version])
+}
+

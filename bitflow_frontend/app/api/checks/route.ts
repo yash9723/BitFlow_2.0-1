@@ -7,14 +7,13 @@
  *       The run is recorded as "running" first, so one that outlives the function's time limit still shows up.
  * GET:  your 30 most recent runs (no reports; GET /api/checks/[id] for one).
  */
-import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
 import { heavyBudget } from "@/lib/heavy-limit";
 import { requestUser } from "@/lib/api-tokens";
-import { checkFiles, compareMetrics, metricsOf, neededFiles, parseManifest, type CheckReport } from "@/lib/checks";
-import { runChecks } from "@/lib/checks-server";
+import { checkFiles, compareMetrics, metricsOf, parseManifest, type CheckReport } from "@/lib/checks";
+import { recordRun } from "@/lib/checks-server";
 
 export const dynamic = "force-dynamic";
 
@@ -65,13 +64,7 @@ export async function POST(request: Request) {
   const baseline = typeof body?.baseline === "string" && LABEL.test(body.baseline) ? body.baseline : null;
   const commitSha = typeof body?.commit === "string" && /^[0-9a-f]{7,40}$/i.test(body.commit) ? body.commit.toLowerCase() : null;
 
-  const hash = crypto.createHash("sha256").update(JSON.stringify(manifest));
-  for (const p of neededFiles(manifest)) hash.update(`\0${p}\0${files[p]}`);
-  const run = await prisma.checkRun.create({
-    data: { id: crypto.randomBytes(9).toString("base64url"), userId: me.id, source, label, commitSha, manifest: JSON.stringify(manifest), inputsSha: hash.digest("hex") },
-    select: { id: true },
-  });
-  const report = await runChecks(manifest, files);
-  await prisma.checkRun.update({ where: { id: run.id }, data: { status: report.status, report: JSON.stringify(report), finishedAt: new Date() } });
+  const { id, report } = await recordRun(me.id, manifest, files, { source, label, commitSha });
+  const run = { id };
   return NextResponse.json({ id: run.id, url: `/checks/${run.id}`, report, comparison: baseline ? await compareWith(me.id, baseline, run.id, report) : null }, { status: 201 });
 }
