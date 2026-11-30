@@ -15,7 +15,7 @@ export async function GET() {
         progress: {
           totalXp: 0,
           problems: {},
-          unlockedModules: ["mod_logic_gates", "mod_arithmetic"],
+          unlockedModules: ["mod_logic_gates"],
           lastUpdatedAt: Date.now(),
         },
       });
@@ -44,7 +44,7 @@ export async function GET() {
 
     const unlockedModules = userXp?.unlockedModules
       ? JSON.parse(userXp.unlockedModules)
-      : ["mod_logic_gates", "mod_arithmetic"];
+      : ["mod_logic_gates"];
 
     return NextResponse.json({
       progress: {
@@ -113,7 +113,7 @@ export async function POST(request: Request) {
         data: {
           userId: userId,
           totalXp: 0,
-          unlockedModules: JSON.stringify(["mod_logic_gates", "mod_arithmetic"]),
+          unlockedModules: JSON.stringify(["mod_logic_gates"]),
         },
       });
     }

@@ -114,7 +114,7 @@ async function markSolved(userId: string, question: { id: string; moduleId: stri
     create: {
       userId,
       totalXp: xp,
-      unlockedModules: JSON.stringify(["mod_logic_gates", "mod_arithmetic"]),
+      unlockedModules: JSON.stringify(["mod_logic_gates"]),
     },
     update: { totalXp: { increment: xp } },
   });

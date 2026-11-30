@@ -55,7 +55,7 @@ export async function GET(request: Request, { params }: { params: { provider: st
           password: NO_PASSWORD,
           usernamePending: true,
           oauthAccounts: { create: { provider: flow.provider, providerAccountId: identity.id } },
-          xp: { create: { totalXp: 0, unlockedModules: JSON.stringify(["mod_logic_gates", "mod_arithmetic"]) } },
+          xp: { create: { totalXp: 0, unlockedModules: JSON.stringify(["mod_logic_gates"]) } },
         },
         select: { id: true, role: true, bannedAt: true },
       });

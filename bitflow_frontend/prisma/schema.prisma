@@ -152,7 +152,7 @@ model UserXp {
   id              String   @id @default(uuid())
   userId          String   @unique
   totalXp         Int      @default(0)
-  unlockedModules String   @default("[\"mod_logic_gates\", \"mod_arithmetic\"]")
+  unlockedModules String   @default("[\"mod_logic_gates\"]")
   lastDailyBonus  String?  // UTC date (YYYY-MM-DD) the daily-challenge bonus was last awarded
   dailyStreak     Int      @default(0) // consecutive days the daily bonus was claimed, as of lastDailyBonus
   streakFreezes   Int      @default(0) // missed days the streak can survive (lib/daily.ts: one per 7-day run, at most 2)

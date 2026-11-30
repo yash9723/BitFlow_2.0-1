@@ -19,7 +19,7 @@ async function awardOnce(rowId: string, userId: string, xp: number, source: stri
   if (count !== 1) return 0;
   await prisma.userXp.upsert({
     where:  { userId },
-    create: { userId, totalXp: xp, unlockedModules: JSON.stringify(["mod_logic_gates", "mod_arithmetic"]) },
+    create: { userId, totalXp: xp, unlockedModules: JSON.stringify(["mod_logic_gates"]) },
     update: { totalXp: { increment: xp } },
   });
   await logXp(userId, xp, source);

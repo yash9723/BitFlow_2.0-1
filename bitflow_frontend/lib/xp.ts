@@ -29,7 +29,7 @@ export async function awardXp(userId: string, amount: number, source: string): P
   }
   await prisma.userXp.upsert({
     where:  { userId },
-    create: { userId, totalXp: amount, unlockedModules: JSON.stringify(["mod_logic_gates", "mod_arithmetic"]) },
+    create: { userId, totalXp: amount, unlockedModules: JSON.stringify(["mod_logic_gates"]) },
     update: { totalXp: { increment: amount } },
   });
   return amount;

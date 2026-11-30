@@ -120,7 +120,7 @@ export async function POST(request: Request) {
         xp: {
           create: {
             totalXp: 0,
-            unlockedModules: JSON.stringify(["mod_logic_gates", "mod_arithmetic"]),
+            unlockedModules: JSON.stringify(["mod_logic_gates"]),
           },
         },
       },

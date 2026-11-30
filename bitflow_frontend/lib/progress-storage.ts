@@ -29,7 +29,7 @@ export function createEmptyProgress(): ProgressRecord {
   return {
     totalXp:         0,
     problems:        {},
-    unlockedModules: ["mod_logic_gates", "mod_arithmetic"], // starter modules free
+    unlockedModules: ["mod_logic_gates"], // starter modules free
     lastUpdatedAt:   Date.now(),
   };
 }
