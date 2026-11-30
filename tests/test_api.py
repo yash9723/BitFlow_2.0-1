@@ -834,6 +834,41 @@ class TestEquivalence:
         gate = "module g(input a, input s, output y); assign y = s ? a : 1'b0; endmodule"
         assert self._eq(client, gold, gate)["status"] == "no_difference"
 
+    def test_identical_counters_are_proven(self, client):
+        d = self._eq(client, COUNTER_GOLD, COUNTER_GOLD)
+        assert d["status"] == "no_difference" and d["proven"] is True, d
+
+    def test_rewritten_counter_is_proven(self, client):
+        gate = """module c(input clk, input rst, output reg [3:0] q);
+  always @(posedge clk) begin if (rst) q <= 4'd0; else if (q == 4'd5) q <= 4'd0; else q <= q + 4'd1; end
+endmodule"""
+        d = self._eq(client, COUNTER_GOLD, gate)
+        assert d["status"] == "no_difference" and d["proven"] is True, d
+
+    def test_de_morgan_is_proven(self, client):
+        gold = "module g(input a, input b, output y); assign y = ~(a & b); endmodule"
+        gate = "module g(input a, input b, output y); assign y = ~a | ~b; endmodule"
+        d = self._eq(client, gold, gate)
+        assert d["status"] == "no_difference" and d["proven"] is True, d
+
+    def test_equal_only_after_reset_is_bounded_not_proven(self, client):
+        # Same outputs from reset, different state encoding (one-hot ring): induction from the
+        # all-zero state can't close, so the answer stays "no difference in N cycles", never proven.
+        gate = """module c(input clk, input rst, output reg [3:0] q);
+  reg [5:0] h;
+  always @(posedge clk) if (rst) h <= 6'b1; else h <= {h[4:0], h[5]};
+  always @* case (h) 6'b000001: q = 0; 6'b000010: q = 1; 6'b000100: q = 2; 6'b001000: q = 3; 6'b010000: q = 4; 6'b100000: q = 5; default: q = 4'bx; endcase
+endmodule"""
+        d = self._eq(client, COUNTER_GOLD, gate)
+        assert d["status"] == "no_difference" and d["proven"] is False, d
+
+
+def test_induction_proved_parses_only_success():
+    from api.routes.synthesize import induction_proved
+    assert induction_proved("Base case for induction length 1 proven. Induction step proven: SUCCESS!")
+    assert not induction_proved("SAT temporal induction proof finished - model found for base case: FAIL!")
+    assert not induction_proved("Reached maximum number of time steps -> proof failed.")
+
 
 # ===========================================================================
 # TestMetrics — POST /metrics (optimization leaderboard scores)

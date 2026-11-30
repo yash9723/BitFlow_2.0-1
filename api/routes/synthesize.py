@@ -591,6 +591,24 @@ def sat_script(inputs: list[str], max_cycles: int) -> tuple[str, int]:
     return "\n".join(lines) + "\n", first
 
 
+# After the bounded search finds no difference: try to prove it for every length by k-induction
+# from the all-zero state. -enable_undef is essential: without it the SAT pass "proves" designs
+# equal that differ (a & b against a | b). Induction only ever upgrades "no difference" to "proven";
+# it never reports a difference, since it starts without the reset the bounded search applies.
+INDUCTION_STEPS = 12
+INDUCTION_SCRIPT = f"""read_rtlil miter.il
+hierarchy -top miter
+async2sync
+opt_clean
+tee -q -o induct.log sat -tempinduct -prove trigger 0 -set-init-zero -enable_undef -maxsteps {INDUCTION_STEPS} miter
+"""
+
+
+def induction_proved(log: str) -> bool:
+    """True only when Yosys reports the induction step proven."""
+    return "Induction step proven: SUCCESS!" in log
+
+
 def _write(tmpdir: str, name: str, content: str) -> None:
     path = os.path.join(tmpdir, name)
     with open(path, "w", encoding="utf-8") as f:
@@ -628,7 +646,17 @@ def _equivalence_sync(gold_v: str, gate_v: str, max_cycles: int) -> dict:
                 return {"status": "differs", "cycles": n, "vcd_base64": vcd_b64}
         if rc != 0:
             return {"status": "unknown", "reason": "the check failed"}
-        return {"status": "no_difference", "cycles": max_cycles}
+        proven = False
+        left = EQUIV_TIMEOUT_SECONDS - int(time.monotonic() - t0)
+        if left >= 2:
+            _write(tmpdir, "induct.ys", INDUCTION_SCRIPT)
+            try:
+                _run_limited(["yosys", "-q", "-s", "induct.ys"], cwd=tmpdir, timeout=left)
+                log_path = os.path.join(tmpdir, "induct.log")
+                proven = os.path.exists(log_path) and induction_proved(_read(log_path))
+            except subprocess.TimeoutExpired:
+                proven = False                                        # still "no difference" up to max_cycles
+        return {"status": "no_difference", "cycles": max_cycles, "proven": proven}
     finally:
         cleanup_workspace(tmpdir)
 
