@@ -86,7 +86,7 @@ import PixelLoader from "@/components/pixel/PixelLoader";
 import ProjectsMenu, { CURRENT_KEY }  from "@/components/ProjectsMenu";
 import { cursorLine, revealInProject, setVerilogContext, uriOf } from "@/lib/verilog-monaco";
 import { driverOf }                   from "@/lib/verilog-lang";
-import { compileInBrowser }           from "@/lib/sim/browser-sim";
+import { compileInBrowser, runPreferBrowser } from "@/lib/sim/browser-sim";
 import { generateTestbench, parseModule } from "@/lib/studio/tbgen";
 import { parseDiagnostics }           from "@/lib/diagnostics";
 import { TEMPLATES }                  from "@/lib/templates";
@@ -97,7 +97,7 @@ import { useSimulation }              from "@/hooks/useSimulation";
 import { useSplitter }                from "@/hooks/useSplitter";
 import { useLocalStorage }            from "@/hooks/useLocalStorage";
 import { exportProjectZip }           from "@/lib/export-zip";
-import { CODE_FILE, combineDesign, fileNameProblem, relabelOutput } from "@/lib/project-files";
+import { CODE_FILE, combineDesign, dataFiles, fileNameProblem, relabelOutput } from "@/lib/project-files";
 import { exportSnapshotPng }          from "@/lib/export-image";
 import { saveSubmission, loadSubmission, submissionAge } from "@/lib/submission-storage";
 
@@ -119,6 +119,7 @@ const CoveragePanel = dynamic(() => import("@/components/CoveragePanel"), { ssr:
 const AsicPanel = dynamic(() => import("@/components/AsicPanel"), { ssr: false });
 const LabReport      = dynamic(() => import("@/components/LabReport"), { ssr: false });
 const AIAssistantPanel = dynamic(() => import("@/components/AIAssistantPanel"), { ssr: false });
+const TimeTravel = dynamic(() => import("@/components/debug/TimeTravel"), { ssr: false });
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Layout constants
@@ -386,6 +387,8 @@ function SandboxContent() {
     clearResult,
   } = useSimulation();
   const [proveOpen, setProveOpen] = useState(false);
+  // The waveform area shows the waves, or the time-travel debugger (Verilog only).
+  const [lowerView, setLowerView] = useState<"waves" | "debug">("waves");
   const editorContent = useMemo(() => ({ designCode, testbenchCode, files: extraFiles, designLanguage, testbenchLanguage }),
     [designCode, testbenchCode, extraFiles, designLanguage, testbenchLanguage]);
   // Pair mode (hooks/usePair.ts): the open project's owner can invite one person to type in it at the same time.
@@ -1017,9 +1020,28 @@ function SandboxContent() {
               />
 
               <div
-                className="flex-none overflow-hidden"
+                className="flex-none overflow-hidden flex flex-col"
                 style={{ height: waveformH }}
               >
+                {designLanguage === "verilog" && testbenchLanguage === "verilog" && (
+                  <div role="tablist" aria-label="Waveform area" className="flex gap-1 border-b border-rim/50 px-2 pt-1 text-[12px]">
+                    {(["waves", "debug"] as const).map((v) => (
+                      <button key={v} type="button" role="tab" aria-selected={lowerView === v} onClick={() => setLowerView(v)}
+                              className={`rounded-t px-2.5 py-1 ${lowerView === v ? "bg-pit text-bright" : "text-ghost hover:text-bright"}`}>
+                        {v === "waves" ? "Waves" : "Debugger"}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="flex-1 min-h-0">
+                {lowerView === "debug" && designLanguage === "verilog" && testbenchLanguage === "verilog" ? (
+                  <TimeTravel
+                    files={[{ name: "design.v", text: designCode }, ...extraFiles.filter((f) => CODE_FILE.test(f.name)).map((f) => ({ name: f.name, text: f.content })),
+                            { name: "tb.v", text: testbenchCode }]}
+                    design={projectDesign} testbench={testbenchCode}
+                    run={(tb) => { const files = dataFiles(extraFiles); return runPreferBrowser({ design_v: projectDesign, ...(files ? { files } : {}), testbench_v: tb, timeout: 30, lint: false, design_language: "verilog", testbench_language: "verilog" }, true); }}
+                    reveal={(file, line) => { revealInProject(file, line, 1); }} />
+                ) : (
                 <WaveformPanel parsedVcd={parsedVcd} result={result} viewKey="/sandbox"
                   onReveal={designLanguage === "verilog" && testbenchLanguage === "verilog" ? (name, scope) => {
                     const files = [{ name: "design.v", text: designCode }, ...extraFiles.filter((f) => CODE_FILE.test(f.name)).map((f) => ({ name: f.name, text: f.content })),
@@ -1027,6 +1049,8 @@ function SandboxContent() {
                     const at = driverOf(files, name, scope);
                     if (!at || !revealInProject(at.file, at.line, at.column)) window.alert(`Couldn't find where ${name} is driven in your files.`);
                   } : undefined} />
+                )}
+                </div>
               </div>
             </>
           )}

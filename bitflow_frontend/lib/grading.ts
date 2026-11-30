@@ -6,7 +6,8 @@
  * leave the server; the client only sees the resulting verdicts.
  */
 
-import { traceBug, type TraceStep } from "@/lib/trace";
+import { dutScope, traceBug, type TraceStep } from "@/lib/trace";
+export { dutScope };
 import type { Testcase, TestcaseVerdict } from "@/lib/problem-types";
 import type { SimulateResponse, TestbenchLanguage } from "@/lib/types";
 import { createHash } from "node:crypto";
@@ -486,17 +487,6 @@ export async function gradeDesign(q: GradableQuestion, designCode: string): Prom
 
 const MAX_WAVEFORM_CHANGES = 200_000;
 
-/** "<tbModule>.<dutInstance>" for the instance of a design module in the testbench. */
-export function dutScope(design: string, testbench: string): string | null {
-  const tbModule = testbench.match(/\bmodule\s+([A-Za-z_]\w*)/)?.[1];
-  if (!tbModule) return null;
-  for (const [, mod] of design.matchAll(/\bmodule\s+([A-Za-z_]\w*)/g)) {
-    // <mod> [#(...)] <instance> (
-    const inst = testbench.match(new RegExp(`\\b${mod}\\s*(?:#\\s*\\([^;]*?\\)\\s*)?([A-Za-z_]\\w*)\\s*\\(`));
-    if (inst) return `${tbModule}.${inst[1]}`;
-  }
-  return null;
-}
 
 export interface FailingWaveform {
   /** Hidden testcase it was captured on (null for single-testbench problems). */

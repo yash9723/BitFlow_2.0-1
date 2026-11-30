@@ -34,6 +34,8 @@ import type { ParsedVcd }     from "@/lib/vcd-parser";
 import type { RunState }      from "@/lib/types";
 import { useMemo }            from "react";
 import { parseDiagnostics }   from "@/lib/diagnostics";
+import { runPreferBrowser }   from "@/lib/sim/browser-sim";
+import { REVEAL_LINE }        from "@/lib/trace";
 import PixelLoader from "@/components/pixel/PixelLoader";
 
 // Monaco — browser only
@@ -45,6 +47,7 @@ const Editor = dynamic(() => import("@/components/Editor"), {
 const SynthesisPanel = dynamic(() => import("../../../components/SynthesisPanel"), { ssr: false });
 const LabReport      = dynamic(() => import("../../../components/LabReport"), { ssr: false });
 const AIAssistantPanel = dynamic(() => import("../../../components/AIAssistantPanel"), { ssr: false });
+const TimeTravel = dynamic(() => import("../../../components/debug/TimeTravel"), { ssr: false });
 
 const SPLITTER_H         = 6;
 const DEFAULT_LEFT_FRAC  = 0.32;   // Statement panel: 32% width
@@ -107,6 +110,8 @@ function ProblemSolverInner({ problem }: { problem: any }) {
   const [tutorOpen, setTutorOpen] = useState(false);
   const [synthOpen, setSynthOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  // The waveform area shows the waves, or the time-travel debugger (Verilog only).
+  const [lowerView, setLowerView] = useState<"waves" | "debug">("waves");
 
   // ── VCD parsing ────────────────────────────────────────────────────────────
   const [parsedVcd, setParsedVcd] = useState<ParsedVcd | null>(null);
@@ -382,8 +387,28 @@ function ProblemSolverInner({ problem }: { problem: any }) {
                   onMouseDown={wfSplitter.handleMouseDown}
                   isDragging={wfSplitter.isDragging}
                 />
-                <div className="shrink-0 overflow-hidden" style={{ height: waveH }}>
-                  <WaveformPanel parsedVcd={parsedVcd} result={runResult} viewKey={`/problems/${problem.slug}`} />
+                <div className="shrink-0 overflow-hidden flex flex-col" style={{ height: waveH }}>
+                  {language === "verilog" && (
+                    <div role="tablist" aria-label="Waveform area" className="flex gap-1 border-b border-rim/50 px-2 pt-1 text-[12px]">
+                      {(["waves", "debug"] as const).map((v) => (
+                        <button key={v} type="button" role="tab" aria-selected={lowerView === v} onClick={() => setLowerView(v)}
+                                className={`rounded-t px-2.5 py-1 ${lowerView === v ? "bg-pit text-bright" : "text-ghost hover:text-bright"}`}>
+                          {v === "waves" ? "Waves" : "Debugger"}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex-1 min-h-0">
+                    {lowerView === "debug" && language === "verilog" ? (
+                      <TimeTravel files={[{ name: "design.v", text: designCode }, { name: "tb.v", text: testbenchCode }]}
+                        design={designCode} testbench={testbenchCode}
+                        run={(tb) => runPreferBrowser({ design_v: designCode, testbench_v: tb, timeout: 30, lint: false, design_language: "verilog",
+                                                         ...(problem.dataFiles ? { files: problem.dataFiles } : {}) }, true)}
+                        reveal={(file, line) => { if (file === "design.v") window.dispatchEvent(new CustomEvent(REVEAL_LINE, { detail: line })); }} />
+                    ) : (
+                      <WaveformPanel parsedVcd={parsedVcd} result={runResult} viewKey={`/problems/${problem.slug}`} />
+                    )}
+                  </div>
                 </div>
               </>
             )}

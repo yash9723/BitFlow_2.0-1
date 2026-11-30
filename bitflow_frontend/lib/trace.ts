@@ -101,7 +101,7 @@ const RESET = /^(rst|reset|areset|arst|clr|clear)$/i, RESET_N = /^(rst_n|reset_n
  * running at time t: while a reset is active, one with a constant right-hand side (the reset branch);
  * otherwise one that reads other signals. A register usually has both.
  */
-function activeLine(code: string, name: string, first: number, vcd: ParsedVcd, prefix: string, t: number): number {
+export function activeLine(code: string, name: string, first: number, vcd: ParsedVcd, prefix: string, t: number): number {
   const lines = blank(code).split("\n");
   let from = first - 1, to = first - 1;
   while (from > 0 && !/\bmodule\b/.test(lines[from])) from--;
@@ -180,4 +180,16 @@ export function traceBug(yours: ParsedVcd, expected: ParsedVcd, outputs: string[
     });
   }
   return steps;
+}
+
+/** "<tbModule>.<dutInstance>" for the instance of a design module in the testbench. */
+export function dutScope(design: string, testbench: string): string | null {
+  const tbModule = testbench.match(/\bmodule\s+([A-Za-z_]\w*)/)?.[1];
+  if (!tbModule) return null;
+  for (const [, mod] of design.matchAll(/\bmodule\s+([A-Za-z_]\w*)/g)) {
+    // <mod> [#(...)] <instance> (
+    const inst = testbench.match(new RegExp(`\\b${mod}\\s*(?:#\\s*\\([^;]*?\\)\\s*)?([A-Za-z_]\\w*)\\s*\\(`));
+    if (inst) return `${tbModule}.${inst[1]}`;
+  }
+  return null;
 }
