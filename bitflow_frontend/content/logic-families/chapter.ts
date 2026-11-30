@@ -44,6 +44,7 @@ const chapter: AcademyTopic = {
         { kind: "example", title: "Fan-out of standard TTL", problem: "A 7400 output can sink I_OL = 16 mA and source I_OH = 400 µA. An input draws I_IL = 1.6 mA and I_IH = 40 µA. What is its fan-out?", steps: ["Low state: 16 mA ÷ 1.6 mA = 10.", "High state: 400 µA ÷ 40 µA = 10.", "Take the smaller."], answer: "**10**" },
         p("CMOS inputs draw almost no steady current, but each one is a small capacitor. Fan-out there isn't a hard limit, it's a slowdown: every extra input adds capacitance that the output must charge through its transistor's resistance. Try it here."),
         { kind: "anim", id: "load-delay" },
+        { kind: "anim", id: "ink-cmos-nand" },
         p("That same capacitance sets the power. Every time a node charges and discharges, it burns energy, even if nothing downstream needed the change."),
         { kind: "formula", text: "P_dynamic = α × C × V² × f", note: "α is the activity factor: how often the node switches, per clock." },
         ul("**Voltage counts twice** in that formula, which is why chips run at about 1 V today rather than 5 V.", "**Static power** is what's left when nothing switches. In CMOS, that's leakage. It was once negligible, but in very small transistors it's a major concern.", "**Speed-power product** multiplies delay by power, to compare families in a single figure. Smaller is better."),

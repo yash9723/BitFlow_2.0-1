@@ -51,6 +51,7 @@ const chapter: AcademyTopic = {
         p("Because 16 = 2⁴, **each hex digit stands for exactly 4 bits**. Likewise, because 8 = 2³, each **octal** digit stands for exactly 3 bits. So you convert by grouping bits, starting from the point, with no arithmetic at all."),
         { kind: "table", headers: ["Hex", "Binary", "Hex", "Binary", "Hex", "Binary", "Hex", "Binary"], rows: [["0", "0000", "4", "0100", "8", "1000", "C", "1100"], ["1", "0001", "5", "0101", "9", "1001", "D", "1101"], ["2", "0010", "6", "0110", "A", "1010", "E", "1110"], ["3", "0011", "7", "0111", "B", "1011", "F", "1111"]] },
         { kind: "example", title: "Grouping bits", problem: "Write 1101 0110₂ in hex, and 110101₂ in octal.", steps: ["In fours: 1101 is D and 0110 is 6, so 1101 0110₂ = D6₁₆.", "As a check, D6₁₆ = 13×16 + 6 = 214.", "In threes: 110 is 6 and 101 is 5, so 110101₂ = 65₈."], answer: "**D6₁₆** and **65₈**." },
+        { kind: "anim", id: "hex-group" },
         { kind: "callout", tone: "tip", text: "Going from hex to octal? Go through binary. Write out the 4-bit groups, then regroup them in threes." },
         p("In Verilog and in datasheets you'll see prefixes that name the base: `8'hD6` and `0xD6` both mean hex D6, and `4'b1010` means binary 1010."),
         { kind: "link", href: "/studio/numbers", label: "Try the number tools", text: "Convert any value between bases, and see it as signed and unsigned." },

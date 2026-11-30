@@ -218,6 +218,20 @@ function Diagram({ id }: { id: InkId }) {
       </svg>
     );
   }
+  if (id === "ink-cmos-nand") {
+    return (
+      <svg viewBox="0 0 360 230" className="w-full max-w-md" role="img" aria-label="Schematic: two PMOS transistors side by side from VDD to the output, two NMOS in series from the output to ground, and a load capacitor on the output">
+        <path d="M80 18h200M120 18v80M200 18v80M120 98h170M160 98v116M100 214h204M290 98v30M276 128h28M276 136h28M290 136v78" {...w} />
+        <path d="M112 40v32M192 40v32M152 122v30M152 166v30" stroke={WARN} strokeWidth={2.5} />
+        <circle cx={106} cy={56} r={4} {...w} /><circle cx={186} cy={56} r={4} {...w} />
+        <text x={84} y={14} {...t}>VDD</text><text x={84} y={228} {...t}>GND</text>
+        <text x={86} y={60} {...t}>A</text><text x={166} y={60} {...t}>B</text>
+        <text x={138} y={141} {...t}>A</text><text x={138} y={185} {...t}>B</text>
+        <text x={230} y={92} {...t} fill={ON}>out</text><text x={310} y={136} {...t}>load</text>
+        <text x={172} y={164} {...t} fill={WARN}>in series</text><text x={214} y={60} {...t} fill={WARN}>side by side</text>
+      </svg>
+    );
+  }
   // ink-shift-register
   return (
     <svg viewBox="0 0 360 150" className="w-full max-w-md" role="img" aria-label="Schematic: four D flip-flops in a row, each Q wired to the next D, all clocked by one line">

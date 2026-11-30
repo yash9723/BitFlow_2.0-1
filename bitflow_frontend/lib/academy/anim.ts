@@ -17,6 +17,8 @@ export const ANIM_IDS = [
   "ink-cmos-inverter", "ink-dram-cell", "ink-shift-register", "ink-master-slave", "ink-ripple-counter",
   // The second batch: one more for each chapter that had few
   "threshold-read", "twos-negate", "hamming-fix", "ripple-stages", "truth-to-sop", "kmap-group", "qm-chart", "decoder-demux",
+  // The third batch
+  "hex-group", "universal-register", "lookahead-carries", "ink-cmos-nand",
 ] as const;
 export type AnimId = (typeof ANIM_IDS)[number];
 
@@ -448,4 +450,56 @@ export function groupVerdict(cells: number[], ones: number[], n: number): GroupV
   const contains = (big: Implicant) => (big.mask & mask) === mask && (term.value & ~big.mask) === big.value;
   const bigger = primeImplicants(ones, []).filter((p) => p.mask !== mask && contains(p)).sort((a, b) => b.mask - a.mask)[0] ?? null;
   return { ok: true, term, bigger };
+}
+
+// ── Hex and octal by grouping bits (Number Systems) ────────────────────────────
+const DIGITS = "0123456789ABCDEF";
+/** Pad a bit string on the left to whole groups of `size`, then read each group, rightmost first. */
+export function groupBits(bits: string, size: 3 | 4) {
+  const padded = bits.padStart(Math.ceil(bits.length / size) * size, "0");
+  const groups = [];
+  for (let end = padded.length; end > 0; end -= size) {
+    const g = padded.slice(end - size, end), value = parseInt(g, 2);
+    groups.push({ bits: g, value, digit: DIGITS[value] });
+  }
+  return { padded, added: padded.length - bits.length, groups };
+}
+/** Each hex digit as its 4 bits, leftmost first. */
+export const hexToGroups = (hex: string) => hex.toUpperCase().split("").map((h) => ({ digit: h, bits: DIGITS.indexOf(h).toString(2).padStart(4, "0") }));
+
+// ── A universal shift register (Registers) ─────────────────────────────────────
+/** s1 s0 as in the 74194 table: 0 hold, 1 shift right (towards bit 0, serial in at the top), 2 shift left, 3 parallel load. */
+export type UniversalMode = 0 | 1 | 2 | 3;
+export function universalNext(q: number, mode: UniversalMode, d: number, serialIn: number, w = 4): number {
+  const mask = 2 ** w - 1;
+  if (mode === 1) return (q >> 1) | (serialIn << (w - 1));
+  if (mode === 2) return ((q << 1) & mask) | serialIn;
+  if (mode === 3) return d & mask;
+  return q;
+}
+/** What Play runs: load, two shifts right, hold, two shifts left. */
+export const UNIVERSAL_DEMO: UniversalMode[] = [3, 1, 1, 0, 2, 2];
+
+// ── Carry lookahead, term by term (Arithmetic Circuits) ────────────────────────
+/**
+ * g, p and every carry of a w-bit lookahead adder, and for each carry c_i (i = 1..w) the column whose
+ * term made it 1: k means "column k generates and every column above it, up to i - 1, propagates";
+ * -1 means c0 propagated all the way; null means the carry is 0.
+ */
+export function lookahead(a: number, b: number, c0: number, w = 4) {
+  const g = Array.from({ length: w }, (_, i) => ((a >> i) & (b >> i)) & 1);
+  const p = Array.from({ length: w }, (_, i) => ((a >> i) ^ (b >> i)) & 1);
+  const why: (number | null)[] = [], c = [c0];
+  for (let i = 1; i <= w; i++) {
+    let reason: number | null = null;
+    for (let k = i - 1; k >= -1 && reason === null; k--) {
+      const chain = p.slice(k + 1, i).every(Boolean);
+      if (!chain) break;
+      if (k >= 0 ? g[k] : c0) reason = k;
+    }
+    why.push(reason);
+    c.push(reason === null ? 0 : 1);
+  }
+  const sum = p.reduce((s, pi, i) => s | ((pi ^ c[i]) << i), 0);
+  return { g, p, c, why, sum, cout: c[w] };
 }

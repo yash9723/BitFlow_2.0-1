@@ -116,5 +116,21 @@ const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps;
   assert.equal(rc.shown(15, 360 + 300), 0, "it wraps from 1111 to 0000");
   assert.ok(rc.BOUNDS.every((b: number, i: number) => b === i * rc.DELAY), "one phase per clock-to-Q delay");
 
+  // ── CMOS NAND: one path at a time; the series pull-down is twice an inverter's; heavy loads lag ──
+  const nand = await import(pathToFileURL(path.join(MECH, "cmos-nand.js")).href);
+  for (const [a, b] of nand.INPUTS) {
+    const c = nand.conducting(a, b), up = c.pA || c.pB, down = c.nA && c.nB;
+    assert.notEqual(up, down, `inputs ${a}${b}: exactly one of the two paths conducts`);
+    assert.equal(nand.path(a, b).to > 0 ? 1 : 0, a && b ? 0 : 1, `inputs ${a}${b}: the output is NAND`);
+  }
+  assert.equal(nand.path(1, 1).r, 2 * nand.R_N, "two NMOS in series: twice one transistor's resistance");
+  assert.equal(nand.tau(nand.path(1, 1).r, 3), 2 * nand.tau(nand.R_N, 3), "so it drains twice as slowly as an inverter's NMOS");
+  assert.ok(nand.path(0, 0).r < nand.path(0, 1).r, "two PMOS side by side pull up faster than one");
+  assert.ok(nand.vout(175, 1) > 0.99 * nand.VDD && nand.vout(265, 1) < 0.01 * nand.VDD, "light load: full swing in each quarter");
+  assert.ok(nand.vout(265, 8) > 0.1 * nand.VDD, "heavy load: still not drained at the end of the 11 quarter");
+  assert.ok(nand.vout(200, 8) > nand.vout(200, 1) + 0.3, "heavy load: falls more slowly");
+  for (const at of [90, 180, 270]) assert.ok(close(nand.vout(at - 1e-6, 4), nand.vout(at, 4), 1e-3), `continuous at ${at}°`);
+  assert.ok(close(nand.vout(0, 4), nand.vout(360 - 1e-9, 4), 1e-3), "periodic steady state");
+
   console.log("inkworks: ok");
 })().catch((e) => { console.error(e); process.exit(1); });

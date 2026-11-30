@@ -17,7 +17,7 @@ import { compile, toBits, validate } from "../lib/studio/circuit";
 import { challengeById } from "../lib/studio/circuit-challenges";
 import { crossesPart, routeAll } from "../lib/studio/circuit-route";
 import { wireRoute } from "../lib/studio/circuit-edit";
-import { ANIM_IDS, KMAP_TOUR, KMAP_TOUR_ONES, groupVerdict, LEVEL, decoderOut, hammingCheck, hammingEncode, negateSteps, rippleTrace, signedWeights, waveSamples, addColumns, asSigned, MEALY_101, MOORE_101, REDUCIBLE, boothSteps, claCarryTime, claLevels, cmosState, compareSteps, divideSteps, encoderError, fromGray, inverterOut, inverterState, johnsonNext, latchFfTick, loadModel, mealyOut, neighbours, noiseChain, partitionSteps, qmSteps, rcWave, reads, ringNext, rippleCarryTime, rippleSteps, shiftAddSteps, shiftStep, srSteps, toGray, wheelMove, PLA_FULL_ADDER, aliasFreq, assignSteps, captureResult, chipsNeeded, dacOut, dramLeak, dramRefresh, lutRead, memoryBits, mtbfSeconds, plaEval, quantizeCode, resolveTime, sarSteps, snrDb, timingBudget } from "../lib/academy/anim";
+import { ANIM_IDS, UNIVERSAL_DEMO, groupBits, hexToGroups, lookahead, universalNext, KMAP_TOUR, KMAP_TOUR_ONES, groupVerdict, LEVEL, decoderOut, hammingCheck, hammingEncode, negateSteps, rippleTrace, signedWeights, waveSamples, addColumns, asSigned, MEALY_101, MOORE_101, REDUCIBLE, boothSteps, claCarryTime, claLevels, cmosState, compareSteps, divideSteps, encoderError, fromGray, inverterOut, inverterState, johnsonNext, latchFfTick, loadModel, mealyOut, neighbours, noiseChain, partitionSteps, qmSteps, rcWave, reads, ringNext, rippleCarryTime, rippleSteps, shiftAddSteps, shiftStep, srSteps, toGray, wheelMove, PLA_FULL_ADDER, aliasFreq, assignSteps, captureResult, chipsNeeded, dacOut, dramLeak, dramRefresh, lutRead, memoryBits, mtbfSeconds, plaEval, quantizeCode, resolveTime, sarSteps, snrDb, timingBudget } from "../lib/academy/anim";
 import { FABRIC, FABRIC_FROM, FABRIC_INPUTS, FABRIC_LUT, FABRIC_TO, LAYERS, MEM, MEM_DATA, MEM_ROW, cmosCutawaySteps, fabricRoute, fabricSteps, layerSteps, memorySteps } from "../lib/academy/scene3d";
 import { type Cell, type Implicant, minimizationSteps, primeImplicants } from "../lib/studio/logic-min";
 import { type Parsed, counterexample, parseBool } from "../lib/studio/boolexpr";
@@ -495,6 +495,41 @@ for (const f of ["app", "components", "hooks"].flatMap((d) => (fs.existsSync(pat
     const v = groupVerdict(cells, cells, 4);
     assert.ok(v.ok && v.term.value === value && v.term.mask === mask, `term ${value}/${mask}`);
   }
+}
+
+// ── The third batch ───────────────────────────────────────────────────────────
+{
+  // Grouping: the chapter's 1101 0110 = D6 and 110101 = 65 octal; every value round-trips.
+  assert.equal(groupBits("11010110", 4).groups.map((g) => g.digit).reverse().join(""), "D6");
+  assert.equal(groupBits("110101", 3).groups.map((g) => g.digit).reverse().join(""), "65");
+  assert.equal(groupBits("101", 4).added, 1);
+  for (let v = 1; v < 4096; v += 7) {
+    const bits = v.toString(2);
+    assert.equal(groupBits(bits, 4).groups.map((g) => g.digit).reverse().join(""), v.toString(16).toUpperCase());
+    assert.equal(groupBits(bits, 3).groups.map((g) => g.digit).reverse().join(""), v.toString(8));
+    assert.equal(hexToGroups(v.toString(16)).map((g) => g.bits).join("").replace(/^0+/, ""), bits);
+  }
+  // The universal register follows the 74194 table: 00 hold, 01 right, 10 left, 11 load.
+  assert.equal(universalNext(0b1011, 0, 0, 1), 0b1011);
+  assert.equal(universalNext(0b1011, 1, 0, 1), 0b1101, "right: towards bit 0, serial in at the top");
+  assert.equal(universalNext(0b1011, 2, 0, 0), 0b0110, "left: towards bit 3, serial in at bit 0");
+  assert.equal(universalNext(0b1011, 3, 0b0100, 1), 0b0100);
+  assert.equal(universalNext(0b0110, 1, 0, 0), 0b0011, "a shift right halves");
+  assert.equal(UNIVERSAL_DEMO[0], 3, "the demo starts by loading");
+  // Lookahead: every carry equals the ripple carry, and the named term really is 1.
+  for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) for (const c0 of [0, 1]) {
+    const L = lookahead(a, b, c0), total = a + b + c0;
+    assert.equal(L.sum + 16 * L.cout, total, `${a} + ${b} + ${c0}`);
+    for (let i = 1; i <= 4; i++) {
+      assert.equal(L.c[i], (((a & (2 ** i - 1)) + (b & (2 ** i - 1)) + c0) >> i) & 1, `carry ${i} of ${a} + ${b} + ${c0}`);
+      const k = L.why[i - 1];
+      if (k !== null) {
+        assert.ok(k === -1 ? c0 === 1 : L.g[k] === 1, "the named column generates (or c0 is 1)");
+        for (let j = k + 1; j < i; j++) assert.equal(L.p[j], 1, "every column above it propagates");
+      }
+    }
+  }
+  assert.deepEqual(lookahead(0b0110, 0b0011, 0).why, [null, 1, 1, null], "c2 and c3 both come from column 1");
 }
 
 // ── The 3D animations' state (lib/academy/scene3d.ts) ──────────────────────

@@ -69,6 +69,10 @@ const ANIMS: Record<AnimId, ComponentType> = {
   "kmap-group": dynamic(() => import("./more").then((m) => m.KmapGroup), { ssr: false, loading }),
   "qm-chart": dynamic(() => import("./more").then((m) => m.QmChart), { ssr: false, loading }),
   "decoder-demux": dynamic(() => import("./more").then((m) => m.DecoderDemux), { ssr: false, loading }),
+  "hex-group": dynamic(() => import("./more").then((m) => m.HexGroup), { ssr: false, loading }),
+  "universal-register": dynamic(() => import("./more").then((m) => m.UniversalRegister), { ssr: false, loading }),
+  "lookahead-carries": dynamic(() => import("./more").then((m) => m.LookaheadCarries), { ssr: false, loading }),
+  "ink-cmos-nand": dynamic(() => import("../ink/InkFigure").then((m) => { const F = () => <m.default id="ink-cmos-nand" />; return F; }), { ssr: false, loading }),
 };
 
 export default function Animation({ id }: { id: AnimId }) {

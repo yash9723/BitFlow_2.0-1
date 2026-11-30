@@ -272,7 +272,7 @@ test("the 3D drawing in a chapter: words first, then play, pause, step, scrub, a
 
 test("the other 3D drawings start too", async ({ page }) => {
   await quiet(page);
-  for (const [slug, id] of [["memory", "ink-dram-cell"], ["registers", "ink-shift-register"], ["sequential", "ink-master-slave"], ["counters", "ink-ripple-counter"]]) {
+  for (const [slug, id] of [["memory", "ink-dram-cell"], ["registers", "ink-shift-register"], ["sequential", "ink-master-slave"], ["counters", "ink-ripple-counter"], ["logic-families", "ink-cmos-nand"]]) {
     await page.goto(`/academy/${slug}`);
     const card = page.locator(`[data-ink="${id}"]`);
     await card.scrollIntoViewIfNeeded();

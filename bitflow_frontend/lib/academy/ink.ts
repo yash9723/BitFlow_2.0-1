@@ -5,7 +5,7 @@
  * mechanism files in public/ink/js/mechanisms.
  */
 
-export const INK_IDS = ["ink-cmos-inverter", "ink-dram-cell", "ink-shift-register", "ink-master-slave", "ink-ripple-counter"] as const;
+export const INK_IDS = ["ink-cmos-inverter", "ink-dram-cell", "ink-shift-register", "ink-master-slave", "ink-ripple-counter", "ink-cmos-nand"] as const;
 export type InkId = (typeof INK_IDS)[number];
 
 export interface InkPhase { name: string; text: string }
@@ -80,6 +80,18 @@ export const INK_FIGURES: Record<InkId, InkFigureData> = {
       { name: "Bit 2 toggles", text: "Bit 2 flips if bit 1 fell. Going from 0111 to 1000, the count passes 0110, 0100 and 0000 on the way, one wrong value per delay." },
       { name: "Bit 3 toggles", text: "Bit 3 flips if bit 2 fell. The worst case waits four delays, one per flip-flop, which is why a long ripple counter can't run fast if you need to read it." },
       { name: "Settled", text: "Every flip-flop has had time to answer, so the count is right again. It stays put until the next rising edge." },
+    ],
+  },
+  "ink-cmos-nand": {
+    mechanism: "cmos-nand",
+    title: "A CMOS NAND gate, and why its output falls slowly",
+    hint: "Step the inputs through 00, 01, 11 and 10. Watch which transistors conduct, and how fast the load fills and drains. Then add load.",
+    frameTitle: "3D drawing: a CMOS NAND gate driving a load",
+    phases: [
+      { name: "Both 0", text: "A and B are both 0, so both PMOS conduct and both NMOS are off. The output is pulled up to VDD through two transistors side by side, the easiest path there is. Once the load is charged, no current flows." },
+      { name: "B is 1", text: "B rises to 1. Its NMOS turns on and its PMOS turns off, but the NMOS chain is still broken, because A's NMOS is off. PMOS A alone keeps the output at VDD: one 0 on any input is enough for a NAND to output 1." },
+      { name: "Both 1", text: "Now both NMOS conduct and both PMOS are off, so the load drains to ground. The path runs through two transistors in series, twice the resistance of one, so the output falls about twice as slowly as an inverter's would. A heavier load makes it slower still." },
+      { name: "A is 1", text: "B falls back to 0. Its NMOS breaks the chain and its PMOS charges the load back to VDD. Only one PMOS conducts, and PMOS carry current less well than NMOS, so this rise is not quick either. Designers widen the transistors to even this out." },
     ],
   },
 };

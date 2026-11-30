@@ -22,6 +22,7 @@ const chapter: AcademyTopic = {
         { kind: "formula", text: "c₂ = g₁ + p₁g₀ + p₁p₀c₀" },
         { kind: "formula", text: "c₃ = g₂ + p₂g₁ + p₂p₁g₀ + p₂p₁p₀c₀" },
         { kind: "formula", text: "c₄ = g₃ + p₃g₂ + p₃p₂g₁ + p₃p₂p₁g₀ + p₃p₂p₁p₀c₀" },
+        { kind: "anim", id: "lookahead-carries" },
         p("Each line is two levels of logic, AND then OR, so every carry is ready after the same short time: 1 gate delay for g and p, plus 2 for the carry. Now race them."),
         { kind: "anim", id: "adder-race" },
         p("You can see the catch in the equations: the terms get longer, and c₄ already needs a 5-input AND. That's why adders use **4-bit groups**. Each group produces its own group generate and propagate, and a second lookahead unit works across groups, so the delay grows with the logarithm of the width, not the width."),

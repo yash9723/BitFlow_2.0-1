@@ -38,6 +38,7 @@ const chapter: AcademyTopic = {
         { kind: "table", headers: ["Type", "In", "Out", "Used for"], rows: [["SISO", "Serial", "Serial", "Delaying a bit stream"], ["SIPO", "Serial", "Parallel", "Receiving: a serial line into a word"], ["PISO", "Parallel", "Serial", "Transmitting: a word onto a serial line"], ["PIPO", "Parallel", "Parallel", "An ordinary register"]] },
         p("A **universal shift register** does all of this, choosing with mode inputs what each flip-flop's input MUX selects. The classic part is the 74194."),
         { kind: "table", headers: ["s1 s0", "Action"], rows: [["0 0", "Hold"], ["0 1", "Shift right"], ["1 0", "Shift left"], ["1 1", "Parallel load"]] },
+        { kind: "anim", id: "universal-register" },
         { kind: "circuit", circuit: draw("universal_shift", (d) => {
             const si = d.sw("si", 20, 10), data = d.hex("data", 4, 20, 90), load = d.sw("load", 20, 190), dir = d.sw("dir", 20, 270), clk = d.clock("clk", 20, 350);
             d.part("shift", "sr", 240, 110, { w: 4 });

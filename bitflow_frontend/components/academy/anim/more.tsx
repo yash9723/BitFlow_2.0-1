@@ -3,12 +3,13 @@
  * components/academy/anim/more.tsx — the second batch of 2D animations, one more for chapters that
  * had few: reading a smooth signal, negating in two's complement, fixing a Hamming error, a ripple
  * adder settling, truth table to SOP, grouping on a K-map, the prime implicant chart, and a decoder
- * used as a DEMUX. The logic lives in lib/academy/anim.ts and lib/studio/logic-min.ts.
+ * used as a DEMUX. Then the third batch: hex by grouping, a universal shift register, and where each
+ * lookahead carry comes from. The logic lives in lib/academy/anim.ts and lib/studio/logic-min.ts.
  */
 
 import { type KeyboardEvent, useMemo, useState } from "react";
 import {
-  HAMMING_GROUPS, KMAP_TOUR, KMAP_TOUR_ONES, LEVEL, groupVerdict, asSigned, decoderOut, hammingCheck, hammingEncode, negateSteps, reads, rippleTrace,
+  HAMMING_GROUPS, KMAP_TOUR, UNIVERSAL_DEMO, groupBits, hexToGroups, lookahead, universalNext, KMAP_TOUR_ONES, LEVEL, groupVerdict, asSigned, decoderOut, hammingCheck, hammingEncode, negateSteps, reads, rippleTrace,
   signedWeights, waveSamples,
 } from "@/lib/academy/anim";
 import { type Cell, covers, kmapLayout, minimizationSteps, sopText, termPattern } from "@/lib/studio/logic-min";
@@ -390,6 +391,199 @@ export function DecoderDemux() {
             : "Enable is 0, so every output stays 0 whatever the select bits say. Enables let two small decoders act as one bigger one."
           : gate ? `D = 1 comes out on Y${code}, the output the select bits name. Every other output is 0.`
             : `D = 0, so Y${code} carries a 0 too. The select bits choose where D goes; D decides what arrives there.`}
+      </Caption>
+    </AnimCard>
+  );
+}
+
+// ── Number Systems: hex and octal by grouping bits ────────────────────────────
+type GroupMode = "hex" | "octal" | "back";
+export function HexGroup() {
+  const [mode, setMode] = useState<GroupMode>("hex");
+  const [src, setSrc] = useState<Record<GroupMode, string>>({ hex: "11010110", octal: "110101", back: "D6" });
+  const raw = src[mode].trim(), back = mode === "back", size = mode === "octal" ? 3 : 4;
+  const ok = back ? /^[0-9A-Fa-f]{1,4}$/.test(raw) : /^[01]{1,16}$/.test(raw);
+  const g = !back && ok ? groupBits(raw, size) : null, h = back && ok ? hexToGroups(raw) : null;
+  const n = g ? g.groups.length : h ? h.length : 0;
+  const s = useSteps(n + 1, `${mode}${raw}`, 1100);
+  const base = mode === "octal" ? "₈" : "₁₆";
+  const shownGroups = g ? [...g.groups].reverse() : [];   // left to right as written
+  const weights = size === 4 ? [8, 4, 2, 1] : [4, 2, 1];
+  const answer = g ? shownGroups.map((x, i) => (n - 1 - i < s.step ? x.digit : "·")).join("") : "";
+  const bitsBack = h ? h.map((x, i) => (i < s.step ? x.bits : "····")).join(" ") : "";
+  return (
+    <AnimCard title="Hex and octal by grouping bits" hint="Each hex digit is exactly 4 bits, and each octal digit 3. Group from the right and read each group on its own.">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {([["hex", "Binary to hex"], ["octal", "Binary to octal"], ["back", "Hex to binary"]] as const).map(([m, label]) => (
+          <button key={m} type="button" className={chip(mode === m)} aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</button>
+        ))}
+      </div>
+      <label className="flex items-center gap-2 text-[14px] text-ghost">
+        {back ? "Hex" : "Binary"}
+        <input className="w-44 px-2 py-1 rounded border border-rim/60 bg-void font-mono text-[14px] text-bright" value={src[mode]} spellCheck={false}
+               onChange={(e) => setSrc({ ...src, [mode]: e.target.value })} aria-label={back ? "Hex number" : "Binary number"} />
+      </label>
+      {!ok && <p className="text-[13px] text-warn">{back ? "Use 1 to 4 hex digits: 0 to 9 and A to F." : "Use 1 to 16 bits, only 0s and 1s."}</p>}
+      {g && (
+        <div className="flex flex-wrap gap-2 font-mono">
+          {shownGroups.map((x, i) => {
+            const fromRight = n - 1 - i, done = fromRight < s.step, hot = fromRight === s.step - 1;
+            return (
+              <div key={i} className={`rounded-lg border px-2 py-1.5 transition-colors duration-200 ${hot ? "border-info bg-info/10" : done ? "border-phosphor/50" : "border-rim/50"}`}>
+                <div className="flex gap-1 text-[16px]">
+                  {x.bits.split("").map((b, j) => {
+                    const pad = i === 0 && j < g.added;
+                    return <span key={j} className={`w-5 text-center ${pad ? "text-info" : b === "1" ? "text-bright" : "text-dim"}`}>{b}</span>;
+                  })}
+                </div>
+                <div className="flex gap-1 text-[10px] text-dim">{weights.map((w) => <span key={w} className="w-5 text-center">{w}</span>)}</div>
+                <div className={`text-center text-[18px] font-bold min-h-[1.4em] ${done ? "text-phosphor anim-in" : "text-transparent"}`}>{done ? x.digit : "·"}</div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {h && (
+        <div className="flex flex-wrap gap-2 font-mono">
+          {h.map((x, i) => (
+            <div key={i} className={`rounded-lg border px-2 py-1.5 text-center transition-colors duration-200 ${i === s.step - 1 ? "border-info bg-info/10" : i < s.step ? "border-phosphor/50" : "border-rim/50"}`}>
+              <div className="text-[18px] font-bold text-bright">{x.digit}</div>
+              <div className={`text-[16px] ${i < s.step ? "text-phosphor anim-in" : "text-transparent"}`}>{i < s.step ? x.bits : "0000"}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {ok && <p className="font-mono text-[15px] text-bright min-h-[1.5em]">{g ? `${raw}₂ = ${answer}${base}` : `${raw.toUpperCase()}₁₆ = ${bitsBack}₂`}</p>}
+      <Controls s={s} />
+      <Caption>
+        {!ok ? "Type a number to convert."
+          : g ? (s.step === 0
+              ? `Split into groups of ${size} from the right.${g.added ? ` The leftmost group is short, so pad it with ${g.added === 1 ? "a 0" : `${g.added} 0s`} on the left, which doesn't change the value.` : ""}`
+              : s.step < n
+                ? `${g.groups[s.step - 1].bits} is ${g.groups[s.step - 1].value}, so this group is the digit ${g.groups[s.step - 1].digit}. Each group is read on its own, with weights ${weights.join(", ")}.`
+                : `${g.groups[n - 1].bits} is ${g.groups[n - 1].digit}, the last digit. So ${raw}₂ = ${answer}${base}, which is ${parseInt(raw, 2)} in decimal. No division needed, just grouping.`)
+          : s.step === 0 ? "Going back is the same idea: write each hex digit as its 4 bits, in the same order."
+          : s.step < n ? `${h![s.step - 1].digit} is ${h![s.step - 1].bits}.`
+          : `${h![n - 1].digit} is ${h![n - 1].bits}. Put the groups side by side: ${h!.map((x) => x.bits).join(" ")}. Leading zeros can be dropped.`}
+      </Caption>
+    </AnimCard>
+  );
+}
+
+// ── Registers: a universal shift register ─────────────────────────────────────
+const MODE_NAMES = ["Hold", "Shift right", "Shift left", "Load"];
+export function UniversalRegister() {
+  const [d, setD] = useState(0b1011);
+  const [sin, setSin] = useState(0);
+  const s = useSteps(UNIVERSAL_DEMO.length + 1, `${d},${sin}`, 1600);
+  const history = UNIVERSAL_DEMO.reduce<number[]>((h, m) => [...h, universalNext(h[h.length - 1], m, d, sin)], [0]);
+  const q = history[s.step], prev = history[Math.max(0, s.step - 1)], mode = s.step ? UNIVERSAL_DEMO[s.step - 1] : null;
+  // what each flip-flop's MUX offers, in s1 s0 order: hold, right (from the bit above), left (from the bit below), load
+  const inputs = (i: number) => [`Q${i}`, i === 3 ? "SI" : `Q${i + 1}`, i === 0 ? "SI" : `Q${i - 1}`, `D${i}`];
+  return (
+    <AnimCard title="A universal shift register, one clock at a time" hint="Every flip-flop has a 4-to-1 MUX in front. The mode bits s1 s0 pick the same input on all four, so one register can hold, shift either way, or load.">
+      <div className="flex flex-wrap items-center gap-3 text-[13px] text-ghost">
+        <span className="flex items-center gap-1">Data
+          {[3, 2, 1, 0].map((i) => <button key={i} type="button" className={chip(!!((d >> i) & 1))} aria-label={`D${i} is ${(d >> i) & 1}`} onClick={() => setD(d ^ (1 << i))}>{(d >> i) & 1}</button>)}
+        </span>
+        <button type="button" className={chip(!!sin)} aria-label={`Serial in is ${sin}`} onClick={() => setSin(sin ^ 1)}>Serial in = {sin}</button>
+      </div>
+      <div className="flex flex-wrap gap-1.5 text-[12px]">
+        {UNIVERSAL_DEMO.map((m, i) => <span key={i} className={`rounded border px-2 py-0.5 tabular-nums transition-colors duration-200 ${i === s.step - 1 ? "border-info bg-info/15 text-bright" : i < s.step ? "border-rim text-pale" : "border-rim/40 text-dim"}`}>{(m >> 1) & 1}{m & 1} {MODE_NAMES[m]}</span>)}
+      </div>
+      <div className="grid grid-cols-4 gap-2 max-w-[440px]">
+        {[3, 2, 1, 0].map((i) => {
+          const bit = (q >> i) & 1, changed = s.step > 0 && ((q ^ prev) >> i) & 1;
+          return (
+            <div key={i} className="min-w-0 space-y-1.5">
+              <div className="rounded border border-rim/50 p-1 font-mono text-[11px] leading-tight">
+                {inputs(i).map((name, k) => <div key={k} className={`rounded px-1 transition-colors duration-200 ${mode === k ? "bg-info/25 text-bright" : "text-dim"}`}>{(k >> 1) & 1}{k & 1} {name}</div>)}
+              </div>
+              <div className={`h-12 rounded-lg border flex items-center justify-center font-mono text-[20px] font-bold transition-[background-color,border-color,color] duration-200 ease-out ${bit ? "border-phosphor/60 bg-phosphor/10 text-phosphor" : "border-rim/50 text-dim"}`}>
+                <span key={`${s.step}${bit}`} className={changed ? "anim-in" : ""}>{bit}</span>
+              </div>
+              <div className="text-center text-[11px] text-dim">Q{i}</div>
+            </div>
+          );
+        })}
+      </div>
+      <Controls s={s} />
+      <Caption>
+        {mode === null ? "The register starts at 0000. Play runs six clock edges with different mode bits; set the data and serial input first if you like."
+          : mode === 0 ? "s1 s0 = 00: every MUX feeds each flip-flop its own output, so the clock edge changes nothing."
+          : mode === 3 ? `s1 s0 = 11: every MUX picks its data input, so all four bits load at once, on one edge: ${bin(q, 4)}.`
+          : mode === 1 ? `s1 s0 = 01: each flip-flop takes the bit above it, so everything moves one place towards bit 0. Serial in (${sin}) enters at the top and bit 0 (${prev & 1}) falls out: ${bin(prev, 4)} becomes ${bin(q, 4)}.${sin ? "" : ` As a number, ${prev} became ${q}: halved, rounding down.`}`
+          : `s1 s0 = 10: each flip-flop takes the bit below it, so everything moves towards bit 3. Serial in (${sin}) enters at bit 0 and bit 3 (${(prev >> 3) & 1}) falls out: ${bin(prev, 4)} becomes ${bin(q, 4)}.${!sin && !((prev >> 3) & 1) ? ` As a number, ${prev} became ${q}: doubled.` : ""}`}
+      </Caption>
+    </AnimCard>
+  );
+}
+
+// ── Arithmetic Circuits: where each lookahead carry comes from ─────────────────
+const SUB = "₀₁₂₃₄";
+export function LookaheadCarries() {
+  const [a, setA] = useState(6);
+  const [b, setB] = useState(3);
+  const [c0, setC0] = useState(0);
+  const A = a & 15, B = b & 15, L = lookahead(A, B, c0), s = useSteps(4, `${A},${B},${c0}`, 1600);
+  const terms = (i: number) => {   // the terms of c_i, shortest first: k = i-1 .. 0, then -1 for c0
+    const out: { k: number; text: string }[] = [];
+    for (let k = i - 1; k >= -1; k--) {
+      const ps = Array.from({ length: i - 1 - k }, (_, j) => `p${SUB[i - 1 - j]}`).join("");
+      out.push({ k, text: `${ps}${k >= 0 ? `g${SUB[k]}` : `c${SUB[0]}`}` });
+    }
+    return out;
+  };
+  const reason = (i: number) => {
+    const k = L.why[i - 1]!;
+    if (k === -1) return `c${SUB[i]} = 1 because c₀ = 1 and every column below it propagates`;
+    const pass = Array.from({ length: i - 1 - k }, (_, j) => k + 1 + j);
+    return `c${SUB[i]} = 1 because column ${k} generates${pass.length ? ` and column${pass.length > 1 ? "s" : ""} ${pass.join(" and ")} pass${pass.length > 1 ? "" : "es"} it on` : ""}`;
+  };
+  const row = (label: string, vals: number[], show: boolean, hot = false) => (
+    <tr className={`transition-opacity duration-200 ${show ? "opacity-100" : "opacity-0"}`} aria-hidden={!show}>
+      <td className="pr-3 text-[12px] text-dim whitespace-nowrap">{label}</td>
+      {[3, 2, 1, 0].map((i) => <td key={i} className={`w-9 text-center ${hot && vals[i] ? "text-phosphor font-bold" : vals[i] ? "text-pale" : "text-dim"}`}>{vals[i]}</td>)}
+    </tr>
+  );
+  const ones = [1, 2, 3, 4].filter((i) => L.c[i]);
+  return (
+    <AnimCard title="Where each lookahead carry comes from" hint="Work out g and p for every column at once, then read each carry straight off its equation. No carry waits for another.">
+      <div className="flex flex-wrap items-center gap-3 text-[14px] text-ghost">
+        <label className="flex items-center gap-1.5">A <input type="number" className={field} min={0} max={15} value={A} onChange={(e) => setA(Math.max(0, Math.floor(+e.target.value) || 0))} /></label>
+        <label className="flex items-center gap-1.5">B <input type="number" className={field} min={0} max={15} value={B} onChange={(e) => setB(Math.max(0, Math.floor(+e.target.value) || 0))} /></label>
+        <button type="button" className={chip(!!c0)} aria-label={`c0 is ${c0}`} onClick={() => setC0(c0 ^ 1)}>c₀ = {c0}</button>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="font-mono text-[15px]">
+          <thead><tr><td className="pr-3 text-[11px] text-dim">column</td>{[3, 2, 1, 0].map((i) => <th key={i} className="w-9 text-[11px] font-normal text-dim">{i}</th>)}</tr></thead>
+          <tbody>
+            {row("a", [0, 1, 2, 3].map((i) => (A >> i) & 1), true)}
+            {row("b", [0, 1, 2, 3].map((i) => (B >> i) & 1), true)}
+            {row("g = ab", L.g, s.step >= 1, true)}
+            {row("p = a⊕b", L.p, s.step >= 1)}
+            {row("carry in", L.c.slice(0, 4), s.step >= 2, true)}
+            {row("sum", [0, 1, 2, 3].map((i) => (L.sum >> i) & 1), s.step >= 3, true)}
+          </tbody>
+        </table>
+      </div>
+      <div className={`space-y-0.5 font-mono text-[13px] transition-opacity duration-200 ${s.step >= 2 ? "opacity-100" : "opacity-40"}`}>
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="flex flex-wrap gap-x-1.5">
+            <span className="text-ghost">c{SUB[i]} =</span>
+            {terms(i).map((t, j) => (
+              <span key={t.k} className="text-dim">{j ? "+ " : ""}<span className={s.step >= 2 && L.why[i - 1] === t.k ? "rounded bg-phosphor/20 px-1 text-phosphor font-bold" : ""}>{t.text}</span></span>
+            ))}
+            <span className={`ml-1 ${s.step >= 2 ? (L.c[i] ? "text-phosphor" : "text-dim") : "text-transparent"}`}>= {L.c[i]}</span>
+          </div>
+        ))}
+      </div>
+      <Controls s={s} />
+      <Caption>
+        {s.step === 0 ? `${A} + ${B}${c0 ? " + 1" : ""}. A column generates a carry when both its bits are 1, and propagates one when exactly one is.`
+          : s.step === 1 ? `One gate delay later, every g and p is ready at once. ${L.g.some(Boolean) ? `Column${L.g.filter(Boolean).length > 1 ? "s" : ""} ${[0, 1, 2, 3].filter((i) => L.g[i]).join(" and ")} generate${L.g.filter(Boolean).length > 1 ? "" : "s"}.` : "No column generates."}`
+          : s.step === 2 ? (ones.length ? `${ones.map(reason).join(". ")}. All four carries come out of two levels of logic, at the same time.` : "No term is 1 anywhere, so every carry is 0. They were all known after the same two gate delays.")
+          : `Each sum bit is p ⊕ carry in, one more gate delay: ${bin(L.sum, 4)}${L.cout ? " with a carry out" : ""}, which is ${A + B + c0}. Nothing waited for a ripple.`}
       </Caption>
     </AnimCard>
   );
