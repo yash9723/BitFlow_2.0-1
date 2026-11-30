@@ -23,7 +23,7 @@ export async function GET(request: Request) {
   if (!success) return NextResponse.json({ error: "You can download your data 3 times an hour. Please try again later." }, { status: 429 });
 
   const id = me.id;
-  const [user, xp, progress, submissions, projects, shares, certificates, comments, memberships, owned, guardians, events, lessons, mocks, oauth, xpLog, live, credentials, tokens, checkRuns] = await Promise.all([
+  const [user, xp, progress, submissions, projects, shares, certificates, comments, memberships, owned, guardians, events, lessons, mocks, oauth, xpLog, live, credentials, tokens, checkRuns, ipPackages] = await Promise.all([
     prisma.user.findUnique({ where: { id }, select: {
       username: true, role: true, publicProfile: true, createdAt: true, announcementsSeenAt: true,
       birthYear: true, birthMonth: true, consentVersion: true, consentAt: true, guardianStatus: true, guardianAllowAi: true, nomineeName: true, nomineeContact: true } }),
@@ -52,7 +52,7 @@ export async function GET(request: Request) {
     prisma.credential.findMany({ where: { userId: id }, orderBy: { issuedAt: "asc" }, select: { id: true, kind: true, ref: true, jwt: true, shown: true, issuedAt: true, revokedAt: true } }),
     // Tokens: name, prefix and dates only; the hash is a credential, not data about you.
     prisma.apiToken.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { name: true, prefix: true, scopes: true, createdAt: true, lastUsedAt: true, revokedAt: true } }),
-    prisma.checkRun.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { id: true, source: true, status: true, manifest: true, report: true, inputsSha: true, createdAt: true, finishedAt: true } }),
+    prisma.checkRun.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { id: true, source: true, status: true, manifest: true, report: true, inputsSha: true, createdAt: true, finishedAt: true } }),    prisma.ipPackage.findMany({ where: { ownerId: id }, orderBy: { createdAt: "asc" }, select: { name: true, description: true, license: true, createdAt: true, versions: { select: { version: true, sha256: true, createdAt: true, yankedAt: true } } } }),
   ]);
   if (!user) return NextResponse.json({ error: "Account not found." }, { status: 404 });
   await audit(id, "data.exported", id);
@@ -83,7 +83,7 @@ export async function GET(request: Request) {
     mockInterviews: mocks.map((m) => ({ ...m, problems: parse(m.problems), timeline: parse(m.timeline) })),
     credentials: credentials.map((c) => ({ ...c, url: `/verify/${c.id}` })),
     apiTokens: tokens,
-    checkRuns: checkRuns.map((r) => ({ ...r, manifest: parse(r.manifest), report: parse(r.report) })),
+    checkRuns: checkRuns.map((r) => ({ ...r, manifest: parse(r.manifest), report: parse(r.report) })),    ipPackages: ipPackages.map((p) => ({ ...p, url: `/ip/${p.name}` })),
     classes: { member: memberships.map((m) => ({ name: m.classroom.name, role: m.role, joined: m.joinedAt })), teaching: owned },
   };
   const date = new Date().toISOString().slice(0, 10);
