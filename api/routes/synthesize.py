@@ -587,7 +587,7 @@ def sat_script(inputs: list[str], max_cycles: int) -> tuple[str, int]:
     lines = ["read_rtlil miter.il", "hierarchy -top miter", "async2sync", "opt_clean"]
     for n in range(first, max_cycles + 1):
         # -show-inputs/-show-outputs put the ports into the dumped trace
-        lines.append(f"sat -seq {n} -prove trigger 0 -set-init-zero -enable_undef {extra}-show-inputs -show-outputs -dump_vcd cex{n}.vcd miter")
+        lines.append(f"sat -seq {n} -prove trigger 0 -set-init-zero -enable_undef -set-def-inputs {extra}-show-inputs -show-outputs -dump_vcd cex{n}.vcd miter")
     return "\n".join(lines) + "\n", first
 
 
@@ -595,12 +595,14 @@ def sat_script(inputs: list[str], max_cycles: int) -> tuple[str, int]:
 # from the all-zero state. -enable_undef is essential: without it the SAT pass "proves" designs
 # equal that differ (a & b against a | b). Induction only ever upgrades "no difference" to "proven";
 # it never reports a difference, since it starts without the reset the bounded search applies.
+# -set-def-inputs keeps inputs 0/1: undefined inputs would make x flow differently through two
+# equal designs (a free reset left at x) and report a difference no real input sequence gives.
 INDUCTION_STEPS = 12
 INDUCTION_SCRIPT = f"""read_rtlil miter.il
 hierarchy -top miter
 async2sync
 opt_clean
-tee -q -o induct.log sat -tempinduct -prove trigger 0 -set-init-zero -enable_undef -maxsteps {INDUCTION_STEPS} miter
+tee -q -o induct.log sat -tempinduct -prove trigger 0 -set-init-zero -enable_undef -set-def-inputs -maxsteps {INDUCTION_STEPS} miter
 """
 
 
