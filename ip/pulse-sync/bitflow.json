@@ -1,0 +1,5 @@
+{
+  "sources": ["rtl/pulse_sync.v"],
+  "tests": [{ "name": "eight pulses across clocks", "testbench": "tb/pulse_sync_tb.v" }],
+  "checks": {}
+}

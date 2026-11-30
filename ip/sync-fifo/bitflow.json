@@ -1,0 +1,5 @@
+{
+  "sources": ["rtl/sync_fifo.v"],
+  "tests": [{ "name": "fill, drain, full and empty", "testbench": "tb/sync_fifo_tb.v" }],
+  "checks": { "sta": { "clockPeriodNs": 10, "clock": "clk" } }
+}
