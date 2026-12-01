@@ -3,6 +3,9 @@
  * (components/academy/anim/), kept apart from the drawing so scripts/academy.check.ts can test it.
  */
 import { type Implicant, primeImplicants, qmPasses } from "@/lib/studio/logic-min";
+import { CMOS_5V, SKY130_TEACH, mosCurrent, type Region } from "@/lib/analog/mos";
+import { buildGate } from "@/lib/analog/gates";
+import { dcPoint } from "@/lib/analog/solve";
 
 export const ANIM_IDS = [
   "noise-chain", "place-value", "divide-by-two", "column-add", "number-wheel", "encoder-disc",
@@ -19,6 +22,8 @@ export const ANIM_IDS = [
   "threshold-read", "twos-negate", "hamming-fix", "ripple-stages", "truth-to-sop", "kmap-group", "qm-chart", "decoder-demux",
   // The third batch
   "hex-group", "universal-register", "lookahead-carries", "ink-cmos-nand",
+  // CMOS at transistor level (lib/analog)
+  "mos-iv", "mos-sizing",
 ] as const;
 export type AnimId = (typeof ANIM_IDS)[number];
 
@@ -106,10 +111,12 @@ export function cmosState(gate: CmosGate, a: number, b: number) {
 }
 
 /**
- * A 5 V CMOS inverter's transfer curve. ponytail: a smooth illustrative curve, not a transistor
- * model; the shape and the thresholds are right, the exact voltages in between aren't measured.
+ * A 5 V CMOS inverter's transfer curve, solved from two matched square-law transistors with 1 V thresholds
+ * (lib/analog, the same simulator as the transistor lab).
  */
-export const inverterOut = (vin: number, vdd = 5) => vdd / (1 + Math.exp((vin - vdd / 2) * 6));
+const INV_5V = buildGate("inv", { wn: 1, wp: 1, l: 1 }, CMOS_5V, 0);
+export const inverterOut = (vin: number, vdd = 5) =>
+  dcPoint(vdd === 5 ? INV_5V : buildGate("inv", { wn: 1, wp: 1, l: 1 }, { ...CMOS_5V, vdd }, 0), { ...CMOS_5V, vdd }, vin, [vin < vdd / 2 ? vdd : 0]).v[0];
 /** Each transistor conducts past its threshold (1 V here), so mid-swing both are on at once. */
 export const inverterState = (vin: number, vdd = 5, vt = 1) => ({ nmos: vin > vt, pmos: vin < vdd - vt });
 
@@ -502,4 +509,13 @@ export function lookahead(a: number, b: number, c0: number, w = 4) {
   }
   const sum = p.reduce((s, pi, i) => s | ((pi ^ c[i]) << i), 0);
   return { g, p, c, why, sum, cout: c[w] };
+}
+
+// ── CMOS at transistor level: a transistor's drain current ───────────────────
+/** Drain current (µA) of a 0.42 µm × 0.15 µm NMOS against drain voltage, at one gate voltage (lib/analog's square law). */
+export function ivCurve(vgs: number, points = 61): { vds: number; ua: number; region: Region }[] {
+  return Array.from({ length: points }, (_, i) => {
+    const vds = (SKY130_TEACH.vdd * i) / (points - 1), r = mosCurrent("n", 0.42, 0.15, vds, vgs, 0, SKY130_TEACH);
+    return { vds, ua: r.i * 1e6, region: r.region };
+  });
 }

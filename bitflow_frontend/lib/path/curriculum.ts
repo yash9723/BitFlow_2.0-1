@@ -40,7 +40,7 @@ export const MODULE_READING: Record<string, string[]> = {
   mod_sv:                ["gates-to-verilog"],
   mod_fsm_basics:        ["fsms"],
   mod_fsm_advanced:      ["timing"],
-  mod_capstone:          ["rtl-to-gds"],
+  mod_capstone:          ["rtl-to-gds", "cmos-transistors"],
 };
 
 /** A chapter worth rereading for a practice-only module (a link, not a lesson of that module). */

@@ -17,6 +17,10 @@ import { compile, toBits, validate } from "../lib/studio/circuit";
 import { challengeById } from "../lib/studio/circuit-challenges";
 import { crossesPart, routeAll } from "../lib/studio/circuit-route";
 import { wireRoute } from "../lib/studio/circuit-edit";
+import { SKY130_TEACH } from "../lib/analog/mos";
+import { inputCap as analogInputCap } from "../lib/analog/gates";
+import { measure as analogMeasure } from "../lib/analog/solve";
+import { ivCurve } from "../lib/academy/anim";
 import { ANIM_IDS, UNIVERSAL_DEMO, groupBits, hexToGroups, lookahead, universalNext, KMAP_TOUR, KMAP_TOUR_ONES, groupVerdict, LEVEL, decoderOut, hammingCheck, hammingEncode, negateSteps, rippleTrace, signedWeights, waveSamples, addColumns, asSigned, MEALY_101, MOORE_101, REDUCIBLE, boothSteps, claCarryTime, claLevels, cmosState, compareSteps, divideSteps, encoderError, fromGray, inverterOut, inverterState, johnsonNext, latchFfTick, loadModel, mealyOut, neighbours, noiseChain, partitionSteps, qmSteps, rcWave, reads, ringNext, rippleCarryTime, rippleSteps, shiftAddSteps, shiftStep, srSteps, toGray, wheelMove, PLA_FULL_ADDER, aliasFreq, assignSteps, captureResult, chipsNeeded, dacOut, dramLeak, dramRefresh, lutRead, memoryBits, mtbfSeconds, plaEval, quantizeCode, resolveTime, sarSteps, snrDb, timingBudget } from "../lib/academy/anim";
 import { FABRIC, FABRIC_FROM, FABRIC_INPUTS, FABRIC_LUT, FABRIC_TO, LAYERS, MEM, MEM_DATA, MEM_ROW, cmosCutawaySteps, fabricRoute, fabricSteps, layerSteps, memorySteps } from "../lib/academy/scene3d";
 import { type Cell, type Implicant, minimizationSteps, primeImplicants } from "../lib/studio/logic-min";
@@ -125,7 +129,7 @@ for (const t of ACADEMY_TOPICS) {
     });
   }
 }
-assert.equal(ACADEMY_TOPICS.length, 21, "the course has 21 chapters");
+assert.equal(ACADEMY_TOPICS.length, 22, "the course has 22 chapters");
 assert.deepEqual(ACADEMY_TOPICS.map((t) => t.order), Array.from({ length: ACADEMY_TOPICS.length }, (_, i) => i + 1), "numbered 1 to N with no gaps");
 assert.ok(circuits >= 35 && kmaps >= 15 && practice >= 100, "chapters lost their circuits or practice questions");
 
@@ -399,7 +403,7 @@ assert.deepEqual([...anims].sort(), [...ANIM_IDS].sort(), "every animation is us
   // The inverter: output falls as input rises, symmetric, near the rails at each end; both on only mid-swing.
   for (let v = 0; v < 5; v += 0.1) assert.ok(inverterOut(v) >= inverterOut(v + 0.1));
   assert.ok(inverterOut(0) > 4.9 && inverterOut(5) < 0.1);
-  assert.ok(Math.abs(inverterOut(2.5) - 2.5) < 1e-9);
+  assert.ok(Math.abs(inverterOut(2.5) - 2.5) < 1e-3, "matched transistors switch at half the supply");
   assert.deepEqual(inverterState(0), { nmos: false, pmos: true });
   assert.deepEqual(inverterState(5), { nmos: true, pmos: false });
   assert.deepEqual(inverterState(2.5), { nmos: true, pmos: true });
@@ -573,3 +577,24 @@ for (const f of ["app", "components", "hooks"].flatMap((d) => (fs.existsSync(pat
 }
 
 console.log(`academy: ${ACADEMY_TOPICS.length} chapters OK (${circuits} circuits, ${kmaps} K-maps, ${practice} practice questions, ${anims.size} animations tested)`);
+
+// ── Chapter 22: every figure comes from lib/analog, the transistor lab's simulator ───────────────────────────────
+{
+  const t = SKY130_TEACH, r = Math.sqrt(t.kp / t.kn);
+  const vmEqual = (t.vtn + r * (t.vdd - t.vtp)) / (1 + r);
+  const isat = (t.kn / 2) * (0.42 / 0.15) * (t.vdd - t.vtn) ** 2;
+  const balanced = { wn: 0.42, wp: 1.05, l: 0.15 };
+  const fo4 = (k: number) => { const z = { wn: 0.42, wp: 0.42 * k, l: 0.15 }; return analogMeasure("inv", z, t, 4 * analogInputCap(z, t), 5).tpd; };
+  says("cmos-transistors",
+    `**${vmEqual.toFixed(2)} V**`, `**${(isat * 1e3).toFixed(2)} mA**`, `≈ ${r.toFixed(2)}`, `${(t.kn / t.kp).toFixed(1)} times`,
+    `**${((20e-15 * 0.9) / isat * 1e12).toFixed(0)} ps**`, `${analogMeasure("inv", balanced, t, 20, 5).tpHL.toFixed(1)} ps`,
+    `**${fo4(2.5).toFixed(1)} ps**`, `**${fo4(Math.sqrt(2.5)).toFixed(1)} ps**`, `≈ ${Math.sqrt(2.5).toFixed(2)}`,
+    `**${(20 * 1.8 ** 2).toFixed(1)} fJ**`, `**${(0.1 * 20e-15 * 1.8 ** 2 * 1e9 * 1e6).toFixed(2)} µW**`, `**${Math.round((1.2 / 1.8) ** 2 * 100)}%**`,
+    `≈ ${(4.5 / 3.5).toFixed(2)}`, `≈ ${(6 / 3.5).toFixed(2)}`);
+  // the curves behind mos-iv: off below threshold, more current with more gate voltage, flat once saturated
+  assert.ok(ivCurve(0.3).every((p) => p.ua === 0), "below threshold: no current");
+  const hi = ivCurve(1.8), mid = ivCurve(1.2);
+  assert.ok(hi[hi.length - 1].ua > mid[mid.length - 1].ua, "more gate voltage, more current");
+  assert.equal(mid[mid.length - 1].region, "saturation");
+  assert.ok(Math.abs(hi[hi.length - 1].ua - isat * 1e6 * (1 + t.lambda * 1.8)) < 1e-6, "the curve is the square law");
+}
