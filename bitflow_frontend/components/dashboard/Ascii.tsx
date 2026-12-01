@@ -97,7 +97,8 @@ export function AsciiActivity({ weeks, activeDays, maxStreak, loading }: { weeks
     <Term solid title="activity ~ last 9 months" className="h-full">
       {/* overflow-x alone turns overflow-y to auto too, and the glyphs' line height would draw a stray vertical bar */}
       <div ref={box} className="overflow-x-auto overflow-y-hidden pb-1">
-        <div className="inline-grid grid-flow-col grid-rows-7 gap-x-[3px] leading-[1.1] text-[13px]" role="img"
+        {/* Columns share the window's width; min-w-max keeps them from squeezing on a phone, where the box scrolls instead */}
+        <div className="grid w-full min-w-max auto-cols-fr grid-flow-col grid-rows-7 justify-items-center gap-x-[3px] leading-[1.1] text-[13px]" role="img"
              aria-label={activeDays === null ? "Activity loading" : `${activeDays} active days in the last nine months`}>
           {weeks.flatMap((week, wi) => Array.from({ length: 7 }, (_, d) => {
             const day = week[d];
