@@ -42,9 +42,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser }            from "@/lib/auth-utils";
 import { prisma }                    from "@/lib/prisma";
-import { rateLimit }                 from "@/lib/rate-limit";
 import { AINotConfiguredError, getProvider, pickModel } from "@/lib/ai-providers";
-import { budgetState, recordUsage, spentTodayPaise } from "@/lib/ai-budget";
+import { recordUsage } from "@/lib/ai-budget";
+import { aiGate } from "@/lib/ai-gate";
 import {
   QUICK_ACTIONS,
   SANDBOX_SYSTEM_PROMPT,
@@ -55,8 +55,6 @@ import {
 import type { AIMessage }            from "@/lib/ai-providers";
 import type { IDEContext }           from "@/lib/ai-prompts";
 import { reportError } from "@/lib/error-log";
-import { canUseAi } from "@/lib/privacy";
-import { activeMock } from "@/lib/interview-server";
 
 interface RequestBody {
   messages: AIMessage[];
@@ -64,43 +62,16 @@ interface RequestBody {
 }
 
 const MAX_MESSAGES     = 40;
-const MAX_PER_DAY      = 200;    // a per-user ceiling on what the tutor can cost
 const MAX_INPUT_CHARS  = 100_000; // whole conversation + IDE context
-/**
- * A ceiling on what the tutor can cost the whole site per day, whoever asks (AI_GLOBAL_PER_DAY overrides it).
- * The per-user limits above stop one person; this stops many. Provider spend has no hard stop of its own, so
- * past this the tutor says it is resting until tomorrow instead of running up a bill.
- */
-const GLOBAL_PER_DAY = (() => { const n = Number(process.env.AI_GLOBAL_PER_DAY); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 2000; })();
 
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({ error: "Sign in to use the AI assistant." }, { status: 401 });
   }
-  if (!canUseAi(user)) {
-    // DPDP: an under-18 account's code goes to the AI provider only with a parent's permission.
-    return NextResponse.json({ error: "The AI tutor needs your parent's or guardian's permission. They can allow it from the parent link on your dashboard." }, { status: 403 });
-  }
-  if (await activeMock(user.id)) {
-    return NextResponse.json({ error: "The AI tutor is off during your mock interview." }, { status: 403 });
-  }
-  const { success } = await rateLimit(req, { limit: 20, windowMs: 60_000, prefix: "ai", key: `user:${user.id}` });
-  if (!success) {
-    return NextResponse.json(
-      { error: "Too many AI requests. Please wait a moment and try again." },
-      { status: 429 },
-    );
-  }
-  const today = await rateLimit(req, { limit: MAX_PER_DAY, windowMs: 24 * 60 * 60_000, prefix: "ai-day", key: `user:${user.id}` });
-  if (!today.success) {
-    return NextResponse.json({ error: "You've reached today's AI tutor limit. It resets within a day." }, { status: 429 });
-  }
-  const site = await rateLimit(req, { limit: GLOBAL_PER_DAY, windowMs: 24 * 60 * 60_000, prefix: "ai-global", key: "site" });
-  const budget = budgetState(await spentTodayPaise());
-  if (!site.success || budget === "paused") {
-    return NextResponse.json({ error: "The AI tutor has answered a lot of questions today and is resting until tomorrow. Everything else on BitFlow still works." }, { status: 429 });
-  }
+  const gate = await aiGate(req, user);
+  if ("denied" in gate) return gate.denied;
+  const { budget } = gate;
 
   try {
     const body = (await req.json()) as RequestBody;
