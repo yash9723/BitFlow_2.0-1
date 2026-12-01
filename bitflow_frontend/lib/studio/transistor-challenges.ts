@@ -101,8 +101,12 @@ export const sizesOf = (w: Widths): Sizes => ({ ...w, l: L });
 export const loadFf = (ch: Pick<TransistorChallenge, "load">, z: Sizes) => (ch.load === "fo4" ? 4 * inputCap(z, TECH) : ch.load);
 
 export interface TransistorGrade { ok: boolean; targets: Target[]; widths: Widths }
+/** Grade from measurements already taken (the lab simulates once per change and grades from that). */
+export function gradeMeasured(ch: TransistorChallenge, w: Widths, m: Measures): TransistorGrade {
+  const targets = ch.targets(m, sizesOf(w));
+  return { ok: targets.every((t) => t.pass), targets, widths: w };
+}
 export function gradeTransistor(ch: TransistorChallenge, w: Widths): TransistorGrade {
   const z = sizesOf(w);
-  const targets = ch.targets(measure(ch.gate, z, TECH, loadFf(ch, z), EDGE_PS), z);
-  return { ok: targets.every((t) => t.pass), targets, widths: w };
+  return gradeMeasured(ch, w, measure(ch.gate, z, TECH, loadFf(ch, z), EDGE_PS));
 }

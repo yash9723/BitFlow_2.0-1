@@ -59,10 +59,24 @@ const R = {
   BGNEXTN: 0x30, ENDEXTN: 0x31,
 } as const;
 
-/** Polygons collected for one cell and layer before packing. */
+/** Twice the signed area of a polygon (positive: counter-clockwise). */
+export function signedArea2(xy: ArrayLike<number>, a = 0, b = xy.length): number {
+  let s = 0;
+  for (let i = a; i < b; i += 2) { const j = i + 2 < b ? i + 2 : a; s += xy[i] * xy[j + 1] - xy[j] * xy[i + 1]; }
+  return s;
+}
+
+/**
+ * Polygons collected for one cell and layer before packing. Each is stored counter-clockwise, so overlapping shapes
+ * add up under the viewer's non-zero fill instead of cancelling into holes.
+ */
 class Builder {
   private xy: number[] = []; private start: number[] = [];
-  add(points: number[]) { this.start.push(this.xy.length); for (const p of points) this.xy.push(p); }
+  add(points: number[]) {
+    this.start.push(this.xy.length);
+    if (signedArea2(points) < 0) for (let i = points.length - 2; i >= 0; i -= 2) this.xy.push(points[i], points[i + 1]);
+    else for (const p of points) this.xy.push(p);
+  }
   pack(): Shapes { return { xy: Float32Array.from(this.xy), start: Uint32Array.from(this.start) }; }
 }
 

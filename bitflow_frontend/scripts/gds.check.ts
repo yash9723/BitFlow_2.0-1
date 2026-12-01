@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
-import { MAX_GDS_BYTES, apply, parseGds, real8, type Gds } from "../lib/gds/parse";
+import { MAX_GDS_BYTES, apply, parseGds, real8, signedArea2, type Gds } from "../lib/gds/parse";
 import { crossSection, mergeSpans, polygonSpans } from "../lib/gds/cut";
 import { layerInfo } from "../lib/gds/sky130";
 
@@ -64,6 +64,7 @@ w.begin();
 w.cell("UNIT", () => {
   w.rect(68, 20, 0, 0, 1000, 500);     // met1, 1 × 0.5 µm
   w.rect(66, 20, 400, -200, 600, 700); // poly
+  w.rec(0x08, 0); w.i16(0x0d, 66); w.i16(0x0e, 20); w.i32(0x10, 0, 0, 0, 100, 100, 100, 100, 0, 0, 0); w.rec(0x11, 0);   // drawn clockwise
 });
 w.cell("TOP", () => {
   w.sref("UNIT", 10000, 0);                        // plain
@@ -85,6 +86,10 @@ assert.equal(g.cells.TOP.refs.length, 4 + 6, "arrays expand to one reference eac
 assert.equal(g.instances, 10);
 const u = g.cells.UNIT;
 assert.deepEqual([...u.layers["68/20"].xy], [0, 0, 1, 0, 1, 0.5, 0, 0.5], "closing point dropped, coordinates in µm");
+// every stored polygon winds the same way (counter-clockwise), even when the file draws it clockwise
+for (const c of Object.values(g.cells)) for (const [k, s] of Object.entries(c.layers)) for (let i = 0; i < s.start.length; i++) {
+  assert.ok(signedArea2(s.xy, s.start[i], i + 1 < s.start.length ? s.start[i + 1] : s.xy.length) > 0, `${c.name} ${k} polygon ${i} is counter-clockwise`);
+}
 assert.deepEqual(u.box.map((x) => +x.toFixed(6)), [0, -0.2, 1, 0.7]);
 
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;

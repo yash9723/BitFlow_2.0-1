@@ -17,7 +17,8 @@ export async function GET(_req: Request, { params }: { params: { id: string; nam
     // a GDS can be megabytes, and the timeout also covers streaming the body (the in-browser viewer reads it whole)
     const res = await layoutFetch(`/jobs/${params.id}/files/${params.name}`, user.id, {}, gds ? 120_000 : 20_000);
     if (!res.ok || !res.body) return NextResponse.json({ error: "Not found." }, { status: res.status === 200 ? 404 : res.status });
-    const length = res.headers.get("content-length");
+    // fetch decompresses a gzipped body but keeps the compressed length: pass the length on only for an uncompressed one
+    const length = res.headers.get("content-encoding") ? null : res.headers.get("content-length");
     return new NextResponse(res.body, {
       headers: {
         ...(length ? { "Content-Length": length } : {}),   // lets the GDS viewer refuse an oversized file before reading it

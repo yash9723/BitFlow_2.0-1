@@ -11,7 +11,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { GATE_NAMES, type GateKind } from "@/lib/analog/gates";
 import { measure, transfer, transient } from "@/lib/analog/solve";
 import {
-  EDGE_PS, L, TECH, TRANSISTOR_CHALLENGES, W_MAX, W_MIN, gradeTransistor, loadFf, sizesOf, transistorChallengeById,
+  EDGE_PS, L, TECH, TRANSISTOR_CHALLENGES, W_MAX, W_MIN, gradeMeasured, gradeTransistor, loadFf, sizesOf, transistorChallengeById,
   type TransistorChallenge, type TransistorGrade, type Widths,
 } from "@/lib/studio/transistor-challenges";
 import { useCelebrate } from "@/components/pixel/CelebrationProvider";
@@ -41,7 +41,7 @@ export default function TransistorLab({ solved = [], initial, compact = false }:
     const load = ch ? loadFf(ch, z) : dfree;
     return { load, m: measure(dg, z, TECH, load, EDGE_PS), vtc: transfer(dg, z, TECH, 91), wave: transient(dg, z, TECH, load, EDGE_PS, undefined, 600) };
   }, [dw, dg, dfree, ch]);
-  const grade = ch ? gradeTransistor(ch, dw) : null;
+  const grade = ch ? gradeMeasured(ch, dw, sim.m) : null;
   const m = sim.m;
 
   return (

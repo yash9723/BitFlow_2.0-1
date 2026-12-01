@@ -143,10 +143,6 @@ export default function GdsViewer({ url, name }: { url: string; name: string }) 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalAlpha = 1;
     const sx = (x: number) => ox + x * s, sy = (y: number) => oy - y * s;
-    if (hover && !cutting) {
-      const [x0, y0, x1, y1] = hover.box;
-      ctx.strokeStyle = "#e6edf3"; ctx.lineWidth = 1.5; ctx.strokeRect(sx(x0), sy(y1), (x1 - x0) * s, (y1 - y0) * s);
-    }
     const line = cut ? (cut.axis === "h" ? [cut.from, cut.at, cut.to, cut.at] : [cut.at, cut.from, cut.at, cut.to])
       : cutFrom && cutEnd ? snapCut(cutFrom, cutEnd) : null;
     if (line) {
@@ -155,7 +151,7 @@ export default function GdsViewer({ url, name }: { url: string; name: string }) 
       ctx.setLineDash([]);
     }
     setDrawMs(Math.round(performance.now() - t0));
-  }, [gds, size, layers, on, hover, cut, cutFrom, cutEnd, cutting]);
+  }, [gds, size, layers, on, cut, cutFrom, cutEnd]);
 
   const frame = useRef(0);
   const redraw = useCallback(() => { cancelAnimationFrame(frame.current); frame.current = requestAnimationFrame(() => { draw(); setTick((t) => t + 1); }); }, [draw]);
@@ -191,7 +187,13 @@ export default function GdsViewer({ url, name }: { url: string; name: string }) 
   };
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current;
-    if (d) { view.current = { ...view.current, ox: d.ox + e.clientX - d.x, oy: d.oy + e.clientY - d.y }; redraw(); return; }
+    if (d) {
+      // while dragging, slide the last frame; the full redraw waits for the release
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      view.current = { ...view.current, ox: d.ox + dx, oy: d.oy + dy };
+      if (canvas.current) canvas.current.style.transform = `translate(${dx}px, ${dy}px)`;
+      return;
+    }
     const p = world(e);
     setPointer(p);
     let hit: { name: string; box: Box } | null = null;
@@ -209,6 +211,7 @@ export default function GdsViewer({ url, name }: { url: string; name: string }) 
     }
     (e.target as Element).setPointerCapture(e.pointerId);
     drag.current = { x: e.clientX, y: e.clientY, ox: view.current.ox, oy: view.current.oy };
+    setHover(null);
   };
   const startCut = () => { setCutting((c) => !c); setCutFrom(null); };
 
@@ -222,7 +225,7 @@ export default function GdsViewer({ url, name }: { url: string; name: string }) 
 
   return (
     <div className="space-y-2">
-      <div ref={wrap} className="relative w-full">
+      <div ref={wrap} className="relative w-full overflow-hidden rounded">
         {!gds && <div className="flex items-center justify-center gap-2 rounded border border-rim bg-black font-mono text-[12px] text-ghost" style={{ height: size.h || 320 }}><PixelSpinner /> Reading the GDS…</div>}
         {gds && (
           <canvas ref={canvas} tabIndex={0} role="img"
@@ -230,7 +233,7 @@ export default function GdsViewer({ url, name }: { url: string; name: string }) 
                   style={{ width: size.w, height: size.h, touchAction: zoomed ? "none" : "pan-y" }}
                   className={`block select-none rounded border border-rim outline-none focus-visible:ring-1 focus-visible:ring-info ${cutting ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing"}`}
                   onPointerDown={onDown} onPointerMove={onMove}
-                  onPointerUp={() => { drag.current = null; }}
+                  onPointerUp={() => { if (!drag.current) return; drag.current = null; if (canvas.current) canvas.current.style.transform = ""; redraw(); }}
                   onPointerLeave={() => { setHover(null); setPointer(null); }}
                   onDoubleClick={(e) => { if (cutting) return; const r = e.currentTarget.getBoundingClientRect(); zoomAt(2, e.clientX - r.left, e.clientY - r.top); }}
                   onKeyDown={(e) => {
@@ -244,6 +247,11 @@ export default function GdsViewer({ url, name }: { url: string; name: string }) 
         )}
         {gds && (
           <>
+            {hover && !cutting && (
+              <div className="pointer-events-none absolute border-[1.5px] border-bright" aria-hidden
+                   style={{ left: view.current.ox + hover.box[0] * view.current.s, top: view.current.oy - hover.box[3] * view.current.s,
+                            width: (hover.box[2] - hover.box[0]) * view.current.s, height: (hover.box[3] - hover.box[1]) * view.current.s }} />
+            )}
             <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[10px] text-bright">
               <div className="h-1 border-x border-b border-bright" style={{ width: bar * view.current.s }} />{bar} µm
             </div>
