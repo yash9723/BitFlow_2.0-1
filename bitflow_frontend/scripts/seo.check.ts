@@ -149,7 +149,10 @@ const ok = (name: string, fn: () => void | Promise<void>) => Promise.resolve(fn(
     const route = fs.readFileSync(path.join(__dirname, "..", "app", "api", "ai", "chat", "route.ts"), "utf8");
     const prov = fs.readFileSync(path.join(__dirname, "..", "lib", "ai-providers.ts"), "utf8");
     assert.ok(/getSessionUser\(\)[\s\S]{0,200}status: 401/.test(route), "the tutor must reject guests");
-    assert.ok(/prefix: "ai-day"/.test(route) && /prefix: "ai-global"/.test(route) && /AI_GLOBAL_PER_DAY/.test(route), "per-user and site-wide daily caps");
+    const gate = fs.readFileSync(path.join(__dirname, "..", "lib", "ai-gate.ts"), "utf8");
+    const ask = fs.readFileSync(path.join(__dirname, "..", "app", "api", "ask", "route.ts"), "utf8");
+    assert.ok(/prefix: "ai-day"/.test(gate) && /prefix: "ai-global"/.test(gate) && /AI_GLOBAL_PER_DAY/.test(gate) && /canUseAi\(user\)/.test(gate), "per-user and site-wide daily caps, and guardian consent");
+    for (const [name, src] of [["tutor", route], ["ask", ask]]) assert.ok(/await aiGate\(/.test(src) && src.indexOf("aiGate(") < src.indexOf(".chat("), `the ${name} route must pass lib/ai-gate.ts before calling the provider`);
     assert.ok(!/[?&]key=\$\{/.test(prov), "an API key in a URL ends up in logs: send it in a header");
     assert.ok(/x-goog-api-key/.test(prov));
   });
