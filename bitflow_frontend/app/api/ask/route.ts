@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser, signInRequired } from "@/lib/auth-utils";
 import { rateLimit } from "@/lib/rate-limit";
 import { aiGate } from "@/lib/ai-gate";
-import { AINotConfiguredError, getProvider, pickModel } from "@/lib/ai-providers";
+import { AINotConfiguredError, LITE_MODEL, getProvider, pickModel } from "@/lib/ai-providers";
 import { recordUsage } from "@/lib/ai-budget";
 import { reportError } from "@/lib/error-log";
 import { problemHref } from "@/lib/problem-href";
@@ -26,6 +26,8 @@ import {
 import arxiv from "@/content/arxiv/cs-ar.json";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+const PROVIDER_MS = 25_000;   // per model try; two tries fit in maxDuration
 
 let staticDocs: Doc[] | null = null;
 let paperIndex: Index | null = null;   // ~2000 arXiv cs.AR abstracts (scripts/arxiv-harvest.mjs), indexed once per server
@@ -81,15 +83,22 @@ export async function POST(request: Request) {
   if ("denied" in gate) return reply({ notice: (await gate.denied.json()).error });
 
   const { model } = pickModel("sandbox", gate.budget);
-  try {
-    const started = Date.now();
-    const res = await getProvider().chat([{ role: "user", content: buildPrompt(question, docs) }], SYSTEM_PROMPT, { userId: me.id, model, skipAgent: true });
-    await recordUsage({ userId: me.id, kind: "ask", provider: res.provider, model: res.model ?? model, usage: res.usage ?? null, latencyMs: Date.now() - started });
-    const { text, cited } = cleanCitations(res.content, docs.length);
-    return reply({ answer: text, cited });
-  } catch (err) {
-    if (err instanceof AINotConfiguredError) return reply({ notice: "AI answers aren't set up on this server; here are the best sources." });
-    await reportError("[ask] provider error:", err instanceof Error ? err.message : "unknown");
-    return reply({ notice: "The AI couldn't answer just now; here are the best sources." });
+  const prompt = [{ role: "user" as const, content: buildPrompt(question, docs) }];
+  // An overloaded model can answer 503 or hang: give each try PROVIDER_MS, then one try on the Lite model.
+  for (const m of model === LITE_MODEL() ? [model] : [model, LITE_MODEL()]) {
+    try {
+      const started = Date.now();
+      const res = await Promise.race([
+        getProvider().chat(prompt, SYSTEM_PROMPT, { userId: me.id, model: m, skipAgent: true }),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`no answer in ${PROVIDER_MS / 1000}s`)), PROVIDER_MS)),
+      ]);
+      await recordUsage({ userId: me.id, kind: "ask", provider: res.provider, model: res.model ?? m, usage: res.usage ?? null, latencyMs: Date.now() - started });
+      const { text, cited } = cleanCitations(res.content, docs.length);
+      return reply({ answer: text, cited });
+    } catch (err) {
+      if (err instanceof AINotConfiguredError) return reply({ notice: "AI answers aren't set up on this server; here are the best sources." });
+      await reportError(`[ask] provider error (${m}):`, err instanceof Error ? err.message : "unknown");
+    }
   }
+  return reply({ notice: "The AI couldn't answer just now; here are the best sources." });
 }
