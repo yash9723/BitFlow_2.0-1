@@ -10,7 +10,8 @@ layout/app.py: BitFlow's RTL-to-GDS service. Learner Verilog in, a placed-and-ro
 Every route but /health needs the site's ES256 JWT (same key pair as the simulator). Each job runs in a
 fresh container: no network, non-root, no capabilities, read-only image, memory/CPU/process/time limits.
 The server writes the config and constraints itself; the learner only supplies Verilog and a few checked
-numbers. A job's id is a hash of its inputs and the tool image, so a resubmit returns the cached result.
+numbers. A job's id is a hash of its inputs and the tool image, so a resubmit returns the cached result. Each job
+keeps the users who submitted it (status "owners"); only they can read its status and files, anyone else gets 404.
 
 Settings (env): JWT_PUBLIC_KEY, ORFS_IMAGE (pin a digest), JOBS_DIR, WORKERS, MAX_QUEUE, JOB_TIMEOUT_S,
 JOB_MEMORY, JOB_CPUS, KEEP_DAYS, LIBS_DIR (slow/fast corner libraries for sign-off timing).
@@ -89,6 +90,28 @@ def auth(c: HTTPAuthorizationCredentials = Depends(_bearer)) -> dict:
     return claims
 
 
+def _user(claims: dict) -> str:
+    return str(claims.get("sub") or claims.get("userId") or "anon")
+
+
+def owners(jid: str, st: dict) -> list[str]:
+    """Who submitted this job. Jobs from before owners were kept fall back to request.json's submitter."""
+    if "owners" in st:
+        return st["owners"]
+    try:
+        return [json.loads((JOBS / jid / "request.json").read_text())["user"]]
+    except (OSError, ValueError, KeyError):
+        return []
+
+
+def owned_status(jid: str, claims: dict) -> dict:
+    """The job's status if this token's user submitted it; 404 otherwise (same answer as a missing job, so ids can't be probed)."""
+    st = read_status(jid) if jid.isalnum() else None
+    if not st or _user(claims) not in owners(jid, st):
+        raise HTTPException(404, "No such job.")
+    return st
+
+
 def _status_path(jid: str) -> Path:
     return JOBS / jid / "status.json"
 
@@ -140,10 +163,13 @@ def submit(body: JobIn, claims: dict = Depends(auth)):
     # changed settings are part of the job: the same code with other settings is another layout
     key = ENGINE_KEY + ("|" + json.dumps(ov, sort_keys=True) if ov else "")
     jid = flow.job_id(body.verilog, body.top, clock, body.period_ns, body.platform, key)
-    user = str(claims.get("sub") or claims.get("userId") or "anon")
+    user = _user(claims)
     with _lock:
         st = read_status(jid)
+        prev = owners(jid, st) if st else []
         if st and st["state"] in ("queued", "running", "done"):
+            if user not in prev:      # same inputs from another user: share the cached run, and let them read it
+                write_status(jid, owners=prev + [user])
             return {"id": jid, "state": st["state"], "cached": st["state"] == "done"}
         if user in _active:
             raise HTTPException(429, "You already have a layout running. Wait for it to finish.")
@@ -157,19 +183,17 @@ def submit(body: JobIn, claims: dict = Depends(auth)):
         (d / "request.json").write_text(json.dumps({"top": body.top, "clock": clock, "period_ns": body.period_ns, "platform": body.platform,
                                                     "user": user, "overrides": ov}))
         write_status(jid, id=jid, state="queued", stage=None, message=None, results=None, created=time.time(),
-                     top=body.top, clock=clock, period_ns=body.period_ns, platform=body.platform, overrides=ov)
+                     top=body.top, clock=clock, period_ns=body.period_ns, platform=body.platform, overrides=ov,
+                     owners=prev + [user] if user not in prev else prev)   # a failed try's submitters keep access to the retry
         _active[user] = jid
         _q.put(jid)
     return {"id": jid, "state": "queued", "cached": False}
 
 
 @app.get("/jobs/{jid}")
-def status(jid: str, _: dict = Depends(auth)):
-    if not jid.isalnum():
-        raise HTTPException(404)
-    st = read_status(jid)
-    if not st:
-        raise HTTPException(404, "No such job.")
+def status(jid: str, claims: dict = Depends(auth)):
+    st = owned_status(jid, claims)
+    st.pop("owners", None)      # other users' ids are not this user's business
     if st["state"] == "queued":
         st["position"] = list(_q.queue).index(jid) + 1 if jid in _q.queue else None
     st["files"] = sorted(n for n in FILES if (JOBS / jid / "out" / n).exists())
@@ -177,9 +201,10 @@ def status(jid: str, _: dict = Depends(auth)):
 
 
 @app.get("/jobs/{jid}/files/{name}")
-def file(jid: str, name: str, _: dict = Depends(auth)):
-    if not jid.isalnum() or name not in FILES:
+def file(jid: str, name: str, claims: dict = Depends(auth)):
+    if name not in FILES:
         raise HTTPException(404)
+    owned_status(jid, claims)
     p = JOBS / jid / "out" / name
     if not p.exists():
         raise HTTPException(404)
@@ -400,7 +425,8 @@ def run_job(jid: str):
     req = json.loads((d / "request.json").read_text())
     top, plat = req["top"], req["platform"]
     t0 = time.time()
-    write_status(jid, state="running", stage="synthesis", started=t0)
+    with _lock:      # submit() adds owners under the lock: an unlocked read-modify-write here could drop one
+        write_status(jid, state="running", stage="synthesis", started=t0)
     stop = threading.Event()
     threading.Thread(target=stage_watch, args=(jid, req, stop), daemon=True).start()
     try:

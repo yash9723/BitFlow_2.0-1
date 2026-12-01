@@ -38,6 +38,50 @@ def test_submit_overrides():
         assert queued == [plain["id"], changed["id"]]
 
 
+def test_jobs_are_owner_only():
+    """Only users who submitted a job read its status and files; the same inputs from another user share the run."""
+    def gets(jid, user):
+        out = []
+        for call in (lambda: app.status(jid, {"sub": user}), lambda: app.file(jid, "6_final.gds", {"sub": user})):
+            try:
+                call()
+                out.append(200)
+            except HTTPException as e:
+                out.append(e.status_code)
+        return out
+
+    with tempfile.TemporaryDirectory() as t:
+        app.JOBS, queued = pathlib.Path(t), []
+        app._q.put = queued.append
+        app.ENGINE, app.ENGINE_KEY = "orfs", "img|v"
+        app._active.clear()
+        body = app.JobIn(verilog=COUNTER, top="counter", clock="clk", period_ns=10)
+        jid = app.submit(body, {"sub": "alice"})["id"]
+        (app.JOBS / jid / "out").mkdir()
+        (app.JOBS / jid / "out" / "6_final.gds").write_bytes(b"gds")
+        assert gets(jid, "alice") == [200, 200]
+        assert gets(jid, "bob") == [404, 404], "another user who only knows the id"
+        assert "owners" not in app.status(jid, {"sub": "alice"})
+
+        app.write_status(jid, state="done")
+        assert app.submit(body, {"sub": "bob"})["cached"] is True
+        assert gets(jid, "bob") == [200, 200] and gets(jid, "alice") == [200, 200], "cached run works for both"
+        assert gets(jid, "mallory") == [404, 404]
+        assert gets("../" + jid, "alice")[0] == 404
+
+        app.write_status(jid, state="failed")     # a retry by a third user keeps the earlier submitters
+        app._active.clear()
+        app.submit(body, {"sub": "carol"})
+        assert all(gets(jid, u) == [200, 404] for u in ("alice", "bob", "carol")), "retry wiped out/, status still readable"
+
+        legacy = app.JOBS / "legacy"                 # a job written before owners were kept: request.json's user
+        legacy.mkdir()
+        (legacy / "request.json").write_text(json.dumps({"user": "dave"}))
+        app.write_status("legacy", id="legacy", state="done")
+        assert gets("legacy", "dave")[0] == 200 and gets("legacy", "alice")[0] == 404
+        assert queued == [jid, jid]
+
+
 def test_stopped_run_is_failed():
     """A run that stops during place-and-route is failed, even with the synthesis pass's final/ left behind."""
     with tempfile.TemporaryDirectory() as t:
