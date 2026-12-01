@@ -42,7 +42,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser }            from "@/lib/auth-utils";
 import { prisma }                    from "@/lib/prisma";
-import { AINotConfiguredError, getProvider, pickModel } from "@/lib/ai-providers";
+import { AINotConfiguredError, chatWithFallback, getProvider, pickModel } from "@/lib/ai-providers";
 import { recordUsage } from "@/lib/ai-budget";
 import { aiGate } from "@/lib/ai-gate";
 import {
@@ -60,6 +60,9 @@ interface RequestBody {
   messages: AIMessage[];
   context:  IDEContext;
 }
+
+// Worst case: the tutor agent's 25 s, its plain-provider fallback, then the Lite retry (20 s each, lib/ai-providers.ts).
+export const maxDuration = 90;
 
 const MAX_MESSAGES     = 40;
 const MAX_INPUT_CHARS  = 100_000; // whole conversation + IDE context
@@ -160,9 +163,11 @@ export async function POST(req: NextRequest) {
 
     const provider = getProvider();
     const started  = Date.now();
-    const response = await provider.chat(messages, systemPrompt, { userId: user.id, problemSlug, model, skipAgent });
+    // An overloaded model can answer 503 or hang: one more try on the Lite model before giving up.
+    const response = await chatWithFallback(provider, messages, systemPrompt, { userId: user.id, problemSlug, model, skipAgent },
+      (m, err) => reportError(`[BitFlow AI] try on ${m} failed:`, err instanceof Error ? err.message : "unknown"));
     await recordUsage({
-      userId: user.id, kind, provider: response.provider, model: response.model ?? model,
+      userId: user.id, kind, provider: response.provider, model: response.model,
       usage: response.usage ?? null, latencyMs: Date.now() - started,
     });
 

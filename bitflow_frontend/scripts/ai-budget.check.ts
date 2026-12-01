@@ -66,8 +66,10 @@ ok("router: quick actions use Lite, chats use Flash, past the soft budget everyt
 
 ok("the chat route checks the budget before calling a model and records every answer", () => {
   const route = fs.readFileSync(path.join(__dirname, "..", "app", "api", "ai", "chat", "route.ts"), "utf8");
-  assert.ok(route.indexOf('budget === "paused"') < route.indexOf("provider.chat("), "pause before spending");
-  assert.ok(/provider\.chat\([\s\S]{0,120}\n\s*await recordUsage\(/.test(route), "a usage row after each answer");
+  const gate = fs.readFileSync(path.join(__dirname, "..", "lib", "ai-gate.ts"), "utf8");
+  assert.ok(/budget === "paused"/.test(gate), "the gate pauses past the budget");
+  assert.ok(route.indexOf("aiGate(") > 0 && route.indexOf("aiGate(") < route.indexOf("chatWithFallback("), "pause before spending");
+  assert.ok(/chatWithFallback\([\s\S]{0,300}\n\s*await recordUsage\(/.test(route), "a usage row after each answer");
   assert.ok(!/NextResponse\.json\(response\)/.test(route), "token splits and model names stay on the server");
 });
 

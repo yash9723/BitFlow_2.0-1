@@ -152,7 +152,7 @@ const ok = (name: string, fn: () => void | Promise<void>) => Promise.resolve(fn(
     const gate = fs.readFileSync(path.join(__dirname, "..", "lib", "ai-gate.ts"), "utf8");
     const ask = fs.readFileSync(path.join(__dirname, "..", "app", "api", "ask", "route.ts"), "utf8");
     assert.ok(/prefix: "ai-day"/.test(gate) && /prefix: "ai-global"/.test(gate) && /AI_GLOBAL_PER_DAY/.test(gate) && /canUseAi\(user\)/.test(gate), "per-user and site-wide daily caps, and guardian consent");
-    for (const [name, src] of [["tutor", route], ["ask", ask]]) assert.ok(/await aiGate\(/.test(src) && src.indexOf("aiGate(") < src.indexOf(".chat("), `the ${name} route must pass lib/ai-gate.ts before calling the provider`);
+    for (const [name, src] of [["tutor", route], ["ask", ask]]) assert.ok(/await aiGate\(/.test(src) && src.indexOf("aiGate(") < src.indexOf("chatWithFallback("), `the ${name} route must pass lib/ai-gate.ts before calling the provider`);
     assert.ok(!/[?&]key=\$\{/.test(prov), "an API key in a URL ends up in logs: send it in a header");
     assert.ok(/x-goog-api-key/.test(prov));
   });

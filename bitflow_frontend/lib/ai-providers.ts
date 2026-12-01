@@ -72,6 +72,32 @@ export interface AIProvider {
   chat(messages: AIMessage[], systemPrompt: string, meta?: AIChatMeta): Promise<AIResponse>;
 }
 
+/** How long one provider call may take before it counts as failed (seen: Gemini under load hung for 110 s+). */
+export const PROVIDER_TIMEOUT_MS = 20_000;
+
+/**
+ * provider.chat, and if it fails (an overloaded model answers 503 or times out) one more try on the Lite model without
+ * the agent. AINotConfiguredError is thrown at once, since a retry can't help; any other failure after the last try is
+ * thrown too. onError hears each failed try (for the server log). Used by the tutor (app/api/ai/chat) and Ask (app/api/ask).
+ */
+export async function chatWithFallback(provider: AIProvider, messages: AIMessage[], systemPrompt: string, meta: AIChatMeta,
+                                       onError: (model: string, err: unknown) => Promise<void> | void): Promise<AIResponse & { model: string }> {
+  const first = meta.model ?? FLASH_MODEL();
+  const tries: AIChatMeta[] = first === LITE_MODEL() ? [meta] : [meta, { ...meta, model: LITE_MODEL(), skipAgent: true }];
+  let last: unknown;
+  for (const m of tries) {
+    try {
+      const res = await provider.chat(messages, systemPrompt, m);
+      return { ...res, model: res.model ?? m.model ?? first };
+    } catch (err) {
+      if (err instanceof AINotConfiguredError) throw err;
+      last = err;
+      await onError(m.model ?? first, err);
+    }
+  }
+  throw last;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // OpenAI adapter
 // ─────────────────────────────────────────────────────────────────────────────
@@ -98,6 +124,7 @@ function openaiProvider(): AIProvider {
 
       const res = await fetch("https://api.openai.com/v1/chat/completions", {
         method:  "POST",
+        signal:  AbortSignal.timeout(PROVIDER_TIMEOUT_MS),   // an overloaded model can hang instead of answering 503
         headers: {
           "Content-Type":  "application/json",
           "Authorization": `Bearer ${apiKey}`,
@@ -154,6 +181,7 @@ function geminiProvider(): AIProvider {
 
       const res = await fetch(url, {
         method:  "POST",
+        signal:  AbortSignal.timeout(PROVIDER_TIMEOUT_MS),   // an overloaded model can hang instead of answering 503
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body:    JSON.stringify(body),
       });
@@ -207,6 +235,7 @@ function anthropicProvider(): AIProvider {
 
       const res = await fetch("https://api.anthropic.com/v1/messages", {
         method:  "POST",
+        signal:  AbortSignal.timeout(PROVIDER_TIMEOUT_MS),   // an overloaded model can hang instead of answering 503
         headers: {
           "Content-Type":      "application/json",
           "x-api-key":         apiKey,
@@ -265,6 +294,7 @@ function groqProvider(): AIProvider {
 
       const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method:  "POST",
+        signal:  AbortSignal.timeout(PROVIDER_TIMEOUT_MS),   // an overloaded model can hang instead of answering 503
         headers: {
           "Content-Type":  "application/json",
           "Authorization": `Bearer ${apiKey}`,
