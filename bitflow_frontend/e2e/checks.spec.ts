@@ -67,7 +67,7 @@ test("the CLI runs a project's checks with a token, and a revoked token stops wo
   const url = /FAIL {2}(\S+)/.exec(out)?.[1];
   expect(url, out).toBeTruthy();
   await page.goto(new URL(url!).pathname);
-  await expect(page.getByRole("status")).toHaveText("FAIL", { timeout: 30_000 });
+  await expect(page.getByRole("status").filter({ hasText: /\S/ })).toHaveText("FAIL", { timeout: 30_000 });   // the site's empty live region is a status too
   await expect(page.getByText("wants or", { exact: false }).first()).toBeVisible();
 
   // A pull request's run against the branch's: the summary (the PR comment) has the change table.
