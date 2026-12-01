@@ -96,7 +96,7 @@ export default function TokensPage() {
         <pre className="bg-void border border-rim rounded-lg p-3 text-[12px] font-mono text-pale overflow-x-auto">{MANIFEST}</pre>
         <pre className="bg-void border border-rim rounded-lg p-3 text-[12px] font-mono text-pale overflow-x-auto">{`node cli/bitflow.mjs login
 node cli/bitflow.mjs check --junit bitflow-junit.xml`}</pre>
-        <p className="text-ghost">In CI, set <span className="font-mono text-pale">BITFLOW_TOKEN</span> as a secret instead of logging in. Inside GitHub Actions, findings appear as annotations on the pull request. The exit code is 0 when everything passes, 1 when a check fails, and 2 when a check couldn&apos;t run.</p>
+        <p className="text-ghost">In CI, set <span className="font-mono text-pale">BITFLOW_TOKEN</span> as a secret instead of logging in. On GitHub, the <a href="https://github.com/yash9723/bitflow-check" className="underline underline-offset-2 hover:text-bright">BitFlow check</a> action (<span className="font-mono text-pale">uses: yash9723/bitflow-check@v1</span>) does this for you: findings appear as annotations on the pull request, and the pull request gets one comment with the change against its base branch. The exit code is 0 when everything passes, 1 when a check fails, and 2 when a check couldn&apos;t run.</p>
       </section>
 
       {runs.length > 0 && (

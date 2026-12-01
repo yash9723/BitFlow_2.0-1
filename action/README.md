@@ -37,7 +37,7 @@ testbench, clock-domain crossings, synthesis, Sky130 timing and equivalence to a
        runs-on: ubuntu-latest
        steps:
          - uses: actions/checkout@v4
-         - uses: <owner>/<repo>/action@<ref>   # where this action is published
+         - uses: yash9723/bitflow-check@v1   # published copy of this folder and cli/
            with:
              token: ${{ secrets.BITFLOW_TOKEN }}
    ```
