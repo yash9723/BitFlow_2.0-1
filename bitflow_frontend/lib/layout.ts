@@ -47,13 +47,14 @@ export function layoutVerdict(r: Record<string, unknown> | null | undefined): { 
 }
 export const isJobId = (id: string) => /^[a-f0-9]{24}$/.test(id);
 
-export async function layoutFetch(path: string, userId: string, init: RequestInit = {}): Promise<Response> {
+/** timeoutMs covers reading the body too: give big downloads (a GDS) longer. */
+export async function layoutFetch(path: string, userId: string, init: RequestInit = {}, timeoutMs = 20_000): Promise<Response> {
   const base = (process.env.LAYOUT_URL ?? "").replace(/\/+$/, "");
   if (!base) throw new Error("LAYOUT_URL is not set");
   return fetch(`${base}${path}`, {
     ...init,
     cache: "no-store",
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(timeoutMs),
     headers: { ...(init.headers ?? {}), Authorization: `Bearer ${generateLayoutJwt(userId)}` },
   });
 }

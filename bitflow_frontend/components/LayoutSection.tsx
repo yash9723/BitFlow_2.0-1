@@ -6,6 +6,7 @@
  * OpenROAD drew, the area, timing after routing and DRC count, and a GDS download.
  */
 import ChipViewer from "@/components/ChipViewer";
+import dynamic from "next/dynamic";
 import { PathSchematic, PathTable, type Path } from "@/components/CriticalPath";
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { PixelSpinner } from "@/components/pixel/PixelLoader";
@@ -43,6 +44,9 @@ const VIEWS: [string, string][] = [
   ["final_clocks.webp", "Clock tree"], ["final_worst_path.webp", "Worst path"], ["final_congestion.webp", "Congestion"],
   ["final_all.png", "Chip"],
 ];
+
+const GDS_FILE = "6_final.gds";
+const GdsViewer = dynamic(() => import("@/components/layout/GdsViewer"), { ssr: false });
 
 /** A finished layout and exactly what was laid out, so the Tiny Tapeout section can use it only for that code. */
 export interface Routed { results: Results; designCode: string; top: string; periodNs: number }
@@ -98,6 +102,9 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
     ? r.views.filter((p) => job?.files?.includes(p.file))
              .map((p) => ({ file: p.file, label: p.label, blurb: p.blurb, um: p.bbox_um ? p.bbox_um[2] - p.bbox_um[0] : null }))
     : VIEWS.filter(([f]) => job?.files?.includes(f)).map(([file, label]) => ({ file, label, blurb: null as string | null, um: null as number | null }));
+  // the routed GDS itself, drawn in the browser (components/layout/GdsViewer.tsx); fetched only when its tab is opened
+  if (job?.files?.includes(GDS_FILE)) pics.push({ file: GDS_FILE, label: "Interactive", um: null,
+    blurb: "The routed GDS itself: zoom into any cell, switch layers, point at a cell for its name, and cut a cross-section to see the metal stack." });
   const pic = pics.find((p) => p.file === view) ?? pics[0];
   const pictures = pic && job ? (
     <div className="space-y-1.5">
@@ -108,7 +115,9 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
         ))}
       </div>
       {pic.blurb && <p className="font-mono text-[11px] text-ghost">{pic.blurb}</p>}
-      <ChipViewer src={`/api/layout/${job.id}/files/${pic.file}`} alt={`${top}: ${pic.label} view of the layout`} widthUm={pic.um} />
+      {pic.file === GDS_FILE
+        ? <GdsViewer url={`/api/layout/${job.id}/files/${GDS_FILE}`} name={top} />
+        : <ChipViewer src={`/api/layout/${job.id}/files/${pic.file}`} alt={`${top}: ${pic.label} view of the layout`} widthUm={pic.um} />}
     </div>
   ) : null;
   const slack = r ? r.slack_ns ?? r.wns_ns : null;
