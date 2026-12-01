@@ -18,7 +18,7 @@ export const QUESTS: Quest[] = [
   { id: "solve2",    title: "Solve 2 problems",                 xp: 40, target: 2,   count: (e) => earned(e, "problem:") },
   { id: "solve3",    title: "Solve 3 problems",                 xp: 60, target: 3,   count: (e) => earned(e, "problem:") },
   { id: "lesson",    title: "Finish a lesson or Academy topic", xp: 30, target: 1,   count: (e) => earned(e, "lesson:") - earned(e, "lesson:challenge:") },
-  { id: "challenge", title: "Pass a Studio circuit challenge",  xp: 30, target: 1,   count: (e) => earned(e, "lesson:challenge:") },
+  { id: "challenge", title: "Pass a Studio challenge",          xp: 30, target: 1,   count: (e) => earned(e, "lesson:challenge:") },
   { id: "daily",     title: "Solve today's daily challenge",    xp: 25, target: 1,   count: (e, day) => earned(e, `daily:${day}`) },
   { id: "earn100",   title: "Earn 100 XP",                      xp: 40, target: 100, count: (e) => e.filter((x) => !x.source.startsWith("quest:")).reduce((n, x) => n + x.amount, 0) },
 ];

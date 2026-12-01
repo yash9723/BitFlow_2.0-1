@@ -8,6 +8,10 @@ export const STUDIO_TOOLS: StudioTool[] = [
     blurb: "Build circuits against a gate budget, from XOR out of four NANDs to a 101 sequence detector. Each is checked by simulation and earns XP.",
   },
   {
+    href: "/studio/transistors", title: "Transistor lab", icon: "⊸",
+    blurb: "Size the transistors of an inverter, NAND or NOR and watch its transfer curve, delays, noise margins and energy change. Five sizing challenges, checked by simulation, earn XP.",
+  },
+  {
     href: "/studio/circuit", title: "Circuit editor", icon: "⏚",
     blurb: "Wire gates, flip-flops, switches and LEDs on a canvas and watch the circuit run live, then export Verilog with a testbench.",
   },
