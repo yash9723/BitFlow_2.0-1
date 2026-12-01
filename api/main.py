@@ -34,7 +34,7 @@ from api.routes.health import router as health_router
 from api.routes.pair import router as pair_router, running as pair_running
 from api.routes.simulate import router as simulate_router
 from api.routes.style import router as style_router
-from api.routes.synthesize import board_router, equivalence_router, fpga_router, metrics_router, router as synthesize_router
+from api.routes.synthesize import board_router, equivalence_router, fpga_router, metrics_router, rtl_router, router as synthesize_router
 from api.utils import configure_logging
 
 
@@ -131,6 +131,7 @@ def create_app() -> FastAPI:
     app.include_router(health_router)    # GET /health, GET /status
     app.include_router(simulate_router)  # POST /simulate, POST /simulate/upload
     app.include_router(synthesize_router)  # POST /synthesize
+    app.include_router(rtl_router)         # POST /rtl (check runs' CDC)
     app.include_router(equivalence_router)  # POST /equivalence
     app.include_router(metrics_router)  # POST /metrics
     app.include_router(board_router)  # POST /board

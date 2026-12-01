@@ -339,6 +339,35 @@ async def metrics(body: SynthesizeRequest) -> Response:
 
 
 # =============================================================================
+# POST /rtl — the flattened RTL netlist as Yosys JSON (proc, no techmap): what the clock-domain-crossing check
+# reads (bitflow_frontend/lib/cdc.ts). The browser runs the same script itself; check runs
+# (bitflow_frontend/lib/checks-server.ts) need it on the server.
+# =============================================================================
+
+rtl_router = APIRouter(prefix="/rtl", tags=["Synthesis"])
+
+RTL_SCRIPT = """read_verilog -sv design.v
+hierarchy -auto-top
+proc
+flatten
+opt_clean
+write_json rtl.json
+"""
+
+
+def _rtl_sync(design_v: str) -> dict:
+    return _run_script(design_v, RTL_SCRIPT,
+                       lambda tmpdir: {"ok": True, "netlist": json.loads(_read(os.path.join(tmpdir, "rtl.json")) or "{}")})
+
+
+@rtl_router.post("", dependencies=[Depends(verify_jwt)], summary="Flattened RTL netlist (Yosys JSON) for the CDC check")
+async def rtl(body: SynthesizeRequest) -> Response:
+    check_source_size(body.design_v, settings.max_source_bytes, "design_v")
+    return await cached_call("rtl", {"d": body.design_v}, light,
+                             lambda: asyncio.to_thread(_rtl_sync, body.design_v), lambda r: r.get("ok") is True)
+
+
+# =============================================================================
 # POST /board — gate-level netlist for the virtual board (simulated in the browser)
 # =============================================================================
 
