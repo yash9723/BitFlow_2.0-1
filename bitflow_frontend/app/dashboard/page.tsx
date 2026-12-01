@@ -1,200 +1,25 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { levelFromXp } from "@/lib/levels";
 import { unseenBadges } from "@/lib/pixel/rewards";
 import { useCelebrate } from "@/components/pixel/CelebrationProvider";
-import { LevelChip, PixelIcon } from "@/components/pixel/PixelIcon";
 import Link from "next/link";
 import AuthGate from "@/components/AuthGate";
 import { useAuth } from "../../hooks/useAuth";
 import { ACADEMY_TOPIC_META } from "@/lib/academy-meta";
 import { loadAcademyProgress } from "@/lib/academy-progress-storage";
 import { DESIGN_STORAGE_KEY } from "@/hooks/useSimulation";
-import { STUDIO_TOOLS } from "@/lib/studio/tools";
 import type { ProfileData } from "@/lib/profile";
 import { GuardianPanel } from "@/components/ConsentGate";
 import SiteHeader from "@/components/SiteHeader";
 import AnnouncementStrip from "@/components/AnnouncementStrip";
 import { LESSONS_SYNCED } from "@/lib/lesson-sync";
-import PixelLoader from "@/components/pixel/PixelLoader";
-import PixelEmpty from "@/components/pixel/PixelEmpty";
-import PixelBar from "@/components/pixel/PixelBar";
 import Today from "@/components/dashboard/Today";
+import AsciiChips from "@/components/AsciiChips";
+import { AsciiActivity, SolveLog, StatusReadout, StudioMenu } from "@/components/dashboard/Ascii";
 import Workspaces from "@/components/dashboard/WorkspaceCard";
 import type { DailyInfo } from "@/lib/dashboard";
 
-/* ── Lattice background: electrons flowing along a chip-grid, converging
-   on a central chip outline. Low-opacity, meant to blend not distract. ── */
-function LatticeBackground() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    let raf = 0;
-    let width = window.innerWidth;
-    let height = window.innerHeight;
-    const SPACING = 64;
-    let cols = 0, rows = 0;
-    let chipX = 0, chipY = 0, chipSize = 0;
-
-    function computeBounds() {
-      cols = Math.ceil(width / SPACING) + 2;
-      rows = Math.ceil(height / SPACING) + 2;
-      chipSize = Math.min(width, height) * 0.26;
-      chipX = width / 2 - chipSize / 2;
-      chipY = height / 2 - chipSize / 2;
-    }
-
-    canvas.width = width;
-    canvas.height = height;
-    computeBounds();
-
-    const resize = () => {
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = width;
-      canvas.height = height;
-      computeBounds();
-    };
-    window.addEventListener("resize", resize);
-
-    type Dir = 0 | 1 | 2 | 3;
-    type Electron = { col: number; row: number; dir: Dir; progress: number; speed: number; glow: number };
-
-    function randomDir(exclude?: Dir): Dir {
-      let d = Math.floor(Math.random() * 4) as Dir;
-      while (d === exclude) d = Math.floor(Math.random() * 4) as Dir;
-      return d;
-    }
-
-    const COUNT = 30;
-    const electrons: Electron[] = Array.from({ length: COUNT }).map(() => ({
-      col: Math.floor(Math.random() * cols),
-      row: Math.floor(Math.random() * rows),
-      dir: randomDir(),
-      progress: Math.random(),
-      speed: 0.005 + Math.random() * 0.006,
-      glow: 0.5 + Math.random() * 0.5,
-    }));
-
-    function step(e: Electron) {
-      e.progress += e.speed;
-      if (e.progress >= 1) {
-        e.progress = 0;
-        if (e.dir === 0) e.col += 1;
-        else if (e.dir === 1) e.row += 1;
-        else if (e.dir === 2) e.col -= 1;
-        else e.row -= 1;
-        if (e.col < 0) e.col = cols - 1;
-        if (e.col > cols - 1) e.col = 0;
-        if (e.row < 0) e.row = rows - 1;
-        if (e.row > rows - 1) e.row = 0;
-        const opposite = ((e.dir + 2) % 4) as Dir;
-        e.dir = randomDir(opposite);
-      }
-    }
-
-    function draw(t: number) {
-      ctx!.clearRect(0, 0, width, height);
-
-      // static lattice grid
-      ctx!.strokeStyle = "rgba(0,232,122,0.045)";
-      ctx!.lineWidth = 1;
-      for (let c = 0; c <= cols; c++) {
-        ctx!.beginPath();
-        ctx!.moveTo(c * SPACING, 0);
-        ctx!.lineTo(c * SPACING, height);
-        ctx!.stroke();
-      }
-      for (let r = 0; r <= rows; r++) {
-        ctx!.beginPath();
-        ctx!.moveTo(0, r * SPACING);
-        ctx!.lineTo(width, r * SPACING);
-        ctx!.stroke();
-      }
-      ctx!.fillStyle = "rgba(0,232,122,0.09)";
-      for (let c = 0; c <= cols; c++) {
-        for (let r = 0; r <= rows; r++) {
-          ctx!.beginPath();
-          ctx!.arc(c * SPACING, r * SPACING, 1.2, 0, Math.PI * 2);
-          ctx!.fill();
-        }
-      }
-
-      // central chip — very subtle, slow pulse; meant to be felt more than seen
-      const pulse = 0.55 + Math.sin(t / 1400) * 0.2;
-      ctx!.strokeStyle = `rgba(0,232,122,${0.09 * pulse + 0.04})`;
-      ctx!.lineWidth = 1;
-      ctx!.strokeRect(chipX, chipY, chipSize, chipSize);
-      const pad = chipSize * 0.2;
-      ctx!.strokeStyle = `rgba(0,255,136,${0.11 * pulse + 0.03})`;
-      ctx!.strokeRect(chipX + pad, chipY + pad, chipSize - pad * 2, chipSize - pad * 2);
-      [[chipX, chipY], [chipX + chipSize, chipY], [chipX, chipY + chipSize], [chipX + chipSize, chipY + chipSize]].forEach(
-        ([px, py]) => {
-          ctx!.beginPath();
-          ctx!.arc(px, py, 3, 0, Math.PI * 2);
-          ctx!.fillStyle = `rgba(0,255,136,${0.12 * pulse + 0.03})`;
-          ctx!.fill();
-        }
-      );
-
-      // flowing electrons
-      electrons.forEach((e) => {
-        step(e);
-        const x0 = e.col * SPACING;
-        const y0 = e.row * SPACING;
-        let x1 = x0, y1 = y0;
-        if (e.dir === 0) x1 = x0 + SPACING;
-        else if (e.dir === 1) y1 = y0 + SPACING;
-        else if (e.dir === 2) x1 = x0 - SPACING;
-        else y1 = y0 - SPACING;
-
-        const x = x0 + (x1 - x0) * e.progress;
-        const y = y0 + (y1 - y0) * e.progress;
-
-        const insideChip = x > chipX && x < chipX + chipSize && y > chipY && y < chipY + chipSize;
-        const r = insideChip ? 2.6 : 1.9;
-        const alpha = (insideChip ? 0.55 : 0.32) + e.glow * 0.35;
-
-        ctx!.beginPath();
-        ctx!.arc(x, y, r, 0, Math.PI * 2);
-        ctx!.fillStyle = `rgba(0,255,136,${alpha})`;
-        ctx!.shadowColor = "rgba(0,255,136,0.9)";
-        ctx!.shadowBlur = insideChip ? 11 : 6;
-        ctx!.fill();
-        ctx!.shadowBlur = 0;
-      });
-
-      raf = requestAnimationFrame(draw);
-    }
-
-    raf = requestAnimationFrame(draw);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("resize", resize);
-    };
-  }, []);
-
-  return <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none opacity-70" />;
-}
-
-/* ── Reusable glass panel ──────────────────────────────────────────── */
-function GlassCard({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return (
-    <div
-      className={`border border-rim/60 border-t-white/10 rounded-xl p-4 bg-pit/40 backdrop-blur-md
-                  transition-all duration-300 hover:border-phosphor/30
-                  hover:shadow-[0_10px_24px_rgba(0,0,0,.35),0_0_20px_rgba(0,232,122,.15)] ${className}`}
-    >
-      {children}
-    </div>
-  );
-}
 
 /* ── Bitzy — the BitFlow chip mascot, reused from the login page.
    Same idle wiggle / cursor tracking / petting-glow / blink / click-jump
@@ -417,12 +242,6 @@ function buildCompactWeeks(activity: Record<string, number>, span = 39) {
   return weeks;
 }
 
-function levelForCount(count: number) {
-  if (count <= 0) return "bg-muted/50 border border-white/5";
-  if (count === 1) return "bg-phosphor/30";
-  if (count === 2) return "bg-phosphor/60";
-  return "bg-phosphor";
-}
 
 /* ── Footer ────────────────────────────────────────────────────────── */
 function DashboardFooter() {
@@ -488,8 +307,6 @@ function DashboardFooter() {
 type ProfileStats = Pick<ProfileData, "totalXp" | "activity" | "totalActiveDays" | "maxStreak" | "totalSolved" | "totalProblems" | "recentAC" | "tracks" | "badges" | "skills" | "credentials">;
 type Daily = DailyInfo;
 
-const TITLE = "text-sm font-bold uppercase tracking-wider text-bright [text-shadow:0_0_10px_rgba(0,232,122,0.3)]";
-
 function SectionTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 mb-3">
@@ -499,32 +316,8 @@ function SectionTitle({ children, action }: { children: React.ReactNode; action?
   );
 }
 
-/** Total XP, the level in pixel lettering, and a bar to the next level. */
-function LevelValue({ xp }: { xp: number }) {
-  const { level, into, needed } = levelFromXp(xp);
-  return (
-    <div>
-      <span>{xp.toLocaleString()}</span> <LevelChip level={level} className="ml-1 align-middle" />
-      <PixelBar value={into} max={needed} segments={12} height={5} className="mt-1" label={`Level ${level}: ${into} of ${needed} XP to level ${level + 1}`} />
-    </div>
-  );
-}
-
-function Stat({ label, value, sub, tone = "text-bright" }: { label: string; value: React.ReactNode; sub?: string; tone?: string }) {
-  return (
-    <div className="rounded-xl border border-rim/60 border-t-white/10 bg-pit/40 backdrop-blur-md px-4 py-3">
-      <div className="text-[10px] uppercase tracking-wider text-dim">{label}</div>
-      <div className={`font-serif text-2xl leading-tight mt-0.5 ${tone}`}>{value}</div>
-      {sub && <div className="text-[11px] text-dim mt-0.5">{sub}</div>}
-    </div>
-  );
-}
 
 
-const ago = (iso: string) => {
-  const d = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
-  return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d}d ago`;
-};
 
 function DashboardContent() {
   const { user, logout } = useAuth();
@@ -599,7 +392,8 @@ function DashboardContent() {
 
   return (
     <div className="relative min-h-screen bg-void text-bright overflow-hidden flex flex-col">
-      <LatticeBackground />
+      {/* The sign-in page's drifting ASCII chips, behind the greeting, fading out before the dense sections */}
+      <AsciiChips className="absolute inset-x-0 top-0 h-[115vh] opacity-50 [mask-image:linear-gradient(to_bottom,black_35%,transparent)]" direction={35} density={0.7} detail={2} size={1.3} />
 
       {/* Nav */}
       <SiteHeader />
@@ -616,14 +410,9 @@ function DashboardContent() {
         {/* ── Greeting, headline numbers and Bitzy ─────────────────── */}
         <section className="grid gap-6 lg:grid-cols-[1fr_300px] items-center">
           <div>
-            <div className="text-[11px] tracking-[0.18em] text-phosphor uppercase mb-2">Hello, {name} 👋</div>
-            <h1 className="font-serif text-3xl md:text-4xl mb-6">What will you go for today?</h1>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <Stat label="XP" value={stats ? <LevelValue xp={stats.totalXp} /> : dash} tone="text-phosphor" />
-              <Stat label="Problems solved" value={stats ? stats.totalSolved : dash} sub={stats ? `of ${stats.totalProblems}` : undefined} />
-              <Stat label="Daily streak" value={daily ? <span className="inline-flex items-center gap-1.5">{daily.streak > 0 && <PixelIcon name="flame" size={24} label="on fire" />}{daily.streak}</span> : dash} sub={daily?.freezes ? `days in a row · ${daily.freezes} streak ${daily.freezes === 1 ? "freeze" : "freezes"}` : "days in a row"} tone="text-warn" />
-              <Stat label="Active days" value={stats ? stats.totalActiveDays : dash} sub={stats ? `best streak ${stats.maxStreak}d` : undefined} />
-            </div>
+            <h1 className="font-pixel text-4xl md:text-5xl leading-[1.05] text-bright">Hello, {name}.</h1>
+            <p className="mt-2 mb-5 font-term text-[14px] text-ghost">What will you go for today?</p>
+            <StatusReadout stats={stats} streak={daily ? daily.streak : null} freezes={daily?.freezes ?? 0} />
           </div>
           <BitzyMascot username={name} />
         </section>
@@ -647,65 +436,16 @@ function DashboardContent() {
           }} />
         </section>
 
-        {/* ── Design Studio quick launch ─────────────────────────────── */}
+        {/* ── Design Studio, as a terminal menu ── */}
         <section>
-          <SectionTitle action={<Link href="/studio" className="text-[11px] text-ghost hover:text-info transition-colors">All Studio tools →</Link>}>
-            Design Studio
-          </SectionTitle>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3">
-            {STUDIO_TOOLS.map((t) => (
-              <Link
-                key={t.href}
-                href={t.href}
-                title={t.blurb}
-                className="group flex items-center gap-3 rounded-xl border border-rim/60 bg-pit/40 backdrop-blur-md px-4 py-3 hover:border-info/50 transition-colors"
-              >
-                <span className="text-xl text-info w-7 text-center shrink-0" aria-hidden>{t.icon}</span>
-                <span className="text-[13px] text-pale group-hover:text-bright transition-colors">{t.title}</span>
-              </Link>
-            ))}
-          </div>
+          <SectionTitle>Design Studio</SectionTitle>
+          <StudioMenu />
         </section>
 
-        {/* ── Activity and recent solves ─────────────────────────────── */}
+        {/* ── Activity and recent solves ── */}
         <section className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-          <GlassCard>
-            <div className={`${TITLE} mb-3`}>Activity</div>
-            {/* Columns stretch to the card's width, so the grid fills any screen */}
-            <div className="flex gap-[3px] max-w-[760px]">
-              {weeks.map((week, wi) => (
-                <div key={wi} className="flex-1 min-w-0 flex flex-col gap-[3px]">
-                  {week.map((day, di) => (
-                    <div key={di} title={`${day.key}: ${day.count}`} className={`aspect-square rounded-[2px] ${levelForCount(day.count)}`} />
-                  ))}
-                </div>
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 mt-2 text-xs text-dim">
-              <span>{stats ? `${stats.totalActiveDays} active days · ${stats.maxStreak}d max streak · last 9 months` : "Last 9 months"}</span>
-              <span className="flex items-center gap-1 text-[10px]">
-                Less {[0, 1, 2, 3].map((n) => <span key={n} className={`inline-block w-[9px] h-[9px] rounded-[2px] ${levelForCount(n)}`} />)} More
-              </span>
-            </div>
-          </GlassCard>
-
-          <GlassCard>
-            <div className={`${TITLE} mb-3`}>Recently solved</div>
-            {stats?.recentAC.length ? (
-              <ul className="space-y-2">
-                {stats.recentAC.slice(0, 5).map((r) => (
-                  <li key={`${r.slug}-${r.submittedAt}`} className="flex items-baseline justify-between gap-2">
-                    <Link href={r.href} className="text-xs text-pale hover:text-phosphor transition-colors truncate">{r.title}</Link>
-                    <span className="text-[11px] text-dim shrink-0">{ago(r.submittedAt)}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="text-xs text-dim">
-                {stats === undefined ? <PixelLoader size="sm" /> : <PixelEmpty compact title="Nothing yet" action={<Link href="/arena" className="text-ghost hover:text-phosphor">Try the Arena →</Link>} />}
-              </div>
-            )}
-          </GlassCard>
+          <AsciiActivity weeks={weeks} activeDays={stats ? stats.totalActiveDays : null} maxStreak={stats ? stats.maxStreak : null} loading={stats === undefined} />
+          <SolveLog recent={stats ? stats.recentAC : null} loading={stats === undefined} />
         </section>
       </main>
 
