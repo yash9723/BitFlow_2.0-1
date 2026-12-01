@@ -4,7 +4,11 @@
 import assert from "node:assert/strict";
 import { ARTICLES } from "../lib/articles";
 import { ACADEMY_TOPICS } from "../lib/academy-content";
-import { academyDocs, articleDocs, buildPrompt, cleanCitations, problemDoc, rank, sourcesOf, stormDoc, tokens } from "../lib/answer";
+import papersFile from "../content/arxiv/cs-ar.json";
+import {
+  MAX_PAPERS, academyDocs, articleDocs, buildIndex, buildPrompt, cleanCitations, needsPapers, paperDoc, problemDoc, rank, rankIndex,
+  sourcesOf, stormDoc, tokens, type Paper,
+} from "../lib/answer";
 
 assert.deepEqual(tokens("How do Flip-Flops use setup TIME?"), ["flip", "flop", "setup", "time"]);
 
@@ -53,4 +57,19 @@ assert.deepEqual(cleanCitations("A [1]. B [2, 7]. C [9] .", 2), { text: "A [1]. 
 assert.deepEqual(cleanCitations("No sources.", 3), { text: "No sources.", cited: [] });
 assert.deepEqual(sourcesOf([p, s]).map((x) => `${x.n}:${x.kind}:${x.url}`), ["1:problem:/problems/mux2", "2:storm:/storm/abc"]);
 
-console.log(`answer.check: ok (${docs.length} documents)`);
+// arXiv papers: only for questions BitFlow's own pages don't cover, at most two, each matching two question words.
+const papers = (papersFile.papers as Paper[]).map(paperDoc);
+assert.ok(papers.length >= 50 && papers.every((d) => /^https:\/\/arxiv\.org\/abs\/\S+$/.test(d.url) && /preprint, abstract only\)$/.test(d.title)));
+const paperIndex = buildIndex(papers);
+for (const q of ["What is setup and hold time?", "blocking vs nonblocking assignments in an always block", "Moore vs Mealy state machine"])
+  assert.equal(needsPapers(q, rank(docs, q)), false, `${q} is BitFlow's to answer`);
+for (const q of ["systolic array accelerator for transformers", "network on chip routing deadlock"])
+  assert.equal(needsPapers(q, rank(docs, q)), true, `${q} needs papers`);
+assert.equal(needsPapers("anything at all here", []), true);
+const sys = rankIndex(paperIndex, "systolic array accelerator for transformers", MAX_PAPERS, 2);
+assert.ok(sys.length > 0 && sys.length <= MAX_PAPERS && sys.every((d) => d.kind === "arxiv"));
+assert.deepEqual(rankIndex(buildIndex([paperDoc({ id: "1", title: "Clocks", authors: ["A"], published: "2026-01-01", abstract: "clock tree gating" })]), "clock tree synthesis skew", 2, 2).length, 1);
+assert.deepEqual(rankIndex(buildIndex([paperDoc({ id: "1", title: "Clocks", authors: ["A"], published: "2026-01-01", abstract: "gating" })]), "clock tree synthesis skew", 2, 2), []);
+assert.equal(paperDoc({ id: "2611.1", title: "T", authors: ["A", "B", "C"], published: "2026-11-30", abstract: "x" }).title, "T (A et al., 2026; preprint, abstract only)");
+
+console.log(`answer.check: ok (${docs.length} documents, ${papers.length} papers)`);

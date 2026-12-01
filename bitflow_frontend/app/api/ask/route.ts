@@ -19,11 +19,26 @@ import { reportError } from "@/lib/error-log";
 import { problemHref } from "@/lib/problem-href";
 import { ARTICLES } from "@/lib/articles";
 import { ACADEMY_TOPICS } from "@/lib/academy-content";
-import { MAX_QUESTION, SYSTEM_PROMPT, academyDocs, articleDocs, buildPrompt, cleanCitations, problemDoc, rank, sourcesOf, stormDoc, type Doc } from "@/lib/answer";
+import {
+  MAX_PAPERS, MAX_QUESTION, SYSTEM_PROMPT, academyDocs, articleDocs, buildIndex, buildPrompt, cleanCitations, needsPapers, paperDoc,
+  problemDoc, rank, rankIndex, sourcesOf, stormDoc, type Doc, type Index, type Paper,
+} from "@/lib/answer";
+import arxiv from "@/content/arxiv/cs-ar.json";
 
 export const dynamic = "force-dynamic";
 
 let staticDocs: Doc[] | null = null;
+let paperIndex: Index | null = null;   // ~2000 arXiv cs.AR abstracts (scripts/arxiv-harvest.mjs), indexed once per server
+
+/**
+ * How often Ask is answered from BitFlow alone, needs arXiv papers, or finds nothing: one daily counter each in
+ * PageView (seen in /admin's analytics). No question text, no user.
+ */
+async function count(path: string) {
+  const key = { day: new Date().toISOString().slice(0, 10), path, referrer: "" };
+  await prisma.pageView.upsert({ where: { day_path_referrer: key }, create: { ...key, count: 1 }, update: { count: { increment: 1 } } })
+    .catch(() => prisma.pageView.update({ where: { day_path_referrer: key }, data: { count: { increment: 1 } } }).catch(() => {}));
+}
 
 /** Every open problem's public statement; locked "find the bug" problems and archived ones are left out (lib/unlock.ts). */
 const problemDocs = unstable_cache(async () => {
@@ -52,7 +67,11 @@ export async function POST(request: Request) {
   if (question.length < 3 || question.length > MAX_QUESTION) return NextResponse.json({ error: `Ask in 3 to ${MAX_QUESTION} characters.` }, { status: 400 });
 
   staticDocs ??= [...articleDocs(ARTICLES), ...academyDocs(ACADEMY_TOPICS)];
-  const docs = rank([...staticDocs, ...(await problemDocs()), ...(await myRunDocs(me.id))], question);
+  const own = rank([...staticDocs, ...(await problemDocs()), ...(await myRunDocs(me.id))], question);
+  paperIndex ??= buildIndex((arxiv.papers as Paper[]).map(paperDoc));
+  const papers = needsPapers(question, own) ? rankIndex(paperIndex, question, MAX_PAPERS, 2) : [];
+  const docs = [...own, ...papers];
+  await count(docs.length ? (papers.length ? "/ask#papers" : "/ask#answered") : "/ask#uncovered");
   const sources = sourcesOf(docs);
   const reply = (extra: { answer?: string | null; cited?: number[]; notice?: string }) =>
     NextResponse.json({ sources, answer: null, cited: [], ...extra });

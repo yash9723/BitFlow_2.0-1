@@ -90,7 +90,8 @@ export default function AskPage() {
         <h1 className="font-serif text-3xl">Ask BitStorm</h1>
         <p className="text-[13px] text-ghost mt-1">
           Questions about Verilog, digital logic, timing and chip design, answered from BitFlow&apos;s articles, Academy chapters and
-          problems, and from your own <a href="/storm" className="underline underline-offset-2 hover:text-bright">BitStorm</a> measurements. Every claim cites its source.
+          problems, and from your own <a href="/storm" className="underline underline-offset-2 hover:text-bright">BitStorm</a> measurements. Research questions BitFlow
+          doesn&apos;t cover also get recent hardware-architecture papers from arXiv. Every claim cites its source.
         </p>
       </header>
 
@@ -135,7 +136,9 @@ export default function AskPage() {
               </ol>
             </div>
           )}
-          <p className="text-[11px] text-dim">AI answers can be wrong: check the sources. Your question is sent to our AI provider to answer it and isn&apos;t saved by BitFlow.</p>
+          <p className="text-[11px] text-dim">AI answers can be wrong: check the sources. Your question is sent to our AI provider to answer it and isn&apos;t saved by BitFlow. arXiv papers are preprints,
+            shown from their abstracts (searched in BitFlow&apos;s own monthly copy, so your question never goes to arXiv). Thank you to
+            arXiv for use of its open access interoperability.</p>
         </section>
       )}
     </div>
