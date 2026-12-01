@@ -30,6 +30,7 @@ export interface StormSpec {
   params: SweepParam[];
   periodNs: number;
   clock: string | null;
+  tools?: { yosys: string };                 // recorded when saved: the YoWASP Yosys the browser stage used
 }
 export interface Objective { key: string; label: string; minimize: boolean }
 
@@ -117,13 +118,17 @@ export function applyParams(source: string, params: Record<string, number>): str
   return out;
 }
 
-/** Swept parameters the testbench pins to something other than its own same-named parameter (`#(.W(4))`, defparam). */
-export function testbenchOverrides(testbench: string, names: string[]): string[] {
-  const own = new Set(paramDecls(testbench).map((d) => d.name));
+/**
+ * Swept parameters a source pins when it instantiates a module: `#(.W(4))`, `#(.N(CHUNK))` or defparam, anything but
+ * passing on its own same-named parameter (`#(.W(W))`, which follows the sweep). A pinned parameter never changes.
+ */
+export function pinnedParams(source: string, names: string[]): string[] {
+  const code = source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
+  const own = new Set(paramDecls(code).map((d) => d.name));
   return names.filter((n) => {
-    const all = testbench.match(new RegExp(`\\.${n}\\s*\\(`, "g"))?.length ?? 0;
-    const same = testbench.match(new RegExp(`\\.${n}\\s*\\(\\s*${n}\\s*\\)`, "g"))?.length ?? 0;
-    return all > same || (same > 0 && !own.has(n)) || new RegExp(`defparam[^;]*\\.${n}\\s*=`).test(testbench);
+    const all = code.match(new RegExp(`\\.${n}\\s*\\(`, "g"))?.length ?? 0;
+    const same = code.match(new RegExp(`\\.${n}\\s*\\(\\s*${n}\\s*\\)`, "g"))?.length ?? 0;
+    return all > same || (same > 0 && !own.has(n)) || new RegExp(`defparam[^;]*\\.${n}\\s*=`).test(code);
   });
 }
 
@@ -137,8 +142,15 @@ export function specProblem(s: StormSpec): string | null {
   if (!s.params.length && s.designs.length < 2) return "Sweep a parameter or give two or more architectures.";
   if (!(Number.isFinite(s.periodNs) && s.periodNs >= 0.5 && s.periodNs <= 1000)) return "Clock period must be 0.5 to 1000 ns.";
   if (s.clock !== null && (typeof s.clock !== "string" || !/^[A-Za-z_]\w{0,63}$/.test(s.clock))) return "Clock must be a signal name.";
-  const n = s.designs.length * (expand(s.params) as unknown[]).length;
-  return typeof expand(s.params) === "string" || n > MAX_POINTS ? `That's more than ${MAX_POINTS} variants. Sweep fewer values.` : null;
+  const combos = expand(s.params);
+  if (typeof combos === "string" || s.designs.length * combos.length > MAX_POINTS) return `That's more than ${MAX_POINTS} variants. Sweep fewer values.`;
+  const names = s.params.map((p) => p.name);
+  for (const [where, code] of [["The testbench", s.testbench], ...s.designs.map((d) => [d.name, d.code])]) {
+    const pinned = pinnedParams(code, names);
+    if (pinned.length) return `${where} sets ${pinned.join(", ")} itself (#(.${pinned[0]}(…)) or defparam), so every variant would get the same value. `
+      + `Pass .${pinned[0]}(${pinned[0]}) from a parameter of the same name, or sweep a parameter nothing pins.`;
+  }
+  return null;
 }
 
 /** Every variant of a valid spec: each design × each combination of values. */
@@ -193,7 +205,8 @@ export const pointLabel = (p: Pick<StormPoint, "variant" | "params">) =>
 
 /** All points as CSV: variant, parameters, pass, then every metric any point has. */
 export function toCsv(points: StormPoint[]): string {
-  const esc = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  // Text cells: quoted when needed, and a leading = + - @ made inert so a spreadsheet can't run it as a formula.
+  const esc = (t: string) => { const v = /^[=+\-@\t\r]/.test(t) ? `'${t}` : t; return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
   const variant = points.some((p) => p.variant);
   const params = [...new Set(points.flatMap((p) => Object.keys(p.params)))];
   const metrics = [...OBJECTIVES.map((o) => o.key), "wnsNs"].filter((k) => points.some((p) => p.metrics[k] != null));

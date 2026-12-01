@@ -18,6 +18,7 @@ import { getSessionUser, signInRequired } from "@/lib/auth-utils";
 import { asicOnBackend, simulateOnBackend } from "@/lib/backend";
 import { sentinelPassed } from "@/lib/regression";
 import { reportError } from "@/lib/error-log";
+import { YOWASP_YOSYS } from "@/lib/synth/run";
 import { BROWSER_KEYS, MAX_FINALISTS, specProblem, variantSource, variantsOf, type StormPoint, type StormSpec } from "@/lib/storm";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +39,7 @@ async function measure(request: Request, userId: string, spec: StormSpec, p: Sto
   if (asic.status !== 200 || !asic.data?.ok) return { ...p, serverPassed: true, note: `Sky130 run failed: ${String(asic.data?.error ?? asic.data?.detail ?? asic.status).slice(0, 200)}` };
   const t = asic.data.timing ?? {};
   const watts = num(asic.data.power?.total);
-  return { ...p, serverPassed: true, metrics: { ...p.metrics, areaUm2: num(asic.data.areaUm2), fmaxMhz: num(t.fmaxMhz), wnsNs: num(t.wnsNs),
+  return { ...p, serverPassed: true, note: undefined, metrics: { ...p.metrics, areaUm2: num(asic.data.areaUm2), fmaxMhz: num(t.fmaxMhz), wnsNs: num(t.wnsNs),
                                                powerMw: watts === null ? null : +(watts * 1000).toPrecision(4) } };   // OpenSTA reports watts
 }
 
@@ -53,7 +54,8 @@ export async function POST(request: Request) {
   const bad = specProblem(spec);
   if (bad) return NextResponse.json({ error: bad }, { status: 400 });
   const spec2: StormSpec = { designs: spec.designs.map((d) => ({ name: d.name, code: d.code })), testbench: spec.testbench,
-                             params: spec.params.map((p) => ({ name: p.name, values: p.values })), periodNs: spec.periodNs, clock: spec.clock };
+                             params: spec.params.map((p) => ({ name: p.name, values: p.values })), periodNs: spec.periodNs, clock: spec.clock,
+                             tools: { yosys: YOWASP_YOSYS } };
   const variants = variantsOf(spec2);
   if (!Array.isArray(body?.points) || body.points.length !== variants.length) return NextResponse.json({ error: "One result per variant, in order." }, { status: 400 });
   const points: StormPoint[] = variants.map((v, i) => {
@@ -72,10 +74,18 @@ export async function POST(request: Request) {
     data: { id: crypto.randomBytes(9).toString("base64url"), userId: me.id, title, spec: JSON.stringify(spec2), points: JSON.stringify(points) },
     select: { id: true },
   });
-  for (const i of finalists) {
-    points[i] = await measure(request, me.id, spec2, points[i])
-      .catch(async (err) => { await reportError("[storm] measuring a finalist failed:", err); return { ...points[i], serverPassed: null, note: "The server couldn't measure this one." }; });
-  }
+  // Two at a time (the simulator runs two heavy jobs at once), saving after each, so a run cut off by the time
+  // limit keeps what it measured.
+  let next = 0;
+  const measurer = async () => {
+    while (next < finalists.length) {
+      const i = finalists[next++];
+      points[i] = await measure(request, me.id, spec2, points[i])
+        .catch(async (err) => { await reportError("[storm] measuring a finalist failed:", err); return { ...points[i], serverPassed: null, note: "The server couldn't measure this one." }; });
+      await prisma.stormRun.update({ where: { id: run.id }, data: { points: JSON.stringify(points) } });
+    }
+  };
+  await Promise.all([measurer(), measurer()]);
   await prisma.stormRun.update({ where: { id: run.id }, data: { points: JSON.stringify(points), status: "done", finishedAt: new Date() } });
   return NextResponse.json({ id: run.id, url: `/storm/${run.id}` });
 }

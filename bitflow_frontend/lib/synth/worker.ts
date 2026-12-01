@@ -5,9 +5,9 @@
  * which draws the diagrams (elkjs's bundle takes over any worker it loads in).
  * Yosys is fetched from jsDelivr on first use (~6 MB compressed), then cached.
  */
-import { synthesize, type RunYosys, type SynthKind } from "./run";
+import { synthesize, YOWASP_YOSYS, type RunYosys, type SynthKind } from "./run";
 
-const YOSYS_URL = "https://cdn.jsdelivr.net/npm/@yowasp/yosys@0.52.893/gen/bundle.js";
+const YOSYS_URL = `https://cdn.jsdelivr.net/npm/@yowasp/yosys@${YOWASP_YOSYS}/gen/bundle.js`;
 
 let runYosys: Promise<RunYosys> | null = null;
 

@@ -20,6 +20,9 @@ export type RunYosys = (args: string[], files: Tree, options: {
 /** synth: the Synth panel; board: the virtual board's netlist; lint: parse only, for the editor's squiggles; rtl: the flattened RTL netlist (CDC check); metrics: gates, flip-flop bits and depth (BitStorm). */
 export type SynthKind = "synth" | "board" | "lint" | "rtl" | "metrics";
 
+/** The YoWASP Yosys the browser runs (lib/synth/worker.ts); BitStorm records it with each saved sweep. */
+export const YOWASP_YOSYS = "0.52.893";
+
 const text = (v: Tree[string] | undefined) => (typeof v === "string" ? v : v instanceof Uint8Array ? new TextDecoder().decode(v) : "");
 
 /** Run a script on design.v; returns the output files, or the error the server would give. */

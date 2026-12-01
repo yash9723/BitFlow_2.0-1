@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import {
   OBJECTIVES, applyParams, declaredParams, dominates, expand, measuredObjectives, paretoFront, parseValues, pointLabel,
-  specProblem, testbenchOverrides, toCsv, variantSource, variantsOf, MAX_POINTS, type StormPoint, type StormSpec,
+  specProblem, pinnedParams, toCsv, variantSource, variantsOf, MAX_POINTS, type StormPoint, type StormSpec,
 } from "../lib/storm";
 
 // Values.
@@ -40,11 +40,12 @@ assert.match(v, /wire x = 1, y = 2;/);
 
 // The testbench follows the sweep through its own parameter; anything else pins it.
 const names = ["WIDTH", "STAGES"];
-assert.deepEqual(testbenchOverrides("parameter WIDTH = 8; add #(.WIDTH(WIDTH)) dut (.a(a));", names), []);
-assert.deepEqual(testbenchOverrides("add #(.WIDTH(4)) dut (.a(a));", names), ["WIDTH"]);
-assert.deepEqual(testbenchOverrides("localparam WIDTH = 8; add #(.WIDTH(WIDTH)) dut ();", names), ["WIDTH"]);
-assert.deepEqual(testbenchOverrides("defparam dut.STAGES = 3;", names), ["STAGES"]);
-assert.deepEqual(testbenchOverrides("add dut (.a(a));", names), []);
+assert.deepEqual(pinnedParams("parameter WIDTH = 8; add #(.WIDTH(WIDTH)) dut (.a(a));", names), []);
+assert.deepEqual(pinnedParams("add #(.WIDTH(4)) dut (.a(a));", names), ["WIDTH"]);
+assert.deepEqual(pinnedParams("localparam WIDTH = 8; add #(.WIDTH(WIDTH)) dut ();", names), ["WIDTH"]);
+assert.deepEqual(pinnedParams("defparam dut.STAGES = 3;", names), ["STAGES"]);
+assert.deepEqual(pinnedParams("add dut (.a(a));", names), []);
+assert.deepEqual(pinnedParams("module top #(parameter WIDTH = 8) (); add #(.WIDTH(WIDTH), .STAGES(WIDTH / 2)) u (); endmodule // .STAGES(4)", names), ["STAGES"]);
 
 // Specs and variants.
 const spec: StormSpec = {
@@ -75,5 +76,15 @@ assert.deepEqual(measuredObjectives([p(1, 5, null), p(2, 6, 100)], objs).map((o)
 const csv = toCsv([{ params: { W: 4 }, metrics: { gates: 10, depth: null }, passed: true }, { params: { W: 8 }, metrics: { gates: null }, passed: false, note: 'failed: "x", y' }]);
 assert.equal(csv, `W,passed,gates,note\n4,true,10,\n8,false,,"failed: ""x"", y"\n`);
 assert.equal(toCsv([{ variant: "a.v", params: {}, metrics: { areaUm2: 1.5 }, passed: true, serverPassed: null }]), `variant,passed,serverPassed,areaUm2,note\na.v,true,,1.5,\n`);
+
+assert.equal(toCsv([{ variant: "-x.v", params: {}, metrics: { wnsNs: -0.5 }, passed: true, note: "=HYPERLINK(1)" }]),
+  `variant,passed,wnsNs,note\n'-x.v,true,-0.5,'=HYPERLINK(1)\n`);   // text can't be a formula; numbers stay numbers
+
+// A parameter pinned by an instance inside a design (ripple #(.N(CHUNK))) is refused, like one the testbench pins.
+const nested: StormSpec = { ...spec, designs: [{ name: "top.v", code: "module r #(parameter N = 4) (); endmodule\nmodule top #(parameter C = 2) (); r #(.N(C)) u (); endmodule" }],
+                            testbench: "module tb; top dut (); endmodule", params: [{ name: "N", values: [2, 8] }] };
+assert.match(specProblem(nested)!, /top\.v sets N itself/);
+assert.match(specProblem({ ...spec, testbench: "module tb; m #(.W(4)) d (); endmodule" })!, /The testbench sets W/);
+assert.equal(specProblem({ ...nested, params: [{ name: "C", values: [2, 8] }] }), null);
 
 console.log("storm.check: ok");

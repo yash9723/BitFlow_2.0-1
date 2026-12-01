@@ -13,7 +13,7 @@ import { gateMetricsInBrowser } from "@/lib/synth/client";
 import { failureSummary, sentinelPassed } from "@/lib/regression";
 import {
   MAX_DESIGNS, MAX_FINALISTS, declaredParams, measuredObjectives, paretoFront, parseValues, pointLabel,
-  specProblem, testbenchOverrides, variantSource, variantsOf, type StormPoint, type StormSpec,
+  specProblem, variantSource, variantsOf, type StormPoint, type StormSpec,
 } from "@/lib/storm";
 
 const EXAMPLE_DESIGN = `// pipe_adder: a WIDTH-bit adder cut into STAGES pipeline stages. Each stage ripples WIDTH/STAGES bits and
@@ -124,7 +124,6 @@ export default function StormPage() {
   }, [designs]);
   const parsed = declared.map((p) => ({ ...p, text: sweep[p.name] ?? "", values: sweep[p.name]?.trim() ? parseValues(sweep[p.name]) : null }));
   const swept = parsed.filter((p) => Array.isArray(p.values)).map((p) => ({ name: p.name, values: p.values as number[] }));
-  const pinned = testbenchOverrides(testbench, swept.map((p) => p.name));
   const spec: StormSpec = { designs, testbench, params: swept, periodNs: Number(periodNs), clock: clock.trim() || null };
   const problem = parsed.find((p) => typeof p.values === "string")?.values as string | undefined ?? specProblem(spec);
   const count = problem ? 0 : variantsOf(spec).length;
@@ -238,12 +237,6 @@ export default function StormPage() {
             </label>
           ))}
         </div>
-        {pinned.length > 0 && (
-          <p className="text-[12px] text-danger" role="alert">
-            The testbench sets {pinned.join(", ")} itself, so every variant would test the same value. Declare <code>parameter {pinned[0]} = …;</code> in the
-            testbench and pass <code>.{pinned[0]}({pinned[0]})</code>; BitStorm sets both.
-          </p>
-        )}
         <div className="flex flex-wrap gap-3 text-[12px] text-ghost">
           <label>Clock period (ns) <input value={periodNs} onChange={(e) => setPeriod(e.target.value)} inputMode="decimal" className={`${input} w-20 font-mono`} /></label>
           <label>Clock <input value={clock} onChange={(e) => setClock(e.target.value)} className={`${input} w-24 font-mono`} /></label>
@@ -252,11 +245,11 @@ export default function StormPage() {
       </section>
 
       <div className="flex items-center gap-3">
-        <button type="button" onClick={run} disabled={busy || !!problem || pinned.length > 0}
+        <button type="button" onClick={run} disabled={busy || !!problem}
                 className="px-4 py-2 rounded-lg border border-phosphor/60 text-phosphor text-[13px] hover:bg-phosphor/10 disabled:opacity-40 disabled:cursor-not-allowed">
           {stage === "testing" || stage === "measuring" ? "Running…" : `Run ${count || ""} variant${count === 1 ? "" : "s"}`}
         </button>
-        <span className="text-[12px] text-ghost" role="status" aria-live="polite">{progress || problem || ""}</span>
+        <span className={`text-[12px] ${!progress && problem ? "text-danger" : "text-ghost"}`} role="status" aria-live="polite">{progress || problem || ""}</span>
       </div>
 
       {points && (
