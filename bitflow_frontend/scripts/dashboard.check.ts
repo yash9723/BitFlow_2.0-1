@@ -55,3 +55,13 @@ assert.equal(workspaceProgress(ws("storm"), data), null);
 assert.equal(workspaceProgress(ws("lab"), empty), null);
 
 console.log("dashboard.check: ok");
+
+// First steps: done from existing data; shown only to new accounts with something left.
+import { firstSteps, showFirstSteps } from "../lib/dashboard";
+const fresh = firstSteps({ daily: daily(), sandboxModule: null, academyDone: 0, solved: 0 });
+if (fresh.map((s) => s.done).some(Boolean) || fresh[0].href !== "/problems/gray" || !showFirstSteps(fresh, 0)) throw new Error("fresh account: all four to do, daily links to the challenge");
+const all = firstSteps({ daily: daily({ claimedToday: true }), sandboxModule: "m", academyDone: 1, solved: 1 });
+if (!all.every((s) => s.done) || showFirstSteps(all, 1)) throw new Error("all done: hidden");
+if (showFirstSteps(fresh, 3)) throw new Error("three solves: an experienced account never sees it");
+if (firstSteps({ daily: null, sandboxModule: null, academyDone: 0, solved: 0 })[0].href !== "/learn") throw new Error("no daily: link to the learning path");
+console.log("dashboard.check (first steps): ok");

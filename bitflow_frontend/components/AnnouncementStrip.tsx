@@ -8,6 +8,7 @@ const KEY = "bitflow_announcement_dismissed";
 
 export default function AnnouncementStrip() {
   const [post, setPost] = useState<{ id: string; title: string } | null>(null);
+  const [lit, setLit] = useState(false);
 
   useEffect(() => {
     fetch("/api/announcements").then((r) => (r.ok ? r.json() : null)).then((d) => {
@@ -23,8 +24,10 @@ export default function AnnouncementStrip() {
     setPost(null);
   };
   return (
-    <div className="apex apex-strip relative overflow-hidden rounded-xl flex items-center gap-3 pl-4 pr-2 py-3">
-      <PixelFire cell={4} className="apex-pixelfire-strip" />
+    <div className="apex apex-strip relative overflow-hidden rounded-xl flex items-center gap-3 pl-4 pr-2 py-3"
+         onPointerEnter={(e) => { if (e.pointerType !== "touch") setLit(true); }} onPointerLeave={() => setLit(false)}>
+      {/* One still frame at rest (the dashboard's one moving thing is the ASCII chips); it burns while hovered */}
+      <PixelFire cell={4} className="apex-pixelfire-strip" running={lit} />
       <Link href="/announcements" className="relative min-w-0 flex-1 text-[13px]">
         <span className="apex-kind font-mono text-[11px] mr-2">New</span>
         <span className="apex-bright font-semibold">{post.title}</span>

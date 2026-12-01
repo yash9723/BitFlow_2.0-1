@@ -12,14 +12,15 @@ const FRAME_MS = 42;   // about 24 frames a second
 const MAX_COLS = 640;  // wide screens get slightly bigger pixels, not more work
 const BURSTING = "apex-pixelfire-burst";
 
-export default function PixelFire({ cell = 8, className = "", stoked = false }: { cell?: number; className?: string; stoked?: boolean }) {
+/** running={false} holds one still frame (as reduced motion does), e.g. until the strip it sits in is hovered. */
+export default function PixelFire({ cell = 8, className = "", stoked = false, running = true }: { cell?: number; className?: string; stoked?: boolean; running?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = !running || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let heat = newFire(1, 1), cols = 1, rows = 1, cooling = 1, zoom = 1, image: ImageData | null = null;
     let raf = 0, last = 0, visible = true, flare = 0, lastY = window.scrollY, clock = 0;
     let theme = 0, doom = 0, burstStart: number | null = null, burstFrom = 0;
@@ -96,7 +97,7 @@ export default function PixelFire({ cell = 8, className = "", stoked = false }: 
     onScreen.observe(canvas);
     if (!still) raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); resized.disconnect(); onScreen.disconnect(); window.removeEventListener("scroll", onScrollStill); };
-  }, [cell, stoked]);
+  }, [cell, stoked, running]);
 
   return <canvas ref={ref} aria-hidden className={`apex-pixelfire ${className}`} />;
 }

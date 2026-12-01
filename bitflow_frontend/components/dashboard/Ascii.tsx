@@ -2,7 +2,12 @@
 /**
  * components/dashboard/Ascii.tsx — the dashboard's terminal-style blocks, in the sign-in page's ASCII look
  * (Departure Mono `font-term`, character art, a title bar like a terminal window): the status readout under the
- * greeting, the Studio tool menu, the activity heatmap drawn in shade characters, and the solve log.
+ * greeting, the Studio tool menu, the activity heatmap drawn in shade characters, and the solve log. Every block on
+ * the dashboard is a Term window, so the page speaks one language.
+ *
+ * Type roles: font-pixel for the greeting only; font-term for labels, chips, data, status lines, buttons and title
+ * bars; Inter (font-ui/font-serif) for the names people read (problem titles, workspace names, the Up next heading).
+ * Colour: phosphor = action and success, warn = XP and streak, info = tools and links, purple = learning.
  */
 import { useEffect, useRef } from "react";
 import Link from "next/link";
@@ -12,15 +17,19 @@ import PixelEmpty from "@/components/pixel/PixelEmpty";
 import { STUDIO_TOOLS } from "@/lib/studio/tools";
 
 /** A terminal window: a title bar with three dots and a path, then the body. */
-export function Term({ title, children, className = "", action }: { title: string; children: React.ReactNode; className?: string; action?: React.ReactNode }) {
+export function Term({ title, children, className = "", action, solid = false, bodyClass = "p-4 font-term text-[13px] leading-relaxed" }: {
+  title: string; children: React.ReactNode; className?: string; action?: React.ReactNode;
+  /** No backdrop blur: for blocks that don't sit over the ASCII chips (blur there is only paint cost). */
+  solid?: boolean; bodyClass?: string;
+}) {
   return (
-    <div className={`rounded-xl border border-rim/70 bg-pit/70 backdrop-blur-md overflow-hidden ${className}`}>
+    <div className={`rounded-xl border border-rim/70 overflow-hidden ${solid ? "bg-pit/80" : "bg-pit/70 backdrop-blur-md"} ${className}`}>
       <div className="flex items-center gap-2 border-b border-rim/70 bg-void/60 px-3 py-2 font-term text-[11px] text-dim">
         <span className="flex gap-1" aria-hidden><i className="h-2 w-2 rounded-full bg-rim" /><i className="h-2 w-2 rounded-full bg-rim" /><i className="h-2 w-2 rounded-full bg-phosphor/60" /></span>
         <span className="truncate">{title}</span>
         {action && <span className="ml-auto shrink-0">{action}</span>}
       </div>
-      <div className="p-4 font-term text-[13px] leading-relaxed">{children}</div>
+      <div className={bodyClass}>{children}</div>
     </div>
   );
 }
@@ -60,7 +69,7 @@ export function StatusReadout({ stats, streak, freezes }: { stats: Stats | null 
 /** Studio's tools as a terminal menu of prompts. */
 export function StudioMenu() {
   return (
-    <Term title="studio ~ tools" action={<Link href="/studio" className="hover:text-info transition-colors">all tools ›</Link>}>
+    <Term solid title="studio ~ tools" action={<Link href="/studio" className="hover:text-info transition-colors">all tools ›</Link>}>
       <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
         {STUDIO_TOOLS.map((t) => (
           <li key={t.href}>
@@ -85,7 +94,7 @@ export function AsciiActivity({ weeks, activeDays, maxStreak, loading }: { weeks
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { if (box.current) box.current.scrollLeft = box.current.scrollWidth; }, [weeks.length, loading]);
   return (
-    <Term title="activity ~ last 9 months" className="h-full">
+    <Term solid title="activity ~ last 9 months" className="h-full">
       {/* overflow-x alone turns overflow-y to auto too, and the glyphs' line height would draw a stray vertical bar */}
       <div ref={box} className="overflow-x-auto overflow-y-hidden pb-1">
         <div className="inline-grid grid-flow-col grid-rows-7 gap-x-[3px] leading-[1.1] text-[13px]" role="img"
@@ -99,7 +108,7 @@ export function AsciiActivity({ weeks, activeDays, maxStreak, loading }: { weeks
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-dim">
-        <span>{loading ? "loading…" : `${activeDays ?? 0} active days · best run ${maxStreak ?? 0}`}</span>
+        <span>{loading ? "loading…" : activeDays ? `${activeDays} active days · best run ${maxStreak ?? 0}` : "your first active day lights this up"}</span>
         <span aria-hidden>less {SHADES.map((c, i) => <span key={i} className={i ? "text-phosphor" : "text-rim"} style={i ? { opacity: 0.35 + i * 0.16 } : undefined}>{c}</span>)} more</span>
       </div>
     </Term>
@@ -114,7 +123,7 @@ const ago = (iso: string) => {
 /** Recent accepted solutions as a log. */
 export function SolveLog({ recent, loading }: { recent: { title: string; slug: string; href: string; submittedAt: string }[] | null; loading: boolean }) {
   return (
-    <Term title="solves ~ recent" className="h-full">
+    <Term solid title="solves ~ recent" className="h-full">
       {loading ? <PixelLoader size="sm" /> : recent && recent.length ? (
         <ul className="space-y-1">
           {recent.slice(0, 6).map((r) => (
@@ -129,6 +138,27 @@ export function SolveLog({ recent, loading }: { recent: { title: string; slug: s
       ) : (
         <PixelEmpty compact title="No solves yet" action={<Link href="/arena" className="text-ghost hover:text-phosphor">Try the Arena ›</Link>} />
       )}
+    </Term>
+  );
+}
+
+/** A new account's first four things to do (lib/dashboard.ts firstSteps), in place of the status readout until done or hidden. */
+export function FirstSteps({ steps, onHide }: { steps: { id: string; label: string; href: string; done: boolean }[]; onHide: () => void }) {
+  const done = steps.filter((s) => s.done).length;
+  return (
+    <Term title="bitflow ~ first steps" action={<button type="button" onClick={onHide} className="hover:text-bright transition-colors">hide</button>}>
+      <ul className="space-y-1">
+        {steps.map((s) => (
+          <li key={s.id}>
+            <Link href={s.href} className={`group flex items-baseline gap-2 rounded px-1 -mx-1 py-0.5 transition-colors duration-150 hover:bg-phosphor/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor ${s.done ? "text-dim" : "text-pale hover:text-bright"}`}>
+              <span className={s.done ? "text-phosphor" : "text-ghost"} aria-hidden>{s.done ? "[x]" : "[ ]"}</span>
+              <span className={s.done ? "line-through decoration-rim" : undefined}>{s.label}</span>
+              <span className="sr-only">{s.done ? "(done)" : "(to do)"}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-[12px] text-dim"><span className="text-phosphor">{asciiBar(done, steps.length, 8)}</span> {done}/{steps.length} done</p>
     </Term>
   );
 }

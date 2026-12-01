@@ -12,13 +12,13 @@ import { useCelebrate } from "@/components/pixel/CelebrationProvider";
 import { PixelIcon } from "@/components/pixel/PixelIcon";
 import PixelBar from "@/components/pixel/PixelBar";
 import PixelLoader from "@/components/pixel/PixelLoader";
+import { Term } from "@/components/dashboard/Ascii";
 import { resumeTargets, streakLine, upNext, type DailyInfo, type ResumeState, type ResumeTarget } from "@/lib/dashboard";
 import type { ProfileData } from "@/lib/profile";
 
-const H = "text-sm font-bold uppercase tracking-wider text-bright";
-
-function Panel({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`rounded-xl border border-rim/60 border-t-white/10 bg-pit/40 backdrop-blur-md p-5 ${className}`}>{children}</div>;
+/** A Today block: a terminal window (components/dashboard/Ascii.tsx Term) whose body is a column, so footers can sit at the bottom. */
+function Panel({ title, action, children, className = "" }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
+  return <Term solid title={title} action={action} className={`flex flex-col ${className}`} bodyClass="flex flex-1 flex-col p-5">{children}</Term>;
 }
 
 function Check({ className = "" }: { className?: string }) {
@@ -30,17 +30,17 @@ function Check({ className = "" }: { className?: string }) {
 }
 
 const Chip = ({ children, tone = "text-ghost border-rim" }: { children: React.ReactNode; tone?: string }) => (
-  <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] ${tone}`}>{children}</span>
+  <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-term text-[11px] ${tone}`}>{children}</span>
 );
 
-const PRIMARY = "inline-flex items-center gap-2 rounded-lg bg-phosphor px-4 py-2 text-[13px] font-bold text-void transition-[background-color,transform] duration-150 ease-out hover:bg-phosphor/85 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor";
+const PRIMARY = "inline-flex items-center gap-2 rounded-lg bg-phosphor px-4 py-2 font-term text-[13px] font-bold uppercase tracking-wider text-void transition-[background-color,transform] duration-150 ease-out hover:bg-phosphor/85 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor";
 
 /** The lead card. */
 function UpNext({ daily, resume }: { daily: DailyInfo | null | undefined; resume: ResumeState }) {
   const u = upNext(daily, resume);
   if (u.kind === "loading") {
     return (
-      <Panel className="md:col-span-2 min-h-[188px]" >
+      <Panel title="today ~ up-next" className="md:col-span-2 min-h-[188px]">
         <div className="space-y-3 animate-pulse" aria-label="Loading today's challenge">
           <div className="h-5 w-40 rounded bg-rim/70" /><div className="h-8 w-3/4 rounded bg-rim/70" /><div className="h-4 w-1/2 rounded bg-rim/50" />
         </div>
@@ -50,7 +50,7 @@ function UpNext({ daily, resume }: { daily: DailyInfo | null | undefined; resume
   if (u.kind === "daily") {
     const d = u.daily;
     return (
-      <Panel className="md:col-span-2 flex flex-col">
+      <Panel title="today ~ up-next" className="md:col-span-2">
         <div className="flex flex-wrap items-center gap-2">
           <Chip tone="text-phosphor border-phosphor/40">Daily challenge</Chip>
           <Chip>{d.level}</Chip>
@@ -70,7 +70,7 @@ function UpNext({ daily, resume }: { daily: DailyInfo | null | undefined; resume
   }
   const t = u.target;
   return (
-    <Panel className="md:col-span-2 flex flex-col">
+    <Panel title="today ~ up-next" className="md:col-span-2">
       <div className="flex flex-wrap items-center gap-2">
         {u.daily ? (
           <Chip tone="text-phosphor border-phosphor/40"><Check /> Daily done · +{u.daily.bonusXp} XP{u.daily.streak > 0 ? ` · ${u.daily.streak}-day streak` : ""}</Chip>
@@ -109,11 +109,7 @@ function Quests({ onXp }: { onXp: (xp: number) => void }) {
   };
   const done = quests?.filter((q) => q.claimed).length ?? 0;
   return (
-    <Panel className="flex flex-col">
-      <div className="mb-4 flex items-baseline justify-between gap-2">
-        <h3 className={H}>Daily quests</h3>
-        {quests && <span className="text-[11px] text-dim tabular-nums">{done}/{quests.length} claimed</span>}
-      </div>
+    <Panel title="today ~ quests" action={quests ? <span className="tabular-nums">{done}/{quests.length} claimed</span> : undefined}>
       {quests ? (
         <ul className="space-y-4">
           {quests.map((q) => (
@@ -140,8 +136,7 @@ function Quests({ onXp }: { onXp: (xp: number) => void }) {
 /** Places to pick up from, except the one Up next already leads with. */
 function ResumeStrip({ targets }: { targets: ResumeTarget[] }) {
   return (
-    <Panel className="md:col-span-2">
-      <h3 className={`${H} mb-4`}>Pick up where you left off</h3>
+    <Panel title="today ~ pick up where you left off" className="md:col-span-2">
       <div className={`grid gap-3 ${targets.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
         {targets.map((t) => (
           <Link key={t.id} href={t.href}
@@ -162,8 +157,7 @@ function Tracks({ tracks }: { tracks: ProfileData["tracks"] | undefined }) {
     .sort((a, b) => Number(a.complete) - Number(b.complete) || b.solved / Math.max(b.total, 1) - a.solved / Math.max(a.total, 1))
     .slice(0, 3);
   return (
-    <Panel className="flex flex-col">
-      <h3 className={`${H} mb-4`}>Certificate tracks</h3>
+    <Panel title="today ~ certificate tracks">
       {top.length > 0 ? (
         <div className="space-y-3">
           {top.map((t) => (

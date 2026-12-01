@@ -120,3 +120,20 @@ export function workspaceProgress(w: Workspace, d: WorkspaceData): number | null
   if (w.id === "arena") return d.solved?.total ? d.solved.done / d.solved.total : null;
   return null;
 }
+
+// ── First steps (a new account's checklist in place of the status readout) ────────────────────────────────
+
+export interface FirstStep { id: "daily" | "sandbox" | "academy" | "arena"; label: string; href: string; done: boolean }
+
+/** Four first things to do, each done from data the dashboard already has. */
+export function firstSteps(d: { daily: DailyInfo | null | undefined; sandboxModule: string | null; academyDone: number; solved: number }): FirstStep[] {
+  return [
+    { id: "daily", label: "Solve today's daily challenge", href: d.daily?.href ?? "/learn", done: !!d.daily?.claimedToday },
+    { id: "sandbox", label: "Run a design in the Sandbox", href: "/sandbox", done: d.sandboxModule !== null },
+    { id: "academy", label: "Finish an Academy topic", href: "/academy", done: d.academyDone > 0 },
+    { id: "arena", label: "Solve your first Arena problem", href: "/arena", done: d.solved > 0 },
+  ];
+}
+
+/** Show the checklist while something is left and the account is still new (under three solves). */
+export const showFirstSteps = (steps: FirstStep[], solved: number) => solved < 3 && steps.some((s) => !s.done);

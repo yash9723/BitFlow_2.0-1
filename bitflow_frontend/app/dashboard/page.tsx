@@ -16,7 +16,10 @@ import AnnouncementStrip from "@/components/AnnouncementStrip";
 import { LESSONS_SYNCED } from "@/lib/lesson-sync";
 import Today from "@/components/dashboard/Today";
 import AsciiChips from "@/components/AsciiChips";
-import { AsciiActivity, SolveLog, StatusReadout, StudioMenu } from "@/components/dashboard/Ascii";
+import { AsciiActivity, FirstSteps, SolveLog, StatusReadout, StudioMenu } from "@/components/dashboard/Ascii";
+import { firstSteps, showFirstSteps } from "@/lib/dashboard";
+
+const STEPS_KEY = "bitflow_first_steps_hidden";
 import Workspaces from "@/components/dashboard/WorkspaceCard";
 import type { DailyInfo } from "@/lib/dashboard";
 
@@ -130,7 +133,6 @@ function BitzyMascot({ username }: { username: string }) {
       className="relative flex flex-col items-center justify-center cursor-pointer select-none pt-16 pb-4"
     >
       <style>{`
-        @keyframes bf_float  { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
         @keyframes bf_jump   { 0% { transform: translateY(0); } 35% { transform: translateY(-30px); } 55% { transform: translateY(-30px); } 100% { transform: translateY(0); } }
         @keyframes bf_wiggle { 0%,100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
         @keyframes bf_wag    { 0%,100% { transform: rotate(-26deg); } 50% { transform: rotate(26deg); } }
@@ -152,7 +154,7 @@ function BitzyMascot({ username }: { username: string }) {
         }}
       />
 
-      <div className="relative" style={{ animation: "bf_float 4s ease-in-out infinite" }}>
+      <div className="relative">{/* no idle float: the ASCII chips are the page's one moving thing at rest */}
         {/* thought bubble — subtle, cycling; centred above the head so it fits any column */}
         <div
           className="absolute -top-14 left-1/2 -translate-x-1/2 z-10 pointer-events-none transition-opacity duration-400"
@@ -177,7 +179,7 @@ function BitzyMascot({ username }: { username: string }) {
               style={{
                 transformOrigin: "130px 66px",
                 transformBox: "view-box",
-                animation: jumping ? "bf_wag 0.14s ease-in-out infinite" : "bf_wiggle 2.6s ease-in-out infinite",
+                animation: jumping ? "bf_wag 0.14s ease-in-out infinite" : "none",   // no idle wiggle: the ASCII chips are the page's one moving thing
               }}
             >
               <path d="M128,66 L124,50 L131,40" fill="none" stroke="#00e87a" strokeWidth={4} strokeLinecap="round" />
@@ -310,7 +312,7 @@ type Daily = DailyInfo;
 function SectionTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 mb-3">
-      <h2 className="text-[11px] font-bold uppercase tracking-[0.16em] text-ghost">{children}</h2>
+      <h2 className="font-term text-[14px] lowercase text-bright"><span className="text-phosphor" aria-hidden>&gt; </span>{children}</h2>
       {action}
     </div>
   );
@@ -389,6 +391,12 @@ function DashboardContent() {
   const weeks = buildCompactWeeks(stats?.activity ?? {});
   const dash = stats === undefined ? "…" : "–";
   const lab = stats?.tracks.find((t) => t.id === "board-lab");
+  // A new account's first steps replace the readout until they're done or hidden (remembered in this browser only).
+  const steps = firstSteps({ daily, sandboxModule, academyDone: academy.done, solved: stats?.totalSolved ?? 0 });
+  const [stepsHidden, setStepsHidden] = useState(false);
+  useEffect(() => { try { setStepsHidden(localStorage.getItem(STEPS_KEY) === "1"); } catch { /* storage blocked */ } }, []);
+  const hideSteps = () => { setStepsHidden(true); try { localStorage.setItem(STEPS_KEY, "1"); } catch { /* shows again next visit */ } };
+  const firstRun = !!stats && !stepsHidden && showFirstSteps(steps, stats.totalSolved);
 
   return (
     <div className="relative min-h-screen bg-void text-bright overflow-hidden flex flex-col">
@@ -412,7 +420,8 @@ function DashboardContent() {
           <div>
             <h1 className="font-pixel text-4xl md:text-5xl leading-[1.05] text-bright">Hello, {name}.</h1>
             <p className="mt-2 mb-5 font-term text-[14px] text-ghost">What will you go for today?</p>
-            <StatusReadout stats={stats} streak={daily ? daily.streak : null} freezes={daily?.freezes ?? 0} />
+            {firstRun ? <FirstSteps steps={steps} onHide={hideSteps} />
+              : <StatusReadout stats={stats} streak={daily ? daily.streak : null} freezes={daily?.freezes ?? 0} />}
           </div>
           <BitzyMascot username={name} />
         </section>
