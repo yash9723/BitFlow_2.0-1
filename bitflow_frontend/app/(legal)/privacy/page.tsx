@@ -17,7 +17,7 @@ export default function PrivacyPage() {
   return (
     <>
       <h1>Privacy notice</h1>
-      <p className="text-ghost text-[12px]">Version {CONSENT_VERSION} · last updated 10 November 2026</p>
+      <p className="text-ghost text-[12px]">Version {CONSENT_VERSION} · last updated 1 December 2026</p>
 
       <p>
         {SITE_NAME} is run by {OPERATOR} (&quot;we&quot;), the Data Fiduciary for your personal data under India&apos;s Digital
@@ -40,6 +40,20 @@ export default function PrivacyPage() {
           save your progress and show it back to you.</li>
         <li><strong>Projects and share links:</strong> designs you save, with their history. A design you share is readable by
           anyone with the link.</li>
+        <li><strong>Skills and credentials:</strong> skill levels worked out from your graded work, and the credentials we issue
+          you (signed, so anyone with a credential&apos;s link can check it; a credential doesn&apos;t contain your username). We can
+          revoke a credential, and it then shows as revoked.</li>
+        <li><strong>Verified assessments (adults only, only if you start one):</strong> while the timed assessment runs, a
+          timeline of your editing: each change with its time, the size of anything you paste, when the window loses focus,
+          and your runs. <em>Why:</em> so a reviewer can replay how the solution was written. Large pastes or long absences are
+          shown as signals, never as a verdict. The replay is visible to others only if you share it.</li>
+        <li><strong>API tokens and check runs:</strong> each token&apos;s name, scopes, when it was last used and a hash of it (never
+          the token itself); and for each check run from the <code>bitflow</code> command or the GitHub Action, the files it read,
+          its report, and the label and commit it ran for.</li>
+        <li><strong>IP library:</strong> a package you publish (its name, description, licence, files and check results) is
+          public: anyone can read and import it.</li>
+        <li><strong>BitStorm sweeps:</strong> a sweep you save (its design files, testbench, settings and results) is readable by
+          anyone with its link.</li>
         <li><strong>Classes:</strong> if you join a class, its teachers see your username and your progress on the class&apos;s
           assignments.</li>
         <li><strong>Public boards:</strong> the leaderboard, contest standings and smallest-design boards show your username and
@@ -59,7 +73,8 @@ export default function PrivacyPage() {
         We use these service providers (Data Processors), only to run {SITE_NAME}: <strong>Vercel</strong> (website hosting),
         <strong> Render</strong> (the simulator that runs your code, and while you pair on a project, keeps the two editors in
         step: the code is held only in memory and is gone when you both leave), <strong>Neon</strong> (the database),
-        <strong> GitHub</strong> (encrypted backups), and, only if you use the AI tutor, the configured AI provider (such as OpenAI, Google, Anthropic or
+        <strong> Amazon Web Services</strong> (the simulators and the chip-layout service that run your code and designs),
+        <strong> GitHub</strong> (encrypted backups), and, only if you use the AI tutor or Ask BitStorm, the configured AI provider (such as OpenAI, Google, Anthropic or
         Groq). Some of them process data outside India, which the DPDP Act allows except to countries the Government restricts.
       </p>
 
@@ -73,7 +88,9 @@ export default function PrivacyPage() {
       </p>
       <p>
         When you use the AI tutor or &quot;Explain my failure&quot;, your question, your code and the test results are sent to the
-        AI provider to produce an answer. Your username is not sent. Nothing is sent unless you use these features.
+        AI provider to produce an answer. When you use Ask BitStorm, your question is sent with the {SITE_NAME} pages that match it
+        and, if they match, summaries of your own saved BitStorm sweeps; we don&apos;t keep the question. Your username is not
+        sent. Nothing is sent unless you use these features.
       </p>
 
       <h2>Children (under 18)</h2>
@@ -82,7 +99,8 @@ export default function PrivacyPage() {
         get a link to send their parent, who reads this notice and consents on their own device; the parent can come back to the
         same link to change their choices or withdraw consent, which deletes the account. Until a parent consents the student can
         practise, but can&apos;t join a class or use the AI tutor. For every under-18 account, always: no analytics or tracking of
-        any kind, no public profile, no username on public boards, and no comments; the AI tutor only if the parent allows it.
+        any kind, no public profile, no username on public boards, no comments and no verified assessments; the AI tutor and Ask
+        BitStorm only if the parent allows it.
         The parent&apos;s identity is declared, not verified with documents; if you believe a child is using {SITE_NAME} without a
         parent&apos;s consent, tell us through the grievance form and we will act on it.
       </p>
