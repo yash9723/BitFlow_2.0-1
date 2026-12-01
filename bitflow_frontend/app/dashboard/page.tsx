@@ -1,6 +1,5 @@
 "use client";
 
-import { signal } from "@/lib/signalfx";
 import { useEffect, useRef, useState } from "react";
 import { levelFromXp } from "@/lib/levels";
 import { unseenBadges } from "@/lib/pixel/rewards";
@@ -21,6 +20,9 @@ import { LESSONS_SYNCED } from "@/lib/lesson-sync";
 import PixelLoader from "@/components/pixel/PixelLoader";
 import PixelEmpty from "@/components/pixel/PixelEmpty";
 import PixelBar from "@/components/pixel/PixelBar";
+import Today from "@/components/dashboard/Today";
+import Workspaces from "@/components/dashboard/WorkspaceCard";
+import type { DailyInfo } from "@/lib/dashboard";
 
 /* ── Lattice background: electrons flowing along a chip-grid, converging
    on a central chip outline. Low-opacity, meant to blend not distract. ── */
@@ -180,115 +182,6 @@ function LatticeBackground() {
 
   return <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none opacity-70" />;
 }
-
-/* ── Module cards ──────────────────────────────────────────────────── */
-const MODULES = [
-  {
-    title: "Sandbox IDE",
-    href: "/sandbox",
-    body: "Write, compile & simulate HDL in the browser.",
-    color: "phosphor",
-    icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-      </svg>
-    ),
-  },
-  {
-    title: "Learning",
-    href: "/learn",
-    body: "Structured paths with hands-on exercises.",
-    color: "info",
-    icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-        />
-      </svg>
-    ),
-  },
-  {
-    title: "Academy",
-    href: "/academy",
-    body: "Number systems through FSMs, step by step.",
-    color: "purple",
-    icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14zm-4 6v-7.5l4-2.222"
-        />
-      </svg>
-    ),
-  },
-  {
-    title: "Arena",
-    href: "/arena",
-    body: "Real HDL problems, instant feedback.",
-    color: "warn",
-    icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
-        />
-      </svg>
-    ),
-  },
-  {
-    title: "Studio",
-    href: "/studio",
-    body: "Design visually: circuits, state machines and timing diagrams to Verilog.",
-    color: "info",
-    icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z" />
-      </svg>
-    ),
-  },
-  {
-    title: "Board Lab",
-    href: "/lab",
-    body: "17 hands-on lessons on a 3D FPGA board, then onto a real one.",
-    color: "phosphor",
-    icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M3 7h18v10H3zM7 7V4m5 3V4m5 3V4M7 20v-3m5 3v-3m5 3v-3M8 11h3v2H8zM15 12h.01" />
-      </svg>
-    ),
-  },
-];
-
-const CARD_STYLES: Record<string, { text: string; bg: string; border: string; shadow: string }> = {
-  phosphor: {
-    text: "text-phosphor",
-    bg: "bg-phosphor/10",
-    border: "group-hover:border-phosphor/60",
-    shadow: "group-hover:shadow-[0_14px_28px_rgba(0,0,0,.45),0_0_32px_rgba(0,232,122,.4)]",
-  },
-  info: {
-    text: "text-info",
-    bg: "bg-info/10",
-    border: "group-hover:border-info/60",
-    shadow: "group-hover:shadow-[0_14px_28px_rgba(0,0,0,.45),0_0_32px_rgba(77,184,255,.4)]",
-  },
-  purple: {
-    text: "text-purple-400",
-    bg: "bg-purple-400/10",
-    border: "group-hover:border-purple-400/60",
-    shadow: "group-hover:shadow-[0_14px_28px_rgba(0,0,0,.45),0_0_32px_rgba(168,85,247,.4)]",
-  },
-  warn: {
-    text: "text-warn",
-    bg: "bg-warn/10",
-    border: "group-hover:border-warn/60",
-    shadow: "group-hover:shadow-[0_14px_28px_rgba(0,0,0,.45),0_0_32px_rgba(255,184,77,.4)]",
-  },
-};
 
 /* ── Reusable glass panel ──────────────────────────────────────────── */
 function GlassCard({ children, className = "" }: { children: React.ReactNode; className?: string }) {
@@ -592,54 +485,8 @@ function DashboardFooter() {
 }
 
 /* ── Types for fetched data ──────────────────────────────────────── */
-type ProfileStats = Pick<ProfileData, "totalXp" | "activity" | "totalActiveDays" | "maxStreak" | "totalSolved" | "totalProblems" | "recentAC" | "tracks" | "badges">;
-type Daily = { title: string; href: string; level: string; bonusXp: number; claimedToday: boolean; streak: number; freezes: number };
-type QuestRow = { id: string; title: string; xp: number; target: number; progress: number; done: boolean; claimed: boolean };
-
-/** Today's three quests (/api/quests): progress bars, and a Claim button once one is finished. */
-function QuestsCard({ onXp }: { onXp: (xp: number) => void }) {
-  const [quests, setQuests] = useState<QuestRow[] | null | undefined>(undefined);
-  const [busy, setBusy] = useState<string | null>(null);
-  useEffect(() => {
-    fetch("/api/quests").then((r) => (r.ok ? r.json() : null)).then((j) => setQuests(j?.quests ?? null)).catch(() => setQuests(null));
-  }, []);
-  const celebrate = useCelebrate();
-  const claim = async (id: string, el: HTMLElement) => {
-    const box = el.closest("li") ?? el;   // the button is replaced once claimed; react on its row
-    setBusy(id);
-    try {
-      const j = await fetch("/api/quests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }).then((r) => r.json());
-      if (Array.isArray(j?.quests)) setQuests(j.quests);
-      if (j?.xp > 0) { onXp(j.xp); signal.quest(box); celebrate({ kind: "xp", xp: j.xp }); }
-    } finally {
-      setBusy(null);
-    }
-  };
-  return (
-    <GlassCard className="flex flex-col">
-      <div className={`${TITLE} mb-3`}>Daily quests</div>
-      {quests ? (
-        <ul className="space-y-3">
-          {quests.map((q) => (
-            <li key={q.id}>
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <span className={`text-xs min-w-0 ${q.claimed ? "text-dim" : "text-pale"}`}>{q.title}</span>
-                {q.claimed ? <span className="text-[11px] text-phosphor shrink-0">✓ +{q.xp} XP</span>
-                  : q.done ? <button onClick={(e) => claim(q.id, e.currentTarget)} disabled={busy === q.id}
-                                     className="shrink-0 px-2 py-0.5 rounded-md border border-phosphor/60 text-phosphor text-[11px] font-semibold hover:bg-phosphor/10 disabled:opacity-50">Claim +{q.xp} XP</button>
-                  : <span className="text-[11px] text-dim shrink-0">+{q.xp} XP</span>}
-              </div>
-              <Bar pct={(100 * q.progress) / q.target} label={`${q.title}: ${q.progress} of ${q.target}`} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="text-xs text-dim">{quests === undefined ? <PixelLoader size="sm" /> : "Quests couldn't load. Try refreshing."}</div>
-      )}
-      <div className="text-[11px] text-dim mt-auto pt-3">New quests every day at 00:00 UTC.</div>
-    </GlassCard>
-  );
-}
+type ProfileStats = Pick<ProfileData, "totalXp" | "activity" | "totalActiveDays" | "maxStreak" | "totalSolved" | "totalProblems" | "recentAC" | "tracks" | "badges" | "skills" | "credentials">;
+type Daily = DailyInfo;
 
 const TITLE = "text-sm font-bold uppercase tracking-wider text-bright [text-shadow:0_0_10px_rgba(0,232,122,0.3)]";
 
@@ -673,10 +520,6 @@ function Stat({ label, value, sub, tone = "text-bright" }: { label: string; valu
   );
 }
 
-const BAR_TONE: Record<string, "phosphor" | "info" | "violet"> = { "bg-phosphor": "phosphor", "bg-info": "info", "bg-purple-400": "violet" };
-function Bar({ pct, tone = "bg-phosphor", label }: { pct: number; tone?: string; label?: string }) {
-  return <PixelBar value={Math.min(100, Math.max(0, pct))} max={100} tone={BAR_TONE[tone] ?? "phosphor"} height={6} label={label} />;
-}
 
 const ago = (iso: string) => {
   const d = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
@@ -750,14 +593,8 @@ function DashboardContent() {
   }, []);
 
   const name = user?.username || "there";
-  const pct = academy.total > 0 ? Math.round((academy.done / academy.total) * 100) : 0;
   const weeks = buildCompactWeeks(stats?.activity ?? {});
   const dash = stats === undefined ? "…" : "–";
-  // Tracks still in progress first (furthest along on top), then finished ones
-  const tracks = [...(stats?.tracks ?? [])]
-    .sort((a, b) => Number(a.complete) - Number(b.complete) || b.solved / Math.max(b.total, 1) - a.solved / Math.max(a.total, 1))
-    .slice(0, 3);
-  const lastSolved = stats?.recentAC[0];
   const lab = stats?.tracks.find((t) => t.id === "board-lab");
 
   return (
@@ -791,137 +628,23 @@ function DashboardContent() {
           <BitzyMascot username={name} />
         </section>
 
-        {/* ── Today: daily challenge, resume, certificate tracks ─────── */}
+        {/* ── Today: what leads, quests, where to pick up, certificate tracks ── */}
         <section>
           <SectionTitle>Today</SectionTitle>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <GlassCard className="flex flex-col">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <div className={TITLE}>Daily Challenge</div>
-                {daily && <span className="text-[11px] text-dim uppercase tracking-wide">{daily.level}</span>}
-              </div>
-              {daily ? (
-                <>
-                  <div className="text-[14px] text-pale leading-snug">{daily.title}</div>
-                  <div className={`text-[11px] mt-2 ${daily.claimedToday ? "text-phosphor" : "text-warn"}`}>
-                    {daily.claimedToday ? "✓ Bonus claimed today" : `+${daily.bonusXp} XP bonus if solved today`}
-                  </div>
-                  <div className="mt-auto pt-4 flex items-center justify-between gap-3">
-                    <Link
-                      href={daily.href}
-                      className="px-3 py-1.5 rounded-lg border border-phosphor/60 text-phosphor text-[12px] font-semibold hover:bg-phosphor/10 transition-colors"
-                    >
-                      {daily.claimedToday ? "Open it again" : "Solve it →"}
-                    </Link>
-                    <Link href="/leaderboard" className="text-[11px] text-ghost hover:text-phosphor transition-colors">
-                      Leaderboard →
-                    </Link>
-                  </div>
-                </>
-              ) : (
-                <div className="text-xs text-dim">{daily === undefined ? <PixelLoader size="sm" /> : "No challenge today."}</div>
-              )}
-            </GlassCard>
-
-            <QuestsCard onXp={(xp) => setStats((s) => (s ? { ...s, totalXp: s.totalXp + xp } : s))} />
-
-            <GlassCard>
-              <div className={`${TITLE} mb-3`}>Continue where you left off</div>
-              <div className="space-y-4">
-                <Link href={academy.lastSlug ? `/academy/${academy.lastSlug}` : "/academy"} className="block group">
-                  <div className="flex gap-2 mb-1.5">
-                    <span className="text-purple-400 text-xs font-bold">01</span>
-                    <span className="text-xs text-ghost group-hover:text-bright transition-colors">
-                      {academy.lastTitle ? `Resume "${academy.lastTitle}"` : "Start the Academy"}
-                    </span>
-                  </div>
-                  <Bar pct={pct} tone="bg-purple-400" label="Academy progress" />
-                  <div className="text-[11px] text-dim mt-1">Digital Electronics · {academy.done}/{academy.total} topics · {pct}%</div>
-                </Link>
-                <Link href="/lab" className="block group">
-                  <div className="flex gap-2 mb-1.5">
-                    <span className="text-info text-xs font-bold">02</span>
-                    <span className="text-xs text-ghost group-hover:text-bright transition-colors">
-                      {lab?.solved ? "Back to the Board Lab" : "Start the Board Lab"}
-                    </span>
-                  </div>
-                  <Bar pct={lab?.total ? (100 * lab.solved) / lab.total : 0} tone="bg-info" label="Board Lab progress" />
-                  <div className="text-[11px] text-dim mt-1">Board Lab · {lab?.solved ?? 0}/{lab?.total ?? "…"} lessons</div>
-                </Link>
-                <Link href="/sandbox" className="flex gap-2 group">
-                  <span className="text-phosphor text-xs font-bold">03</span>
-                  <span className="text-xs text-ghost group-hover:text-bright transition-colors">
-                    {sandboxModule ? <>Back to <span className="font-mono text-pale">{sandboxModule}</span> in the Sandbox</> : "Open the Sandbox IDE"}
-                  </span>
-                </Link>
-                <Link href="/arena" className="flex gap-2 group">
-                  <span className="text-warn text-xs font-bold">04</span>
-                  <span className="text-xs text-ghost group-hover:text-bright transition-colors">
-                    {lastSolved ? `Last solved "${lastSolved.title}". Find the next one in the Arena` : "Solve your first problem in the Arena"}
-                  </span>
-                </Link>
-              </div>
-            </GlassCard>
-
-            <GlassCard className="md:col-span-2 lg:col-span-1">
-              <div className={`${TITLE} mb-3`}>Certificate tracks</div>
-              {tracks.length > 0 ? (
-                <div className="space-y-3">
-                  {tracks.map((t) => (
-                    <div key={t.id}>
-                      <div className="flex items-baseline justify-between gap-2 mb-1">
-                        <span className="text-xs text-pale truncate">{t.name}</span>
-                        <span className={`text-[11px] shrink-0 ${t.complete ? "text-phosphor" : "text-dim"}`}>
-                          {t.complete ? "✓ complete" : `${t.solved}/${t.total}`}
-                        </span>
-                      </div>
-                      <Bar pct={t.total ? (100 * t.solved) / t.total : 0} tone={t.complete ? "bg-phosphor" : "bg-info"} label={`${t.name} progress`} />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-xs text-dim">{stats === undefined ? <PixelLoader size="sm" /> : "Solve Arena problems to make progress on a track."}</div>
-              )}
-              <Link href="/profile" className="block text-[11px] text-ghost hover:text-phosphor transition-colors mt-3">
-                All tracks and certificates →
-              </Link>
-            </GlassCard>
-          </div>
+          <Today daily={daily} resume={{ academy, lab: lab ? { solved: lab.solved, total: lab.total } : null, sandboxModule }} tracks={stats?.tracks}
+                 onXp={(xp) => setStats((s) => (s ? { ...s, totalXp: s.totalXp + xp } : s))} />
         </section>
 
-        {/* ── Workspaces ─────────────────────────────────────────────── */}
+        {/* ── Workspaces: Learn, Build, Prove ── */}
         <section>
           <SectionTitle>Workspaces</SectionTitle>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-            {MODULES.map((m) => {
-              const s = CARD_STYLES[m.color];
-              return (
-                <Link
-                  key={m.title}
-                  href={m.href}
-                  className={`group flex flex-col justify-between p-4 rounded-xl
-                              bg-pit/40 backdrop-blur-md border border-rim
-                              transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]
-                              hover:-translate-y-1 hover:scale-[1.03]
-                              ${s.border} ${s.shadow}`}
-                >
-                  <div>
-                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center mb-3 ${s.bg} ${s.text} border border-current/20`}>
-                      {m.icon}
-                    </div>
-                    <h3 className={`font-serif text-base mb-1 ${s.text}`}>{m.title}</h3>
-                    <p className="text-[11px] text-ghost leading-snug">{m.body}</p>
-                  </div>
-                  <div className={`mt-3 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider opacity-70 group-hover:opacity-100 transition-opacity ${s.text}`}>
-                    Enter
-                    <svg className="w-2.5 h-2.5 transform group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                    </svg>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
+          <Workspaces data={{
+            academy: { done: academy.done, total: academy.total },
+            lab: lab ? { solved: lab.solved, total: lab.total } : null,
+            sandboxModule,
+            solved: stats ? { done: stats.totalSolved, total: stats.totalProblems } : null,
+            skills: stats ? { levelled: stats.skills.filter((k) => k.level || k.assessed).length, credentials: stats.credentials.length } : null,
+          }} />
         </section>
 
         {/* ── Design Studio quick launch ─────────────────────────────── */}
