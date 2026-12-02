@@ -15,7 +15,7 @@
  * Tested by scripts/learning-path.check.ts.
  */
 import type { AcademyTopicMeta } from "@/lib/academy-types";
-import { LEVELS, MODULE_OUTCOME, MODULE_READING, MODULE_REREAD, CHAPTERS_WITH_DRAWING, type LevelDef, type ModuleDef } from "./curriculum";
+import { LEVELS, MODULE_OUTCOME, MODULE_READING, MODULE_REREAD, CHAPTERS_WITH_FIGURE, type LevelDef, type ModuleDef } from "./curriculum";
 
 export type LessonKind = "read" | "practice";
 export type LessonStatus = "done" | "current" | "open" | "locked";
@@ -64,7 +64,7 @@ export interface Lesson {
   xp?: number;
   difficulty?: string;
   quizScore?: number | null;
-  hasDrawing?: boolean;
+  hasFigure?: boolean;
   /** When it was finished (ms), for "pick up where you left off". */
   doneAt?: number | null;
 }
@@ -127,7 +127,7 @@ export function buildPath(input: PathInput): PathView {
           key: chapterKey(slug), kind: "read" as const, slug, title: c.title, href: `/academy/${slug}`, moduleId: def.id,
           status: progress && d ? "done" as const : "open" as const, index: 0,
           minutes: c.estimatedMinutes, summary: c.summary, quizScore: d?.quizScore ?? null,
-          hasDrawing: CHAPTERS_WITH_DRAWING.has(slug), doneAt: d?.completedAt ?? null,
+          hasFigure: CHAPTERS_WITH_FIGURE.has(slug), doneAt: d?.completedAt ?? null,
         }];
       });
       const practice: Lesson[] = problems

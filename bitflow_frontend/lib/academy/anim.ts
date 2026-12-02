@@ -16,12 +16,12 @@ export const ANIM_IDS = [
   "sampling", "quantize", "sar-adc", "dac-bits", "blocking-nonblocking", "circuit-to-verilog",
   "walk-assign-gates", "walk-mux-always", "walk-register", "walk-counter", "walk-fsm-101",
   "cmos-cutaway-3d", "fpga-fabric-3d", "memory-array-3d", "chip-layers-3d",
-  // Inkworks 3D drawings (lib/academy/ink.ts, components/academy/ink)
-  "ink-cmos-inverter", "ink-dram-cell", "ink-shift-register", "ink-master-slave", "ink-ripple-counter",
+  // Anatomy figures (components/figures, lib/figures)
+  "fig-cmos-inverter",
   // The second batch: one more for each chapter that had few
   "threshold-read", "twos-negate", "hamming-fix", "ripple-stages", "truth-to-sop", "kmap-group", "qm-chart", "decoder-demux",
   // The third batch
-  "hex-group", "universal-register", "lookahead-carries", "ink-cmos-nand",
+  "hex-group", "universal-register", "lookahead-carries",
   // CMOS at transistor level (lib/analog)
   "mos-iv", "mos-sizing",
 ] as const;

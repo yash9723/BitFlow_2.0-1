@@ -207,112 +207,35 @@ test("a failed progress load locks nothing and offers a retry", async ({ page })
   await expect(page.locator('button[data-lesson][aria-label*="Locked."]').first()).toBeAttached();
 });
 
-test("the 3D drawing in a chapter: words first, then play, pause, step, scrub, and pause when hidden", async ({ page }) => {
+test("the CMOS inverter figure: the keyboard sets the input, the output follows", async ({ page }) => {
   await quiet(page);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/academy/gates");
-  const card = page.locator('[data-ink="ink-cmos-inverter"]');
-  await card.scrollIntoViewIfNeeded();
-  // Before it's opened: a schematic and every phase in words, nothing heavy loaded.
-  await expect(card).toHaveAttribute("data-ink-state", "closed");
-  await expect(card.getByRole("img", { name: /Schematic: a PMOS transistor/ })).toBeVisible();
-  for (const p of ["Output high", "Switching down", "Output low", "Switching up"]) await expect(card.getByText(`${p}.`, { exact: true })).toBeVisible();
-  expect(await page.locator("iframe").count()).toBe(0);
-  await shot(page, "ink-fallback");
-
-  await card.getByRole("button", { name: "Open the 3D drawing" }).click();
-  await expect(card).toHaveAttribute("data-ink-state", "ready", { timeout: 30_000 });
-  const frame = page.frameLocator('iframe[title="3D drawing: a CMOS inverter switching"]');
-  const sheet = () => page.frames().find((f) => f.url().includes("/ink/index.html"))!;
-  const playing = () => sheet().evaluate(() => (window as unknown as { __sheet: { state: { playing: boolean } } }).__sheet.state.playing);
-
-  // Pause, then step: the caption says what changes in each phase.
-  const play = frame.locator("#playBtn");
-  if (await playing()) await play.click();
-  expect(await playing()).toBe(false);
-  const caption = frame.locator("#phaseCaption");
-  await expect(caption).toHaveAttribute("role", "status");
-  await sheet().evaluate(() => { const s = (window as unknown as { __sheet: { state: { theta: number } } }).__sheet; s.state.theta = 60; });
-  await expect(caption).toContainText("Output high.");
-  await frame.getByRole("button", { name: "Forward one phase" }).click();
-  await expect(caption).toContainText("Switching down.");
-  await frame.getByRole("button", { name: "Forward one phase" }).click();
-  await expect(caption).toContainText("Output low.");
-  await frame.getByRole("button", { name: "Back one phase" }).click();
-  await expect(caption).toContainText("Switching down.");
-  // Scrub to the middle of "switching up" (300° to 360°).
-  await frame.locator("#scrub").fill("330");
-  await expect(caption).toContainText("Switching up.");
-  await expect(frame.locator("#readout")).toContainText("both");
-  // Play.
-  await play.click();
-  expect(await playing()).toBe(true);
-  await shot(page, "ink-open-paper");
-
-  // Scrolled out of view it pauses; back in view it carries on.
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await expect.poll(playing).toBe(false);
-  await card.scrollIntoViewIfNeeded();
-  await expect.poll(playing).toBe(true);
-
-  // Blueprint: the same drawing, restyled, and remembered.
-  await card.getByRole("button", { name: "Blueprint" }).click();
-  await expect(card.getByRole("button", { name: "Blueprint" })).toHaveAttribute("aria-pressed", "true");
-  await expect(card).toHaveAttribute("data-ink-state", "ready", { timeout: 30_000 });
-  expect(await sheet().evaluate(() => document.documentElement.dataset.theme)).toBe("blueprint");
-  expect(await page.evaluate(() => localStorage.getItem("bitflow_ink_theme"))).toBe("blueprint");
-  await shot(page, "ink-open-blueprint");
-
-  // Closing brings the words back and focus to the button that opens it.
-  await card.getByRole("button", { name: "Close the drawing" }).click();
-  await expect(card.getByRole("button", { name: "Open the 3D drawing" })).toBeFocused();
+  const stage = page.locator('.bf-figure [role="slider"][aria-label^="Input voltage"]');
+  await stage.scrollIntoViewIfNeeded();
+  const readout = page.locator(".bf-figure [data-readout]");
+  await stage.focus();
+  await page.keyboard.press("End");                                     // input 1.8 V: the output drains
+  await expect(readout).toContainText("in 1.80 V · out 0.00 V", { timeout: 15_000 });
+  await page.keyboard.press("Home");                                    // input 0 V: it fills again
+  await expect(readout).toContainText("in 0.00 V · out 1.80 V", { timeout: 15_000 });
+  await expect(stage).toHaveAttribute("aria-valuenow", "0.00");
+  await shot(page, "figure-inverter");
   expect(errors).toEqual([]);
 });
 
-test("the other 3D drawings start too", async ({ page }) => {
-  await quiet(page);
-  for (const [slug, id] of [["memory", "ink-dram-cell"], ["registers", "ink-shift-register"], ["sequential", "ink-master-slave"], ["counters", "ink-ripple-counter"], ["logic-families", "ink-cmos-nand"]]) {
-    await page.goto(`/academy/${slug}`);
-    const card = page.locator(`[data-ink="${id}"]`);
-    await card.scrollIntoViewIfNeeded();
-    await card.getByRole("button", { name: "Open the 3D drawing" }).click();
-    await expect(card).toHaveAttribute("data-ink-state", "ready", { timeout: 30_000 });
-  }
-});
-
-test("the drawing page can't be framed by another site", async ({ request }) => {
-  const res = await request.get("/ink/index.html");
-  expect(res.status()).toBe(200);
-  expect(res.headers()["x-frame-options"]).toBe("SAMEORIGIN");
-  expect(res.headers()["content-security-policy"]).toContain("frame-ancestors 'self'");
-});
-
-test("the 3D drawing under reduced motion starts paused, and still steps", async ({ page }) => {
+test("the inverter figure under reduced motion jumps straight to the settled output", async ({ page }) => {
   await quiet(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/academy/gates");
-  const card = page.locator('[data-ink="ink-cmos-inverter"]');
-  await card.scrollIntoViewIfNeeded();
-  await card.getByRole("button", { name: "Open the 3D drawing" }).click();
-  await expect(card).toHaveAttribute("data-ink-state", "ready", { timeout: 30_000 });
-  const sheet = page.frames().find((f) => f.url().includes("/ink/index.html"))!;
-  expect(await sheet.evaluate(() => (window as unknown as { __sheet: { state: { playing: boolean } } }).__sheet.state.playing)).toBe(false);
-  const frame = page.frameLocator('iframe[title="3D drawing: a CMOS inverter switching"]');
-  const before = await frame.locator("#phaseCaption").innerText();
-  await frame.getByRole("button", { name: "Forward one phase" }).click();
-  await expect(frame.locator("#phaseCaption")).not.toHaveText(before);
+  const stage = page.locator('.bf-figure [role="slider"]');
+  await stage.scrollIntoViewIfNeeded();
+  await stage.focus();
+  await page.keyboard.press("End");
+  await expect(page.locator(".bf-figure [data-readout]")).toContainText("out 0.00 V", { timeout: 3_000 });
 });
 
-test("a drawing that can't start falls back to the words", async ({ page }) => {
-  await quiet(page);
-  await page.route("**/ink/js/main.js", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));   // the page loads, the model never does
-  await page.goto("/academy/registers");
-  const card = page.locator('[data-ink="ink-shift-register"]');
-  await card.scrollIntoViewIfNeeded();
-  await card.getByRole("button", { name: "Open the 3D drawing" }).click();
-  await expect(card).toHaveAttribute("data-ink-state", "failed", { timeout: 20_000 });
-  await expect(card.getByRole("status")).toContainText("couldn't start");
-  await expect(card.getByText("Rising edge.", { exact: true })).toBeVisible();
-  await expect(card.getByRole("button", { name: "Try the 3D drawing again" })).toBeVisible();
+test("the old 3D drawing pages are gone", async ({ request }) => {
+  expect((await request.get("/ink/index.html")).status()).toBe(404);
 });

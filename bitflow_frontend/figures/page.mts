@@ -1,0 +1,25 @@
+/**
+ * figures/page.mts — write an Academy figure as a standalone page at a fixed pose, for the Anatomy skill's tools
+ * (capture.mjs screenshots, lines.mjs line-end check). Dev only:
+ *   npx tsx figures/page.mts inverter 1.2      → figures/out/inverter-1.2.html (vin = 1.2 V)
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import * as k from "../components/iso/iso-kit";
+import * as inv from "../lib/figures/inverter-rig";
+import { settleInverter } from "../lib/figures/cmos";
+
+const [name = "inverter", arg = "0.9", theme = "dark"] = process.argv.slice(2);
+mkdirSync("figures/out", { recursive: true });
+
+if (name === "inverter") {
+  const vin = Number(arg), s = settleInverter(vin);
+  const body = inv.layers({ vin, vout: s.vout, idd: s.idd }).map((l) => `<g data-layer="${l.id}">${l.svg}</g>`);
+  const svg = k.figureSvg({ width: inv.WIDTH, height: inv.HEIGHT, label: inv.LABEL, body });
+  const html = k.pageHtml({
+    title: "CMOS inverter", theme: theme as "dark" | "light", width: 720,
+    body: k.plateHtml({ fig: "Fig 5.1", title: "CMOS inverter", hint: "Drag the lever", readout: `in ${vin.toFixed(2)} V · out ${s.vout.toFixed(2)} V · ${(s.idd * 1e3).toFixed(2)} mA`, body: `<div class="iso-stage">${svg}</div>` }),
+  });
+  const file = `figures/out/inverter-${arg}${theme === "light" ? "-light" : ""}.html`;
+  writeFileSync(file, html);
+  console.log("wrote", file);
+}

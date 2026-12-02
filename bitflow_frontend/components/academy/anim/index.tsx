@@ -55,11 +55,6 @@ const ANIMS: Record<AnimId, ComponentType> = {
   "memory-array-3d": dynamic(() => import("./scene3d").then((m) => m.MemoryArray3D), { ssr: false, loading }),
   "chip-layers-3d": dynamic(() => import("./scene3d").then((m) => m.ChipLayers3D), { ssr: false, loading }),
   // Inkworks drawings: a schematic and the phases in words load here; the 3D model only when opened.
-  "ink-cmos-inverter": dynamic(() => import("../ink/InkFigure").then((m) => { const F = () => <m.default id="ink-cmos-inverter" />; return F; }), { ssr: false, loading }),
-  "ink-dram-cell": dynamic(() => import("../ink/InkFigure").then((m) => { const F = () => <m.default id="ink-dram-cell" />; return F; }), { ssr: false, loading }),
-  "ink-shift-register": dynamic(() => import("../ink/InkFigure").then((m) => { const F = () => <m.default id="ink-shift-register" />; return F; }), { ssr: false, loading }),
-  "ink-master-slave": dynamic(() => import("../ink/InkFigure").then((m) => { const F = () => <m.default id="ink-master-slave" />; return F; }), { ssr: false, loading }),
-  "ink-ripple-counter": dynamic(() => import("../ink/InkFigure").then((m) => { const F = () => <m.default id="ink-ripple-counter" />; return F; }), { ssr: false, loading }),
   // The second batch (more.tsx)
   "threshold-read": dynamic(() => import("./more").then((m) => m.ThresholdRead), { ssr: false, loading }),
   "twos-negate": dynamic(() => import("./more").then((m) => m.TwosNegate), { ssr: false, loading }),
@@ -72,9 +67,9 @@ const ANIMS: Record<AnimId, ComponentType> = {
   "hex-group": dynamic(() => import("./more").then((m) => m.HexGroup), { ssr: false, loading }),
   "universal-register": dynamic(() => import("./more").then((m) => m.UniversalRegister), { ssr: false, loading }),
   "lookahead-carries": dynamic(() => import("./more").then((m) => m.LookaheadCarries), { ssr: false, loading }),
+  "fig-cmos-inverter": dynamic(() => import("@/components/figures/CmosInverter"), { ssr: false, loading }),
   "mos-iv": dynamic(() => import("./transistors").then((m) => m.MosIv), { ssr: false, loading }),
   "mos-sizing": dynamic(() => import("./transistors").then((m) => m.MosSizing), { ssr: false, loading }),
-  "ink-cmos-nand": dynamic(() => import("../ink/InkFigure").then((m) => { const F = () => <m.default id="ink-cmos-nand" />; return F; }), { ssr: false, loading }),
 };
 
 export default function Animation({ id }: { id: AnimId }) {

@@ -73,13 +73,8 @@ assert.doesNotMatch(snip.match(/title="([^"]*)"/)![1], /[<>&]/, "title attribute
   assert.equal(csp("/embed/k3Fq9xZp").length, 1, "/embed/*: one CSP");
   assert.match(csp("/embed/k3Fq9xZp")[0], /frame-ancestors \*/, "/embed/*: frameable by any site");
   assert.match(csp("/embed/k3Fq9xZp")[0], /default-src 'self'/, "/embed/*: the rest of the CSP is unchanged");
-  // The Academy's 3D drawings (public/ink): framed by BitFlow's own pages, never by another site.
-  for (const p of ["/ink/index.html", "/ink/js/sheet.js"]) {
-    assert.deepEqual(xfo(p), ["SAMEORIGIN"], `${p}: X-Frame-Options SAMEORIGIN`);
-    assert.equal(csp(p).length, 1, `${p}: one CSP`);
-    assert.match(csp(p)[0], /frame-ancestors 'self'/, `${p}: frameable by this site only`);
-  }
-  for (const p of ["/ink", "/inkworks", "/academy/gates"]) assert.deepEqual(xfo(p), ["DENY"], `${p}: still not frameable`);
+  // Nothing else is frameable, including the old drawing paths and the Academy's figures (drawn in the page itself).
+  for (const p of ["/ink/index.html", "/academy/gates", "/academy/video/cmos-inverter.mp4"]) assert.deepEqual(xfo(p), ["DENY"], `${p}: not frameable`);
 
   console.log("share: all checks passed");
 })().catch((e) => { console.error(e); process.exit(1); });

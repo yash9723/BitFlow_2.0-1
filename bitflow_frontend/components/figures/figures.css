@@ -1,0 +1,21 @@
+/* components/figures/figures.css — the Anatomy kit's card (components/iso/iso.css) in BitFlow's dark panel colours.
+   Scoped to .bf-figure; tokens only, so every figure keeps the kit's tone hierarchy. */
+.iso.bf-figure {
+  --anatomy-page: #07080a;
+  --anatomy-card: #0d0e11;
+  --anatomy-paper: #0d0e11;
+  --anatomy-face: #15161b;
+  --anatomy-top: #16171c;
+  --anatomy-shade-0: #0b0c0f;
+  --anatomy-shade-1: #0e0f13;
+  --anatomy-shade-2: #111216;
+  --anatomy-shade-3: #14151a;
+  --anatomy-lit-top: #20222a;
+  --anatomy-lit-shade: #191a20;
+  --anatomy-faint: #262833;
+  --anatomy-halo: #030304;
+}
+.bf-figure .iso-plate { box-shadow: 0 0 0 1px #22232d; border-radius: 12px; }
+.bf-figure .iso-stage { touch-action: pan-x; cursor: ns-resize; outline: none; }
+.bf-figure .iso-stage:focus-visible { box-shadow: 0 0 0 1px #4db8ff; border-radius: 8px; }
+.bf-figure .iso-legend { font-size: 13px; }

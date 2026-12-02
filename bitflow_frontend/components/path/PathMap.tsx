@@ -178,7 +178,7 @@ function LessonRow({ l, m, first, last, inLit, selected, tabbable, onSelect, pul
             <span className={l.kind === "read" ? "text-info/80" : "text-phosphor/80"}>{l.kind === "read" ? "Read" : "Practice"}</span>
             {l.kind === "read" && l.minutes ? <span>{l.minutes} min</span> : null}
             {l.kind === "practice" && l.xp ? <span className="font-term">+{l.xp} XP</span> : null}
-            {l.hasDrawing && <span>3D drawing</span>}
+            {l.hasFigure && <span>Interactive figure</span>}
             {l.status === "current" && <span className="text-phosphor">Up next</span>}
           </span>
         </span>

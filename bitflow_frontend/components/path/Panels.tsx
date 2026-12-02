@@ -108,7 +108,7 @@ export function LessonDetail({ lesson, view, idPrefix }: { lesson: Lesson | null
       <ul className="space-y-1 text-small text-pale">
         {read && lesson.minutes ? <li>About {lesson.minutes} minutes, then a short quiz. Score 8 in 10 or better to finish it.</li> : null}
         {!read && <li>Write it in Verilog. It&apos;s done when your design passes the hidden tests.{lesson.xp ? <span className="font-term text-ghost"> +{lesson.xp} XP</span> : null}</li>}
-        {lesson.hasDrawing && <li>Includes a 3D drawing you can play, pause and step through.</li>}
+        {lesson.hasFigure && <li>Includes an interactive figure you can drive yourself.</li>}
       </ul>
 
       <StatusLine lesson={lesson} m={m} known={view.progressKnown} />

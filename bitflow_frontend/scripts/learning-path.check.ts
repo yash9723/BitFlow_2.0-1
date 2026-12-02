@@ -53,7 +53,7 @@ assert.deepEqual(gates.lessons.map((l) => l.index), [1, 2, 3, 4, 5, 6, 7]);
 assert.equal(gates.lessons[5].href, "/problems/slug-g1", "problem links are unchanged");
 assert.ok(!v.lessons.some((l) => l.key === "problem:x1"), "a problem only appears in its own level");
 assert.equal(gates.status, "not-started");
-assert.equal(gates.lessons[2].hasDrawing, true, "the Logic Gates chapter has a 3D drawing");
+assert.equal(gates.lessons[2].hasFigure, true, "the Logic Gates chapter has an interactive figure");
 
 // ── Lock reasons: XP, prerequisite, both; chapters stay open ──
 const comb = mod(v, "mod_combinational");

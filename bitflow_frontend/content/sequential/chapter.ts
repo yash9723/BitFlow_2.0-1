@@ -37,7 +37,6 @@ const chapter: AcademyTopic = {
         p("A **D latch** removes the forbidden input by adding a data line D and an enable. While the enable is high, Q copies D. When it goes low, Q holds its last value. It's called **transparent**, because the input passes straight through while enabled."),
         p("That transparency is a problem. If a latch's output feeds back through logic to its own input, the signal can run round the loop many times while the clock is high. What we want is a device that changes only at one instant: a **flip-flop**, which responds to a clock **edge**."),
         { kind: "anim", id: "latch-vs-ff" },
-        { kind: "anim", id: "ink-master-slave" },
         p("A flip-flop can be built from two latches back to back, called **master and slave**. While the clock is low, the master follows D and the slave holds. When the clock rises, the master freezes and the slave copies it. So the output only changes at the rising edge, and there's never a straight path from input to output."),
         { kind: "timing", caption: "A rising-edge D flip-flop. Q takes the value D had just before each rising edge. Glitches on D between edges don't matter.", diagram: { title: "D flip-flop", cycles: 8, period: 10, signals: [
           { name: "clk", dir: "clock", width: 1, values: [] },

@@ -69,7 +69,7 @@ export const MODULE_OUTCOME: Record<string, string> = {
   mod_riscv:             "Build a single-cycle RV32I CPU that runs loops and function calls.",
 };
 
-/** Chapters whose lesson page carries a 3D Inkworks drawing (components/academy/ink). */
-export const CHAPTERS_WITH_DRAWING = new Set(["gates", "memory", "registers"]);
+/** Chapters whose lesson page carries an interactive Anatomy figure (components/figures). */
+export const CHAPTERS_WITH_FIGURE = new Set(["gates"]);
 
 export const ALL_MODULES: ModuleDef[] = LEVELS.flatMap((l) => l.modules);
