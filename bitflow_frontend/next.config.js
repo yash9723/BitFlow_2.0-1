@@ -50,6 +50,8 @@ function securityHeaders(frameAncestors) {
         // jsDelivr serves the YoWASP WebAssembly files
         `connect-src 'self' blob:${pairSyncOrigin} https://cdn.jsdelivr.net https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com`,
         "worker-src 'self' blob:",
+        // Academy videos (public/academy/video) and their captions, built in the page from lib/academy/videos.ts
+        "media-src 'self' blob:",
         `frame-ancestors ${frameAncestors}`,
       ].join("; "),
     },

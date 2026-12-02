@@ -67,6 +67,7 @@ const ANIMS: Record<AnimId, ComponentType> = {
   "hex-group": dynamic(() => import("./more").then((m) => m.HexGroup), { ssr: false, loading }),
   "universal-register": dynamic(() => import("./more").then((m) => m.UniversalRegister), { ssr: false, loading }),
   "lookahead-carries": dynamic(() => import("./more").then((m) => m.LookaheadCarries), { ssr: false, loading }),
+  "vid-cmos-inverter": dynamic(() => import("../AcademyVideo").then((m) => { const V = () => <m.default id="cmos-inverter" />; return V; }), { ssr: false, loading }),
   "fig-cmos-inverter": dynamic(() => import("@/components/figures/CmosInverter"), { ssr: false, loading }),
   "mos-iv": dynamic(() => import("./transistors").then((m) => m.MosIv), { ssr: false, loading }),
   "mos-sizing": dynamic(() => import("./transistors").then((m) => m.MosSizing), { ssr: false, loading }),

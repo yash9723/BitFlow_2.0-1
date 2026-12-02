@@ -48,6 +48,7 @@ const chapter: AcademyTopic = {
         p("To see where those transistors sit in the silicon, here is a cross-section of an inverter. Turn it with the mouse or the Turn buttons."),
         { kind: "anim", id: "cmos-cutaway-3d" },
         { kind: "anim", id: "fig-cmos-inverter" },
+        { kind: "anim", id: "vid-cmos-inverter" },
         { kind: "anim", id: "cmos-gate" },
         p("Compare NAND and NOR above. NAND has its PMOS transistors in parallel and its NMOS in series. NOR has them the other way round. Series becomes parallel and vice versa, and you'll see the same swap again in De Morgan's theorem in the next chapter."),
         { kind: "callout", tone: "note", text: "This is why NAND and NOR are the natural gates in CMOS. An AND gate is really a NAND followed by a NOT, so it costs two more transistors and is slower. Chapter 9 looks at this in detail." },
