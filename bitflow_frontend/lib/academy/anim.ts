@@ -18,8 +18,10 @@ export const ANIM_IDS = [
   "cmos-cutaway-3d", "fpga-fabric-3d", "memory-array-3d", "chip-layers-3d",
   // Anatomy figures (components/figures, lib/figures)
   "fig-cmos-inverter",
+  "fig-cmos-nand",
   // ManimGX videos (manim/, public/academy/video, lib/academy/videos.ts)
   "vid-cmos-inverter",
+  "vid-cmos-nand",
   // The second batch: one more for each chapter that had few
   "threshold-read", "twos-negate", "hamming-fix", "ripple-stages", "truth-to-sop", "kmap-group", "qm-chart", "decoder-demux",
   // The third batch

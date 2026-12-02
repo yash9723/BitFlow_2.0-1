@@ -20,6 +20,20 @@ export const VIDEOS: AcademyVideo[] = [
       { from: 31.8, to: 34.4, text: "Input up, output down. Current only while it switches." },
     ],
   },
+  {
+    id: "cmos-nand", title: "A CMOS NAND, path by path", seconds: 38.2,
+    cues: [
+      { from: 0, to: 2.8, text: "A CMOS NAND: its output is low only when both inputs are high." },
+      { from: 2.8, to: 7.8, text: "Two PMOS in parallel from the supply, two NMOS in series to ground. Each input drives one of each." },
+      { from: 7.8, to: 11.1, text: "A = 0, B = 0: both PMOS are on, so the output joins the supply. Y = 1." },
+      { from: 11.1, to: 14.4, text: "A = 0, B = 1: B's NMOS is on, but A's blocks the way down. Still 1." },
+      { from: 14.4, to: 17.7, text: "A = 1, B = 0: A's NMOS is on, but B's blocks it. Still 1." },
+      { from: 17.7, to: 21, text: "A = 1, B = 1: both NMOS on, both PMOS off. The output drains to ground: Y = 0." },
+      { from: 22.8, to: 30, text: "Now hold A high, raise B, and trace the voltages." },
+      { from: 30, to: 34.8, text: "Node x, between the two NMOS, empties first. The output follows, half way down 36 ps after B rises." },
+      { from: 35.6, to: 38.2, text: "Parallel up, series down: low only when both are high." },
+    ],
+  },
 ];
 
 export const videoById = (id: string) => VIDEOS.find((v) => v.id === id);

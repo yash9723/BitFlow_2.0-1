@@ -2,11 +2,13 @@
  * figures/page.mts — write an Academy figure as a standalone page at a fixed pose, for the Anatomy skill's tools
  * (capture.mjs screenshots, lines.mjs line-end check). Dev only:
  *   npx tsx figures/page.mts inverter 1.2      → figures/out/inverter-1.2.html (vin = 1.2 V)
+ *   npx tsx figures/page.mts nand 1.8,0        → figures/out/nand-1.8,0.html (A = 1.8 V, B = 0 V)
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import * as k from "../components/iso/iso-kit";
 import * as inv from "../lib/figures/inverter-rig";
-import { settleInverter } from "../lib/figures/cmos";
+import * as nand from "../lib/figures/nand-rig";
+import { settleInverter, settleNand } from "../lib/figures/cmos";
 
 const [name = "inverter", arg = "0.9", theme = "dark"] = process.argv.slice(2);
 mkdirSync("figures/out", { recursive: true });
@@ -20,6 +22,19 @@ if (name === "inverter") {
     body: k.plateHtml({ fig: "Fig 5.1", title: "CMOS inverter", hint: "Drag the lever", readout: `in ${vin.toFixed(2)} V · out ${s.vout.toFixed(2)} V · ${(s.idd * 1e3).toFixed(2)} mA`, body: `<div class="iso-stage">${svg}</div>` }),
   });
   const file = `figures/out/inverter-${arg}${theme === "light" ? "-light" : ""}.html`;
+  writeFileSync(file, html);
+  console.log("wrote", file);
+}
+
+if (name === "nand") {
+  const [a, b] = arg.split(",").map(Number), s = settleNand(a, b);
+  const body = nand.layers({ a, b, vout: s.vout, idd: s.idd }).map((l) => `<g data-layer="${l.id}">${l.svg}</g>`);
+  const svg = k.figureSvg({ width: nand.WIDTH, height: nand.HEIGHT, label: nand.LABEL, body });
+  const html = k.pageHtml({
+    title: "CMOS NAND", theme: theme as "dark" | "light", width: 720,
+    body: k.plateHtml({ fig: "Fig 6.2", title: "CMOS NAND", hint: "Click a lever", readout: `A ${a.toFixed(2)} V · B ${b.toFixed(2)} V · out ${s.vout.toFixed(2)} V`, body: `<div class="iso-stage">${svg}</div>` }),
+  });
+  const file = `figures/out/nand-${arg}${theme === "light" ? "-light" : ""}.html`;
   writeFileSync(file, html);
   console.log("wrote", file);
 }

@@ -70,6 +70,6 @@ export const MODULE_OUTCOME: Record<string, string> = {
 };
 
 /** Chapters whose lesson page carries an interactive Anatomy figure (components/figures). */
-export const CHAPTERS_WITH_FIGURE = new Set(["gates"]);
+export const CHAPTERS_WITH_FIGURE = new Set(["gates", "logic-families"]);
 
 export const ALL_MODULES: ModuleDef[] = LEVELS.flatMap((l) => l.modules);

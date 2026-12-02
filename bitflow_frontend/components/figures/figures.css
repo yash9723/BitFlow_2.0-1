@@ -19,3 +19,10 @@
 .bf-figure .iso-stage { touch-action: pan-x; cursor: ns-resize; outline: none; }
 .bf-figure .iso-stage:focus-visible { box-shadow: 0 0 0 1px #4db8ff; border-radius: 8px; }
 .bf-figure .iso-legend { font-size: 13px; }
+/* Figures you toggle rather than drag (CmosNand): click a part, or use the input buttons under the drawing. */
+.bf-figure .iso-stage[data-toggle] { cursor: default; touch-action: auto; }
+.bf-figure .iso-stage[data-toggle] [data-layer^="lever-"], .bf-figure .iso-stage[data-toggle] [data-layer^="gate-"] { cursor: pointer; }
+.bf-fig-inputs { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+.bf-fig-inputs button { font: inherit; font-size: 13px; padding: 5px 14px; border-radius: 6px; border: 1px solid #22232d; background: #0d0e11; color: #8a8da0; cursor: pointer; }
+.bf-fig-inputs button[aria-pressed="true"] { color: #00e87a; border-color: rgba(0, 232, 122, 0.4); }
+.bf-fig-inputs button:focus-visible { outline: 1px solid #4db8ff; outline-offset: 1px; }

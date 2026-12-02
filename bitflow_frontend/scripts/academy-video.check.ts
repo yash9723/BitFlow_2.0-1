@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { ANIM_IDS } from "../lib/academy/anim";
 import { VIDEOS } from "../lib/academy/videos";
-import { L, TECH, WN, WP } from "../lib/figures/cmos";
+import { L, LOAD_FF, NAND_WN, TECH, WN, WP } from "../lib/figures/cmos";
 
 const MAX_BYTES = 3 * 1024 * 1024, MAX_TOTAL = 25 * 1024 * 1024;
 
@@ -27,7 +27,7 @@ function factsOf(py: string): Record<string, number> {
   return Object.fromEntries([...m![1].matchAll(/"(\w+)":\s*([-\d.e]+)/g)].map(([, k, v]) => [k, Number(v)]));
 }
 
-const model: Record<string, number> = { vdd: TECH.vdd, vtn: TECH.vtn, vtp: TECH.vtp, kn: TECH.kn, kp: TECH.kp, wn: WN, wp: WP, l: L, lam: TECH.lambda };
+const model: Record<string, number> = { vdd: TECH.vdd, vtn: TECH.vtn, vtp: TECH.vtp, kn: TECH.kn, kp: TECH.kp, wn: WN, wp: WP, nand_wn: NAND_WN, load_ff: LOAD_FF, l: L, lam: TECH.lambda };
 
 let total = 0;
 for (const id of ANIM_IDS.filter((a) => a.startsWith("vid-"))) {

@@ -55,6 +55,12 @@ def label(text: str, size: int = 26, color: str = INK) -> m.Text:
     return m.Text(text, font_size=size, color=color, font="sans")
 
 
+def ticks(axes: m.Axes, xs: list, ys: list, size: int = 24) -> m.VGroup:
+    """Axis numbers in the scene's sans face (the default numbers are set in the math font)."""
+    g = m.VGroup(*[label(f"{v:g}", size, SOFT).next_to(axes.c2p(v, 0), m.DOWN, buff=0.15) for v in xs])
+    return g.add(*[label(f"{v:g}", size, SOFT).next_to(axes.c2p(0, v), m.LEFT, buff=0.15) for v in ys])
+
+
 def transistor(kind: str) -> m.VGroup:
     """A MOSFET drawn as its symbol: channel bar, gate plate, and a bubble on the PMOS gate."""
     channel = m.Line([0, -0.45, 0], [0, 0.45, 0], stroke_width=7, color=DIM)
@@ -132,11 +138,12 @@ class CmosInverter(m.Scene):
         # ── the transfer curve, traced live ───────────────────────────────────
         self.play(circuit.animate.scale(0.8).move_to([-4.5, -0.4, 0]), run_time=1.0)
         axes = m.Axes(x_range=[0, 1.8, 0.6], y_range=[0, 1.8, 0.6], x_length=5.4, y_length=4.2,
-                      axis_config={"color": DIM, "include_numbers": True, "font_size": 28},
+                      axis_config={"color": DIM},
                       tips=False).move_to([2.2, -0.2, 0])
-        xl = label("input A (V)", 22, SOFT).next_to(axes, m.DOWN, buff=0.35)
-        yl = label("output Y (V)", 22, SOFT).rotate(m.PI / 2).next_to(axes, m.LEFT, buff=0.45)
-        self.play(m.Create(axes), m.FadeIn(xl), m.FadeIn(yl), run_time=1.2)
+        nums = ticks(axes, [0.6, 1.2, 1.8], [0.6, 1.2, 1.8])
+        xl = label("input A (V)", 22, SOFT).next_to(axes, m.DOWN, buff=0.6)
+        yl = label("output Y (V)", 22, SOFT).rotate(m.PI / 2).next_to(axes, m.LEFT, buff=0.75)
+        self.play(m.Create(axes), m.FadeIn(nums), m.FadeIn(xl), m.FadeIn(yl), run_time=1.2)
 
         vin = m.ValueTracker(0.0)
 
