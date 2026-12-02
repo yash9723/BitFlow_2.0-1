@@ -308,6 +308,13 @@ function snapCut(a: [number, number], b: [number, number]): [number, number, num
   return Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) ? [a[0], a[1], b[0], a[1]] : [a[0], a[1], a[0], b[1]];
 }
 
+/** Side-view labels from the bottom up, skipping any that would overlap the one below (the thin layers near the silicon). */
+function labelRows<T extends { y: number }>(rows: T[]): T[] {
+  const kept: T[] = [];
+  for (const r of [...rows].sort((a, b) => b.y - a.y)) if (!kept.length || kept[kept.length - 1].y - r.y >= 11) kept.push(r);
+  return kept;
+}
+
 /** The side view of a cut: each layer at its height in the sky130 stack, where the cut crosses it. */
 function CutView({ section, cut, onClose }: { section: ReturnType<typeof crossSection>; cut: Cut; onClose: () => void }) {
   const W = 640, H = 200, left = 52, pad = 10;
@@ -324,7 +331,7 @@ function CutView({ section, cut, onClose }: { section: ReturnType<typeof crossSe
       {section.length === 0 ? <p className="font-mono text-[11px] text-dim">The cut crosses no layers with a height.</p> : (
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Layers the cut crosses: ${section.map((l) => l.name).join(", ")}`}>
           <line x1={left} x2={W - pad} y1={Y(0)} y2={Y(0)} stroke="#334155" strokeDasharray="3 3" />
-          <text x={4} y={Y(0) + 3} fontSize={9} fill="#64748b" fontFamily="monospace">silicon</text>
+          <text x={W - pad} y={Y(0) - 3} fontSize={9} fill="#64748b" fontFamily="monospace" textAnchor="end">silicon surface</text>
           {section.map((l) => (
             <g key={l.key}>
               {l.spans.map(([a, b], i) => (
@@ -334,8 +341,8 @@ function CutView({ section, cut, onClose }: { section: ReturnType<typeof crossSe
               ))}
             </g>
           ))}
-          {section.filter((l) => l.t >= 0.3 || l.name === "li1" || l.name === "poly").map((l) => (
-            <text key={l.key} x={4} y={(Y(l.z) + Y(l.z + l.t)) / 2 + 3} fontSize={9} fill={l.colour} fontFamily="monospace">{l.name}</text>
+          {labelRows(section.map((l) => ({ key: l.key, name: l.name, colour: l.colour, y: (Y(l.z) + Y(l.z + l.t)) / 2 + 3 }))).map((l) => (
+            <text key={l.key} x={4} y={l.y} fontSize={9} fill={l.colour} fontFamily="monospace">{l.name}</text>
           ))}
           <text x={left} y={H - 6} fontSize={9} fill="#94a3b8" fontFamily="monospace">{cut.from.toFixed(1)} µm</text>
           <text x={W - pad} y={H - 6} fontSize={9} fill="#94a3b8" fontFamily="monospace" textAnchor="end">{cut.to.toFixed(1)} µm</text>
