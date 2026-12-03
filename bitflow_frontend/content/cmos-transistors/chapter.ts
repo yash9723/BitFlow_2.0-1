@@ -19,6 +19,8 @@ const chapter: AcademyTopic = {
         p("An NMOS turns on once its gate is more than a **threshold voltage** V_T above its source. The amount above, V_GS − V_T, is the **overdrive**. With a small drain voltage the transistor acts like a resistor (the **linear** region). Once the drain is more than the overdrive above the source, the channel pinches off and the current stops growing: the transistor is **saturated**."),
         { kind: "formula", text: "I_D = (k′/2) · (W/L) · (V_GS − V_T)²", note: "The square law for a saturated transistor. k′ is the process's strength (µ·Cox), W the channel's width and L its length." },
         { kind: "anim", id: "mos-iv" },
+        { kind: "anim", id: "fig-mos-sluice" },
+        { kind: "anim", id: "vid-mosfet" },
         p("Two of those letters are the designer's to choose: **W** and **L**. L is almost always the shortest the process allows (0.15 µm in sky130), because a short channel is fast. So **width is the knob**: twice the width, twice the current, and twice the capacitance."),
         { kind: "example", title: "A saturated NMOS", problem: "An NMOS is 0.42 µm wide and 0.15 µm long, with k′ = 200 µA/V², V_T = 0.45 V and its gate at 1.8 V. How much current does it pass when saturated?", steps: ["W/L = 0.42 ÷ 0.15 = 2.8.", "Overdrive = 1.8 − 0.45 = 1.35 V, squared is 1.8225 V².", "I_D = 100 µA/V² × 2.8 × 1.8225 V²."], answer: "About **0.51 mA**." },
         p("A PMOS works the same way, upside down: it turns on when its gate is more than |V_T| **below** its source, which sits at VDD. Its carriers are holes, which move about **2.5 times** more slowly than electrons here, so a PMOS of the same size passes about 2.5 times less current."),

@@ -89,6 +89,20 @@ export const VIDEOS: AcademyVideo[] = [
       { from: 38.6, to: 41.2, text: "Cheap to build, slow to settle: a ripple counter." },
     ],
   },
+  {
+    id: "mosfet", title: "Inside a transistor: channel and pinch-off", seconds: 41.4,
+    cues: [
+      { from: 0, to: 4, text: "Inside a transistor: how the channel forms, and why the current stops growing." },
+      { from: 4, to: 8.6, text: "An NMOS: two n-type islands in p-type silicon, the source and the drain, and a gate above the gap between them." },
+      { from: 8.6, to: 13.4, text: "Raise the gate past the threshold, 0.45 V, and electrons gather under it: a channel joins source and drain." },
+      { from: 13.4, to: 17.9, text: "Raise the drain: current flows, and the channel thins toward the drain end." },
+      { from: 17.9, to: 20.8, text: "At V_DS = V_GS − V_T, 0.75 V here, the channel just reaches zero at the drain: pinch-off." },
+      { from: 20.8, to: 27.5, text: "Beyond it, more drain voltage barely adds current: the transistor is saturated." },
+      { from: 27.5, to: 33.3, text: "Each gate voltage sets its own ceiling, growing as the square of the overdrive." },
+      { from: 33.3, to: 38.8, text: "The square law: 0.42 µm by 0.15 µm gives W/L = 2.8, and 1.35 V of overdrive squared is 1.8225 V², so about 0.51 mA." },
+      { from: 38.8, to: 41.4, text: "A switch with a current limit: the MOSFET." },
+    ],
+  },
 ];
 
 export const videoById = (id: string) => VIDEOS.find((v) => v.id === id);

@@ -10,6 +10,8 @@ import * as dramRig from "../lib/figures/dram-rig";
 import * as shiftRig from "../lib/figures/shift-rig";
 import * as lockRig from "../lib/figures/lock-rig";
 import * as odoRig from "../lib/figures/odometer-rig";
+import * as sluice from "../lib/figures/sluice-rig";
+import { SKY130_TEACH } from "../lib/analog/mos";
 import * as dram from "../lib/figures/dram";
 import { dramLeak, dramRefresh, latchFfTick, rippleSteps, shiftStep } from "../lib/academy/anim";
 
@@ -123,6 +125,17 @@ for (let v = 0; v < 16; v++) {
 }
 assert.deepEqual(odoRig.clockOdo({ bits: [1, 1, 1, 0], turning: 1, t: 0.3, passed: [6] }).turning, 1, "a clock while rippling is ignored by the model");
 
+// ── the MOSFET flume: its flow is the square law, and the water pinches off exactly when the transistor saturates ──
+for (let g = 0; g <= 18; g++) for (let d = 0; d <= 18; d++) {
+  const vgs = g / 10, vds = d / 10, r = sluice.idOf(vgs, vds), flow = sluice.flowOf(vgs, vds);
+  assert.ok(Math.abs(r.i / (1 + SKY130_TEACH.lambda * vds) - flow) < 1e-12, `${vgs}, ${vds}: the flume's flow is mosCurrent's, before channel-length modulation`);
+  const qs = sluice.depthAt(vgs, vds, 0), qd = sluice.depthAt(vgs, vds, 1);
+  assert.equal(r.region, qs === 0 ? "off" : qd === 0 && vds > 0 ? "saturation" : "linear", `${vgs}, ${vds}: dry, pinched or running matches the region`);
+  for (let x = 0; x < 1; x += 0.1) assert.ok(sluice.depthAt(vgs, vds, x + 0.1) <= sluice.depthAt(vgs, vds, x) + 1e-12, "the water only thins toward the drain");
+  if (qd > 0) assert.ok(Math.abs(sluice.sillZ(vgs) + qd * (sluice.drainZ(0) - sluice.drainZ(1)) - sluice.drainZ(vds)) < 1e-9, `${vgs}, ${vds}: unpinched, the water at the sill's end is at the drain's level`);
+}
+assert.ok(Math.abs(sluice.idOf(1.8, 1.8).i / (1 + SKY130_TEACH.lambda * 1.8) - 0.51e-3) < 0.005e-3, "the chapter's example: about 0.51 mA saturated at V_GS = 1.8 V");
+
 // ── every figure draws, at every pose, without a NaN ──
 for (const vin of [0, 0.45, 0.9, 1.35, 1.8]) {
   const s = settleInverter(vin);
@@ -159,6 +172,12 @@ for (const [v, turning, t] of [[0, -1, 0], [7, 0, 0.5], [6, 1, 0.5], [4, 2, 0.9]
   const ls = odoRig.layers({ odo: { bits: odoRig.bitsOf(v), turning, t, passed: [] } });
   assert.equal(new Set(ls.map((l) => l.id)).size, ls.length, "odometer layer ids are unique");
   for (const l of ls) assert.ok(!/NaN|undefined|Infinity/.test(l.svg), `odometer ${l.id} draws cleanly`);
+}
+
+for (const [vgs, vds, phase] of [[0, 0, 0], [0.3, 1.8, 0.5], [1.2, 0, 0], [1.2, 0.3, 0.2], [1.2, 0.75, 0.9], [1.8, 1.8, 0.4], [0.46, 0.01, 0.3]]) {
+  const ls = sluice.layers({ vgs, vds, phase });
+  assert.equal(new Set(ls.map((l) => l.id)).size, ls.length, "flume layer ids are unique");
+  for (const l of ls) assert.ok(!/NaN|undefined|Infinity/.test(l.svg), `flume ${l.id} draws cleanly at ${vgs}, ${vds}`);
 }
 
 console.log("figures.check: ok");

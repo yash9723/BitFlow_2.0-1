@@ -23,6 +23,7 @@ export const ANIM_IDS = [
   "fig-shift-register",
   "fig-master-slave",
   "fig-ripple-counter",
+  "fig-mos-sluice",
   // ManimGX videos (manim/, public/academy/video, lib/academy/videos.ts)
   "vid-cmos-inverter",
   "vid-cmos-nand",
@@ -30,6 +31,7 @@ export const ANIM_IDS = [
   "vid-shift-register",
   "vid-master-slave",
   "vid-ripple-counter",
+  "vid-mosfet",
   // The second batch: one more for each chapter that had few
   "threshold-read", "twos-negate", "hamming-fix", "ripple-stages", "truth-to-sop", "kmap-group", "qm-chart", "decoder-demux",
   // The third batch

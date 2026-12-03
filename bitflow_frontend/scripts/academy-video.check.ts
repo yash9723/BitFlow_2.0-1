@@ -12,6 +12,9 @@ import * as dram from "../lib/figures/dram";
 import { N as SHIFT_N } from "../lib/figures/shift-rig";
 import sequential from "../content/sequential/chapter";
 import counters from "../content/counters/chapter";
+import cmosChapter from "../content/cmos-transistors/chapter";
+import * as sluice from "../lib/figures/sluice-rig";
+import { SKY130_TEACH } from "../lib/analog/mos";
 import { N as ODO_N } from "../lib/figures/odometer-rig";
 
 const MAX_BYTES = 3 * 1024 * 1024, MAX_TOTAL = 25 * 1024 * 1024;
@@ -58,6 +61,16 @@ function rippleFacts(): Record<string, number> {
   return { bits: ODO_N, steps_from_7: hex(7), steps_from_15: hex(15), practice_bits: bits, practice_tpd_ns: tpd, practice_mhz: mhz };
 }
 
+/** The chapter's transistor, and its worked example's saturated current, checked against the flume's square law. */
+function mosfetFacts(): Record<string, number> {
+  const ex = cmosChapter.sections.flatMap((s) => s.blocks).find((b) => b.kind === "example" && b.title === "A saturated NMOS");
+  assert.ok(ex && ex.kind === "example", "the cmos-transistors chapter has its saturated NMOS example");
+  assert.match(ex.problem, new RegExp(`${sluice.W_UM} µm wide and ${sluice.L_UM} µm long`), "the example's transistor is the figure's");
+  const ma = Number(ex.answer.match(/([\d.]+) mA/)![1]), isat = sluice.flowOf(SKY130_TEACH.vdd, SKY130_TEACH.vdd) * 1e6;
+  assert.equal(Math.round(isat / 10) / 100, ma, "the example's answer is the square law's");
+  return { vdd: SKY130_TEACH.vdd, vt: SKY130_TEACH.vtn, kn: SKY130_TEACH.kn, w: sluice.W_UM, l: sluice.L_UM, lam: SKY130_TEACH.lambda, isat_ua: Math.round(isat) };
+}
+
 /** The model each video restates: every FACTS key a scene declares must be here, with the same value. */
 const cmos: Record<string, number> = { vdd: TECH.vdd, vtn: TECH.vtn, vtp: TECH.vtp, kn: TECH.kn, kp: TECH.kp, wn: WN, wp: WP, nand_wn: NAND_WN, load_ff: LOAD_FF, node_ff: NODE_FF, l: L, lam: TECH.lambda };
 const MODELS: Record<string, Record<string, number>> = {
@@ -67,6 +80,7 @@ const MODELS: Record<string, Record<string, number>> = {
   // the word the figure's tour shifts in (1011), read Q(N-1)..Q0 after N clocks of shiftStep
   "master-slave": flipFlopFacts(),
   "ripple-counter": rippleFacts(),
+  "mosfet": mosfetFacts(),
   "shift-register": { width: SHIFT_N, word: parseInt([1, 0, 1, 1].reduce((b, x) => shiftStep(b, x, "right").bits, Array(SHIFT_N).fill(0)).reverse().join(""), 2) },
 };
 

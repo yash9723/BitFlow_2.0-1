@@ -12,6 +12,7 @@ import * as dram from "../lib/figures/dram-rig";
 import * as shift from "../lib/figures/shift-rig";
 import * as lock from "../lib/figures/lock-rig";
 import * as odo from "../lib/figures/odometer-rig";
+import * as sluice from "../lib/figures/sluice-rig";
 import { settleInverter, settleNand } from "../lib/figures/cmos";
 
 const [name = "inverter", arg = "0.9", theme = "dark"] = process.argv.slice(2);
@@ -96,6 +97,20 @@ if (name === "odo") {
     body: k.plateHtml({ fig: "Fig 15.1", title: "A ripple counter", hint: "Press the plunger", readout: `reads ${v.toString(2).padStart(4, "0")}`, body: `<div class="iso-stage">${svg}</div>` }),
   });
   const file = `figures/out/odo-${arg}${theme === "light" ? "-light" : ""}.html`;
+  writeFileSync(file, html);
+  console.log("wrote", file);
+}
+
+if (name === "sluice") {
+  // vgs,vds,phase  e.g. 1.2,0.9,0.3 (saturated: the water thins to nothing at the sill's edge)
+  const [vgs, vds, phase = 0] = arg.split(",").map(Number), r = sluice.idOf(vgs, vds);
+  const body = sluice.layers({ vgs, vds, phase }).map((l) => `<g data-layer="${l.id}">${l.svg}</g>`);
+  const svg = k.figureSvg({ width: sluice.WIDTH, height: sluice.HEIGHT, label: sluice.LABEL, body });
+  const html = k.pageHtml({
+    title: "MOSFET", theme: theme as "dark" | "light", width: 720,
+    body: k.plateHtml({ fig: "Fig 22.1", title: "A transistor as a flume", hint: "Turn a wheel", readout: `V_GS ${vgs.toFixed(2)} · V_DS ${vds.toFixed(2)} · ${Math.round(r.i * 1e6)} µA · ${r.region}`, body: `<div class="iso-stage">${svg}</div>` }),
+  });
+  const file = `figures/out/sluice-${arg}${theme === "light" ? "-light" : ""}.html`;
   writeFileSync(file, html);
   console.log("wrote", file);
 }
