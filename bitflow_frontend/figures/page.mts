@@ -10,6 +10,7 @@ import * as inv from "../lib/figures/inverter-rig";
 import * as nand from "../lib/figures/nand-rig";
 import * as dram from "../lib/figures/dram-rig";
 import * as shift from "../lib/figures/shift-rig";
+import * as lock from "../lib/figures/lock-rig";
 import { settleInverter, settleNand } from "../lib/figures/cmos";
 
 const [name = "inverter", arg = "0.9", theme = "dark"] = process.argv.slice(2);
@@ -65,6 +66,20 @@ if (name === "shift") {
     body: k.plateHtml({ fig: "Fig 14.1", title: "A shift register", hint: "Turn the crank", readout: `holds ${b} · in ${inp}`, body: `<div class="iso-stage">${svg}</div>` }),
   });
   const file = `figures/out/shift-${arg}${theme === "light" ? "-light" : ""}.html`;
+  writeFileSync(file, html);
+  console.log("wrote", file);
+}
+
+if (name === "lock") {
+  // river,master,slave,swing,lever  e.g. 0.94,0.94,0.06,-1,1
+  const [river, master, slave, swing, lever] = arg.split(",").map(Number);
+  const body = lock.layers({ river, master, slave, swing, lever }).map((l) => `<g data-layer="${l.id}">${l.svg}</g>`);
+  const svg = k.figureSvg({ width: lock.WIDTH, height: lock.HEIGHT, label: lock.LABEL, body });
+  const html = k.pageHtml({
+    title: "Master-slave flip-flop", theme: theme as "dark" | "light", width: 720,
+    body: k.plateHtml({ fig: "Fig 13.1", title: "A master-slave flip-flop", hint: "Rock the beam", readout: `clock ${swing > 0 ? 1 : 0} · D ${lever > 0.5 ? 1 : 0}`, body: `<div class="iso-stage">${svg}</div>` }),
+  });
+  const file = `figures/out/lock-${arg}${theme === "light" ? "-light" : ""}.html`;
   writeFileSync(file, html);
   console.log("wrote", file);
 }

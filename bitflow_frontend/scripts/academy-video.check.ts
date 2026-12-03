@@ -5,11 +5,12 @@
  */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { ANIM_IDS, shiftStep } from "../lib/academy/anim";
+import { ANIM_IDS, latchFfTick, shiftStep } from "../lib/academy/anim";
 import { VIDEOS } from "../lib/academy/videos";
 import { L, LOAD_FF, NAND_WN, NODE_FF, TECH, WN, WP } from "../lib/figures/cmos";
 import * as dram from "../lib/figures/dram";
 import { N as SHIFT_N } from "../lib/figures/shift-rig";
+import sequential from "../content/sequential/chapter";
 
 const MAX_BYTES = 3 * 1024 * 1024, MAX_TOTAL = 25 * 1024 * 1024;
 
@@ -29,6 +30,21 @@ function factsOf(py: string): Record<string, number> {
   return Object.fromEntries([...m![1].matchAll(/"(\w+)":\s*([-\d.e]+)/g)].map(([, k, v]) => [k, Number(v)]));
 }
 
+/** The chapter's own "D flip-flop" timing diagram as bits, after checking its Q is latchFfTick's flip-flop fed its D. */
+function flipFlopFacts(): Record<string, number> {
+  const blocks = sequential.sections.flatMap((s) => s.blocks);
+  const t = blocks.find((b) => b.kind === "timing" && b.diagram.title === "D flip-flop");
+  assert.ok(t && t.kind === "timing", "the sequential chapter has its D flip-flop timing diagram");
+  const sig = (name: string) => t.diagram.signals.find((s) => s.name === name)!.values.map(Number);
+  const d = sig("d"), q = sig("q");
+  let prev = { clk: 1, latch: 0, ff: 0 };
+  d.forEach((_, i) => {
+    prev = latchFfTick(latchFfTick(prev, 0, i ? d[i - 1] : 0), 1, i ? d[i - 1] : 0);       // low, then the rising edge
+    assert.equal(prev.ff, q[i], `cycle ${i}: the chapter's Q is D one edge late`);
+  });
+  return { cycles: t.diagram.cycles, d: parseInt(d.join(""), 2), q: parseInt(q.join(""), 2) };
+}
+
 /** The model each video restates: every FACTS key a scene declares must be here, with the same value. */
 const cmos: Record<string, number> = { vdd: TECH.vdd, vtn: TECH.vtn, vtp: TECH.vtp, kn: TECH.kn, kp: TECH.kp, wn: WN, wp: WP, nand_wn: NAND_WN, load_ff: LOAD_FF, node_ff: NODE_FF, l: L, lam: TECH.lambda };
 const MODELS: Record<string, Record<string, number>> = {
@@ -36,6 +52,7 @@ const MODELS: Record<string, Record<string, number>> = {
   "cmos-nand": cmos,
   "dram-cell": { vdd: dram.VDD, cs_ff: dram.CS_FF, cbl_ff: dram.CBL_FF, leak: dram.LEAK, leak_ms: dram.LEAK_MS, refresh_ms: dram.REFRESH_MS },
   // the word the figure's tour shifts in (1011), read Q(N-1)..Q0 after N clocks of shiftStep
+  "master-slave": flipFlopFacts(),
   "shift-register": { width: SHIFT_N, word: parseInt([1, 0, 1, 1].reduce((b, x) => shiftStep(b, x, "right").bits, Array(SHIFT_N).fill(0)).reverse().join(""), 2) },
 };
 

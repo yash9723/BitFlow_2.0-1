@@ -8,8 +8,9 @@ import * as inv from "../lib/figures/inverter-rig";
 import * as nand from "../lib/figures/nand-rig";
 import * as dramRig from "../lib/figures/dram-rig";
 import * as shiftRig from "../lib/figures/shift-rig";
+import * as lockRig from "../lib/figures/lock-rig";
 import * as dram from "../lib/figures/dram";
-import { dramLeak, dramRefresh, shiftStep } from "../lib/academy/anim";
+import { dramLeak, dramRefresh, latchFfTick, shiftStep } from "../lib/academy/anim";
 
 // ── the inverter's truth ──
 {
@@ -90,6 +91,26 @@ import { dramLeak, dramRefresh, shiftStep } from "../lib/academy/anim";
   assert.equal(shiftRig.pocketX(1) - shiftRig.pocketX(0), shiftRig.pocketX(0) - shiftRig.pocketX(-1), "the hopper sits one pitch before the first pocket");
 }
 
+// ── the master-slave lock: one gate at a time, and Q is latchFfTick's flip-flop ──
+{
+  for (let sw = -1; sw <= 1.0001; sw += 0.01) assert.equal(Math.min(...lockRig.gates(sw)), 0, `at swing ${sw.toFixed(2)} at most one gate is open`);
+  assert.deepEqual(lockRig.gates(0), [0, 0], "with the beam level, both gates are shut");
+  assert.ok(lockRig.gates(-1)[0] === 1 && lockRig.gates(1)[1] === 1, "each gate opens fully at its end of the swing");
+  let seed = 7;
+  const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  let s: lockRig.Lock = { d: 0, clk: 0, swing: -1, river: lockRig.LOW, master: lockRig.LOW, slave: lockRig.LOW };
+  let ff = { clk: 0, latch: 0, ff: 0 };
+  for (let i = 0; i < 400; i++) {
+    const what = rand() < 0.5 ? "d" : "clk";                     // one change at a time, as a real D settles before an edge
+    s = { ...s, [what]: s[what] ^ 1 };
+    ff = latchFfTick(ff, s.clk, s.d);
+    for (let t = 0; t < 1.6; t += 1 / 60) s = lockRig.stepLock(s, 1 / 60);
+    assert.equal(lockRig.bit(s.slave), ff.ff, `step ${i}: the well reads the flip-flop's Q`);
+    assert.equal(lockRig.bit(s.master), s.clk ? ff.ff : s.d, `step ${i}: the chamber follows D while low and holds while high`);
+    for (const v of [s.master, s.slave]) assert.ok(Math.abs(v - 0.5) > 0.3, `step ${i}: levels settle well clear of half (${v.toFixed(3)})`);
+  }
+}
+
 // ── every figure draws, at every pose, without a NaN ──
 for (const vin of [0, 0.45, 0.9, 1.35, 1.8]) {
   const s = settleInverter(vin);
@@ -114,6 +135,12 @@ for (const turn of [0, 0.3, 0.5, 0.8, 1]) {
   const ls = shiftRig.layers({ bits: [1, 0, 1, 1], input: 1, turn, out: [1, 0, 1, 1, 0] });
   assert.equal(new Set(ls.map((l) => l.id)).size, ls.length, "shift register layer ids are unique");
   for (const l of ls) assert.ok(!/NaN|undefined|Infinity/.test(l.svg), `shift register ${l.id} at ${turn} draws cleanly`);
+}
+
+for (const [river, master, slave, swing, lever] of [[0.06, 0.06, 0.06, -1, 0], [0.94, 0.94, 0.06, -1, 1], [0.06, 0.88, 0.82, 1, 0], [0.5, 0.5, 0.5, 0, 0.5], [0.94, 0.3, 0.7, 0.4, 0.2]]) {
+  const ls = lockRig.layers({ river, master, slave, swing, lever });
+  assert.equal(new Set(ls.map((l) => l.id)).size, ls.length, "lock layer ids are unique");
+  for (const l of ls) assert.ok(!/NaN|undefined|Infinity/.test(l.svg), `lock ${l.id} draws cleanly`);
 }
 
 console.log("figures.check: ok");

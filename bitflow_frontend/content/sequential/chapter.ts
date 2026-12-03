@@ -38,6 +38,8 @@ const chapter: AcademyTopic = {
         p("That transparency is a problem. If a latch's output feeds back through logic to its own input, the signal can run round the loop many times while the clock is high. What we want is a device that changes only at one instant: a **flip-flop**, which responds to a clock **edge**."),
         { kind: "anim", id: "latch-vs-ff" },
         p("A flip-flop can be built from two latches back to back, called **master and slave**. While the clock is low, the master follows D and the slave holds. When the clock rises, the master freezes and the slave copies it. So the output only changes at the rising edge, and there's never a straight path from input to output."),
+        { kind: "anim", id: "fig-master-slave" },
+        { kind: "anim", id: "vid-master-slave" },
         { kind: "timing", caption: "A rising-edge D flip-flop. Q takes the value D had just before each rising edge. Glitches on D between edges don't matter.", diagram: { title: "D flip-flop", cycles: 8, period: 10, signals: [
           { name: "clk", dir: "clock", width: 1, values: [] },
           { name: "d", dir: "in", width: 1, values: ["1", "0", "0", "1", "1", "0", "1", "0"] },

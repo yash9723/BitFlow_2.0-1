@@ -60,6 +60,21 @@ export const VIDEOS: AcademyVideo[] = [
       { from: 30.6, to: 33.2, text: "A shift register turns a stream into a word and back, one bit per clock." },
     ],
   },
+  {
+    id: "master-slave", title: "A master-slave flip-flop, latch by latch", seconds: 39.9,
+    cues: [
+      { from: 0, to: 3, text: "A master-slave flip-flop: two latches on one clock, never open together." },
+      { from: 3, to: 7.5, text: "D goes into the master latch, the master's output into the slave, and the slave's output is Q. One clock enables both." },
+      { from: 7.5, to: 12.3, text: "A bubble inverts the master's enable, so the master is open while the clock is low, and the slave while it's high." },
+      { from: 12.3, to: 15.8, text: "In the first cycle D changes while the clock is high. The master is shut, so it holds." },
+      { from: 15.8, to: 19.5, text: "The clock falls: the master opens and follows D, while the slave holds." },
+      { from: 19.5, to: 24, text: "The clock rises: the master shuts, and the slave copies it. Q changes only at this edge." },
+      { from: 24, to: 29.4, text: "Cycle after cycle, Q takes the value D had just before each rising edge." },
+      { from: 29.4, to: 33.6, text: "A glitch on D while the clock is high never gets through, because the master is shut." },
+      { from: 33.6, to: 37.3, text: "Q is D one rising edge late, and nothing in between ever reaches it." },
+      { from: 37.3, to: 39.9, text: "Two latches, opposite phases: an edge-triggered flip-flop." },
+    ],
+  },
 ];
 
 export const videoById = (id: string) => VIDEOS.find((v) => v.id === id);
