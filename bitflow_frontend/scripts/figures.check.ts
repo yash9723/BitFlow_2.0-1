@@ -7,8 +7,9 @@ import { TECH, settleInverter, settleNand, stepInverter, stepNand, nOpen, pOpen,
 import * as inv from "../lib/figures/inverter-rig";
 import * as nand from "../lib/figures/nand-rig";
 import * as dramRig from "../lib/figures/dram-rig";
+import * as shiftRig from "../lib/figures/shift-rig";
 import * as dram from "../lib/figures/dram";
-import { dramLeak, dramRefresh } from "../lib/academy/anim";
+import { dramLeak, dramRefresh, shiftStep } from "../lib/academy/anim";
 
 // ── the inverter's truth ──
 {
@@ -77,6 +78,18 @@ import { dramLeak, dramRefresh } from "../lib/academy/anim";
   assert.ok(dramRig.stemLift(1) > 5 && dramRig.stemLift(0) === 0, "the word-line lever lifts the valve's stem");
 }
 
+// ── the shift register: the escapement's pockets after each turn are shiftStep's, and a word goes through in 8 ──
+{
+  let bits = [0, 0, 0, 0];
+  const out: number[] = [];
+  for (const b of [1, 0, 1, 1]) bits = shiftStep(bits, b, "right").bits;
+  assert.deepEqual(bits, [1, 1, 0, 1], "four clocks shift 1011 in, the first bit in now furthest along");
+  for (let i = 0; i < 4; i++) { const r = shiftStep(bits, 0, "right"); bits = r.bits; out.push(r.out); }
+  assert.deepEqual(out, [1, 0, 1, 1], "four more push it out of the far end in the order it went in");
+  assert.ok(shiftRig.lift(0) === 0 && shiftRig.lift(1) < 1e-9 && shiftRig.lift(0.5) === 1, "the comb is down at rest and highest half way through a turn");
+  assert.equal(shiftRig.pocketX(1) - shiftRig.pocketX(0), shiftRig.pocketX(0) - shiftRig.pocketX(-1), "the hopper sits one pitch before the first pocket");
+}
+
 // ── every figure draws, at every pose, without a NaN ──
 for (const vin of [0, 0.45, 0.9, 1.35, 1.8]) {
   const s = settleInverter(vin);
@@ -95,6 +108,12 @@ for (const [cell, line, open, drive, drip] of [[0, 0.5, 0, 0, -1], [1, 0.5, 0, 0
   const ls = dramRig.layers({ cell, line, open, drive, drip });
   assert.equal(new Set(ls.map((l) => l.id)).size, ls.length, "DRAM layer ids are unique");
   for (const l of ls) assert.ok(!/NaN|undefined|Infinity/.test(l.svg), `DRAM ${l.id} draws cleanly`);
+}
+
+for (const turn of [0, 0.3, 0.5, 0.8, 1]) {
+  const ls = shiftRig.layers({ bits: [1, 0, 1, 1], input: 1, turn, out: [1, 0, 1, 1, 0] });
+  assert.equal(new Set(ls.map((l) => l.id)).size, ls.length, "shift register layer ids are unique");
+  for (const l of ls) assert.ok(!/NaN|undefined|Infinity/.test(l.svg), `shift register ${l.id} at ${turn} draws cleanly`);
 }
 
 console.log("figures.check: ok");

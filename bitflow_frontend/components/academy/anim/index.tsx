@@ -72,6 +72,8 @@ const ANIMS: Record<AnimId, ComponentType> = {
   "vid-dram-cell": dynamic(() => import("../AcademyVideo").then((m) => { const V = () => <m.default id="dram-cell" />; return V; }), { ssr: false, loading }),
   "fig-cmos-inverter": dynamic(() => import("@/components/figures/CmosInverter"), { ssr: false, loading }),
   "fig-cmos-nand": dynamic(() => import("@/components/figures/CmosNand"), { ssr: false, loading }),
+  "vid-shift-register": dynamic(() => import("../AcademyVideo").then((m) => { const V = () => <m.default id="shift-register" />; return V; }), { ssr: false, loading }),
+  "fig-shift-register": dynamic(() => import("@/components/figures/ShiftRegister"), { ssr: false, loading }),
   "fig-dram-cell": dynamic(() => import("@/components/figures/DramCell"), { ssr: false, loading }),
   "mos-iv": dynamic(() => import("./transistors").then((m) => m.MosIv), { ssr: false, loading }),
   "mos-sizing": dynamic(() => import("./transistors").then((m) => m.MosSizing), { ssr: false, loading }),

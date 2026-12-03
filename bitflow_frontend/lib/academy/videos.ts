@@ -48,6 +48,18 @@ export const VIDEOS: AcademyVideo[] = [
       { from: 40.4, to: 43, text: "Every read writes back; every row is refreshed before it falls past half." },
     ],
   },
+  {
+    id: "shift-register", title: "A shift register, one clock at a time", seconds: 33.2,
+    cues: [
+      { from: 0, to: 2.8, text: "A shift register: four flip-flops sharing one clock." },
+      { from: 2.8, to: 8.6, text: "Each flip-flop's output Q feeds the next one's input D, and the same clock reaches all four." },
+      { from: 8.6, to: 15.4, text: "At each rising edge, every flip-flop takes its neighbour's bit at once. The word 1011 goes in one bit per clock." },
+      { from: 15.4, to: 20.1, text: "After four clocks all four bits sit side by side: serial in, parallel out. The first bit in went farthest, so Q3 to Q0 reads 1011." },
+      { from: 20.1, to: 26.5, text: "Now feed in zeros. Each clock pushes one bit out of the far end." },
+      { from: 26.5, to: 30.6, text: "Serial out: the same 1011, in the order it went in, four clocks late." },
+      { from: 30.6, to: 33.2, text: "A shift register turns a stream into a word and back, one bit per clock." },
+    ],
+  },
 ];
 
 export const videoById = (id: string) => VIDEOS.find((v) => v.id === id);

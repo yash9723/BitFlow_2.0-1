@@ -5,10 +5,11 @@
  */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { ANIM_IDS } from "../lib/academy/anim";
+import { ANIM_IDS, shiftStep } from "../lib/academy/anim";
 import { VIDEOS } from "../lib/academy/videos";
 import { L, LOAD_FF, NAND_WN, NODE_FF, TECH, WN, WP } from "../lib/figures/cmos";
 import * as dram from "../lib/figures/dram";
+import { N as SHIFT_N } from "../lib/figures/shift-rig";
 
 const MAX_BYTES = 3 * 1024 * 1024, MAX_TOTAL = 25 * 1024 * 1024;
 
@@ -34,6 +35,8 @@ const MODELS: Record<string, Record<string, number>> = {
   "cmos-inverter": cmos,
   "cmos-nand": cmos,
   "dram-cell": { vdd: dram.VDD, cs_ff: dram.CS_FF, cbl_ff: dram.CBL_FF, leak: dram.LEAK, leak_ms: dram.LEAK_MS, refresh_ms: dram.REFRESH_MS },
+  // the word the figure's tour shifts in (1011), read Q(N-1)..Q0 after N clocks of shiftStep
+  "shift-register": { width: SHIFT_N, word: parseInt([1, 0, 1, 1].reduce((b, x) => shiftStep(b, x, "right").bits, Array(SHIFT_N).fill(0)).reverse().join(""), 2) },
 };
 
 let total = 0;

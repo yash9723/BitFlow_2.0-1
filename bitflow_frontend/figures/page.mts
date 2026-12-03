@@ -9,6 +9,7 @@ import * as k from "../components/iso/iso-kit";
 import * as inv from "../lib/figures/inverter-rig";
 import * as nand from "../lib/figures/nand-rig";
 import * as dram from "../lib/figures/dram-rig";
+import * as shift from "../lib/figures/shift-rig";
 import { settleInverter, settleNand } from "../lib/figures/cmos";
 
 const [name = "inverter", arg = "0.9", theme = "dark"] = process.argv.slice(2);
@@ -50,6 +51,20 @@ if (name === "dram") {
     body: k.plateHtml({ fig: "Fig 18.1", title: "A DRAM cell", hint: "Write, read or refresh", readout: `cell ${cell} · bit line ${line}`, body: `<div class="iso-stage">${svg}</div>` }),
   });
   const file = `figures/out/dram-${arg}${theme === "light" ? "-light" : ""}.html`;
+  writeFileSync(file, html);
+  console.log("wrote", file);
+}
+
+if (name === "shift") {
+  // bits,input,turn  e.g. 1011,1,0.5
+  const [b, inp, turn] = arg.split(","), bits = [...b].map(Number);
+  const body = shift.layers({ bits, input: Number(inp), turn: Number(turn), out: [1, 0, 1] }).map((l) => `<g data-layer="${l.id}">${l.svg}</g>`);
+  const svg = k.figureSvg({ width: shift.WIDTH, height: shift.HEIGHT, label: shift.LABEL, body });
+  const html = k.pageHtml({
+    title: "Shift register", theme: theme as "dark" | "light", width: 720,
+    body: k.plateHtml({ fig: "Fig 14.1", title: "A shift register", hint: "Turn the crank", readout: `holds ${b} · in ${inp}`, body: `<div class="iso-stage">${svg}</div>` }),
+  });
+  const file = `figures/out/shift-${arg}${theme === "light" ? "-light" : ""}.html`;
   writeFileSync(file, html);
   console.log("wrote", file);
 }
