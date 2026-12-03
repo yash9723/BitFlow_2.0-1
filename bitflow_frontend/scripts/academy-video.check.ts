@@ -5,12 +5,14 @@
  */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { ANIM_IDS, latchFfTick, shiftStep } from "../lib/academy/anim";
+import { ANIM_IDS, latchFfTick, rippleSteps, shiftStep } from "../lib/academy/anim";
 import { VIDEOS } from "../lib/academy/videos";
 import { L, LOAD_FF, NAND_WN, NODE_FF, TECH, WN, WP } from "../lib/figures/cmos";
 import * as dram from "../lib/figures/dram";
 import { N as SHIFT_N } from "../lib/figures/shift-rig";
 import sequential from "../content/sequential/chapter";
+import counters from "../content/counters/chapter";
+import { N as ODO_N } from "../lib/figures/odometer-rig";
 
 const MAX_BYTES = 3 * 1024 * 1024, MAX_TOTAL = 25 * 1024 * 1024;
 
@@ -45,6 +47,17 @@ function flipFlopFacts(): Record<string, number> {
   return { cycles: t.diagram.cycles, d: parseInt(d.join(""), 2), q: parseInt(q.join(""), 2) };
 }
 
+/** The ripples from 7 and from 15 (rippleSteps, as hex digits) and the counters chapter's practice question on the highest safe clock. */
+function rippleFacts(): Record<string, number> {
+  const hex = (v: number) => parseInt(rippleSteps(v, ODO_N).map((s) => s.toString(16)).join(""), 16);
+  const q = counters.sections.flatMap((s) => s.blocks).find((b) => b.kind === "practice" && /ripple counter.*delay/.test(b.question));
+  assert.ok(q && q.kind === "practice", "the counters chapter has its ripple counter practice question");
+  const bits = Number(q.question.match(/(\d+)-bit/)![1]), tpd = Number(q.question.match(/(\d+) ns/)![1]);
+  const mhz = Number(q.options[q.correctIndex].match(/([\d.]+) MHz/)![1]);
+  assert.equal(Math.round(1000 / (bits * tpd)), mhz, "the practice answer is 1 / (n × t_pd)");
+  return { bits: ODO_N, steps_from_7: hex(7), steps_from_15: hex(15), practice_bits: bits, practice_tpd_ns: tpd, practice_mhz: mhz };
+}
+
 /** The model each video restates: every FACTS key a scene declares must be here, with the same value. */
 const cmos: Record<string, number> = { vdd: TECH.vdd, vtn: TECH.vtn, vtp: TECH.vtp, kn: TECH.kn, kp: TECH.kp, wn: WN, wp: WP, nand_wn: NAND_WN, load_ff: LOAD_FF, node_ff: NODE_FF, l: L, lam: TECH.lambda };
 const MODELS: Record<string, Record<string, number>> = {
@@ -53,6 +66,7 @@ const MODELS: Record<string, Record<string, number>> = {
   "dram-cell": { vdd: dram.VDD, cs_ff: dram.CS_FF, cbl_ff: dram.CBL_FF, leak: dram.LEAK, leak_ms: dram.LEAK_MS, refresh_ms: dram.REFRESH_MS },
   // the word the figure's tour shifts in (1011), read Q(N-1)..Q0 after N clocks of shiftStep
   "master-slave": flipFlopFacts(),
+  "ripple-counter": rippleFacts(),
   "shift-register": { width: SHIFT_N, word: parseInt([1, 0, 1, 1].reduce((b, x) => shiftStep(b, x, "right").bits, Array(SHIFT_N).fill(0)).reverse().join(""), 2) },
 };
 

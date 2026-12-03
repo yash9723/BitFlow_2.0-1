@@ -9,8 +9,9 @@ import * as nand from "../lib/figures/nand-rig";
 import * as dramRig from "../lib/figures/dram-rig";
 import * as shiftRig from "../lib/figures/shift-rig";
 import * as lockRig from "../lib/figures/lock-rig";
+import * as odoRig from "../lib/figures/odometer-rig";
 import * as dram from "../lib/figures/dram";
-import { dramLeak, dramRefresh, latchFfTick, shiftStep } from "../lib/academy/anim";
+import { dramLeak, dramRefresh, latchFfTick, rippleSteps, shiftStep } from "../lib/academy/anim";
 
 // ── the inverter's truth ──
 {
@@ -111,6 +112,17 @@ import { dramLeak, dramRefresh, latchFfTick, shiftStep } from "../lib/academy/an
   }
 }
 
+// ── the ripple odometer: every count passes through rippleSteps and lands on the next value ──
+for (let v = 0; v < 16; v++) {
+  let o = odoRig.clockOdo({ bits: odoRig.bitsOf(v), turning: -1, t: 0, passed: [] });
+  for (let i = 0; i < 400 && o.turning >= 0; i++) o = odoRig.stepOdo(o, 0.1);
+  assert.equal(o.turning, -1, `${v}: the ripple settles`);
+  assert.deepEqual(o.passed, rippleSteps(v, odoRig.N), `${v}: the readings on the way are rippleSteps'`);
+  assert.equal(odoRig.valueOf(o.bits), (v + 1) % 16, `${v}: it settles on ${(v + 1) % 16}`);
+  for (let i = 0; i < odoRig.N; i++) assert.equal(odoRig.turnsOf(o, i) % 1, o.bits[i] * 0.5, `${v}: wheel ${i} rests with its bit's half up`);
+}
+assert.deepEqual(odoRig.clockOdo({ bits: [1, 1, 1, 0], turning: 1, t: 0.3, passed: [6] }).turning, 1, "a clock while rippling is ignored by the model");
+
 // ── every figure draws, at every pose, without a NaN ──
 for (const vin of [0, 0.45, 0.9, 1.35, 1.8]) {
   const s = settleInverter(vin);
@@ -141,6 +153,12 @@ for (const [river, master, slave, swing, lever] of [[0.06, 0.06, 0.06, -1, 0], [
   const ls = lockRig.layers({ river, master, slave, swing, lever });
   assert.equal(new Set(ls.map((l) => l.id)).size, ls.length, "lock layer ids are unique");
   for (const l of ls) assert.ok(!/NaN|undefined|Infinity/.test(l.svg), `lock ${l.id} draws cleanly`);
+}
+
+for (const [v, turning, t] of [[0, -1, 0], [7, 0, 0.5], [6, 1, 0.5], [4, 2, 0.9], [0, 3, 0.2], [15, -1, 0]]) {
+  const ls = odoRig.layers({ odo: { bits: odoRig.bitsOf(v), turning, t, passed: [] } });
+  assert.equal(new Set(ls.map((l) => l.id)).size, ls.length, "odometer layer ids are unique");
+  for (const l of ls) assert.ok(!/NaN|undefined|Infinity/.test(l.svg), `odometer ${l.id} draws cleanly`);
 }
 
 console.log("figures.check: ok");

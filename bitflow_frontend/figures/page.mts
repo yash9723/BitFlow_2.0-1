@@ -11,6 +11,7 @@ import * as nand from "../lib/figures/nand-rig";
 import * as dram from "../lib/figures/dram-rig";
 import * as shift from "../lib/figures/shift-rig";
 import * as lock from "../lib/figures/lock-rig";
+import * as odo from "../lib/figures/odometer-rig";
 import { settleInverter, settleNand } from "../lib/figures/cmos";
 
 const [name = "inverter", arg = "0.9", theme = "dark"] = process.argv.slice(2);
@@ -80,6 +81,21 @@ if (name === "lock") {
     body: k.plateHtml({ fig: "Fig 13.1", title: "A master-slave flip-flop", hint: "Rock the beam", readout: `clock ${swing > 0 ? 1 : 0} · D ${lever > 0.5 ? 1 : 0}`, body: `<div class="iso-stage">${svg}</div>` }),
   });
   const file = `figures/out/lock-${arg}${theme === "light" ? "-light" : ""}.html`;
+  writeFileSync(file, html);
+  console.log("wrote", file);
+}
+
+if (name === "odo") {
+  // value,turning,t  e.g. 7,1,0.5 (bit 1's wheel half way round on its way from 7 to 8)
+  const [v, turning, t] = arg.split(",").map(Number);
+  const o = { bits: odo.bitsOf(v), turning, t, passed: [] };
+  const body = odo.layers({ odo: o }).map((l) => `<g data-layer="${l.id}">${l.svg}</g>`);
+  const svg = k.figureSvg({ width: odo.WIDTH, height: odo.HEIGHT, label: odo.LABEL, body });
+  const html = k.pageHtml({
+    title: "Ripple counter", theme: theme as "dark" | "light", width: 720,
+    body: k.plateHtml({ fig: "Fig 15.1", title: "A ripple counter", hint: "Press the plunger", readout: `reads ${v.toString(2).padStart(4, "0")}`, body: `<div class="iso-stage">${svg}</div>` }),
+  });
+  const file = `figures/out/odo-${arg}${theme === "light" ? "-light" : ""}.html`;
   writeFileSync(file, html);
   console.log("wrote", file);
 }

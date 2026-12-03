@@ -75,6 +75,20 @@ export const VIDEOS: AcademyVideo[] = [
       { from: 37.3, to: 39.9, text: "Two latches, opposite phases: an edge-triggered flip-flop." },
     ],
   },
+  {
+    id: "ripple-counter", title: "A ripple counter, one delay at a time", seconds: 41.2,
+    cues: [
+      { from: 0, to: 3, text: "A ripple counter: each flip-flop is clocked by the one before it." },
+      { from: 3, to: 5.6, text: "Four toggle flip-flops in a row. Each one's output clocks the next." },
+      { from: 5.6, to: 8.8, text: "Only the first sees the clock. Each of the others toggles when the one before it falls from 1 to 0." },
+      { from: 8.8, to: 17, text: "From 7, one clock edge. The change walks along the chain, one flip-flop delay at a time." },
+      { from: 17, to: 21, text: "On the way it read 6, 4 and 0: wrong values that anything decoding the count could act on." },
+      { from: 21, to: 29.2, text: "From 15, all four have to toggle." },
+      { from: 29.2, to: 33.2, text: "14, 12, 8, then 0: the longest ripple, one delay for every bit." },
+      { from: 33.2, to: 38.6, text: "The chain must settle before it's read. 5 bits of 10 ns take 50 ns, so the clock can be at most 20 MHz." },
+      { from: 38.6, to: 41.2, text: "Cheap to build, slow to settle: a ripple counter." },
+    ],
+  },
 ];
 
 export const videoById = (id: string) => VIDEOS.find((v) => v.id === id);

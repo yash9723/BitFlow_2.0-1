@@ -26,6 +26,8 @@ const chapter: AcademyTopic = {
         ] } },
         p("The price is delay. Each stage waits for the one before, so going from 0111 to 1000 passes through wrong values on the way."),
         { kind: "anim", id: "ripple-vs-sync" },
+        { kind: "anim", id: "fig-ripple-counter" },
+        { kind: "anim", id: "vid-ripple-counter" },
         { kind: "formula", text: "f_max (ripple) = 1 / (n × t_pd)", note: "The whole chain must settle before the next clock edge, if you need to read a correct value." },
         { kind: "practice", question: "A 5-bit ripple counter uses flip-flops with a 10 ns delay. What's the highest clock frequency at which it can always be read correctly?", options: ["10 MHz", "20 MHz", "50 MHz", "100 MHz"], correctIndex: 1, explanation: "5 × 10 ns = 50 ns to settle, so 1 / 50 ns = **20 MHz**." },
       ],
