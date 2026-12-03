@@ -70,7 +70,13 @@ interface EditorProps {
   collabAwareness?: PairAwareness | null;
   /** Called once with the Monaco editor when it mounts (hooks/useAssessmentTimeline.ts listens to its edits). */
   onEditorMount?: (editor: MonacoEditorNS.IStandaloneCodeEditor) => void;
+  /** Refuse text pasted or dropped from outside (Arena, Problems): only what was copied from a blocking editor pastes. */
+  blockPaste?: boolean;
 }
+
+/** The last text copied or cut inside a paste-blocking editor: the one thing those editors accept as a paste. */
+let ownClip = "";
+const sameText = (a: string, b: string) => a.replace(/\r/g, "") === b.replace(/\r/g, "");
 
 const LINT_DELAY_MS = 1200;
 const STYLE_DELAY_MS = 4000;   // Verible style lint runs on the server, so it waits for a longer pause
@@ -315,7 +321,12 @@ export default function Editor({
   collabText = null,
   collabAwareness = null,
   onEditorMount,
+  blockPaste = false,
 }: EditorProps) {
+  const [refused, setRefused] = useState(false);
+  const refusedTimer = useRef(0);
+  const blockPasteRef = useRef(blockPaste);
+  blockPasteRef.current = blockPaste;
   const editorRef = useRef<MonacoEditorNS.IStandaloneCodeEditor | null>(null);
   const onEditorMountRef = useRef(onEditorMount);
   onEditorMountRef.current = onEditorMount;
@@ -422,6 +433,41 @@ export default function Editor({
     editorRef.current = editor;
     monacoRef.current = monaco;
     setMounted(true);
+    // Paste blocking. The DOM listeners stop Ctrl+V and drops before Monaco sees them; onDidPaste undoes any other path
+    // (the context menu's Paste). Monaco moves selections with the mouse, not HTML drag and drop, so every drop is external. Copy and cut inside the editor remember their text, so moving your own code still works.
+    const refuse = () => {
+      setRefused(true);
+      window.clearTimeout(refusedTimer.current);
+      refusedTimer.current = window.setTimeout(() => setRefused(false), 2600);
+    };
+    const remember = () => {
+      const model = editor.getModel(), sel = editor.getSelection();
+      if (!model || !sel) return;
+      // An empty selection copies the whole line in Monaco
+      ownClip = sel.isEmpty() ? model.getLineContent(sel.startLineNumber) + "\n" : model.getValueInRange(sel);
+    };
+    const dom = editor.getDomNode();
+    if (dom) {
+      dom.addEventListener("copy", remember, true);
+      dom.addEventListener("cut", remember, true);
+      dom.addEventListener("paste", (e) => {
+        if (!blockPasteRef.current) return;
+        const text = e.clipboardData?.getData("text/plain") ?? "";
+        if (text && sameText(text, ownClip)) return;
+        e.preventDefault(); e.stopPropagation(); refuse();
+      }, true);
+      for (const type of ["drop", "dragover"] as const) dom.addEventListener(type, (e) => {
+        if (!blockPasteRef.current || !(e as DragEvent).dataTransfer?.types.includes("text/plain")) return;
+        e.preventDefault(); e.stopPropagation(); if (type === "drop") refuse();
+      }, true);
+    }
+    editor.onDidPaste(({ range }) => {
+      if (!blockPasteRef.current) return;
+      const text = editor.getModel()?.getValueInRange(range) ?? "";
+      if (!text || sameText(text, ownClip)) return;
+      editor.trigger("blockPaste", "undo", null);
+      refuse();
+    });
     // Activate our custom theme immediately after mount
     editor.updateOptions({ theme: "phosphor-dark" });
     applyMarkers();
@@ -460,8 +506,14 @@ export default function Editor({
           readOnly,
           // Dim the editor slightly when read-only to signal "busy"
           ...(readOnly && { opacity: "0.7" }),
+          ...(blockPaste && { dropIntoEditor: { enabled: false } }),
         }}
       />
+      {refused && (
+        <div role="status" className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded border border-warn/50 bg-pit/95 text-[11px] font-mono text-warn">
+          Pasting from outside is turned off here: type your answer
+        </div>
+      )}
       {canFormat && (
         <button
           type="button"

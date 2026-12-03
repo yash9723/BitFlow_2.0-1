@@ -237,6 +237,7 @@ export function ArenaSolverClient({ problem }: Props) {
                   readOnly={writesTb}
                   lint={!writesTb}
                   revealLines={!writesTb}
+                  blockPaste
                 />
               </div>
             </div>
@@ -266,6 +267,7 @@ export function ArenaSolverClient({ problem }: Props) {
                     language={cocotb ? "python" : "systemverilog"}
                     diagnostics={diagnostics.tb}
                     readOnly={false}  // ← Always editable in Arena
+                    blockPaste
                   />
                 </div>
                </div>

@@ -340,6 +340,7 @@ function ProblemSolverInner({ problem }: { problem: any }) {
                   lint={language !== "vhdl"}
                   revealLines
                   onEditorMount={timeline.onDesignMount}
+                  blockPaste
                 />
               </div>
             </div>
@@ -367,6 +368,7 @@ function ProblemSolverInner({ problem }: { problem: any }) {
                   readOnly={isRunning || isSubmitting}
                   diagnostics={diagnostics.tb}
                   onEditorMount={timeline.onTestbenchMount}
+                  blockPaste
                 />
               </div>
             </div>
