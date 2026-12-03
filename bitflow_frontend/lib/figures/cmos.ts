@@ -14,6 +14,8 @@ export const WN = 0.42, WP = 1.05;
 /** A NAND's series NMOS are twice as wide, so its pull-down matches one PMOS. */
 export const NAND_WN = 0.84;
 export const LOAD_FF = 20;
+/** The node between a NAND's two series NMOS. */
+export const NODE_FF = 1.5;
 /** One second on screen shows this many picoseconds. */
 export const SLOW_PS = 100;
 /** Full scale of the flow meter, A (just above a 1.05 µm PMOS's saturation current). */
@@ -47,7 +49,7 @@ export function settleInverter(vin: number, t = TECH): InvState {
 export interface NandState { vout: number; vx: number; idd: number; ignd: number }
 /** Advance a 2-input NAND: two PMOS in parallel from VDD to out, two NMOS in series out → x → ground. */
 export function stepNand(s: NandState, a: number, b: number, ps: number, t = TECH): NandState {
-  const cOut = LOAD_FF * 1e-15, cX = 1.5e-15, n = Math.max(1, Math.ceil(ps / 0.25)), dt = (ps * 1e-12) / n;
+  const cOut = LOAD_FF * 1e-15, cX = NODE_FF * 1e-15, n = Math.max(1, Math.ceil(ps / 0.25)), dt = (ps * 1e-12) / n;
   let v = s.vout, x = s.vx, ip = 0, i2 = 0;
   for (let i = 0; i < n; i++) {
     ip = mosCurrent("p", WP, L, t.vdd, a, v, t).i + mosCurrent("p", WP, L, t.vdd, b, v, t).i;

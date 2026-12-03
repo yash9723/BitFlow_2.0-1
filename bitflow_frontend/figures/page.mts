@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import * as k from "../components/iso/iso-kit";
 import * as inv from "../lib/figures/inverter-rig";
 import * as nand from "../lib/figures/nand-rig";
+import * as dram from "../lib/figures/dram-rig";
 import { settleInverter, settleNand } from "../lib/figures/cmos";
 
 const [name = "inverter", arg = "0.9", theme = "dark"] = process.argv.slice(2);
@@ -35,6 +36,20 @@ if (name === "nand") {
     body: k.plateHtml({ fig: "Fig 6.2", title: "CMOS NAND", hint: "Click a lever", readout: `A ${a.toFixed(2)} V · B ${b.toFixed(2)} V · out ${s.vout.toFixed(2)} V`, body: `<div class="iso-stage">${svg}</div>` }),
   });
   const file = `figures/out/nand-${arg}${theme === "light" ? "-light" : ""}.html`;
+  writeFileSync(file, html);
+  console.log("wrote", file);
+}
+
+if (name === "dram") {
+  // cell,line,open,drive  e.g. 0.9,0.5,0,0
+  const [cell, line, open, drive] = arg.split(",").map(Number);
+  const body = dram.layers({ cell, line, open, drive, drip: 0.4 }).map((l) => `<g data-layer="${l.id}">${l.svg}</g>`);
+  const svg = k.figureSvg({ width: dram.WIDTH, height: dram.HEIGHT, label: dram.LABEL, body });
+  const html = k.pageHtml({
+    title: "DRAM cell", theme: theme as "dark" | "light", width: 720,
+    body: k.plateHtml({ fig: "Fig 18.1", title: "A DRAM cell", hint: "Write, read or refresh", readout: `cell ${cell} · bit line ${line}`, body: `<div class="iso-stage">${svg}</div>` }),
+  });
+  const file = `figures/out/dram-${arg}${theme === "light" ? "-light" : ""}.html`;
   writeFileSync(file, html);
   console.log("wrote", file);
 }

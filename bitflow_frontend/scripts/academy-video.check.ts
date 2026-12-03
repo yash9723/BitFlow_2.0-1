@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { ANIM_IDS } from "../lib/academy/anim";
 import { VIDEOS } from "../lib/academy/videos";
-import { L, LOAD_FF, NAND_WN, TECH, WN, WP } from "../lib/figures/cmos";
+import { L, LOAD_FF, NAND_WN, NODE_FF, TECH, WN, WP } from "../lib/figures/cmos";
+import * as dram from "../lib/figures/dram";
 
 const MAX_BYTES = 3 * 1024 * 1024, MAX_TOTAL = 25 * 1024 * 1024;
 
@@ -27,7 +28,13 @@ function factsOf(py: string): Record<string, number> {
   return Object.fromEntries([...m![1].matchAll(/"(\w+)":\s*([-\d.e]+)/g)].map(([, k, v]) => [k, Number(v)]));
 }
 
-const model: Record<string, number> = { vdd: TECH.vdd, vtn: TECH.vtn, vtp: TECH.vtp, kn: TECH.kn, kp: TECH.kp, wn: WN, wp: WP, nand_wn: NAND_WN, load_ff: LOAD_FF, l: L, lam: TECH.lambda };
+/** The model each video restates: every FACTS key a scene declares must be here, with the same value. */
+const cmos: Record<string, number> = { vdd: TECH.vdd, vtn: TECH.vtn, vtp: TECH.vtp, kn: TECH.kn, kp: TECH.kp, wn: WN, wp: WP, nand_wn: NAND_WN, load_ff: LOAD_FF, node_ff: NODE_FF, l: L, lam: TECH.lambda };
+const MODELS: Record<string, Record<string, number>> = {
+  "cmos-inverter": cmos,
+  "cmos-nand": cmos,
+  "dram-cell": { vdd: dram.VDD, cs_ff: dram.CS_FF, cbl_ff: dram.CBL_FF, leak: dram.LEAK, leak_ms: dram.LEAK_MS, refresh_ms: dram.REFRESH_MS },
+};
 
 let total = 0;
 for (const id of ANIM_IDS.filter((a) => a.startsWith("vid-"))) {
@@ -44,9 +51,12 @@ for (const id of ANIM_IDS.filter((a) => a.startsWith("vid-"))) {
     assert.ok(c.from < c.to && c.to <= v!.seconds + 0.01, `${id}: cue ${i + 1} sits inside the video`);
     if (i) assert.ok(c.from >= v!.cues[i - 1].to - 1e-9, `${id}: cue ${i + 1} doesn't overlap the one before`);
   });
-  const facts = factsOf(readFileSync(py, "utf8"));
+  const facts = factsOf(readFileSync(py, "utf8")), model = MODELS[name];
+  assert.ok(model, `${id}: scripts/academy-video.check.ts knows which model it restates`);
+  assert.ok(Object.keys(facts).length > 0, `${id}: FACTS declares its numbers`);
   for (const [k, val] of Object.entries(facts)) {
-    if (k in model) assert.ok(Math.abs(val - model[k]) <= Math.abs(model[k]) * 1e-9, `${id}: FACTS.${k} = ${val}, the model says ${model[k]}`);
+    assert.ok(k in model, `${id}: FACTS.${k} is a number the model has`);
+    assert.ok(Math.abs(val - model[k]) <= Math.abs(model[k]) * 1e-9, `${id}: FACTS.${k} = ${val}, the model says ${model[k]}`);
   }
 }
 for (const v of VIDEOS) assert.ok(ANIM_IDS.includes(`vid-${v.id}` as (typeof ANIM_IDS)[number]), `video ${v.id} has an anim id`);

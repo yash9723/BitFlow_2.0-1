@@ -6,6 +6,9 @@ import assert from "node:assert/strict";
 import { TECH, settleInverter, settleNand, stepInverter, stepNand, nOpen, pOpen, type InvState } from "../lib/figures/cmos";
 import * as inv from "../lib/figures/inverter-rig";
 import * as nand from "../lib/figures/nand-rig";
+import * as dramRig from "../lib/figures/dram-rig";
+import * as dram from "../lib/figures/dram";
+import { dramLeak, dramRefresh } from "../lib/academy/anim";
 
 // ── the inverter's truth ──
 {
@@ -54,6 +57,26 @@ import * as nand from "../lib/figures/nand-rig";
   assert.ok(tA.n > 0 && tA.p < 0 && tB.n > tA.n, "a raised lever pulls its NMOS gate out and pushes its PMOS gate in; B's long arm travels further");
 }
 
+// ── the DRAM cell's truth: the same leak and refresh as the chapter's 2D animation, and charge sharing ──
+{
+  // leaking over 4 ms is exactly one tick of dramLeak at its 4% rate; 64 ms is sixteen ticks
+  let q = [1];
+  for (let i = 0; i < 16; i++) q = dramLeak(q, dram.LEAK);
+  assert.ok(Math.abs(dram.leakOver(1, dram.REFRESH_MS) - q[0]) < 1e-12, "64 ms of leaking is sixteen of the 2D animation's ticks");
+  assert.ok(dram.holdMs > dram.REFRESH_MS && dram.holdMs < dram.REFRESH_MS + 8, `a 1 lasts ${dram.holdMs.toFixed(1)} ms, just past one refresh period`);
+  assert.equal(dram.read(dram.leakOver(1, dram.REFRESH_MS)).bit, 1, "a refresh on time still reads the 1");
+  assert.equal(dram.read(dram.leakOver(1, dram.holdMs + 1)).bit, 0, "a refresh too late reads it as 0");
+  // the sense amplifier decides exactly as a refresh does, at every charge
+  for (let c = 0; c <= 1.0001; c += 0.01) assert.equal(dram.read(c).bit, dramRefresh([c])[0], `the read of a cell at ${c.toFixed(2)} agrees with dramRefresh`);
+  // charge sharing conserves charge and moves the big bit line only a little
+  const m = dram.shared(1, 0.5);
+  assert.ok(Math.abs(dram.CS_FF * 1 + dram.CBL_FF * 0.5 - (dram.CS_FF + dram.CBL_FF) * m) < 1e-9, "sharing keeps the charge");
+  const full = dram.read(1).swingMv;
+  assert.ok(full > 40 && full < 70, `a full 1 swings the bit line ${full.toFixed(1)} mV: tens of millivolts`);
+  assert.ok(dram.read(1).line < 0.6, "and leaves the cell itself far below a 1: the read destroyed it, so it must write back");
+  assert.ok(dramRig.stemLift(1) > 5 && dramRig.stemLift(0) === 0, "the word-line lever lifts the valve's stem");
+}
+
 // ── every figure draws, at every pose, without a NaN ──
 for (const vin of [0, 0.45, 0.9, 1.35, 1.8]) {
   const s = settleInverter(vin);
@@ -66,6 +89,12 @@ for (const [a, b] of [[0, 0], [1.8, 0], [0, 1.8], [1.8, 1.8], [0.9, 0.9]]) {
   const ls = nand.layers({ a, b, vout: s.vout, idd: s.idd });
   assert.equal(new Set(ls.map((l) => l.id)).size, ls.length, "NAND layer ids are unique");
   for (const l of ls) assert.ok(!/NaN|undefined|Infinity/.test(l.svg), `NAND ${l.id} at ${a}, ${b} V draws cleanly`);
+}
+
+for (const [cell, line, open, drive, drip] of [[0, 0.5, 0, 0, -1], [1, 0.5, 0, 0, 0.4], [0.55, 0.55, 1, 1, -1], [0, 0, 1, -1, -1], [0.5, 1, 0.3, 0, 0.9]]) {
+  const ls = dramRig.layers({ cell, line, open, drive, drip });
+  assert.equal(new Set(ls.map((l) => l.id)).size, ls.length, "DRAM layer ids are unique");
+  for (const l of ls) assert.ok(!/NaN|undefined|Infinity/.test(l.svg), `DRAM ${l.id} draws cleanly`);
 }
 
 console.log("figures.check: ok");

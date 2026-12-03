@@ -69,8 +69,10 @@ const ANIMS: Record<AnimId, ComponentType> = {
   "lookahead-carries": dynamic(() => import("./more").then((m) => m.LookaheadCarries), { ssr: false, loading }),
   "vid-cmos-inverter": dynamic(() => import("../AcademyVideo").then((m) => { const V = () => <m.default id="cmos-inverter" />; return V; }), { ssr: false, loading }),
   "vid-cmos-nand": dynamic(() => import("../AcademyVideo").then((m) => { const V = () => <m.default id="cmos-nand" />; return V; }), { ssr: false, loading }),
+  "vid-dram-cell": dynamic(() => import("../AcademyVideo").then((m) => { const V = () => <m.default id="dram-cell" />; return V; }), { ssr: false, loading }),
   "fig-cmos-inverter": dynamic(() => import("@/components/figures/CmosInverter"), { ssr: false, loading }),
   "fig-cmos-nand": dynamic(() => import("@/components/figures/CmosNand"), { ssr: false, loading }),
+  "fig-dram-cell": dynamic(() => import("@/components/figures/DramCell"), { ssr: false, loading }),
   "mos-iv": dynamic(() => import("./transistors").then((m) => m.MosIv), { ssr: false, loading }),
   "mos-sizing": dynamic(() => import("./transistors").then((m) => m.MosSizing), { ssr: false, loading }),
 };

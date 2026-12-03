@@ -34,6 +34,20 @@ export const VIDEOS: AcademyVideo[] = [
       { from: 35.6, to: 38.2, text: "Parallel up, series down: low only when both are high." },
     ],
   },
+  {
+    id: "dram-cell", title: "A DRAM cell, and why it forgets", seconds: 43,
+    cues: [
+      { from: 0, to: 2.8, text: "A DRAM cell: one transistor, one capacitor, and a leak." },
+      { from: 2.8, to: 7.4, text: "The word line opens the transistor and joins the cell's 25 fF capacitor to the bit line, ten times bigger at 250 fF." },
+      { from: 7.4, to: 13, text: "The cell's charge leaks away, 4% every 4 ms. Below half it reads as 0, so a 1 lasts 68 ms." },
+      { from: 13, to: 17, text: "So every row is refreshed every 64 ms, just before its 1s fade past half." },
+      { from: 17.7, to: 21, text: "To read, open the transistor. The cell shares its charge with the bit line, which is held at half." },
+      { from: 21, to: 25.2, text: "A full 1 moves the bit line just 54.5 mV. The sense amplifier drives it to a full 1, and that refills the cell." },
+      { from: 25.2, to: 32.2, text: "After 64 ms, a refresh on time: the swing is only 2.2 mV, but it's above half, so the 1 is written back at full charge." },
+      { from: 32.2, to: 39.6, text: "After 72 ms it's too late: the bit line moves 2.2 mV the wrong way, and the sense amplifier writes back a 0." },
+      { from: 40.4, to: 43, text: "Every read writes back; every row is refreshed before it falls past half." },
+    ],
+  },
 ];
 
 export const videoById = (id: string) => VIDEOS.find((v) => v.id === id);
