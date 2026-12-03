@@ -9,10 +9,9 @@ import { useEffect, useMemo, useRef } from "react";
 import "@/components/iso/iso.css";
 import "./figures.css";
 import * as k from "@/components/iso/iso-kit";
-import { HEIGHT, LABEL, STATES, WIDTH, clockCam, layers, outOf, restCam, stepCam, type Cam, type Pose } from "@/lib/figures/cam-rig";
+import { HEIGHT, LABEL, STATES, TOUR_STREAM as STREAM, WIDTH, clockCam, layers, outOf, restCam, stepCam, type Cam, type Pose } from "@/lib/figures/cam-rig";
 
 const TAU = 0.12;
-const STREAM = [1, 1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1];
 const START: Pose = { cam: restCam(0, 1), finger: 1, lift: 0, lever: 1, press: 0 };
 function fmt(c: Cam) {
   return `${STATES[c.state].name} · input ${c.input} · next ${STATES[STATES[c.state].next[c.input]].name} · out ${outOf(c)}`;

@@ -24,6 +24,8 @@ const QUARTER_S = 0.55;
 
 // ── the model ────────────────────────────────────────────────────────────────
 export const STATES = MOORE_101;
+/** The input stream the tour (and manim/fsm.py) feeds it: three 101s, two of them overlapping. */
+export const TOUR_STREAM = [1, 1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1];
 /** How many quarter turns a clock turns the table on, from state s with input x: the pin's height in steps. */
 export const offsetOf = (s: number, x: number) => (STATES[s].next[x] - s + 4) % 4;
 export interface Cam {

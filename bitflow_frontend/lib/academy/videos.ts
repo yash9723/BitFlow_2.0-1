@@ -103,6 +103,23 @@ export const VIDEOS: AcademyVideo[] = [
       { from: 38.8, to: 41.4, text: "A switch with a current limit: the MOSFET." },
     ],
   },
+  {
+    id: "fsm", title: "A state machine that spots 101", seconds: 49.6,
+    cues: [
+      { from: 0, to: 3.2, text: "A 101 detector. A Moore machine: its output depends on the state alone." },
+      { from: 3.2, to: 7, text: "Four states, one for each amount of 101 it has seen. The output is written in the circle." },
+      { from: 7, to: 11.6, text: "Each arrow is an input: 1 moves it further into 101, a wrong bit sends it back." },
+      { from: 11.6, to: 18, text: "An input stream, read one bit per clock edge." },
+      { from: 18, to: 21.6, text: "Three clocks after the first 1: 101, and y goes high while it sits in S101." },
+      { from: 21.6, to: 25.2, text: "From S101 a 0 goes to S10, not S0: that 1 and this 0 are already 10." },
+      { from: 25.2, to: 28.8, text: "Overlap: the last 1 of the first 101 is the first 1 of this one." },
+      { from: 28.8, to: 32.6, text: "From S101 a 1 goes to S1: in 1011, only the last 1 can start a new 101." },
+      { from: 32.6, to: 37.2, text: "100 holds nothing of 101, so it goes all the way back to S0." },
+      { from: 37.2, to: 41.5, text: "And again. y is high for exactly the clocks it spends in S101." },
+      { from: 41.5, to: 46.9, text: "A detector for an n-bit pattern needs n + 1 states as a Moore machine, n as a Mealy. So 1011 needs 5 Moore states." },
+      { from: 46.9, to: 49.6, text: "States remember, arrows decide: a finite state machine." },
+    ],
+  },
 ];
 
 export const videoById = (id: string) => VIDEOS.find((v) => v.id === id);

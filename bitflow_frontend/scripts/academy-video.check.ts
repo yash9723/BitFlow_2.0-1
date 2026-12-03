@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { ANIM_IDS, latchFfTick, rippleSteps, shiftStep } from "../lib/academy/anim";
+import { ANIM_IDS, MOORE_101, latchFfTick, rippleSteps, shiftStep } from "../lib/academy/anim";
 import { VIDEOS } from "../lib/academy/videos";
 import { L, LOAD_FF, NAND_WN, NODE_FF, TECH, WN, WP } from "../lib/figures/cmos";
 import * as dram from "../lib/figures/dram";
@@ -16,6 +16,8 @@ import cmosChapter from "../content/cmos-transistors/chapter";
 import * as sluice from "../lib/figures/sluice-rig";
 import { SKY130_TEACH } from "../lib/analog/mos";
 import { N as ODO_N } from "../lib/figures/odometer-rig";
+import { TOUR_STREAM } from "../lib/figures/cam-rig";
+import fsms from "../content/fsms/chapter";
 
 const MAX_BYTES = 3 * 1024 * 1024, MAX_TOTAL = 25 * 1024 * 1024;
 
@@ -71,6 +73,19 @@ function mosfetFacts(): Record<string, number> {
   return { vdd: SKY130_TEACH.vdd, vt: SKY130_TEACH.vtn, kn: SKY130_TEACH.kn, w: sluice.W_UM, l: sluice.L_UM, lam: SKY130_TEACH.lambda, isat_ua: Math.round(isat) };
 }
 
+/** The Moore 101 detector over the figure's tour stream, and the fsms chapter's state-count practice question. */
+function fsmFacts(): Record<string, number> {
+  let s = 0;
+  const outs = TOUR_STREAM.map((x) => MOORE_101[(s = MOORE_101[s].next[x])].out);
+  const q = fsms.sections.flatMap((sec) => sec.blocks).find((b) => b.kind === "practice" && /Moore machine need.*(\d+)-bit pattern/.test(b.question));
+  assert.ok(q && q.kind === "practice", "the fsms chapter has its Moore state-count practice question");
+  const bits = Number(q.question.match(/(\d+)-bit/)![1]), states = Number(q.options[q.correctIndex]);
+  assert.equal(states, bits + 1, "the practice answer is n + 1");
+  const bin = (a: number[]) => parseInt(a.join(""), 2);
+  return { states: MOORE_101.length, stream_len: TOUR_STREAM.length, stream: bin(TOUR_STREAM), outputs: bin(outs),
+    overlap_next: MOORE_101[MOORE_101.findIndex((st) => st.out === 1)].next[0], practice_bits: bits, practice_states: states };
+}
+
 /** The model each video restates: every FACTS key a scene declares must be here, with the same value. */
 const cmos: Record<string, number> = { vdd: TECH.vdd, vtn: TECH.vtn, vtp: TECH.vtp, kn: TECH.kn, kp: TECH.kp, wn: WN, wp: WP, nand_wn: NAND_WN, load_ff: LOAD_FF, node_ff: NODE_FF, l: L, lam: TECH.lambda };
 const MODELS: Record<string, Record<string, number>> = {
@@ -81,6 +96,7 @@ const MODELS: Record<string, Record<string, number>> = {
   "master-slave": flipFlopFacts(),
   "ripple-counter": rippleFacts(),
   "mosfet": mosfetFacts(),
+  "fsm": fsmFacts(),
   "shift-register": { width: SHIFT_N, word: parseInt([1, 0, 1, 1].reduce((b, x) => shiftStep(b, x, "right").bits, Array(SHIFT_N).fill(0)).reverse().join(""), 2) },
 };
 
