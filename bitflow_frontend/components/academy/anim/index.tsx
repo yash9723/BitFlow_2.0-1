@@ -80,6 +80,7 @@ const ANIMS: Record<AnimId, ComponentType> = {
   "fig-master-slave": dynamic(() => import("@/components/figures/MasterSlave"), { ssr: false, loading }),
   "fig-ripple-counter": dynamic(() => import("@/components/figures/RippleCounter"), { ssr: false, loading }),
   "fig-mos-sluice": dynamic(() => import("@/components/figures/MosSluice"), { ssr: false, loading }),
+  "fig-fsm-cam": dynamic(() => import("@/components/figures/FsmCam"), { ssr: false, loading }),
   "fig-dram-cell": dynamic(() => import("@/components/figures/DramCell"), { ssr: false, loading }),
   "mos-iv": dynamic(() => import("./transistors").then((m) => m.MosIv), { ssr: false, loading }),
   "mos-sizing": dynamic(() => import("./transistors").then((m) => m.MosSizing), { ssr: false, loading }),

@@ -29,6 +29,7 @@ const chapter: AcademyTopic = {
         p("The two kinds of FSM differ only in where outputs come from."),
         { kind: "table", headers: ["", "Moore", "Mealy"], rows: [["Outputs depend on", "State only", "State and current inputs"], ["In the diagram", "Written in the circle", "Written on the arrow"], ["States needed", "Often more", "Often fewer"], ["Output timing", "Changes just after the clock edge", "Can change as soon as an input does"], ["Risk", "Output is a cycle later", "Input glitches reach the output"]] },
         { kind: "anim", id: "fsm-detector" },
+        { kind: "anim", id: "fig-fsm-cam" },
         { kind: "callout", tone: "tip", text: "Overlap matters when detecting sequences. After 1 0 1, the last 1 can start the next match, so the machine returns to S1, not S0. Try feeding 1 0 1 0 1." },
         { kind: "practice", question: "How many states does a Moore machine need at minimum to detect a 4-bit pattern like 1011?", options: ["3", "4", "5", "16"], correctIndex: 2, explanation: "One for each number of bits matched so far, 0 to 4, gives **5**. A Mealy machine can do it in 4." },
       ],

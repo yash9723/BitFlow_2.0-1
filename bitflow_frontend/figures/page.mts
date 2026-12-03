@@ -13,6 +13,7 @@ import * as shift from "../lib/figures/shift-rig";
 import * as lock from "../lib/figures/lock-rig";
 import * as odo from "../lib/figures/odometer-rig";
 import * as sluice from "../lib/figures/sluice-rig";
+import * as cam from "../lib/figures/cam-rig";
 import { settleInverter, settleNand } from "../lib/figures/cmos";
 
 const [name = "inverter", arg = "0.9", theme = "dark"] = process.argv.slice(2);
@@ -111,6 +112,21 @@ if (name === "sluice") {
     body: k.plateHtml({ fig: "Fig 22.1", title: "A transistor as a flume", hint: "Turn a wheel", readout: `V_GS ${vgs.toFixed(2)} · V_DS ${vds.toFixed(2)} · ${Math.round(r.i * 1e6)} µA · ${r.region}`, body: `<div class="iso-stage">${svg}</div>` }),
   });
   const file = `figures/out/sluice-${arg}${theme === "light" ? "-light" : ""}.html`;
+  writeFileSync(file, html);
+  console.log("wrote", file);
+}
+
+if (name === "cam") {
+  // state,input,phi,lift  e.g. 2,1,2.5,1 (from S10 on a 1, half way through its one quarter turn, feeler lifted)
+  const [state, input, phi = state, lift = 0] = arg.split(",").map(Number);
+  const c = { ...cam.restCam(state, input), phi };
+  const body = cam.layers({ cam: c, finger: input, lift, lever: input, press: 0 }).map((l) => `<g data-layer="${l.id}">${l.svg}</g>`);
+  const svg = k.figureSvg({ width: cam.WIDTH, height: cam.HEIGHT, label: cam.LABEL, body });
+  const html = k.pageHtml({
+    title: "FSM", theme: theme as "dark" | "light", width: 720,
+    body: k.plateHtml({ fig: "Fig 16.1", title: "A 101 detector", hint: "Press the plunger", readout: `${cam.STATES[state].name} · input ${input} · out ${cam.STATES[state].out}`, body: `<div class="iso-stage">${svg}</div>` }),
+  });
+  const file = `figures/out/cam-${arg}${theme === "light" ? "-light" : ""}.html`;
   writeFileSync(file, html);
   console.log("wrote", file);
 }

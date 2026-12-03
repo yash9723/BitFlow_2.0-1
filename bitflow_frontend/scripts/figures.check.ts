@@ -11,9 +11,10 @@ import * as shiftRig from "../lib/figures/shift-rig";
 import * as lockRig from "../lib/figures/lock-rig";
 import * as odoRig from "../lib/figures/odometer-rig";
 import * as sluice from "../lib/figures/sluice-rig";
+import * as camRig from "../lib/figures/cam-rig";
 import { SKY130_TEACH } from "../lib/analog/mos";
 import * as dram from "../lib/figures/dram";
-import { dramLeak, dramRefresh, latchFfTick, rippleSteps, shiftStep } from "../lib/academy/anim";
+import { MOORE_101, dramLeak, dramRefresh, latchFfTick, rippleSteps, shiftStep } from "../lib/academy/anim";
 
 // ── the inverter's truth ──
 {
@@ -125,6 +126,27 @@ for (let v = 0; v < 16; v++) {
 }
 assert.deepEqual(odoRig.clockOdo({ bits: [1, 1, 1, 0], turning: 1, t: 0.3, passed: [6] }).turning, 1, "a clock while rippling is ignored by the model");
 
+// ── the FSM turntable: each clock lands on MOORE_101's next state, and the flag shows the state's output ──
+const settleCam = (c: camRig.Cam) => { for (let i = 0; i < 100 && c.target >= 0; i++) c = camRig.stepCam(c, 0.1); return c; };
+for (let s = 0; s < 4; s++) for (const x of [0, 1]) {
+  const c = settleCam(camRig.clockCam(camRig.restCam(s, x)));
+  assert.equal(c.state, MOORE_101[s].next[x], `${MOORE_101[s].name} on ${x} goes to ${MOORE_101[MOORE_101[s].next[x]].name}`);
+  assert.equal(c.phi % 4, c.state, "the table rests with the new state under the feeler");
+}
+for (let s = 0; s < 4; s++) assert.equal(camRig.lobeUnderFlag(s), MOORE_101[s].out === 1, `at rest in ${MOORE_101[s].name}, the lobe is under the flag only if its output is 1`);
+{
+  let c = camRig.restCam(0), ref = 0, seed = 11;
+  for (let i = 0; i < 400; i++) {
+    seed = (seed * 1103515245 + 12345) % 2 ** 31;
+    const x = (seed >> 16) & 1;
+    c = settleCam(camRig.clockCam({ ...c, input: x }));
+    ref = MOORE_101[ref].next[x];
+    assert.equal(c.state, ref, `step ${i}: the turntable tracks the reference machine`);
+    assert.equal(camRig.outOf(c), MOORE_101[ref].out, `step ${i}: its output is the state's`);
+  }
+}
+assert.equal(camRig.clockCam({ ...camRig.restCam(1, 1), target: 2.5, next: 2 }).target, 2.5, "a clock while turning is ignored");
+
 // ── the MOSFET flume: its flow is the square law, and the water pinches off exactly when the transistor saturates ──
 for (let g = 0; g <= 18; g++) for (let d = 0; d <= 18; d++) {
   const vgs = g / 10, vds = d / 10, r = sluice.idOf(vgs, vds), flow = sluice.flowOf(vgs, vds);
@@ -178,6 +200,12 @@ for (const [vgs, vds, phase] of [[0, 0, 0], [0.3, 1.8, 0.5], [1.2, 0, 0], [1.2, 
   const ls = sluice.layers({ vgs, vds, phase });
   assert.equal(new Set(ls.map((l) => l.id)).size, ls.length, "flume layer ids are unique");
   for (const l of ls) assert.ok(!/NaN|undefined|Infinity/.test(l.svg), `flume ${l.id} draws cleanly at ${vgs}, ${vds}`);
+}
+
+for (const [state, input, phi, lift] of [[0, 0, 0, 0], [1, 1, 1, 0], [2, 1, 2.5, 1], [3, 0, 3, 0], [2, 0, 3.4, 0.6]]) {
+  const ls = camRig.layers({ cam: { ...camRig.restCam(state, input), phi }, finger: input, lift, lever: input, press: 0.5 });
+  assert.equal(new Set(ls.map((l) => l.id)).size, ls.length, "turntable layer ids are unique");
+  for (const l of ls) assert.ok(!/NaN|undefined|Infinity/.test(l.svg), `turntable ${l.id} draws cleanly`);
 }
 
 console.log("figures.check: ok");

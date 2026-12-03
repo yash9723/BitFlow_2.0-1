@@ -24,6 +24,7 @@ export const ANIM_IDS = [
   "fig-master-slave",
   "fig-ripple-counter",
   "fig-mos-sluice",
+  "fig-fsm-cam",
   // ManimGX videos (manim/, public/academy/video, lib/academy/videos.ts)
   "vid-cmos-inverter",
   "vid-cmos-nand",
