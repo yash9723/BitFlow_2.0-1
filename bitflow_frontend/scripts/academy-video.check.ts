@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { ANIM_IDS, MOORE_101, latchFfTick, rippleSteps, shiftStep } from "../lib/academy/anim";
+import { ANIM_IDS, MOORE_101, captureResult, latchFfTick, rippleSteps, shiftStep, timingBudget } from "../lib/academy/anim";
 import { VIDEOS } from "../lib/academy/videos";
 import { L, LOAD_FF, NAND_WN, NODE_FF, TECH, WN, WP } from "../lib/figures/cmos";
 import * as dram from "../lib/figures/dram";
@@ -19,6 +19,8 @@ import { N as ODO_N } from "../lib/figures/odometer-rig";
 import { TOUR_STREAM } from "../lib/figures/cam-rig";
 import fsms from "../content/fsms/chapter";
 import * as gantry from "../lib/figures/gantry";
+import * as shutter from "../lib/figures/shutter-rig";
+import timing from "../content/timing/chapter";
 
 const MAX_BYTES = 3 * 1024 * 1024, MAX_TOTAL = 25 * 1024 * 1024;
 
@@ -100,6 +102,16 @@ function rtlFacts(): Record<string, number> {
   };
 }
 
+/** The setup/hold video: the window is Fig 17.1's, its three captures are captureResult's, and its budget is the chapter's example. */
+function timingFacts(): Record<string, number> {
+  const early = -3, inside = -0.5, late = 2;
+  assert.deepEqual([early, inside, late].map((e) => captureResult(e, shutter.SETUP, shutter.HOLD)), ["new", "metastable", "old"], "the video's three captures");
+  const ex = { clkToQ: 2, logic: 5, setup: 1 }, fmax = Math.round(timingBudget({ ...ex, shortest: 0, hold: 0, skew: 0, period: 8 }).fmaxMhz);
+  const text = JSON.stringify(timing);
+  assert.ok(text.includes("t_clk-q = 2 ns, the slowest logic path is 5 ns and t_setup = 1 ns") && text.includes(`${fmax} MHz`), "the chapter's worked example is the video's");
+  return { setup: shutter.SETUP, hold: shutter.HOLD, clk_q: shutter.CLK_Q, early, inside, late, ex_clkq: ex.clkToQ, ex_logic: ex.logic, ex_setup: ex.setup, ex_fmax: fmax };
+}
+
 /** The model each video restates: every FACTS key a scene declares must be here, with the same value. */
 const cmos: Record<string, number> = { vdd: TECH.vdd, vtn: TECH.vtn, vtp: TECH.vtp, kn: TECH.kn, kp: TECH.kp, wn: WN, wp: WP, nand_wn: NAND_WN, load_ff: LOAD_FF, node_ff: NODE_FF, l: L, lam: TECH.lambda };
 const MODELS: Record<string, Record<string, number>> = {
@@ -112,6 +124,7 @@ const MODELS: Record<string, Record<string, number>> = {
   "mosfet": mosfetFacts(),
   "fsm": fsmFacts(),
   "rtl-to-gds": rtlFacts(),
+  "timing": timingFacts(),
   "shift-register": { width: SHIFT_N, word: parseInt([1, 0, 1, 1].reduce((b, x) => shiftStep(b, x, "right").bits, Array(SHIFT_N).fill(0)).reverse().join(""), 2) },
 };
 

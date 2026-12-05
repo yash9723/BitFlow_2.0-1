@@ -136,6 +136,20 @@ export const VIDEOS: AcademyVideo[] = [
       { from: 43.8, to: 46.6, text: "Floorplan, place, clock, route, sign off: RTL becomes GDS." },
     ],
   },
+  {
+    id: "timing", title: "Setup and hold, around one clock edge", seconds: 41.7,
+    cues: [
+      { from: 0, to: 6.7, text: "Setup and hold: when D may change, around the clock edge that captures it." },
+      { from: 6.7, to: 10.0, text: "D must hold still from setup before the edge until hold after it: the red window. Here 1.5 ns and 1 ns." },
+      { from: 10.0, to: 15.4, text: "3 ns before the edge: D is stable through the window, so Q takes the new 1, 0.8 ns after the edge." },
+      { from: 15.4, to: 21.2, text: "0.5 ns before the edge, inside the window: Q can hang halfway (metastable), then fall either way." },
+      { from: 21.2, to: 27.1, text: "2 ns after the edge, past hold: the edge already took the old 0. The 1 waits for the next edge." },
+      { from: 27.1, to: 30.5, text: "One path, flip-flop to flip-flop: the clock period has to cover all of it." },
+      { from: 30.5, to: 34.7, text: "The setup check uses the slowest path: T_clk is at least 2 + 5 + 1 = 8 ns, so f_max = 125 MHz." },
+      { from: 34.7, to: 38.9, text: "Hold uses the fastest path and no clock period: slowing the clock can't fix a hold violation." },
+      { from: 38.9, to: 41.7, text: "Stable through the window, and the edge captures what you meant." },
+    ],
+  },
 ];
 
 export const videoById = (id: string) => VIDEOS.find((v) => v.id === id);

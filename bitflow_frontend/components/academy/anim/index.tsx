@@ -77,6 +77,7 @@ const ANIMS: Record<AnimId, ComponentType> = {
   "vid-ripple-counter": dynamic(() => import("../AcademyVideo").then((m) => { const V = () => <m.default id="ripple-counter" />; return V; }), { ssr: false, loading }),
   "vid-mosfet": dynamic(() => import("../AcademyVideo").then((m) => { const V = () => <m.default id="mosfet" />; return V; }), { ssr: false, loading }),
   "vid-rtl-to-gds": dynamic(() => import("../AcademyVideo").then((m) => { const V = () => <m.default id="rtl-to-gds" />; return V; }), { ssr: false, loading }),
+  "vid-timing": dynamic(() => import("../AcademyVideo").then((m) => { const V = () => <m.default id="timing" />; return V; }), { ssr: false, loading }),
   "vid-fsm": dynamic(() => import("../AcademyVideo").then((m) => { const V = () => <m.default id="fsm" />; return V; }), { ssr: false, loading }),
   "fig-shift-register": dynamic(() => import("@/components/figures/ShiftRegister"), { ssr: false, loading }),
   "fig-master-slave": dynamic(() => import("@/components/figures/MasterSlave"), { ssr: false, loading }),
