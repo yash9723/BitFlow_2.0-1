@@ -100,6 +100,8 @@ import { exportProjectZip }           from "@/lib/export-zip";
 import { CODE_FILE, combineDesign, dataFiles, fileNameProblem, relabelOutput } from "@/lib/project-files";
 import { exportSnapshotPng }          from "@/lib/export-image";
 import { saveSubmission, loadSubmission, submissionAge } from "@/lib/submission-storage";
+import EditorSettings                 from "@/components/EditorSettings";
+import { usePrefs }                   from "@/hooks/usePrefs";
 
 
 
@@ -451,6 +453,11 @@ function SandboxContent() {
    * remembers its open/closed state across refreshes.
    */
   const [isAIOpen, setIsAIOpen] = useState(false);
+  // The AI panel starts the way the learner chose (lib/prefs.ts); after that it's theirs to toggle.
+  const [prefs] = usePrefs();
+  const aiChosen = useRef(false);
+  useEffect(() => { if (!aiChosen.current) { aiChosen.current = true; setIsAIOpen(prefs.aiOpen); } }, [prefs.aiOpen]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [synthOpen, setSynthOpen] = useState(false);
   const [asicOpen, setAsicOpen] = useState(false);
   // Cross-probing with the schematic: Yosys sees one combined design.v; map its lines to and from the files.
@@ -798,6 +805,7 @@ function SandboxContent() {
         onExportZip={result ? handleExportZip : undefined}
         onExportImage={result ? handleExportImage : undefined}
         isExporting={isExporting}
+        onSettings={() => setSettingsOpen(true)}
       />
       <LiveLabBanner designCode={designCode} testbenchCode={testbenchCode} files={extraFiles} result={result} />
       <PairBar pair={pair} />
@@ -1125,6 +1133,25 @@ function SandboxContent() {
         setDesignCode={setDesignCode}
         setTestbenchCode={setTestbenchCode}
       />
+
+      {settingsOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-void/60" onClick={() => setSettingsOpen(false)}>
+          <aside role="dialog" aria-modal="true" aria-label="Editor and Sandbox settings" onClick={(e) => e.stopPropagation()}
+                 onKeyDown={(e) => { if (e.key === "Escape") setSettingsOpen(false); }}
+                 className="w-[340px] max-w-full h-full overflow-y-auto bg-pit border-l border-rim p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-mono text-[13px] text-bright">Settings</h2>
+              <button onClick={() => setSettingsOpen(false)} aria-label="Close settings" autoFocus className="text-dim hover:text-bright text-lg leading-none">×</button>
+            </div>
+            <EditorSettings layouts={[
+              { label: "Balanced", apply: () => { setEditorFrac(DEFAULT_EDITOR_FRAC); setLeftFrac(DEFAULT_LEFT_FRAC); } },
+              { label: "Code focus", apply: () => setEditorFrac(MAX_EDITOR_FRAC) },
+              { label: "Design focus", apply: () => setLeftFrac(MAX_LEFT_FRAC) },
+              { label: "Output focus", apply: () => setEditorFrac(0.35) },
+            ]} />
+          </aside>
+        </div>
+      )}
 
       {/*
        * ── Off-screen ExportCard ────────────────────────────────────────────

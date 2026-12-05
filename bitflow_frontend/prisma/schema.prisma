@@ -26,6 +26,7 @@ model User {
   links            String?   // JSON: up to 4 https URLs
   avatar           String?
   pinned           String?   // JSON: up to 6 "s:<share id>" | "ip:<package>"
+  prefs            String?   // editor + Sandbox preferences, JSON (lib/prefs.ts); only what differs from the defaults
   indexable        Boolean   @default(true)  // search engines may list /u/<username> and its repos (opt-out)
   oauthAccounts    OAuthAccount[]
   createdAt   DateTime       @default(now())

@@ -33,7 +33,9 @@ import type { Text as YText } from "yjs";
 import type { PairAwareness } from "@/lib/pair-binding";
 import { VERILOG_LANGUAGES, registerVerilog, takePendingReveal } from "@/lib/verilog-monaco";
 import { lintInBrowser } from "@/lib/synth/client";
-import { mono } from "@/lib/fonts";
+import { fira, mono } from "@/lib/fonts";
+import { usePrefs } from "@/hooks/usePrefs";
+import type { Prefs } from "@/lib/prefs";
 import PixelLoader from "@/components/pixel/PixelLoader";
 
 // Load Monaco from our own origin (copied into public/ by scripts/copy-monaco.mjs)
@@ -242,7 +244,55 @@ const defineTheme: BeforeMount = (monaco) => {
       "minimap.background":             "#0d0e11",
     },
   });
+
+  // The other choices in the editor settings (lib/prefs.ts). Same token kinds, other colours.
+  monaco.editor.defineTheme("phosphor-amber", {
+    base: "vs-dark", inherit: true,
+    rules: [
+      { token: "keyword", foreground: "ffb84d", fontStyle: "bold" }, { token: "type", foreground: "ffd27a" },
+      { token: "string", foreground: "e8c48a" }, { token: "number", foreground: "ff9f4d" },
+      { token: "comment", foreground: "8a7f6a", fontStyle: "italic" }, { token: "keyword.directive", foreground: "c9b48f", fontStyle: "italic" },
+      { token: "identifier", foreground: "f3e9d6" }, { token: "operator", foreground: "d9932f" }, { token: "predefined", foreground: "ffd27a" },
+    ],
+    colors: {
+      "editor.background": "#100d08", "editor.foreground": "#f3e9d6", "editor.lineHighlightBackground": "#1f1a1280",
+      "editor.selectionBackground": "#4a330d80", "editorCursor.foreground": "#ffb84d",
+      "editorLineNumber.foreground": "#3d3425", "editorLineNumber.activeForeground": "#7a6a4d", "minimap.background": "#100d08",
+    },
+  });
+  monaco.editor.defineTheme("light", {
+    base: "vs", inherit: true,
+    rules: [
+      { token: "keyword", foreground: "00733c", fontStyle: "bold" }, { token: "type", foreground: "0b5cad" },
+      { token: "string", foreground: "9a5b00" }, { token: "number", foreground: "b34700" },
+      { token: "comment", foreground: "6b6f80", fontStyle: "italic" }, { token: "keyword.directive", foreground: "5a5e70", fontStyle: "italic" },
+      { token: "identifier", foreground: "1b1d26" }, { token: "operator", foreground: "00733c" }, { token: "predefined", foreground: "0b5cad" },
+    ],
+    colors: { "editor.background": "#fbfbf8", "editorCursor.foreground": "#00733c", "editor.selectionBackground": "#b7e8cf" },
+  });
+  monaco.editor.defineTheme("high-contrast", {
+    base: "hc-black", inherit: true,
+    rules: [
+      { token: "keyword", foreground: "3dff9a", fontStyle: "bold" }, { token: "type", foreground: "7fd4ff" },
+      { token: "string", foreground: "ffd166" }, { token: "number", foreground: "ffb070" },
+      { token: "comment", foreground: "c0c4dc", fontStyle: "italic" }, { token: "identifier", foreground: "ffffff" },
+      { token: "operator", foreground: "3dff9a" }, { token: "predefined", foreground: "7fd4ff" },
+    ],
+    colors: { "editor.background": "#000000", "editorCursor.foreground": "#3dff9a" },
+  });
 };
+
+const FONT_FAMILY: Record<Prefs["font"], string> = {
+  jetbrains: `${mono.style.fontFamily}, monospace`,
+  fira:      `${fira.style.fontFamily}, ${mono.style.fontFamily}, monospace`,
+  system:    `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`,
+};
+
+/** The options a learner chose (lib/prefs.ts), on top of EDITOR_OPTIONS. */
+const prefOptions = (p: Prefs): MonacoEditorNS.IStandaloneEditorConstructionOptions => ({
+  fontSize: p.fontSize, lineHeight: Math.round(p.fontSize * 1.7), fontFamily: FONT_FAMILY[p.font], fontLigatures: p.ligatures,
+  tabSize: p.tabSize, wordWrap: p.wordWrap ? "on" : "off", minimap: { enabled: p.minimap }, lineNumbers: p.lineNumbers, cursorStyle: p.cursor,
+});
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Monaco editor options
@@ -323,6 +373,7 @@ export default function Editor({
   onEditorMount,
   blockPaste = false,
 }: EditorProps) {
+  const [prefs] = usePrefs();
   const [refused, setRefused] = useState(false);
   const refusedTimer = useRef(0);
   const blockPasteRef = useRef(blockPaste);
@@ -332,6 +383,8 @@ export default function Editor({
   onEditorMountRef.current = onEditorMount;
   const monacoRef = useRef<Parameters<OnMount>[1] | null>(null);
   const [mounted, setMounted] = useState(false);
+  const themeRef = useRef(prefs.theme);
+  themeRef.current = prefs.theme;
   const diagnosticsRef = useRef(diagnostics);
   diagnosticsRef.current = diagnostics;
 
@@ -468,8 +521,8 @@ export default function Editor({
       editor.trigger("blockPaste", "undo", null);
       refuse();
     });
-    // Activate our custom theme immediately after mount
-    editor.updateOptions({ theme: "phosphor-dark" });
+    // Activate the chosen theme immediately after mount (themes are global to every editor on the page)
+    monaco.editor.setTheme(themeRef.current);
     applyMarkers();
     // With two editors on a page (Sandbox: design + testbench) they share one keybinding service, and the rename
     // box's Enter can land on the wrong editor and do nothing. Send these keys to the editor that has the focus.
@@ -488,6 +541,9 @@ export default function Editor({
     onEditorMountRef.current?.(editor);
   }, [applyMarkers, path]);
 
+  // A change in the settings applies to every open editor at once.
+  useEffect(() => { monacoRef.current?.editor.setTheme(prefs.theme); }, [prefs.theme, mounted]);
+
   const canFormat = VERILOG_LANGUAGES.includes(language) && !readOnly;
   return (
     <div className="relative h-full">
@@ -495,7 +551,7 @@ export default function Editor({
         height="100%"
         language={language}
         value={value}
-        theme="phosphor-dark"
+        theme={prefs.theme}
         loading={<EditorSkeleton />}
         beforeMount={(monaco) => { defineTheme(monaco); registerVerilog(monaco); registerFormatter(monaco); }}
         onMount={handleMount}
@@ -503,6 +559,7 @@ export default function Editor({
         onChange={(val) => onChange(val ?? "")}
         options={{
           ...EDITOR_OPTIONS,
+          ...prefOptions(prefs),
           readOnly,
           // Dim the editor slightly when read-only to signal "busy"
           ...(readOnly && { opacity: "0.7" }),

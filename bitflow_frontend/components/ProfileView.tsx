@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import AccountSecurity from "@/components/AccountSecurity";
 import AccountData from "@/components/AccountData";
+import EditorSettings from "@/components/EditorSettings";
 import { useAuth } from "@/hooks/useAuth";
 import type { ProfileData } from "@/lib/profile";
 import SiteHeader from "@/components/SiteHeader";
@@ -440,6 +441,10 @@ export default function ProfileView({ data, own, reportable, hiddenNotice, follo
             <AccountSecurity />
           </div>
           <div className="space-y-6">
+            <div className="border border-rim rounded-xl p-5 bg-pit">
+              <h2 className="text-[11px] uppercase tracking-wider text-ghost mb-3">Editor and Sandbox</h2>
+              <EditorSettings />
+            </div>
             <AccountData />
             <div className="border border-rim rounded-xl p-5 bg-pit">
             {own && (

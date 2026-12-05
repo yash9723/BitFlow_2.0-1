@@ -8,7 +8,7 @@
  * card take `mono.style.fontFamily` (the real, hashed family name) directly.
  */
 
-import { Inter, JetBrains_Mono, Jersey_10 } from "next/font/google";
+import { Fira_Code, Inter, JetBrains_Mono, Jersey_10 } from "next/font/google";
 import localFont from "next/font/local";
 
 /** Blocky pixel lettering: the APEX title (app/announcements) and the pixel UI (components/pixel, `font-pixel`). */
@@ -22,6 +22,9 @@ export const mono = JetBrains_Mono({
   display: "swap",
   variable: "--font-jetbrains",
 });
+
+/** Fira Code: an editor font choice (lib/prefs.ts). Not preloaded: downloaded only by those who pick it. */
+export const fira = Fira_Code({ subsets: ["latin"], display: "swap", preload: false });
 
 /** Departure Mono (Helena Zhang, SIL OFL 1.1, lib/fonts-files): pixel monospace for terminal-style
  *  output, labels and the submission receipt (`font-term`). The editor and the PNG card stay on `mono`. */

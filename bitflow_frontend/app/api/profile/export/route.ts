@@ -28,7 +28,7 @@ export async function GET(request: Request) {
   const id = me.id;
   const [user, xp, progress, submissions, projects, shares, certificates, comments, memberships, owned, guardians, events, lessons, mocks, oauth, xpLog, live, credentials, tokens, checkRuns, ipPackages, stormRuns, reports, stars, following, followers, activity, notifications, repoComments, repoCommentReports] = await Promise.all([
     prisma.user.findUnique({ where: { id }, select: {
-      username: true, role: true, publicProfile: true, indexable: true, bio: true, links: true, avatar: true, pinned: true, createdAt: true, announcementsSeenAt: true,
+      username: true, role: true, publicProfile: true, indexable: true, bio: true, links: true, avatar: true, pinned: true, prefs: true, createdAt: true, announcementsSeenAt: true,
       birthYear: true, birthMonth: true, consentVersion: true, consentAt: true, guardianStatus: true, guardianAllowAi: true, nomineeName: true, nomineeContact: true } }),
     prisma.userXp.findUnique({ where: { userId: id }, select: { totalXp: true, dailyStreak: true, streakFreezes: true, lastDailyBonus: true, updatedAt: true } }),
     prisma.userProgress.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" },
@@ -77,7 +77,7 @@ export async function GET(request: Request) {
   const data = {
     exportedAt: new Date().toISOString(),
     site: "bitflowvlsi.tech",
-    account,
+    account: { ...account, prefs: parse(account.prefs) },   // editor and Sandbox settings (lib/prefs.ts)
     connectedAccounts: oauth,   // Google/GitHub sign-in: only the provider's account id is kept
     privacy: { birthYear, birthMonth, consentVersion, consentAt, guardianStatus, guardianAllowAi, nominee: nomineeName ? { name: nomineeName, contact: nomineeContact } : null,
                parentConsents: guardians, events },

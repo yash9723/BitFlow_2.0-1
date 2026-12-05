@@ -75,6 +75,8 @@ export default function PrivacyPage() {
           instead).</li>
         <li><strong>Repo comments</strong> you post on public repos (18 and over only), visible to anyone who can see the repo.
           The repo&apos;s owner and admins can remove them; reports on them work like reports on problem comments.</li>
+        <li><strong>Editor settings:</strong> your editor and Sandbox preferences (theme, font, waveform colour and similar),
+          kept in your browser and, when you&apos;re signed in, with your account so they follow you to other devices.</li>
         <li><strong>Reports</strong> you make about a repo, shared design or profile: what you reported, your reason and when,
           so an admin can review it. The person you reported isn&apos;t told who reported them.</li>
         <li><strong>Consent records:</strong> when you accepted this notice and, for under-18 accounts, the parent&apos;s name,

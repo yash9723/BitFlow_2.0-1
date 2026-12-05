@@ -192,3 +192,24 @@ test("social: B stars, follows and comments on A's repo; A is notified, B's feed
   expect((await api(pb, "POST", "/api/stars", { kind: "repo", ref: id, on: false })).body.stars).toBe(0);
   await ctx.close();
 });
+
+test("editor settings: a change in profile settings is saved to the account and themes the Sandbox editor", async ({ page }) => {
+  test.setTimeout(180_000);
+  await register(page, `pref_${stamp}`);
+  expect((await api(page, "GET", "/api/prefs")).body).toBeNull();   // nothing stored until something changes
+  await page.goto("/profile#settings");
+  await page.getByRole("tab", { name: "settings" }).click();
+  const saved = page.waitForResponse((r) => r.url().endsWith("/api/prefs") && r.request().method() === "PUT");
+  await page.getByLabel("Theme").selectOption("light");
+  expect((await saved).status()).toBe(200);
+  const prefs = (await api(page, "GET", "/api/prefs")).body;
+  expect(prefs.theme).toBe("light");
+  expect(prefs.fontSize).toBe(13);
+  // Junk is ignored, not stored.
+  expect((await api(page, "PUT", "/api/prefs", { theme: "neon", fontSize: 99 })).body).toMatchObject({ theme: "phosphor-dark", fontSize: 20 });
+  expect((await api(page, "PUT", "/api/prefs", { theme: "light" })).status).toBe(200);
+  await page.goto("/sandbox");
+  await expect(page.locator(".monaco-editor.vs").first()).toBeVisible({ timeout: 60_000 });
+  // The data download has them.
+  expect((await api(page, "GET", "/api/profile/export")).body.account.prefs).toEqual({ theme: "light" });
+});

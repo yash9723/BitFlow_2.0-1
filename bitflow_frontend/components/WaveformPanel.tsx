@@ -66,6 +66,8 @@ import { rowKeys, visibleRows } from "@/lib/waveform-svg";
 import type { SimulateResponse } from "@/lib/types";
 import { REVEAL_LINE, type TraceStep } from "@/lib/trace";
 import PixelSprite from "@/components/pixel/PixelSprite";
+import { usePrefs } from "@/hooks/usePrefs";
+import { WAVE_HEX } from "@/lib/prefs";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Layout constants
@@ -189,7 +191,7 @@ function render1bit(
     <g key={sig.id}>
       <path
         d={d}
-        stroke="#00e87a"
+        style={{ stroke: "var(--bf-wave, #00e87a)" }}
         fill="none"
         strokeWidth={1.5}
         strokeLinejoin="round"
@@ -197,7 +199,8 @@ function render1bit(
       {/* Faint green fill under the HIGH segments */}
       <path
         d={`${d} V ${yL} H 0 Z`}
-        fill="rgba(0,232,122,0.04)"
+        style={{ fill: "var(--bf-wave, #00e87a)" }}
+        fillOpacity={0.04}
         stroke="none"
       />
     </g>
@@ -682,6 +685,7 @@ const SignalLabel = React.memo(function SignalLabel({
 
 export default function WaveformPanel({ parsedVcd, result, highlights, viewKey, onReveal, markAt }: WaveformPanelProps) {
   const saved = viewKey ? savedViews.get(viewKey) : undefined;
+  const [{ waveColor }] = usePrefs();
 
   // ── Debugging: an opened VCD file, the previous run, the scope shown, buses expanded into bits ──
   const [imported, setImported] = useState<{ name: string; vcd: ParsedVcd } | null>(null);
@@ -1262,6 +1266,7 @@ export default function WaveformPanel({ parsedVcd, result, highlights, viewKey, 
       className={[
         "flex flex-col bg-pit border-t border-rim overflow-hidden h-full outline-none",
       ].join(" ")}
+      style={{ "--bf-wave": WAVE_HEX[waveColor] } as React.CSSProperties}
       tabIndex={-1}
       onKeyDown={(e) => {
         if ((e.target as HTMLElement).tagName === "INPUT" || (e.target as HTMLElement).tagName === "SELECT") return;
