@@ -12,6 +12,9 @@ import * as lockRig from "../lib/figures/lock-rig";
 import * as odoRig from "../lib/figures/odometer-rig";
 import * as sluice from "../lib/figures/sluice-rig";
 import * as camRig from "../lib/figures/cam-rig";
+import * as gantry from "../lib/figures/gantry";
+import * as gantryRig from "../lib/figures/gantry-rig";
+import rtlToGds from "../content/rtl-to-gds/chapter";
 import { SKY130_TEACH } from "../lib/analog/mos";
 import * as dram from "../lib/figures/dram";
 import { MOORE_101, dramLeak, dramRefresh, latchFfTick, rippleSteps, shiftStep } from "../lib/academy/anim";
@@ -146,6 +149,40 @@ for (let s = 0; s < 4; s++) assert.equal(camRig.lobeUnderFlag(s), MOORE_101[s].o
   }
 }
 assert.equal(camRig.clockCam({ ...camRig.restCam(1, 1), target: 2.5, next: 2 }).target, 2.5, "a clock while turning is ignored");
+
+// ── the RTL-to-GDS gantry: a legal placement, a routing that passes its own DRC and LVS, and a run that builds all of it ──
+{
+  const segs = gantryRig.SEGS;
+  assert.deepEqual(gantry.drc(segs), [], "the layout is DRC clean: cells legal in their rows, no two nets touching");
+  assert.deepEqual(gantry.lvs(segs), [], "the layout matches the netlist: every pin of every net is joined");
+  const u = gantry.utilization();
+  assert.ok(u >= 0.4 && u <= 0.7, `utilization ${u.toFixed(2)} is in the chapter's 40–70% band`);
+  assert.ok(/40–70%/.test(JSON.stringify(rtlToGds)), "the chapter still states the 40–70% band");
+  assert.equal(new Set(segs.map((x) => x.net)).size, gantry.NETS.length, "every net is routed");
+  for (const x of segs) assert.ok(x.layer === "m1" ? x.a[1] === x.b[1] : x.a[0] === x.b[0], `${x.net}: metal 1 runs along the rows, metal 2 across them`);
+  const starts = gantryRig.STAGES.map(gantryRig.stageStart);
+  assert.ok(starts.every((t, i) => i === 0 || t > starts[i - 1]), "the stages run in the flow's order");
+  for (let t = 0; t <= gantryRig.DURATION; t += 0.05) {
+    const st = gantryRig.stateAt(t);
+    assert.ok(st.head[2] >= 5 - 1e-9, `t ${t.toFixed(2)}: the head never goes below the die`);
+    assert.ok(gantryRig.readoutOf(st).length <= 50, `t ${t.toFixed(2)}: the readout fits`);
+    if (st.drawn > 0 && st.stage === "Placement") assert.ok(st.drawn === gantryRig.MARKS.filter((m) => m.kind === "floor").length, "placement starts after the floorplan is drawn");
+  }
+  const signal = segs.filter((x) => !gantry.NETS.find((n) => n.id === x.net)!.clock);
+  assert.equal(Math.round(gantry.wireUm(signal)), 34, "the caption's 34 µm of signal wire");
+  assert.equal(Math.round(gantry.wireUm(segs)), 49, "the caption's 49 µm with the clock");
+  assert.equal(Math.round(gantry.utilization() * 100), 61, "the caption's 61% of the core");
+  const end = gantryRig.stateAt(gantryRig.DURATION);
+  assert.equal(end.drawn, gantryRig.MARKS.length, "the run draws every line");
+  assert.deepEqual([...end.placed].sort(), gantry.CELLS.map((c) => c.id).sort(), "the run places every cell");
+  assert.equal(end.held, null, "the head ends empty");
+  assert.equal(gantryRig.readoutOf(end), `Signoff · DRC 0 · LVS clean · ${Math.round(u * 100)}% used`);
+  for (const t of [0, 5, 14, 20, 26, 31, 36, gantryRig.DURATION]) {
+    const ls = gantryRig.layers(gantryRig.stateAt(t));
+    assert.equal(new Set(ls.map((l) => l.id)).size, ls.length, "gantry layer ids are unique");
+    for (const l of ls) assert.ok(!/NaN|undefined|Infinity/.test(l.svg), `gantry ${l.id} draws cleanly at ${t}`);
+  }
+}
 
 // ── the MOSFET flume: its flow is the square law, and the water pinches off exactly when the transistor saturates ──
 for (let g = 0; g <= 18; g++) for (let d = 0; d <= 18; d++) {

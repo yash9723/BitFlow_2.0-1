@@ -44,6 +44,7 @@ const chapter: AcademyTopic = {
         p("Before placing anything, the floorplan fixes the **die** (the whole chip), the **core** (the area where cells go), the standard-cell **rows**, the I/O pin positions, and any large blocks such as memories."),
         p("It also builds the **power distribution network**: a grid of wide VDD and VSS straps on the top metal layers, connected down to rails along every row. If the grid is too thin, the voltage sags under load (**IR drop**) and cells slow down."),
         { kind: "formula", text: "utilization = total cell area ÷ core area", note: "Typically 40–70%. The rest is room for the router and for buffers added later." },
+        { kind: "anim", id: "fig-rtl-gantry" },
       ],
     },
     {

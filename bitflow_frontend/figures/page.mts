@@ -14,6 +14,7 @@ import * as lock from "../lib/figures/lock-rig";
 import * as odo from "../lib/figures/odometer-rig";
 import * as sluice from "../lib/figures/sluice-rig";
 import * as cam from "../lib/figures/cam-rig";
+import * as gantry from "../lib/figures/gantry-rig";
 import { settleInverter, settleNand } from "../lib/figures/cmos";
 
 const [name = "inverter", arg = "0.9", theme = "dark"] = process.argv.slice(2);
@@ -129,4 +130,18 @@ if (name === "cam") {
   const file = `figures/out/cam-${arg}${theme === "light" ? "-light" : ""}.html`;
   writeFileSync(file, html);
   console.log("wrote", file);
+}
+
+if (name === "gantry") {
+  // t in seconds into the run, or "end"  e.g. 30
+  const st = gantry.stateAt(arg === "end" ? gantry.DURATION : Number(arg));
+  const body = gantry.layers(st).map((l) => `<g data-layer="${l.id}">${l.svg}</g>`);
+  const svg = k.figureSvg({ width: gantry.WIDTH, height: gantry.HEIGHT, label: gantry.LABEL, body });
+  const html = k.pageHtml({
+    title: "RTL to GDS", theme: theme as "dark" | "light", width: 720,
+    body: k.plateHtml({ fig: "Fig 25.1", title: "A layout, plotted", hint: "Pick a stage", readout: gantry.readoutOf(st), body: `<div class="iso-stage">${svg}</div>` }),
+  });
+  const file = `figures/out/gantry-${arg}${theme === "light" ? "-light" : ""}.html`;
+  writeFileSync(file, html);
+  console.log("wrote", file, "duration", gantry.DURATION.toFixed(1), gantry.STAGES.map((s) => `${s} ${gantry.stageStart(s).toFixed(1)}`).join(" "));
 }
