@@ -11,7 +11,8 @@ import { getSessionUser } from "@/lib/auth-utils";
 import { guardianPending } from "@/lib/privacy";
 import { audit } from "@/lib/privacy-server";
 import { rateLimit } from "@/lib/rate-limit";
-import { publishProblem, repoEdit } from "@/lib/repo";
+import { publishProblem, repoEdit, repoPath } from "@/lib/repo";
+import { recordActivity } from "@/lib/social-server";
 
 export const dynamic = "force-dynamic";
 
@@ -56,5 +57,6 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     select: { id: true, title: true, public: true, slug: true, description: true, topics: true, publishedAt: true },
   });
   if ("slug" in data) await audit(user.id, data.slug ? "repo.publish" : "repo.unpublish", params.id, data.slug ?? undefined);
+  if (data.slug && !share.publishedAt) await recordActivity(user.id, "repo", params.id, `${user.username}/${data.slug}`, repoPath(user.username, data.slug));
   return NextResponse.json(updated);
 }

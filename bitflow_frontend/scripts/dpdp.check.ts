@@ -66,4 +66,8 @@ assert.ok(deletion.includes("prisma.commentReport.deleteMany"), "deleteAccount m
 // ContentReport.ref points at a user or a design without a relation: reports about them go too.
 assert.ok(/contentReport\.deleteMany\(\{ where: \{ OR: \[\{ kind: "user", ref: userId \}/.test(deletion), "deleteAccount must remove reports about the user and their designs");
 
+// RepoCommentReport and Notification.actorId point at a user without a relation: they go explicitly too.
+assert.ok(deletion.includes("prisma.repoCommentReport.deleteMany({ where: { userId } })"), "deleteAccount must remove repo-comment reports");
+assert.ok(deletion.includes("prisma.notification.deleteMany({ where: { actorId: userId } })"), "deleteAccount must remove notifications naming the user");
+
 console.log(`dpdp.check: ok (${checked} user-linked models covered by deletion and export)`);

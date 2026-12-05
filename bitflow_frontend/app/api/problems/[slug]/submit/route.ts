@@ -26,6 +26,8 @@ import { recordSubmission } from "@/lib/record-submission";
 import { designAsVerilog, metricsOnBackend } from "@/lib/backend";
 import { claimDailyBonus, getDailyQuestion } from "@/lib/daily";
 import { reportError } from "@/lib/error-log";
+import { problemHref } from "@/lib/problem-href";
+import { recordActivity } from "@/lib/social-server";
 import { cookies } from "next/headers";
 import { lockedAttemptFor } from "@/lib/interview-server";
 import { LOCK_COOKIE, MAX_SUBMITS_PER_PROBLEM, leaseLive } from "@/lib/lock";
@@ -190,6 +192,9 @@ export async function POST(
     await reportError("[submit] failed to record submission:", err);
     return null;
   });
+
+  // A first Arena solve is public news for followers (lib/social-server.ts); practice solves aren't.
+  if (user && saved && saved.xpEarned > 0 && question.learningLevel === "Arena") await recordActivity(user.id, "solve", question.slug, question.title, problemHref(question));
 
   const scores = await metrics;
   if (saved && scores) {

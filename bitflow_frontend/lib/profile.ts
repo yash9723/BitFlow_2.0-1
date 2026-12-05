@@ -15,6 +15,7 @@ import type { LearningLevel } from "@/lib/problem-types";
 import { parseJsonList } from "@/lib/identity";
 import { isRepo, repoPath } from "@/lib/repo";
 import { hiddenRefs } from "@/lib/repo-server";
+import { followCounts } from "@/lib/social-server";
 
 const BEGINNER: LearningLevel = "Verilog Beginner";
 
@@ -48,6 +49,8 @@ export interface ProfileData {
   credentials: Array<{ id: string; name: string; kind: string }>;
   /** What they wrote about themselves (lib/identity.ts); avatar is the stored string, null = default. */
   identity: { avatar: string | null; bio: string | null; links: string[]; pinned: WorkItem[]; work: WorkItem[] };
+  /** Followers and following, banned accounts left out (lib/social-server.ts). */
+  social: { followers: number; following: number };
 }
 
 /** A public piece of work: a repo (lib/repo.ts), a shared design listed on /explore, or a published IP block. */
@@ -204,5 +207,6 @@ export async function profileStats(userId: string): Promise<ProfileData | null> 
       pinned: parseJsonList(pinned).map((r) => byRef.get(r)).filter((w): w is WorkItem => !!w),   // drops work since unpublished
       work,
     },
+    social: await followCounts(userId),
   };
 }

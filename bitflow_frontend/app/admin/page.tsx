@@ -20,6 +20,7 @@ const AnalyticsAdmin = dynamic(() => import("@/components/AnalyticsAdmin"), { lo
 const MessagesAdmin  = dynamic(() => import("@/components/admin/MessagesAdmin"), { loading });
 const FeedbackAdmin  = dynamic(() => import("@/components/admin/FeedbackAdmin"), { loading });
 const ReportsAdmin   = dynamic(() => import("@/components/admin/ReportsAdmin"), { loading });
+const RepoCommentsAdmin = dynamic(() => import("@/components/admin/ReportsAdmin").then((m) => m.RepoCommentsAdmin), { loading });
 
 const EXPORTS = [
   { label: "Submissions JSONL", href: "/api/admin/export?dataset=submissions&format=jsonl" },
@@ -48,7 +49,7 @@ const TABS = {
   overview: { label: "Overview", render: () => <AdminOverview /> },
   problems: { label: "Problems", render: () => <AdminProblems /> },
   users:    { label: "Users", render: () => <AdminUsers /> },
-  reports:  { label: "Reports", render: () => <Panel><ReportsAdmin /></Panel> },
+  reports:  { label: "Reports", render: () => <div className="space-y-6"><Panel><ReportsAdmin /></Panel><Panel><RepoCommentsAdmin /></Panel></div> },
   contests: { label: "Contests", render: () => <Panel><ContestsAdmin /></Panel> },
   analytics:{ label: "Analytics", render: () => <Analytics /> },
   messages: { label: "Messages", render: () => <MessagesAdmin /> },

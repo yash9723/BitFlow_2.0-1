@@ -64,6 +64,17 @@ export default function PrivacyPage() {
           you publish as repos (their code, README, description and topics). Search engines may list the page and your repos
           unless you switch that off in your profile settings. Switching the profile off hides all of it.</li>
         <li><strong>Comments</strong> you post on solved problems, visible to other solvers.</li>
+        <li><strong>Stars and follows:</strong> the repos and IP blocks you star and the people you follow. Star and follower
+          counts are public. Lists of followers and following name only people whose own profile is public; students under 18
+          are counted but never named.</li>
+        <li><strong>Activity:</strong> while your profile is public, people who follow you see in their feed when you publish or
+          update a repo, publish an IP block, earn a certificate or credential, or first solve an Arena problem. Nothing is
+          recorded for students under 18.</li>
+        <li><strong>Notifications:</strong> when someone follows you, or stars, forks or comments on your work, we keep a note
+          for you. It names them only while their profile is public, and never if they are under 18 (&quot;Someone&quot;
+          instead).</li>
+        <li><strong>Repo comments</strong> you post on public repos (18 and over only), visible to anyone who can see the repo.
+          The repo&apos;s owner and admins can remove them; reports on them work like reports on problem comments.</li>
         <li><strong>Reports</strong> you make about a repo, shared design or profile: what you reported, your reason and when,
           so an admin can review it. The person you reported isn&apos;t told who reported them.</li>
         <li><strong>Consent records:</strong> when you accepted this notice and, for under-18 accounts, the parent&apos;s name,

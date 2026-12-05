@@ -9,6 +9,8 @@ import { prisma } from "@/lib/prisma";
 import SiteHeader from "@/components/SiteHeader";
 import IpBadges from "@/components/IpBadges";
 import IpImport from "@/components/IpImport";
+import StarButton from "@/components/StarButton";
+import { getSessionUser } from "@/lib/auth-utils";
 import { compareSemver, type Badge } from "@/lib/ip";
 import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
 import { ownerShown } from "@/lib/repo";
@@ -22,7 +24,7 @@ const parse = <T,>(s: string | null, d: T): T => { try { return s ? JSON.parse(s
 async function load(name: string) {
   return prisma.ipPackage.findUnique({
     where: { name },
-    select: { name: true, description: true, license: true, owner: { select: { id: true, username: true, publicProfile: true, bannedAt: true, ...PRIVACY_SELECT } },
+    select: { name: true, description: true, license: true, stars: true, owner: { select: { id: true, username: true, publicProfile: true, bannedAt: true, ...PRIVACY_SELECT } },
               versions: { select: { version: true, createdAt: true, yankedAt: true, readme: true, top: true, badges: true, files: true, manifest: true } } },
   });
 }
@@ -40,6 +42,8 @@ export default async function IpBlockPage({ params, searchParams }: Props) {
   if (!v) notFound();
   const top = parse<ModuleInfo | null>(v.top, null);
   const files = parse<Record<string, string>>(v.files, {});
+  const me = await getSessionUser();
+  const starred = me ? !!(await prisma.star.findUnique({ where: { userId_kind_ref: { userId: me.id, kind: "ip", ref: p.name } }, select: { userId: true } })) : false;
   const sources = new Set(parse<{ sources: string[] }>(v.manifest, { sources: [] }).sources);
 
   return (
@@ -56,6 +60,7 @@ export default async function IpBlockPage({ params, searchParams }: Props) {
             {" "}· published {v.createdAt.toISOString().slice(0, 10)}
           </p>
           <IpBadges badges={parse<Badge[]>(v.badges, [])} />
+          <StarButton kind="ip" refId={p.name} starred={starred} count={p.stars} signedIn={!!me} next={`/ip/${p.name}`} />
         </div>
 
         <section className="border border-rim rounded-xl bg-pit p-4 space-y-2">

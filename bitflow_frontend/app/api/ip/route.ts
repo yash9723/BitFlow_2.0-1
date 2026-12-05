@@ -15,6 +15,7 @@ import { checkFiles, parseManifest } from "@/lib/checks";
 import { recordRun } from "@/lib/checks-server";
 import { badgesFrom, compareSemver, publishProblem, topModule } from "@/lib/ip";
 import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
+import { recordActivity } from "@/lib/social-server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -80,5 +81,6 @@ export async function POST(request: Request) {
       select: { version: true },
     });
   });
+  await recordActivity(me.id, "ip", name, `${name}@${version.version}`, `/ip/${name}`);
   return NextResponse.json({ name, version: version.version, url: `/ip/${name}`, checkRun: `/checks/${run.id}` }, { status: 201 });
 }

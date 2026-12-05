@@ -11,6 +11,7 @@ import { rateLimit } from "@/lib/rate-limit";
 import { MAX_PROJECTS } from "@/lib/projects";
 import { parseFiles } from "@/lib/share";
 import { visibility } from "@/lib/repo-server";
+import { notify } from "@/lib/social-server";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
     }),
     prisma.sharedDesign.update({ where: { id: s.id }, data: { forks: { increment: 1 } } }),
   ]);
+  await notify(s.owner.id, "fork", me, s.title, `/s/${s.id}`);
   return NextResponse.json({
     project,
     content: { designCode: s.designCode, testbenchCode: s.testbenchCode, files: parseFiles(s.files), designLanguage: s.designLang, testbenchLanguage: s.tbLang },

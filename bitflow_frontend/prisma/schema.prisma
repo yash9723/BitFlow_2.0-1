@@ -67,6 +67,12 @@ model User {
   ipPackages       IpPackage[]
   stormRuns        StormRun[]
   contentReports   ContentReport[]
+  stars            Star[]
+  following        Follow[]       @relation("Following")
+  followers        Follow[]       @relation("Followers")
+  activities       Activity[]
+  notifications    Notification[]
+  repoComments     RepoComment[]
 
   @@index([guardianTokenHash])
 }
@@ -409,6 +415,7 @@ model SharedDesign {
   updatedAt     DateTime @default(now()) @updatedAt   // the owner can update the code; the link stays the same
 
   owner         User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  comments      RepoComment[]
 
   @@index([ownerId])
   @@index([public, forks])
@@ -746,6 +753,98 @@ model CommentReport {
   @@id([commentId, userId])
 }
 
+// ============================================================================
+// SOCIAL (lib/social.ts): stars, follows, the activity feed, notifications, comments on repos.
+// Under-18s may star and follow: counted, never listed or named.
+// ============================================================================
+
+// A star on a repo (ref = SharedDesign id) or an IP block (ref = IpPackage name); the counters on those rows
+// change in the same transaction.
+model Star {
+  userId    String
+  kind      String   // "repo" | "ip"
+  ref       String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, kind, ref])
+  @@index([kind, ref, createdAt])
+}
+
+// Following a public profile.
+model Follow {
+  followerId String
+  followeeId String
+  createdAt  DateTime @default(now())
+
+  follower   User     @relation("Following", fields: [followerId], references: [id], onDelete: Cascade)
+  followee   User     @relation("Followers", fields: [followeeId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followeeId])
+  @@index([followeeId, createdAt])
+}
+
+// Something public a learner did, for their followers' feeds. Adults only.
+model Activity {
+  id        String   @id @default(cuid())
+  actorId   String
+  kind      String   // "repo" | "repo-update" | "ip" | "credential" | "certificate" | "solve"
+  ref       String   // share id | "name@version" | credential id | certificate id | problem slug
+  title     String
+  href      String
+  createdAt DateTime @default(now())
+
+  actor     User     @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([actorId, createdAt])
+}
+
+// Something that happened to your work. actorId null: someone not named (an under-18).
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  kind      String    // "follow" | "star" | "fork" | "comment"
+  actorId   String?   // no relation: deleted with either account (lib/privacy-server.ts)
+  title     String?
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([actorId])
+}
+
+// Comments on a repo: plain text, 2000 characters; hidden after 3 reports (like problem comments).
+model RepoComment {
+  id         String   @id @default(uuid())
+  shareId    String
+  userId     String
+  body       String
+  hidden     Boolean  @default(false)
+  reports    Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  share      SharedDesign       @relation(fields: [shareId], references: [id], onDelete: Cascade)
+  reportedBy RepoCommentReport[]
+
+  @@index([shareId, createdAt])
+  @@index([reports])
+}
+
+model RepoCommentReport {
+  commentId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  comment   RepoComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+}
+
 // A report on a public repo or profile (lib/repo.ts): one per reporter; 3 open ones hide the item until an admin
 // reviews it. Kept when the admin keeps the item (dismissedAt), so the same people can't hide it again at once.
 model ContentReport {
@@ -864,6 +963,7 @@ model IpPackage {
   ownerId     String
   description String
   license     String      // SPDX id (lib/ip.ts LICENSES)
+  stars       Int         @default(0)   // Star rows of kind "ip" (lib/social.ts)
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 

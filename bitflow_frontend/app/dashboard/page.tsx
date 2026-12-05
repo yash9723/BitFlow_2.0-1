@@ -21,6 +21,7 @@ import { firstSteps, showFirstSteps } from "@/lib/dashboard";
 
 const STEPS_KEY = "bitflow_first_steps_hidden";
 import Workspaces from "@/components/dashboard/WorkspaceCard";
+import FollowingFeed from "@/components/dashboard/FollowingFeed";
 import type { DailyInfo } from "@/lib/dashboard";
 
 
@@ -455,6 +456,12 @@ function DashboardContent() {
         <section className="grid gap-4 lg:grid-cols-[2fr_1fr]">
           <AsciiActivity weeks={weeks} activeDays={stats ? stats.totalActiveDays : null} maxStreak={stats ? stats.maxStreak : null} loading={stats === undefined} />
           <SolveLog recent={stats ? stats.recentAC : null} loading={stats === undefined} />
+        </section>
+
+        {/* ── Following feed ── */}
+        <section>
+          <SectionTitle>Following</SectionTitle>
+          <FollowingFeed />
         </section>
       </main>
 

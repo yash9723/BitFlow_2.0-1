@@ -15,6 +15,8 @@ import { rateLimit } from "@/lib/rate-limit";
 import { guardianPending } from "@/lib/privacy";
 import { parseCircuit } from "@/lib/studio/circuit-json";
 import { parseShare } from "@/lib/share";
+import { isRepo, repoPath } from "@/lib/repo";
+import { recordActivity } from "@/lib/social-server";
 
 export const dynamic = "force-dynamic";
 
@@ -45,9 +47,10 @@ export async function POST(request: Request) {
     files: c.files.length ? JSON.stringify(c.files) : null, designLang: c.designLang, tbLang: c.tbLang,
   };
   if (project) {
-    const existing = await prisma.sharedDesign.findFirst({ where: { ownerId: user.id, projectId: project.id }, select: { id: true } });
+    const existing = await prisma.sharedDesign.findFirst({ where: { ownerId: user.id, projectId: project.id }, select: { id: true, public: true, slug: true, publishedAt: true } });
     if (existing) {
       await prisma.sharedDesign.update({ where: { id: existing.id }, data });   // `public` stays as the owner set it
+      if (isRepo(existing)) await recordActivity(user.id, "repo-update", existing.id, `${user.username}/${existing.slug}`, repoPath(user.username, existing.slug!));
       return NextResponse.json({ id: existing.id, url: `/s/${existing.id}`, updated: true });
     }
   }

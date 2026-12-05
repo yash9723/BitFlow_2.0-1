@@ -5,6 +5,7 @@
  * Every credential is checked again here when it's asked for, from the database; nothing the browser says counts.
  */
 import { prisma } from "@/lib/prisma";
+import { recordActivity } from "@/lib/social-server";
 import { SITE_URL } from "@/lib/site";
 import { tierOf } from "@/lib/interview";
 import { mockReport } from "@/lib/interview-server";
@@ -66,6 +67,7 @@ async function issue(userId: string, kind: CredentialKind, ref: string, achievem
   const issuedAt = new Date();
   const jwt = signCredential(credentialClaims(SITE_URL, id, kind, achievement, evidence, issuedAt), key);
   const credential = await prisma.credential.create({ data: { id, userId, kind, ref, jwt, issuedAt } });
+  await recordActivity(userId, "credential", id, achievement.name, `/verify/${id}`);
   return { credential };
 }
 

@@ -50,3 +50,40 @@ export default function ReportsAdmin() {
     </div>
   );
 }
+
+interface CommentRow { id: string; body: string; hidden: boolean; reports: number; createdAt: string; username: string; href: string }
+
+/** Reported or hidden comments on repos (/api/admin/repo-comments): hide, or restore (clears its reports). */
+export function RepoCommentsAdmin() {
+  const [rows, setRows] = useState<CommentRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(() => {
+    setError(null);
+    getJson<{ comments: CommentRow[] }>("/api/admin/repo-comments").then((d) => setRows(d.comments), (e) => setError(e.message));
+  }, []);
+  useEffect(load, [load]);
+  const setHidden = async (id: string, hidden: boolean) => {
+    const r = await fetch("/api/admin/repo-comments", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, hidden }) });
+    if (r.ok) load(); else setError((await r.json().catch(() => ({}))).error ?? "Failed.");
+  };
+  return (
+    <div className="space-y-3 font-mono text-[10px]">
+      {error && <Failed message={error} retry={load} />}
+      {!rows && !error && <Loading what="comments" />}
+      {rows?.length === 0 && <p className="text-dim">No reported repo comments.</p>}
+      {rows?.map((c) => (
+        <div key={c.id} className={`border rounded p-2 ${c.hidden ? "border-danger/30 bg-danger/5" : "border-rim/40"}`}>
+          <div className="flex flex-wrap items-center gap-2 text-dim">
+            <span className="text-ghost">{c.username}</span>
+            <span>on <Link href={c.href} className="text-info hover:underline">a repo</Link></span>
+            <span>{ago(c.createdAt)}</span>
+            {c.reports > 0 && <span className="text-warn">{c.reports} report{c.reports === 1 ? "" : "s"}</span>}
+            {c.hidden && <span className="text-danger">hidden</span>}
+            <button onClick={() => setHidden(c.id, !c.hidden)} className="ml-auto px-2 py-0.5 rounded border border-rim hover:text-bright">{c.hidden ? "Restore" : "Hide"}</button>
+          </div>
+          <p className="text-[11px] text-pale whitespace-pre-wrap break-words mt-1">{c.body}</p>
+        </div>
+      ))}
+    </div>
+  );
+}

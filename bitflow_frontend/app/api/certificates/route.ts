@@ -9,6 +9,7 @@ import { getSessionUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
 import { newCertificateId, trackById, trackCounts } from "@/lib/tracks";
 import { issueTrack } from "@/lib/skills-server";
+import { recordActivity } from "@/lib/social-server";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
   }
 
   const cert = await prisma.certificate.create({ data: { id: newCertificateId(), userId: user.id, track: track.id } });
+  await recordActivity(user.id, "certificate", cert.id, track.name, `/c/${cert.id}`);
   // A graded track also gets its signed credential, when this server can sign (lib/skills-server.ts); lesson
   // tracks and servers without a key just don't, and the certificate stands on its own.
   const signed = await issueTrack(user.id, track.id).catch(() => null);

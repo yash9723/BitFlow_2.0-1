@@ -19,6 +19,7 @@ import { LevelChip } from "@/components/pixel/PixelIcon";
 import { levelFromXp } from "@/lib/levels";
 import { PaletteButton } from "@/components/CommandPalette";
 import AnnouncementBell from "@/components/AnnouncementBell";
+import NotificationBell from "@/components/NotificationBell";
 import Avatar from "@/components/Avatar";
 
 export const OPEN_NAV = "bitflow:nav";
@@ -129,6 +130,7 @@ export default function SiteHeader({ children }: { children?: ReactNode }) {
       <div className="flex items-center gap-2 shrink-0">
         {children}
         <PaletteButton />
+        <NotificationBell />
         <AnnouncementBell />
         <AccountMenu />
         <button onClick={openNav} aria-label="Open the menu" className="lg:hidden w-8 h-8 flex items-center justify-center rounded-lg border border-rim text-pale hover:text-bright">

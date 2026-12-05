@@ -16,6 +16,7 @@ import { userActionProblem } from "@/lib/admin-rules";
 import { isMinor } from "@/lib/privacy";
 import { audit, deleteAccount } from "@/lib/privacy-server";
 import { reportError } from "@/lib/error-log";
+import { adjustStarsFor } from "@/lib/social-server";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
   const actor = (await getSessionUser())!;
   const action = String((await request.json().catch(() => null))?.action ?? "");
 
-  const target = await prisma.user.findUnique({ where: { id: params.id }, select: { id: true, role: true, birthYear: true, birthMonth: true } });
+  const target = await prisma.user.findUnique({ where: { id: params.id }, select: { id: true, role: true, birthYear: true, birthMonth: true, bannedAt: true } });
   if (!target) return NextResponse.json({ error: "User not found." }, { status: 404 });
   const admins = await prisma.user.count({ where: { role: "ADMIN", bannedAt: null } });
   const problem = userActionProblem(action, actor.id, { id: target.id, role: target.role, minor: isMinor(target) }, admins);
@@ -45,8 +46,10 @@ export async function PATCH(request: Request, { params }: { params: { id: string
         prisma.user.update({ where: { id: target.id }, data: { bannedAt: new Date() } }),
         prisma.session.deleteMany({ where: { userId: target.id } }),
       ]);
+      if (!target.bannedAt) await adjustStarsFor(target.id, -1);   // a banned user's stars stop counting
     } else {
       await prisma.user.update({ where: { id: target.id }, data: { bannedAt: null } });
+      if (target.bannedAt) await adjustStarsFor(target.id, 1);
     }
     await audit(actor.id, `admin.user.${action}`, target.id);
     return NextResponse.json({ ok: true });

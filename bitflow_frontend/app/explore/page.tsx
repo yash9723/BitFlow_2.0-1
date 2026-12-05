@@ -1,6 +1,7 @@
 /**
  * /explore — repos and shared designs their owners chose to list (SharedDesign.public, set on /s/[id]).
- * Most forked first, most starred (?sort=stars) or newest (?sort=new); ?topic= filters by a repo topic and ?q=
+ * Most forked first, most starred (?sort=stars), trending (?sort=trending: stars in the last TRENDING_DAYS, banned
+ * users' stars left out) or newest (?sort=new); ?topic= filters by a repo topic and ?q=
  * searches titles and descriptions. A banned owner's work and anything hidden by reports is left out
  * (lib/repo-server.ts). Under-18s appear as "Student xxxx" (lib/privacy.ts).
  */
@@ -15,22 +16,34 @@ import Avatar from "@/components/Avatar";
 import { shareHref } from "@/components/SharedDesignView";
 import { TOPIC_RE, isRepo, ownerShown, parseTopics } from "@/lib/repo";
 import { hiddenRefs } from "@/lib/repo-server";
+import { TRENDING_DAYS } from "@/lib/social";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Explore shared designs", description: "Verilog, VHDL and circuit designs shared by BitFlow learners: open, run and fork them." };
 
 const PAGE = 60;
 const LANG: Record<string, string> = { verilog: "Verilog", vhdl: "VHDL" };
-type Sort = "forks" | "stars" | "new";
+type Sort = "forks" | "stars" | "trending" | "new";
+const SORTS: Sort[] = ["forks", "stars", "trending", "new"];
+
+/** Repo id -> stars in the last TRENDING_DAYS, most first. */
+async function trending(): Promise<Map<string, number>> {
+  const rows = await prisma.star.groupBy({
+    by: ["ref"], where: { kind: "repo", createdAt: { gte: new Date(Date.now() - TRENDING_DAYS * 86_400_000) }, user: { bannedAt: null } },
+    _count: { ref: true }, orderBy: { _count: { ref: "desc" } }, take: 500,
+  });
+  return new Map(rows.map((r) => [r.ref, r._count.ref]));
+}
 
 export default async function ExplorePage({ searchParams }: { searchParams: { sort?: string; topic?: string; q?: string } }) {
-  const sort: Sort = searchParams.sort === "new" || searchParams.sort === "stars" ? searchParams.sort : "forks";
+  const sort: Sort = SORTS.includes(searchParams.sort as Sort) ? searchParams.sort as Sort : "forks";
+  const trend = sort === "trending" ? await trending() : null;
   const topic = searchParams.topic && TOPIC_RE.test(searchParams.topic) ? searchParams.topic : null;
   const q = (searchParams.q ?? "").trim().toLowerCase().slice(0, 60);
   const [rows, me, hiddenDesigns, hiddenUsers] = await Promise.all([
     prisma.sharedDesign.findMany({
       // topics is a JSON list: match the quoted topic so "alu" doesn't match "alu-8bit"
-      where: { public: true, owner: { bannedAt: null }, ...(topic ? { topics: { contains: `"${topic}"` } } : {}) },
+      where: { public: true, owner: { bannedAt: null }, ...(topic ? { topics: { contains: `"${topic}"` } } : {}), ...(trend ? { id: { in: Array.from(trend.keys()) } } : {}) },
       orderBy: sort === "new" ? [{ updatedAt: "desc" }] : sort === "stars" ? [{ stars: "desc" }, { updatedAt: "desc" }] : [{ forks: "desc" }, { updatedAt: "desc" }],
       // ponytail: search filters the newest 500 in memory (Postgres `contains` is case-sensitive, sqlite's isn't); use full-text search past that
       take: q ? 500 : PAGE * 2,
@@ -45,6 +58,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: { so
   const designs = rows
     .filter((d) => !hiddenDesigns.has(d.id) && !hiddenUsers.has(d.owner.id))
     .filter((d) => !q || d.title.toLowerCase().includes(q) || (d.description ?? "").toLowerCase().includes(q) || (d.slug ?? "").includes(q))
+    .filter((d) => !trend || isRepo(d))
+    .sort((a, b) => (trend ? (trend.get(b.id) ?? 0) - (trend.get(a.id) ?? 0) : 0))
     .slice(0, PAGE);
   const link = (p: { sort?: Sort; topic?: string | null }) => {
     const u = new URLSearchParams();
@@ -76,6 +91,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: { so
             <nav className="flex gap-1" aria-label="Sort">
               <Link href={link({ sort: "forks" })} className={tab(sort === "forks")}>Most forked</Link>
               <Link href={link({ sort: "stars" })} className={tab(sort === "stars")}>Most starred</Link>
+              <Link href={link({ sort: "trending" })} className={tab(sort === "trending")}>Trending</Link>
               <Link href={link({ sort: "new" })} className={tab(sort === "new")}>Newest</Link>
             </nav>
           </div>

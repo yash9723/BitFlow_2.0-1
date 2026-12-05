@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { clientId } from "@/lib/rate-limit";
 import { GUARDIAN_LINK_DAYS } from "@/lib/privacy";
 import { getSessionUser } from "@/lib/auth-utils";
+import { starBumps } from "@/lib/social-server";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const hashToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
@@ -57,10 +58,22 @@ export function ipHash(request: Request): string | null {
 
 /** Delete an account and everything linked to it; the audit keeps only the fact and the id. */
 export async function deleteAccount(userId: string, actorId: string | null, why: string): Promise<void> {
-  // Comment reports, and reports about this user or their designs (ContentReport.ref), have no relation to
-  // cascade through; everything else goes with the user.
-  const designs = (await prisma.sharedDesign.findMany({ where: { ownerId: userId }, select: { id: true } })).map((d) => d.id);
+  // Comment reports, reports about this user or their designs (ContentReport.ref), stars on their repos and IP,
+  // and notifications naming them have no relation to cascade through; everything else goes with the user.
+  // Their stars come off other people's counters (a ban already took them off), and their repo-comment
+  // reports stop counting towards hiding.
+  const [me, designs, ips, reported] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { bannedAt: true } }),
+    prisma.sharedDesign.findMany({ where: { ownerId: userId }, select: { id: true } }).then((r) => r.map((d) => d.id)),
+    prisma.ipPackage.findMany({ where: { ownerId: userId }, select: { name: true } }).then((r) => r.map((p) => p.name)),
+    prisma.repoCommentReport.findMany({ where: { userId }, select: { commentId: true } }).then((r) => r.map((x) => x.commentId)),
+  ]);
   await prisma.$transaction([
+    ...(me?.bannedAt ? [] : await starBumps(userId, -1)),
+    prisma.star.deleteMany({ where: { OR: [{ kind: "repo", ref: { in: designs } }, { kind: "ip", ref: { in: ips } }] } }),
+    prisma.notification.deleteMany({ where: { actorId: userId } }),
+    prisma.repoComment.updateMany({ where: { id: { in: reported }, reports: { gt: 0 } }, data: { reports: { decrement: 1 } } }),
+    prisma.repoCommentReport.deleteMany({ where: { userId } }),
     prisma.commentReport.deleteMany({ where: { userId } }),
     prisma.contentReport.deleteMany({ where: { OR: [{ kind: "user", ref: userId }, { kind: "design", ref: { in: designs } }] } }),
     prisma.user.delete({ where: { id: userId } }),

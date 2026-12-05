@@ -29,6 +29,7 @@ import type { Animation } from "@/lib/pixel/bitzy";
 import Avatar from "@/components/Avatar";
 import AvatarEditor from "@/components/AvatarEditor";
 import ReportButton from "@/components/ReportButton";
+import FollowButton from "@/components/FollowButton";
 import { MAX_BIO, MAX_LINKS, MAX_PINNED, linkLabel } from "@/lib/identity";
 
 /** Days since the last day with any activity (Infinity if none). Keys are YYYY-MM-DD. */
@@ -367,7 +368,22 @@ function IdentityCard({ username, identity, minor, onAvatar }: { username: strin
   );
 }
 
-export default function ProfileView({ data, own, reportable, hiddenNotice }: { data: ProfileData; own: boolean; reportable?: boolean; hiddenNotice?: boolean }) {
+/** Followers and following; the lists exist only while the profile is public. `following` = a signed-in visitor's state. */
+function FollowCard({ username, counts, linked, following }: { username: string; counts: ProfileData["social"]; linked: boolean; following?: boolean }) {
+  const [followers, setFollowers] = useState(counts.followers);
+  const n = (v: number, word: string, path: string) => {
+    const text = <><span className="text-bright">{v}</span> {word}</>;
+    return linked ? <Link href={`/u/${username}/${path}`} className="hover:text-phosphor">{text}</Link> : <span>{text}</span>;
+  };
+  return (
+    <div className="mb-3 space-y-2">
+      <p className="text-[11px] text-ghost flex gap-3">{n(followers, followers === 1 ? "follower" : "followers", "followers")}{n(counts.following, "following", "following")}</p>
+      {following !== undefined && <FollowButton username={username} following={following} onCount={setFollowers} />}
+    </div>
+  );
+}
+
+export default function ProfileView({ data, own, reportable, hiddenNotice, following }: { data: ProfileData; own: boolean; reportable?: boolean; hiddenNotice?: boolean; following?: boolean }) {
   const { logout, user: me } = useAuth();
   const [avatar, setAvatar] = useState(data.identity.avatar);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -454,6 +470,7 @@ export default function ProfileView({ data, own, reportable, hiddenNotice }: { d
               </div>
             </div>
             {data.identity.bio && <p className="text-[12px] text-ghost mb-3 break-words">{data.identity.bio}</p>}
+            <FollowCard username={data.user.username} counts={data.social} linked={data.publicProfile} following={following} />
             {reportable && <div className="mb-3"><ReportButton kind="user" refId={data.user.username} /></div>}
             {data.identity.links.length > 0 && (
               <ul className="space-y-1 mb-3">

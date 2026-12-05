@@ -70,7 +70,9 @@ export default async function PublicProfilePage({ params }: Props) {
   const id = await publicUserId(params.username, me);
   const data = id ? await profileStats(id) : null;
   if (!data) notFound();
+  const visitor = !!me && me.id !== id;
+  const following = visitor ? !!(await prisma.follow.findUnique({ where: { followerId_followeeId: { followerId: me!.id, followeeId: id! } }, select: { followerId: true } })) : undefined;
   // The internal id stays on the server (reports name the username).
-  return <ProfileView data={{ ...data, user: { ...data.user, id: "" } }} own={false}
-                      reportable={!!me && me.id !== id} hiddenNotice={await reported(id!)} />;
+  return <ProfileView data={{ ...data, user: { ...data.user, id: "" } }} own={false} following={following}
+                      reportable={visitor} hiddenNotice={await reported(id!)} />;
 }

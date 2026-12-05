@@ -11,9 +11,11 @@ import { prisma } from "@/lib/prisma";
 import Avatar from "@/components/Avatar";
 import ForkButton from "@/components/ForkButton";
 import Readme from "@/components/Readme";
+import RepoComments from "@/components/RepoComments";
 import ReportButton from "@/components/ReportButton";
 import ShareControls from "@/components/ShareControls";
 import SiteHeader from "@/components/SiteHeader";
+import StarButton from "@/components/StarButton";
 import OpenSharedCircuit from "@/components/studio/OpenSharedCircuit";
 import { avatarFor, encodeAvatar } from "@/lib/avatar";
 import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
@@ -68,6 +70,7 @@ export default async function SharedDesignView({ s, me, notice }: { s: Share; me
   // A hidden original (banned owner, reported) isn't named.
   const parent = found && (await visibility("design", found.id, found.owner, me)) !== "hidden" ? found : null;
   const isOwner = me?.id === s.owner.id;
+  const starred = repo && me ? !!(await prisma.star.findUnique({ where: { userId_kind_ref: { userId: me.id, kind: "repo", ref: s.id } }, select: { userId: true } })) : false;
   const circuit = s.kind === "circuit" ? parseCircuit(s.designCode) : null;
   let verilog = "";
   if (circuit && typeof circuit !== "string") { try { verilog = generateVerilog(circuit); } catch { /* still openable: the editor reports what's wrong */ } }
@@ -95,7 +98,6 @@ export default async function SharedDesignView({ s, me, notice }: { s: Share; me
               {repo ? <Link href={`/u/${s.owner.username}`} className="hover:text-phosphor">{name}</Link> : <span>by {name}</span>}
               <span>· {day(repo ? s.publishedAt! : s.createdAt)}{edited}</span>
               {typeof circuit === "object" && circuit && <span>· {circuit.parts.length} parts</span>}
-              {repo && <span>· ★ {s.stars}</span>}
               {s.forks > 0 && <span>· forked {s.forks} {s.forks === 1 ? "time" : "times"}</span>}
             </p>
             {topics.length > 0 && repo && (
@@ -113,6 +115,7 @@ export default async function SharedDesignView({ s, me, notice }: { s: Share; me
             <ShareControls id={s.id} title={s.title} isOwner={isOwner} isPublic={s.public} embeddable={s.kind === "sandbox" && runsInBrowser(s)}
                            repo={isOwner ? { owner: s.owner.username, slug: s.slug ?? slugify(s.title), description: s.description ?? "",
                                              topics: topics.join(" "), published: isRepo(s) } : null} />
+            {repo && <StarButton kind="repo" refId={s.id} starred={starred} count={s.stars} signedIn={!!me} next={repoPath(s.owner.username, s.slug!)} />}
             {s.kind === "circuit"
               ? typeof circuit !== "string" && <OpenSharedCircuit json={s.designCode} />
               : <ForkButton shareId={s.id} designCode={s.designCode} testbenchCode={s.testbenchCode} files={files}
@@ -135,6 +138,7 @@ export default async function SharedDesignView({ s, me, notice }: { s: Share; me
               {files.filter((f) => !readme || f.name.toLowerCase() !== "readme.md").map((f) => <Code key={f.name} name={f.name} code={f.content} />)}
             </div>
           )}
+        {repo && <RepoComments shareId={s.id} />}
         <p className="text-[12px] text-dim">
           More shared designs on <Link href="/explore" className="text-phosphor hover:underline">Explore</Link>.
         </p>

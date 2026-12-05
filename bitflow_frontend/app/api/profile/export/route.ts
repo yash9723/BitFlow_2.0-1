@@ -2,7 +2,8 @@
  * GET /api/profile/export — everything BitFlow keeps about you, as a JSON download: account,
  * XP, progress, submissions (your code, and the testbench only where you wrote it; never the
  * hidden tests or their results), projects with their history, share links, certificates,
- * comments and classes. Never your password or sessions. Rate limited.
+ * comments and classes, stars, follows, activity, notifications and repo comments. Never your password or
+ * sessions. Rate limited.
  */
 
 import { NextResponse } from "next/server";
@@ -10,6 +11,8 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
 import { rateLimit } from "@/lib/rate-limit";
 import { audit } from "@/lib/privacy-server";
+import { PRIVACY_SELECT } from "@/lib/privacy";
+import { ownerShown } from "@/lib/repo";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +26,7 @@ export async function GET(request: Request) {
   if (!success) return NextResponse.json({ error: "You can download your data 3 times an hour. Please try again later." }, { status: 429 });
 
   const id = me.id;
-  const [user, xp, progress, submissions, projects, shares, certificates, comments, memberships, owned, guardians, events, lessons, mocks, oauth, xpLog, live, credentials, tokens, checkRuns, ipPackages, stormRuns, reports] = await Promise.all([
+  const [user, xp, progress, submissions, projects, shares, certificates, comments, memberships, owned, guardians, events, lessons, mocks, oauth, xpLog, live, credentials, tokens, checkRuns, ipPackages, stormRuns, reports, stars, following, followers, activity, notifications, repoComments, repoCommentReports] = await Promise.all([
     prisma.user.findUnique({ where: { id }, select: {
       username: true, role: true, publicProfile: true, indexable: true, bio: true, links: true, avatar: true, pinned: true, createdAt: true, announcementsSeenAt: true,
       birthYear: true, birthMonth: true, consentVersion: true, consentAt: true, guardianStatus: true, guardianAllowAi: true, nomineeName: true, nomineeContact: true } }),
@@ -57,6 +60,15 @@ export async function GET(request: Request) {
     prisma.stormRun.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { id: true, title: true, spec: true, points: true, status: true, createdAt: true, finishedAt: true } }),
     // Reports you filed. Reports about your work are not yours to read: they would name who reported it.
     prisma.contentReport.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { kind: true, ref: true, reason: true, createdAt: true } }),
+    prisma.star.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { kind: true, ref: true, createdAt: true } }),
+    prisma.follow.findMany({ where: { followerId: id }, orderBy: { createdAt: "asc" }, select: { createdAt: true, followee: { select: { username: true } } } }),
+    // Who follows you: only people whose own profile is public are named (under-18s never are).
+    prisma.follow.findMany({ where: { followeeId: id }, orderBy: { createdAt: "asc" }, select: { createdAt: true, follower: { select: { username: true, publicProfile: true, bannedAt: true, ...PRIVACY_SELECT } } } }),
+    prisma.activity.findMany({ where: { actorId: id }, orderBy: { createdAt: "asc" }, select: { kind: true, title: true, href: true, createdAt: true } }),
+    // Without who did it: that's another person's id.
+    prisma.notification.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { kind: true, title: true, href: true, readAt: true, createdAt: true } }),
+    prisma.repoComment.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { shareId: true, body: true, hidden: true, createdAt: true } }),
+    prisma.repoCommentReport.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { commentId: true, createdAt: true } }),
   ]);
   if (!user) return NextResponse.json({ error: "Account not found." }, { status: 404 });
   await audit(id, "data.exported", id);
@@ -86,6 +98,16 @@ export async function GET(request: Request) {
     reportsFiled: await Promise.all(reports.map(async (r) => r.kind === "user"
       ? { ...r, ref: (await prisma.user.findUnique({ where: { id: r.ref }, select: { username: true } }))?.username ?? "(deleted)" }
       : r)),
+    stars: stars.map((s) => ({ ...s, url: s.kind === "repo" ? `/s/${s.ref}` : `/ip/${s.ref}` })),
+    following: following.map((f) => ({ username: f.followee.username, since: f.createdAt })),
+    followers: {
+      count: followers.length,
+      named: followers.filter((f) => ownerShown(f.follower)).map((f) => ({ username: f.follower.username, since: f.createdAt })),
+    },
+    activity,
+    notifications,
+    repoComments: repoComments.map(({ shareId, ...c }) => ({ ...c, on: `/s/${shareId}` })),
+    repoCommentReportsFiled: repoCommentReports,
     certificates: certificates.map((c) => ({ ...c, url: `/c/${c.id}` })),
     comments: comments.map(({ question, ...c }) => ({ problem: question.slug, ...c })),
     mockInterviews: mocks.map((m) => ({ ...m, problems: parse(m.problems), timeline: parse(m.timeline) })),

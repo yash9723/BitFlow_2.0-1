@@ -130,3 +130,60 @@ test("a learner publishes a repo; it shows on its page and Explore, can be repor
   await expect(page).toHaveURL(new RegExp(`/s/${id}$`));
   await expect(page.getByRole("heading", { level: 1, name: "Tiny ALU" })).toBeVisible();
 });
+
+test("social: B stars, follows and comments on A's repo; A is notified, B's feed shows A, reported comments hide", async ({ page, browser }: { page: Page; browser: Browser }) => {
+  test.setTimeout(300_000);
+  const a = `soca_${stamp}`, b = `socb_${stamp}`;
+  await register(page, a);
+  expect((await api(page, "PATCH", "/api/profile", { publicProfile: true })).status).toBe(200);
+  const shared = await api(page, "POST", "/api/share", { title: "Social ALU", designCode: "module s(input a, output y);\n  assign y = a;\nendmodule\n", testbenchCode: "module tb; endmodule\n" });
+  const id = shared.body.id as string;
+  expect((await api(page, "PATCH", `/api/share/${id}`, { slug: "social-alu" })).status).toBe(200);
+
+  const ctx = (await browser.newContext({ baseURL: test.info().project.use.baseURL }));
+  const pb = await ctx.newPage();
+  await register(pb, b);
+  expect((await api(pb, "PATCH", "/api/profile", { publicProfile: true })).status).toBe(200);
+
+  // Star from the repo page, then comment there.
+  await pb.goto(`/u/${a}/social-alu`);
+  await pb.getByRole("button", { name: /☆ Star · 0/ }).click();
+  await expect(pb.getByRole("button", { name: /★ Starred · 1/ })).toBeVisible();
+  await pb.getByLabel("Write a comment").fill("Nice buffer.");
+  await pb.getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(pb.getByText("Nice buffer.")).toBeVisible();
+  // Follow from the profile.
+  await pb.goto(`/u/${a}`);
+  await pb.getByRole("button", { name: "Follow", exact: true }).click();
+  await expect(pb.getByRole("button", { name: "Following" })).toBeVisible();
+
+  // A hears about all three, named.
+  const n = await api(page, "GET", "/api/notifications");
+  const texts = (n.body.items as { text: string }[]).map((i) => i.text);
+  expect(texts).toEqual(expect.arrayContaining([`${b} followed you`, `${b} starred ${a}/social-alu`, `${b} commented on ${a}/social-alu`]));
+  await page.goto("/notifications");
+  await expect(page.getByText(`${b} followed you`)).toBeVisible();
+
+  // B's feed shows A's publish; A's followers list names B.
+  const feed = await api(pb, "GET", "/api/feed");
+  expect((feed.body.items as { kind: string; actor: { username: string } }[]).some((i) => i.kind === "repo" && i.actor.username === a)).toBe(true);
+  await pb.goto(`/u/${a}/followers`);
+  await expect(pb.getByRole("link", { name: b })).toBeVisible();
+
+  // Three reports hide B's comment (the author can't report it).
+  const cid = (await api(pb, "GET", `/api/share/${id}/comments`)).body.comments[0].id as string;
+  expect((await api(pb, "POST", `/api/share/${id}/comments/${cid}/report`)).status).toBe(400);
+  expect((await api(page, "POST", `/api/share/${id}/comments/${cid}/report`)).status).toBe(200);
+  for (const who of [`socc_${stamp}`, `socd_${stamp}`]) {
+    const c = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+    const p = await c.newPage();
+    await register(p, who);
+    expect((await api(p, "POST", `/api/share/${id}/comments/${cid}/report`)).status).toBe(200);
+    await c.close();
+  }
+  expect((await api(page, "GET", `/api/share/${id}/comments`)).body.comments).toHaveLength(0);
+
+  // Unstarring puts the count back.
+  expect((await api(pb, "POST", "/api/stars", { kind: "repo", ref: id, on: false })).body.stars).toBe(0);
+  await ctx.close();
+});
