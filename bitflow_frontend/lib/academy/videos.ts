@@ -120,6 +120,22 @@ export const VIDEOS: AcademyVideo[] = [
       { from: 46.9, to: 49.6, text: "States remember, arrows decide: a finite state machine." },
     ],
   },
+  {
+    id: "rtl-to-gds", title: "From RTL to GDS, stage by stage", seconds: 46.6,
+    cues: [
+      { from: 0, to: 3.4, text: "From RTL to GDS: the back half of the flow, from a netlist of cells to the shapes a fab prints." },
+      { from: 3.4, to: 8.6, text: "Synthesis gave a netlist: a 2-bit counter in five sky130 standard cells, joined by six nets." },
+      { from: 8.6, to: 13.4, text: "Floorplan: three standard-cell rows of 28 sites each, with VDD and VSS rails between them." },
+      { from: 13.4, to: 17.8, text: "Placement: every cell snaps into a row slot, no overlaps, connected cells kept close." },
+      { from: 17.8, to: 19.3, text: "Clock tree: a clock buffer goes in, and the clock is routed from the input pin to both flip-flops." },
+      { from: 19.3, to: 22.1, text: "All five placed: 51 of 84 sites, 61% utilization. The rest is room for the router." },
+      { from: 22.1, to: 26.3, text: "The clock net: from the clk pin to the buffer, and from the buffer to both flip-flops." },
+      { from: 26.3, to: 35.6, text: "Routing: metal 1 (blue) runs along the rows, metal 2 (amber) across them, with a via at every bend. 34 µm of wire, 49 with the clock." },
+      { from: 35.6, to: 39.7, text: "Signoff: the design rule check finds no spacing errors, and the layout matches the netlist (LVS)." },
+      { from: 39.7, to: 43.8, text: "Stream out GDSII: these shapes, layer by layer, are what the fab prints." },
+      { from: 43.8, to: 46.6, text: "Floorplan, place, clock, route, sign off: RTL becomes GDS." },
+    ],
+  },
 ];
 
 export const videoById = (id: string) => VIDEOS.find((v) => v.id === id);

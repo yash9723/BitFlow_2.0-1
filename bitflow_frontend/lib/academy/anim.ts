@@ -35,6 +35,7 @@ export const ANIM_IDS = [
   "vid-ripple-counter",
   "vid-mosfet",
   "vid-fsm",
+  "vid-rtl-to-gds",
   // The second batch: one more for each chapter that had few
   "threshold-read", "twos-negate", "hamming-fix", "ripple-stages", "truth-to-sop", "kmap-group", "qm-chart", "decoder-demux",
   // The third batch

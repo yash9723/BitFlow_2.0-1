@@ -18,6 +18,7 @@ import { SKY130_TEACH } from "../lib/analog/mos";
 import { N as ODO_N } from "../lib/figures/odometer-rig";
 import { TOUR_STREAM } from "../lib/figures/cam-rig";
 import fsms from "../content/fsms/chapter";
+import * as gantry from "../lib/figures/gantry";
 
 const MAX_BYTES = 3 * 1024 * 1024, MAX_TOTAL = 25 * 1024 * 1024;
 
@@ -86,6 +87,19 @@ function fsmFacts(): Record<string, number> {
     overlap_next: MOORE_101[MOORE_101.findIndex((st) => st.out === 1)].next[0], practice_bits: bits, practice_states: states };
 }
 
+/** The gantry layout the RTL-to-GDS video draws: its JSON must be the model's, and FACTS its sums and checks. */
+function rtlFacts(): Record<string, number> {
+  const data = gantry.layoutData();
+  assert.deepEqual(JSON.parse(readFileSync("manim/rtl_to_gds.json", "utf8")), JSON.parse(JSON.stringify(data)), "manim/rtl_to_gds.json is gantry.layoutData() (regenerate it if the model changed)");
+  const segs = gantry.route(), used = gantry.CELLS.reduce((a, c) => a + gantry.LIBRARY[c.type].sites, 0);
+  return {
+    rows: gantry.ROWS, sites: gantry.SITES, cells: gantry.CELLS.length, nets: gantry.NETS.length, used_sites: used,
+    util_pct: Math.round(gantry.utilization() * 100),
+    signal_um: Math.round(gantry.wireUm(segs.filter((x) => !gantry.NETS.find((n) => n.id === x.net)!.clock))),
+    total_um: Math.round(gantry.wireUm(segs)), drc: gantry.drc(segs).length, lvs_opens: gantry.lvs(segs).length,
+  };
+}
+
 /** The model each video restates: every FACTS key a scene declares must be here, with the same value. */
 const cmos: Record<string, number> = { vdd: TECH.vdd, vtn: TECH.vtn, vtp: TECH.vtp, kn: TECH.kn, kp: TECH.kp, wn: WN, wp: WP, nand_wn: NAND_WN, load_ff: LOAD_FF, node_ff: NODE_FF, l: L, lam: TECH.lambda };
 const MODELS: Record<string, Record<string, number>> = {
@@ -97,6 +111,7 @@ const MODELS: Record<string, Record<string, number>> = {
   "ripple-counter": rippleFacts(),
   "mosfet": mosfetFacts(),
   "fsm": fsmFacts(),
+  "rtl-to-gds": rtlFacts(),
   "shift-register": { width: SHIFT_N, word: parseInt([1, 0, 1, 1].reduce((b, x) => shiftStep(b, x, "right").bits, Array(SHIFT_N).fill(0)).reverse().join(""), 2) },
 };
 

@@ -169,3 +169,15 @@ export function lvs(segs: Seg[]): string[] {
   }
   return out;
 }
+
+/** The whole layout as plain data, for the RTL-to-GDS video (manim/rtl_to_gds.json); academy-video.check keeps the file equal to this. */
+export function layoutData() {
+  const segs = route();
+  return {
+    core: { w: CORE.w, h: CORE.h, rh: RH, sw: SW, rows: ROWS, sites: SITES },
+    port: pinAt("clk"),
+    cells: CELLS.map((c) => ({ ...c, w: LIBRARY[c.type].sites * SW, pins: Object.keys(LIBRARY[c.type].pins).map((p) => pinAt(`${c.id}.${p}`)) })),
+    segs: segs.map((s) => ({ ...s, clock: !!NETS.find((n) => n.id === s.net)?.clock })),
+    vias: viasOf(segs).map((v) => ({ ...v, clock: !!NETS.find((n) => n.id === v.net)?.clock })),
+  };
+}

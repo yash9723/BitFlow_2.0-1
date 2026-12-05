@@ -45,6 +45,7 @@ const chapter: AcademyTopic = {
         p("It also builds the **power distribution network**: a grid of wide VDD and VSS straps on the top metal layers, connected down to rails along every row. If the grid is too thin, the voltage sags under load (**IR drop**) and cells slow down."),
         { kind: "formula", text: "utilization = total cell area ÷ core area", note: "Typically 40–70%. The rest is room for the router and for buffers added later." },
         { kind: "anim", id: "fig-rtl-gantry" },
+        { kind: "anim", id: "vid-rtl-to-gds" },
       ],
     },
     {
