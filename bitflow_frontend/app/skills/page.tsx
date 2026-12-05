@@ -26,6 +26,8 @@ export default function SkillsPage() {
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ skill: string; name: string; level: string } | null>(null);
   const [understood, setUnderstood] = useState(false);
+  const [canLock, setCanLock] = useState(true);
+  useEffect(() => setCanLock(!!document.fullscreenEnabled), []);
   const [busy, setBusy] = useState(false);
   // The confirmation sits above the skill cards: bring it into view when a card's button opens it.
   const confirmRef = useRef<HTMLElement>(null);
@@ -52,7 +54,7 @@ export default function SkillsPage() {
   });
   const start = () => confirm && act(async () => {
     const b = await json(await fetch("/api/assessments", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ skill: confirm.skill, level: confirm.level, acknowledged: true }) }));
+      body: JSON.stringify({ skill: confirm.skill, level: confirm.level, acknowledged: true, fullscreen: document.fullscreenEnabled }) }));
     router.push(`/interview/mock/${b.id}`);
   });
   const patch = (id: string, body: object, method = "PATCH") =>
@@ -101,16 +103,18 @@ export default function SkillsPage() {
           <h2 className="text-[15px] text-bright">{confirm.name}: {confirm.level} assessment</h2>
           <ul className="text-[12px] text-pale list-disc pl-5 space-y-1">
             <li>{skills.minutes} minutes from when you start. Only Submits inside that time count; you pass by solving every problem.</li>
+            <li>It runs in locked mode: fullscreen, in one tab, and Submits from any other tab or device are refused. Leaving it (another tab, window or app), leaving fullscreen or opening it somewhere else is a strike; the third ends it, and it doesn&apos;t pass. Pasting from outside the editor and copying the problem out are turned off.</li>
             <li>Hints, editorials and the AI tutor are closed on its problems until it ends.</li>
             <li>While you work on its problems, BitFlow records your editor timeline: each edit, each paste and its size, and when you leave or come back to the page. It goes into the report, which you can replay, and you choose whether people holding its credential link can replay it too.</li>
             <li>You can retake the same skill and level once a day.</li>
           </ul>
           <label className="flex items-center gap-2 text-[12px] text-pale">
             <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
-            I understand how the assessment is timed and recorded.
+            I understand how the assessment is timed, locked and recorded.
           </label>
+          {!canLock && <p className="text-[12px] text-danger">This browser can&apos;t go fullscreen, which locked mode needs: use a computer or tablet browser.</p>}
           <div className="flex gap-2">
-            <button onClick={start} disabled={!understood || busy} className={`${btn} border-phosphor/60 text-phosphor hover:bg-phosphor/10`}>Start now</button>
+            <button onClick={start} disabled={!understood || busy || !canLock} className={`${btn} border-phosphor/60 text-phosphor hover:bg-phosphor/10`}>Start now</button>
             <button onClick={() => setConfirm(null)} className={`${btn} border-rim text-ghost hover:text-pale`}>Cancel</button>
           </div>
         </section>

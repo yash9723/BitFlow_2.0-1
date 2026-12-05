@@ -591,6 +591,13 @@ model MockInterview {
   repeats      String?  // JSON string[]: set problems the learner had solved before (the report says so)
   timeline     String?  // JSON { [slug]: { at: number, events: TimelineEvent[] }[] } (lib/timeline.ts), server-stamped batches
   replayShared Boolean  @default(false) // the learner lets anyone holding its credential link replay the timeline
+  // Locked mode (lib/lock.ts): fullscreen in one tab, Submits only from the tab holding the lease, 3 strikes end it.
+  locked     Boolean   @default(false) // started under locked mode (older attempts never are)
+  strikes    Int       @default(0)
+  strikeLog  String?   // JSON { at: ISO, kind: "left" | "fullscreen" | "second-tab" }[]
+  lockTab    String?   // the tab holding the lease
+  lockBeatAt DateTime? // when that tab last checked in
+  endReason  String?   // "strikes" when the third strike ended it
 
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 

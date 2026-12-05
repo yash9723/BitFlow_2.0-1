@@ -55,6 +55,9 @@ export async function POST(request: Request) {
   if (body?.acknowledged !== true) {
     return NextResponse.json({ error: "Confirm that you've read how the assessment is recorded." }, { status: 400 });
   }
+  if (body?.fullscreen !== true) {
+    return NextResponse.json({ error: "Assessments run in locked mode, which needs fullscreen: use a computer or tablet browser." }, { status: 400 });
+  }
 
   const running = await activeMock(me.id);
   if (running) return NextResponse.json({ error: "Finish the mock interview or assessment you're in first.", id: running.id }, { status: 409 });
@@ -76,7 +79,7 @@ export async function POST(request: Request) {
   const mock = await prisma.mockInterview.create({
     data: {
       userId: me.id, problems: JSON.stringify(pick.slugs), repeats: JSON.stringify(pick.repeats), skill: skill.id, level,
-      startedAt: now, endsAt: new Date(now.getTime() + MOCK_MINUTES * 60_000),
+      startedAt: now, endsAt: new Date(now.getTime() + MOCK_MINUTES * 60_000), locked: true,
     },
     select: { id: true },
   });

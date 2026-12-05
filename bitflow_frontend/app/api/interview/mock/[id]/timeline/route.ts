@@ -22,7 +22,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
   const { success } = await rateLimit(request, { limit: 120, windowMs: 60_000, prefix: "timeline", key: `user:${me.id}` });
   if (!success) return NextResponse.json({ error: "Too many timeline batches." }, { status: 429 });
 
-  const mock = await prisma.mockInterview.findFirst({ where: { id: params.id, userId: me.id, skill: { not: null } } });
+  // Assessments, and mocks run in locked mode (the learner was told both are recorded).
+  const mock = await prisma.mockInterview.findFirst({ where: { id: params.id, userId: me.id, OR: [{ skill: { not: null } }, { locked: true }] } });
   if (!mock) return NextResponse.json({ error: "Assessment not found." }, { status: 404 });
   const now = Date.now();
   if (now < mock.startedAt.getTime() || now > mockClosesAt(mock).getTime() + GRACE_MS) {

@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { editor as MonacoEditorNS } from "monaco-editor";
 import { pushEvent, type TimelineEvent, type TimelineFile } from "@/lib/timeline";
 
-type Active = { id: string; skill: string | null; problems: { slug: string }[] };
+type Active = { id: string; skill: string | null; recorded?: boolean; problems: { slug: string }[] };
 type Ed = MonacoEditorNS.IStandaloneCodeEditor;
 
 const FLUSH_MS = 10_000;
@@ -25,7 +25,7 @@ export function useAssessmentTimeline(slug: string) {
     setMockId(null);
     fetch("/api/interview/mock").then((r) => (r.ok ? r.json() : null)).then((d) => {
       const a: Active | null = d?.active ?? null;
-      if (live && a?.skill && a.problems.some((p) => p.slug === slug)) setMockId(a.id);
+      if (live && (a?.skill || a?.recorded) && a.problems.some((p) => p.slug === slug)) setMockId(a.id);
     }).catch(() => {});
     return () => { live = false; };
   }, [slug]);

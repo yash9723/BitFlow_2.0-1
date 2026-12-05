@@ -26,6 +26,9 @@ import { recordSubmission } from "@/lib/record-submission";
 import { designAsVerilog, metricsOnBackend } from "@/lib/backend";
 import { claimDailyBonus, getDailyQuestion } from "@/lib/daily";
 import { reportError } from "@/lib/error-log";
+import { cookies } from "next/headers";
+import { lockedAttemptFor } from "@/lib/interview-server";
+import { LOCK_COOKIE, MAX_SUBMITS_PER_PROBLEM, leaseLive } from "@/lib/lock";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +67,21 @@ export async function POST(
   const lock = await lockedBehind(question, user?.id);
   if (lock) {
     return NextResponse.json({ error: `Solve "${lock.title}" first.`, locked: lock }, { status: 403 });
+  }
+
+  // Locked mode (lib/lock.ts): during a locked test, its problems take Submits only from the tab holding the lease,
+  // a limited number of times, and say no more about a failure than pass or fail and the public cases.
+  const attempt = user ? await lockedAttemptFor(user.id, question.slug) : null;
+  if (attempt) {
+    if (!leaseLive(attempt, (await cookies()).get(LOCK_COOKIE)?.value, new Date())) {
+      return NextResponse.json({ error: "This problem is in your locked test: Submit from the test's own tab, in locked mode.", lockedTest: attempt.id }, { status: 423 });
+    }
+    const used = await prisma.submission.count({
+      where: { userId: user!.id, problemId: question.id, submissionType: "SUBMIT", createdAt: { gte: attempt.startedAt } },
+    });
+    if (used >= MAX_SUBMITS_PER_PROBLEM) {
+      return NextResponse.json({ error: `That's the ${MAX_SUBMITS_PER_PROBLEM} Submits this test allows for this problem.` }, { status: 429 });
+    }
   }
 
   // Testbench problems grade the student's tb against the given DUT and its bugs;
@@ -132,8 +150,9 @@ export async function POST(
   }
 
   // Started now, awaited below: runs alongside the DB writes.
-  const failingWaveform = writesTb ? Promise.resolve(null) : failingTestWaveform(question, gradedCode, grade, language === "verilog");
-  const counterexample  = grade.accepted || writesTb || tooSlow ? Promise.resolve(null) : findCounterexample(question, gradedCode);
+  // Not during a locked test: both show how the design differs from the reference on the hidden tests.
+  const failingWaveform = writesTb || attempt ? Promise.resolve(null) : failingTestWaveform(question, gradedCode, grade, language === "verilog");
+  const counterexample  = grade.accepted || writesTb || tooSlow || attempt ? Promise.resolve(null) : findCounterexample(question, gradedCode);
   // Optimization scores for the leaderboard (accepted designs only; never affects the verdict)
   const metrics = grade.accepted && !writesTb
     ? metricsOnBackend(gradedCode)

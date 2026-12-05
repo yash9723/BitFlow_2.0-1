@@ -106,7 +106,7 @@ export async function issueAssessment(userId: string, mockId: string): Promise<I
   const skill = skillById(r.skill!)!;
   return issue(userId, "assessment", row.id, {
     name: `${skill.name}: ${r.level} (assessed)`, description: skill.blurb,
-    criteria: `Solved every problem of a timed ${r.level} assessment in ${skill.name}, with hints, editorials and the AI tutor closed and the editor timeline recorded. ${GRADED}`,
+    criteria: `Solved every problem of a timed ${r.level} assessment in ${skill.name}, with hints, editorials and the AI tutor closed and the editor timeline recorded${row.locked ? `, in locked mode (${r.strikes} of 3 strikes)` : ""}. ${GRADED}`,
   }, r.problems.map((p) => ({
     label: p.title, href: `${SITE_URL}${p.href}`, date: r.endsAt.toISOString().slice(0, 10),
     detail: [p.difficulty, `solved at ${p.minutes} min`, `${p.attempts} Submit${p.attempts === 1 ? "" : "s"}`,

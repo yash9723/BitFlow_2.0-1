@@ -5,11 +5,13 @@ import Link from "next/link";
 import { formatDuration, useServerClock } from "../../../contests/clock";
 import PixelLoader from "@/components/pixel/PixelLoader";
 import { skillById } from "@/lib/skills";
+import { STRIKES_TO_END, STRIKE_TEXT, type StrikeKind } from "@/lib/lock";
 
 type Problem = { slug: string; title: string; difficulty: string; href: string; solved: boolean; attempts: number; minutes: number | null; gateCount: number | null;
                  repeat: boolean; signals: string[] };
 type Mock = { id: string; startedAt: string; endsAt: string; running: boolean; solved: number; problems: Problem[];
-              skill: string | null; level: string | null; passed: boolean; replayShared: boolean };
+              skill: string | null; level: string | null; passed: boolean; replayShared: boolean;
+              locked?: boolean; recorded?: boolean; strikes?: number; strikeLog?: { at: string; kind: StrikeKind }[]; endReason?: string | null };
 type Data = { now: string; mock: Mock };
 
 const REFRESH_MS = 15_000;
@@ -96,7 +98,16 @@ export default function MockInterviewPage({ params }: { params: { id: string } }
             {mock.solved} of {mock.problems.length} solved
             {skillName && <span className={`ml-3 text-[14px] ${mock.passed ? "text-phosphor" : "text-danger"}`}>{mock.passed ? "Passed" : "Not passed"}</span>}
           </div>
-          <p className="text-[12px] text-ghost mt-1">Finished after {formatDuration(took)}.</p>
+          <p className="text-[12px] text-ghost mt-1">
+            {mock.endReason === "strikes" ? `Ended after ${STRIKES_TO_END} strikes, ${formatDuration(took)} in.` : `Finished after ${formatDuration(took)}.`}
+          </p>
+          {!!mock.strikeLog?.length && (
+            <ul className="text-[12px] text-danger mt-2 space-y-0.5" aria-label="Strikes">
+              {mock.strikeLog.map((s, i) => (
+                <li key={i}>Strike {i + 1}, {formatDuration(new Date(s.at).getTime() - new Date(mock.startedAt).getTime())} in: {STRIKE_TEXT[s.kind]}.</li>
+              ))}
+            </ul>
+          )}
           {skillName && (
             <div className="flex flex-wrap items-center gap-3 mt-3 text-[12px]">
               {mock.passed && (
@@ -123,7 +134,7 @@ export default function MockInterviewPage({ params }: { params: { id: string } }
               <th className="font-normal px-3 py-2 text-right" title="Minutes from the start of the mock to the accepted Submit">Solved at</th>
               <th className="font-normal px-3 py-2 text-right">Submits</th>
               <th className="font-normal px-3 py-2 text-right" title="Two-input gates and muxes after synthesis">Gates</th>
-              {skillName && !running && <th className="font-normal px-3 py-2">Notes</th>}
+              {(skillName || mock.recorded) && !running && <th className="font-normal px-3 py-2">Notes</th>}
             </tr>
           </thead>
           <tbody>
@@ -135,7 +146,7 @@ export default function MockInterviewPage({ params }: { params: { id: string } }
                 <td className="px-3 py-2 text-right font-mono">{p.minutes === null ? "–" : `${p.minutes} min`}</td>
                 <td className="px-3 py-2 text-right font-mono">{p.attempts}</td>
                 <td className="px-3 py-2 text-right font-mono">{p.gateCount ?? "–"}</td>
-                {skillName && !running && (
+                {(skillName || mock.recorded) && !running && (
                   <td className="px-3 py-2 text-ghost">
                     {[...(p.repeat ? ["Solved before the assessment."] : []), ...p.signals].join(" ") || "–"}
                   </td>
@@ -148,8 +159,8 @@ export default function MockInterviewPage({ params }: { params: { id: string } }
 
       <p className="text-[11px] text-dim">
         {running
-          ? `Only Submit counts, not Run, even on a problem you solved before. The AI tutor is off until the ${skillName ? "assessment" : "mock"} ends, and hints and editorials are closed on these problems.${skillName ? " Your edits, pastes and time away from these problems' pages are recorded for the report." : ""}`
-          : `Only Submits made during the ${skillName ? "assessment" : "mock"} are counted. Hints, editorials and the AI tutor are open again.${skillName ? " Notes are what the editor timeline shows; they're for a reviewer to weigh, not a verdict." : ""}`}
+          ? `Only Submit counts, not Run, even on a problem you solved before. The AI tutor is off until the ${skillName ? "assessment" : "mock"} ends, and hints and editorials are closed on these problems.${mock.recorded ? " Your edits, pastes and time away from these problems' pages are recorded for the report." : ""}${mock.locked ? ` It's locked: fullscreen, one tab, ${STRIKES_TO_END} strikes and it ends.` : ""}`
+          : `Only Submits made during the ${skillName ? "assessment" : "mock"} are counted. Hints, editorials and the AI tutor are open again.${mock.recorded ? " Notes are what the editor timeline shows; they're for a reviewer to weigh, not a verdict." : ""}`}
       </p>
     </div>
   );

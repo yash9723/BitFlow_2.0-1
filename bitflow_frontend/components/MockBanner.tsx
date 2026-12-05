@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { formatDuration, useServerClock } from "@/app/contests/clock";
 
-type Active = { id: string; endsAt: string; skill?: string | null };
+type Active = { id: string; endsAt: string; skill?: string | null; locked?: boolean };
 
 export default function MockBanner() {
   const pathname = usePathname() ?? "/";
@@ -22,7 +22,8 @@ export default function MockBanner() {
     }).catch(() => {});
   }, [onProblem, pathname]);
 
-  if (!onProblem || !active) return null;
+  // A locked attempt has its own bar (components/LockedMode.tsx).
+  if (!onProblem || !active || active.locked) return null;
   const left = new Date(active.endsAt).getTime() - now;
   return (
     <Link href={`/interview/mock/${active.id}`}
