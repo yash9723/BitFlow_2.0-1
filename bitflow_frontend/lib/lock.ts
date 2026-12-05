@@ -57,8 +57,22 @@ export function addStrike(log: Strike[], kind: StrikeKind, now: Date): { counted
   return { counted: true, log: next, strikes: next.length, ended: next.length >= STRIKES_TO_END };
 }
 
-/** A claim from a new tab while another tab's lease is live is a strike: the test is open in two places. */
-export const claimIsSecondTab = (row: LeaseRow, tab: string, now: Date) => leaseHeld(row, now) && row.lockTab !== tab;
+export const RELOAD_GRACE_MS = 20_000;       // a reload or a crashed tab coming back: not leaving the test
+export const FIRST_ENTRY_GRACE_MS = 120_000; // from starting the test to entering locked mode: reading the rules
+
+/**
+ * What claiming the lease costs:
+ *   - another tab's lease is still live: "second-tab" (the test is open in two places);
+ *   - nobody held it for longer than a reload takes (since the last heartbeat, or since the start if it was never
+ *     entered): "left" — closing the tab or reloading must not be a way out of locked mode;
+ *   - otherwise nothing.
+ */
+export function claimStrike(row: LeaseRow & { startedAt: Date }, tab: string, now: Date): StrikeKind | null {
+  if (leaseHeld(row, now)) return row.lockTab === tab ? null : "second-tab";
+  const lastSeen = row.lockBeatAt ?? row.startedAt;
+  const allowance = row.lockBeatAt ? RELOAD_GRACE_MS : FIRST_ENTRY_GRACE_MS;
+  return now.getTime() - lastSeen.getTime() > allowance ? "left" : null;
+}
 
 /** A random id for this tab's hold on the lease; new on every page load, so a duplicated tab never shares one. */
 export const newTabId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");

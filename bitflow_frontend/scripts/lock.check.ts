@@ -3,7 +3,7 @@
  */
 import assert from "node:assert/strict";
 import {
-  LEASE_MS, STRIKES_TO_END, STRIKE_DEBOUNCE_MS, addStrike, claimIsSecondTab, isStrikeKind, isTabId, leaseHeld, leaseLive,
+  FIRST_ENTRY_GRACE_MS, LEASE_MS, RELOAD_GRACE_MS, STRIKES_TO_END, STRIKE_DEBOUNCE_MS, addStrike, claimStrike, isStrikeKind, isTabId, leaseHeld, leaseLive,
   newTabId, parseStrikes, type Strike,
 } from "../lib/lock";
 
@@ -18,12 +18,21 @@ assert.ok(!leaseLive(row, "b".repeat(24), at(1)), "another tab's cookie takes no
 assert.ok(!leaseLive(row, undefined, at(1)), "no cookie, no Submits");
 assert.ok(!leaseLive({ lockTab: null, lockBeatAt: null }, "a".repeat(24), t0));
 
-// A second tab claiming while the first is live is a strike; after the first goes quiet (or released) it isn't.
-assert.ok(claimIsSecondTab(row, "b".repeat(24), at(5_000)));
-assert.ok(!claimIsSecondTab(row, "a".repeat(24), at(5_000)), "the holder reclaiming isn't a second tab");
-assert.ok(!claimIsSecondTab(row, "b".repeat(24), at(LEASE_MS + 1)), "a closed tab's lapsed lease isn't a second tab");
-assert.ok(!claimIsSecondTab({ lockTab: null, lockBeatAt: null }, "b".repeat(24), t0), "a released lease isn't either");
+// Claiming: a second tab while the first is live is a strike; a reload (released, back quickly) isn't; coming back
+// after nobody held the test for longer than that is leaving it, and so is not entering for minutes after starting.
+const started = { startedAt: t0 };
+const b = "b".repeat(24);
+assert.equal(claimStrike({ ...row, ...started }, b, at(5_000)), "second-tab");
+assert.equal(claimStrike({ ...row, ...started }, "a".repeat(24), at(5_000)), null, "the holder reclaiming");
+const released = { lockTab: null, lockBeatAt: at(60_000), ...started };
+assert.equal(claimStrike(released, b, at(60_000 + RELOAD_GRACE_MS)), null, "a reload");
+assert.equal(claimStrike(released, b, at(60_000 + RELOAD_GRACE_MS + 1)), "left", "closed the tab and came back later");
+assert.equal(claimStrike({ ...row, ...started }, b, at(LEASE_MS + RELOAD_GRACE_MS + 1)), "left", "a lapsed lease: away that long");
+const fresh = { lockTab: null, lockBeatAt: null, ...started };
+assert.equal(claimStrike(fresh, b, at(FIRST_ENTRY_GRACE_MS)), null, "entering after reading the rules");
+assert.equal(claimStrike(fresh, b, at(FIRST_ENTRY_GRACE_MS + 1)), "left", "started, then stayed out of locked mode");
 assert.ok(leaseHeld(row, at(1)) && !leaseHeld(row, at(LEASE_MS + 1)));
+assert.ok(!leaseHeld({ lockTab: null, lockBeatAt: at(1) }, at(2)), "a released lease isn't held");
 
 // Strikes: one per break (events within the debounce are the same break), the third ends it.
 let log: Strike[] = [];
@@ -45,8 +54,8 @@ assert.deepEqual(parseStrikes(null), []);
 assert.ok(isStrikeKind("fullscreen") && !isStrikeKind("devtools"));
 
 // Tab ids: fresh, and the route only accepts that shape.
-const a = newTabId(), b = newTabId();
-assert.ok(isTabId(a) && isTabId(b) && a !== b);
+const a = newTabId(), a2 = newTabId();
+assert.ok(isTabId(a) && isTabId(a2) && a !== a2);
 assert.ok(!isTabId("x") && !isTabId(42) && !isTabId(`${a}0`));
 
 console.log("lock.check: ok");

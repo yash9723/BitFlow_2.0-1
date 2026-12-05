@@ -1,7 +1,8 @@
 /**
  * POST /api/interview/mock/[id]/lock { action, tab, kind? } — locked mode (lib/lock.ts), from components/LockedMode.tsx.
  *   claim   — this tab takes the lease (and the bf_lock cookie that Submits carry). Taking it from another tab whose
- *             lease is still live is a "second-tab" strike: the test is open in two places.
+ *             lease is still live is a "second-tab" strike: the test is open in two places. Coming back after no tab
+ *             held it for longer than a reload takes is a "left" strike (lib/lock.ts claimStrike).
  *   beat    — the holder checks in; a tab that lost the lease gets 409 { takenOver: true }.
  *   strike  — the holder reports a break ("left" or "fullscreen"). Counted at most once per few seconds; the third
  *             ends the attempt (finishedAt, endReason "strikes").
@@ -13,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
 import { rateLimit } from "@/lib/rate-limit";
 import { mockClosesAt } from "@/lib/interview";
-import { LOCK_COOKIE, addStrike, claimIsSecondTab, isStrikeKind, isTabId, parseStrikes, type StrikeKind } from "@/lib/lock";
+import { LOCK_COOKIE, addStrike, claimStrike, isStrikeKind, isTabId, parseStrikes, type StrikeKind } from "@/lib/lock";
 
 export const dynamic = "force-dynamic";
 
@@ -50,10 +51,11 @@ export async function POST(request: Request, { params }: { params: { id: string 
   if (now >= mockClosesAt(row)) return NextResponse.json({ ended: true, strikes: row.strikes, endReason: row.endReason }, { status: 409 });
 
   if (action === "claim") {
-    const s = claimIsSecondTab(row, tab, now) ? await strike(row, "second-tab", now) : { strikes: row.strikes, ended: false, struck: false };
-    if (s.ended) return NextResponse.json({ ...s, endReason: "strikes" }, { status: 409 });
+    const kind = claimStrike(row, tab, now);
+    const s = kind ? await strike(row, kind, now) : { strikes: row.strikes, ended: false, struck: false };
+    if (s.ended) return NextResponse.json({ ...s, kind, endReason: "strikes" }, { status: 409 });
     await prisma.mockInterview.update({ where: { id: row.id }, data: { lockTab: tab, lockBeatAt: now } });
-    const res = NextResponse.json(s);
+    const res = NextResponse.json({ ...s, kind });
     res.cookies.set(LOCK_COOKIE, tab, {
       httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production", path: "/",
       maxAge: Math.max(60, Math.ceil((mockClosesAt(row).getTime() - now.getTime()) / 1000) + 60),
@@ -72,7 +74,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
     return NextResponse.json(s.ended ? { ...s, endReason: "strikes" } : s);
   }
   if (action === "release") {
-    await prisma.mockInterview.updateMany({ where: { id: row.id, lockTab: tab }, data: { lockTab: null, lockBeatAt: null } });
+    // lockBeatAt stays: how long nobody held the test is measured from it at the next claim.
+    await prisma.mockInterview.updateMany({ where: { id: row.id, lockTab: tab }, data: { lockTab: null, lockBeatAt: now } });
     return NextResponse.json({ ok: true });
   }
   return NextResponse.json({ error: "Unknown action." }, { status: 400 });

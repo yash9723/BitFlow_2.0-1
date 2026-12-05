@@ -109,7 +109,7 @@ export default function LockedMode({ children }: { children: React.ReactNode }) 
       claimed.current = true;
       lastStrike.current = 0;
       if (typeof body.strikes === "number") setStrikes(body.strikes);
-      if (body.struck) setWarning(`Strike ${body.strikes} of ${STRIKES_TO_END}: the test was open in another tab or device. The ${STRIKES_TO_END === 3 ? "third" : `${STRIKES_TO_END}th`} ends the test.`);
+      if (body.struck) setWarning(`Strike ${body.strikes} of ${STRIKES_TO_END}: ${body.kind === "second-tab" ? "the test was open in another tab or device" : "the test was left without locked mode"}. The ${STRIKES_TO_END === 3 ? "third" : `${STRIKES_TO_END}th`} ends the test.`);
     }
     setEverIn(true);
     setPhase("in");
@@ -140,9 +140,19 @@ export default function LockedMode({ children }: { children: React.ReactNode }) 
     if (!id || !engaged) return;
     let grace: ReturnType<typeof setTimeout> | undefined;
     const onVisibility = () => { if (document.visibilityState === "hidden") strike("left"); };
+    // A native confirm/alert (e.g. "End now?") blocks the page and its focus events arrive after it closes: they
+    // aren't leaving the test. Each dialog opens a short window in which blur is ignored.
+    let dialogUntil = 0;
+    const natives = { confirm: window.confirm, alert: window.alert, prompt: window.prompt };
+    const quiet = <A extends unknown[], R>(fn: (...a: A) => R) => (...a: A): R => {
+      try { return fn.apply(window, a); } finally { dialogUntil = Date.now() + 1_500; }
+    };
+    window.confirm = quiet(natives.confirm);
+    window.alert = quiet(natives.alert);
+    window.prompt = quiet(natives.prompt);
     const onBlur = () => {
-      // Focus moving into an embedded frame on the page isn't leaving it.
-      if (document.activeElement instanceof HTMLIFrameElement) return;
+      // Focus moving into an embedded frame on the page, or a native dialog, isn't leaving it.
+      if (document.activeElement instanceof HTMLIFrameElement || Date.now() < dialogUntil) return;
       strike("left");
     };
     const onFullscreen = () => {
@@ -166,6 +176,7 @@ export default function LockedMode({ children }: { children: React.ReactNode }) 
     document.documentElement.classList.add("bf-locked");
     return () => {
       if (grace) clearTimeout(grace);
+      Object.assign(window, natives);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("fullscreenchange", onFullscreen);

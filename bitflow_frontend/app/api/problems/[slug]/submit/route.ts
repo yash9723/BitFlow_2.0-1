@@ -224,7 +224,8 @@ export async function POST(
       id:              saved?.id ?? crypto.randomUUID(),
       problemId:       question.id,
       timestamp:       Date.now(),
-      verdicts:        publicVerdicts(grade.verdicts),
+      // During a locked test, not even the first failing hidden case's outputs.
+      verdicts:        attempt ? publicVerdicts(grade.verdicts).map((v) => ({ ...v, actualOutput: "", expectedOutput: "" })) : publicVerdicts(grade.verdicts),
       passed:          grade.passed,
       total:           grade.total,
       accepted:        grade.accepted,
