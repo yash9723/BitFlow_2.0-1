@@ -2,8 +2,8 @@
  * /api/admin/reports — reported repos, shared designs and profiles (lib/repo.ts).
  * GET: items with open reports, most reported first, with the reasons.
  * PATCH { kind, ref, action: "keep" | "remove" }: keep it (its reports are closed, so the same people can't hide
- * it again), or remove it (a design is unlisted and unpublished; a profile is made private). Bans are on the
- * Users tab.
+ * it again), or remove it (a design is unlisted and unpublished; a profile is made private). Remove deletes the
+ * reports, so the same people can report it again if the owner puts it back. Bans are on the Users tab.
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -51,10 +51,13 @@ export async function PATCH(request: Request) {
   if (!isReportKind(kind) || typeof ref !== "string" || (action !== "keep" && action !== "remove")) {
     return NextResponse.json({ error: "kind, ref and action (keep or remove) are required." }, { status: 400 });
   }
-  const close = prisma.contentReport.updateMany({ where: { kind, ref, dismissedAt: null }, data: { dismissedAt: new Date() } });
-  if (action === "keep") await close;
-  else if (kind === "design") await prisma.$transaction([close, prisma.sharedDesign.updateMany({ where: { id: ref }, data: { public: false, slug: null, publishedAt: null } })]);
-  else await prisma.$transaction([close, prisma.user.updateMany({ where: { id: ref }, data: { publicProfile: false } })]);
+  if (action === "keep") await prisma.contentReport.updateMany({ where: { kind, ref, dismissedAt: null }, data: { dismissedAt: new Date() } });
+  else {
+    const clear = prisma.contentReport.deleteMany({ where: { kind, ref } });
+    await prisma.$transaction(kind === "design"
+      ? [clear, prisma.sharedDesign.updateMany({ where: { id: ref }, data: { public: false, slug: null, publishedAt: null } })]
+      : [clear, prisma.user.updateMany({ where: { id: ref }, data: { publicProfile: false } })]);
+  }
   await auditAdmin(`admin.report.${action}`, ref, kind);
   return NextResponse.json({ ok: true });
 }

@@ -93,7 +93,7 @@ test("a learner publishes a repo; it shows on its page and Explore, can be repor
 
   // Its page: owner/name, description, topics, README; the share link redirects there.
   await page.goto(`/u/${name}/tiny-alu`);
-  await expect(page.getByRole("heading", { name: /tiny ALU/i })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /tiny ALU/i })).toBeVisible();
   await expect(page.getByText("A one-gate ALU")).toBeVisible();
   await expect(page.getByText("An AND gate, for now.")).toBeVisible();
   await page.goto(`/s/${id}`);
@@ -114,7 +114,7 @@ test("a learner publishes a repo; it shows on its page and Explore, can be repor
 
   // You can't report your own; someone else can, once.
   expect((await api(page, "POST", "/api/report", { kind: "design", ref: id })).status).toBe(400);
-  const other = await browser.newContext();
+  const other = await browser.newContext({ baseURL: test.info().project.use.baseURL });
   const page2 = await other.newPage();
   await register(page2, `rep_${stamp}`);
   expect((await api(page2, "POST", "/api/report", { kind: "design", ref: id, reason: "test" })).status).toBe(200);
@@ -128,5 +128,5 @@ test("a learner publishes a repo; it shows on its page and Explore, can be repor
   await expect(page.getByText("A one-gate ALU")).toHaveCount(0);
   await page.goto(`/s/${id}`);
   await expect(page).toHaveURL(new RegExp(`/s/${id}$`));
-  await expect(page.getByRole("heading", { name: "Tiny ALU" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Tiny ALU" })).toBeVisible();
 });

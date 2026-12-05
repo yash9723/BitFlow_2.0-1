@@ -12,8 +12,9 @@ import { visibility } from "@/lib/repo-server";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: { id: string } }) {
-  const s = await prisma.sharedDesign.findUnique({ where: { id: params.id }, select: { title: true } });
-  return { title: s?.title ?? "Design not found", robots: { index: false } };   // the root layout adds " · BitFlow"
+  const s = await prisma.sharedDesign.findUnique({ where: { id: params.id }, select: { id: true, title: true, owner: { select: { id: true, bannedAt: true } } } });
+  const shown = s && (await visibility("design", s.id, s.owner, null)) === "shown";
+  return { title: shown ? s.title : "Design not found", robots: { index: false } };   // the root layout adds " · BitFlow"
 }
 
 export default async function EmbedPage({ params }: { params: { id: string } }) {

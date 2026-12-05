@@ -19,6 +19,7 @@ import { avatarFor, encodeAvatar } from "@/lib/avatar";
 import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
 import { isRepo, ownerShown, parseTopics, readmeOf, repoPath, slugify } from "@/lib/repo";
 import { fileNames, parseFiles, runsInBrowser } from "@/lib/share";
+import { visibility } from "@/lib/repo-server";
 import { generateVerilog } from "@/lib/studio/circuit";
 import { parseCircuit } from "@/lib/studio/circuit-json";
 
@@ -61,9 +62,11 @@ export default async function SharedDesignView({ s, me, notice }: { s: Share; me
   const readme = repo ? readmeOf(files) : null;
   const edited = day(s.updatedAt) !== day(s.createdAt) ? ` · updated ${day(s.updatedAt)}` : "";
   const name = publicName(s.owner, me?.id);
-  const parent = s.forkOf
+  const found = s.forkOf
     ? await prisma.sharedDesign.findUnique({ where: { id: s.forkOf }, select: { id: true, title: true, public: true, slug: true, publishedAt: true, owner: OWNER_SELECT } })
     : null;
+  // A hidden original (banned owner, reported) isn't named.
+  const parent = found && (await visibility("design", found.id, found.owner, me)) !== "hidden" ? found : null;
   const isOwner = me?.id === s.owner.id;
   const circuit = s.kind === "circuit" ? parseCircuit(s.designCode) : null;
   let verilog = "";

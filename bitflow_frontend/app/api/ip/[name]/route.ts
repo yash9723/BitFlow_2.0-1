@@ -18,10 +18,10 @@ export async function GET(request: Request, { params }: { params: { name: string
   const want = new URL(request.url).searchParams.get("version");
   const pkg = await prisma.ipPackage.findUnique({
     where: { name: params.name },
-    select: { name: true, description: true, license: true, createdAt: true, owner: { select: { id: true, username: true, ...PRIVACY_SELECT } },
+    select: { name: true, description: true, license: true, createdAt: true, owner: { select: { id: true, username: true, bannedAt: true, ...PRIVACY_SELECT } },
               versions: { select: { version: true, createdAt: true, yankedAt: true, badges: true } } },
   });
-  if (!pkg) return NextResponse.json({ error: "No block by that name." }, { status: 404 });
+  if (!pkg || pkg.owner.bannedAt) return NextResponse.json({ error: "No block by that name." }, { status: 404 });   // a ban hides their blocks
   const versions = [...pkg.versions].sort((a, b) => compareSemver(b.version, a.version));
   const pick = want ? versions.find((v) => v.version === want) : versions.find((v) => !v.yankedAt);
   if (!pick) return NextResponse.json({ error: want ? `No version ${want}.` : "Every version is yanked." }, { status: 404 });

@@ -34,7 +34,7 @@ export default async function RepoImage({ params }: { params: { username: string
             {code.map((l, i) => <div key={i} style={{ display: "flex", whiteSpace: "pre" }}>{l || " "}</div>)}
           </div>
         )}
-        {shown && <div style={{ display: "flex", fontSize: 28, marginTop: "auto", color: "#c9cbd6" }}>★ {shown.stars} · {shown.forks} fork{shown.forks === 1 ? "" : "s"}</div>}
+        {shown && <div style={{ display: "flex", fontSize: 28, marginTop: "auto", color: "#c9cbd6" }}>{shown.stars} star{shown.stars === 1 ? "" : "s"} · {shown.forks} fork{shown.forks === 1 ? "" : "s"}</div>}
       </div>
     ),
     size,

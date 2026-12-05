@@ -82,7 +82,10 @@ export async function GET(request: Request) {
     ...(submissions.length > MAX_SUBMISSIONS ? { submissionsNote: `Only your ${MAX_SUBMISSIONS} most recent submissions are included.` } : {}),
     projects: projects.map((p) => ({ ...p, files: parse(p.files), pins: parse(p.pins), versions: p.versions.map((v) => ({ ...v, files: parse(v.files), pins: parse(v.pins) })) })),
     shareLinks: shares.map((s) => ({ ...s, url: s.slug && s.publishedAt ? `/u/${user.username}/${s.slug}` : `/s/${s.id}`, files: parse(s.files), topics: parse(s.topics) })),
-    reportsFiled: reports,
+    // A reported profile by its username, not its internal id.
+    reportsFiled: await Promise.all(reports.map(async (r) => r.kind === "user"
+      ? { ...r, ref: (await prisma.user.findUnique({ where: { id: r.ref }, select: { username: true } }))?.username ?? "(deleted)" }
+      : r)),
     certificates: certificates.map((c) => ({ ...c, url: `/c/${c.id}` })),
     comments: comments.map(({ question, ...c }) => ({ problem: question.slug, ...c })),
     mockInterviews: mocks.map((m) => ({ ...m, problems: parse(m.problems), timeline: parse(m.timeline) })),
