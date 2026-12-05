@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import CertificateActions from "@/components/CertificateActions";
+import ShareButtons from "@/components/ShareButtons";
 import { certificateById } from "@/lib/tracks";
 import { OPERATOR, SITE_NAME, SITE_URL } from "@/lib/site";
 
@@ -79,6 +80,7 @@ export default async function CertificatePage({ params }: Props) {
           Verify this certificate at <span className="font-mono text-pale break-all">{url.replace(/^https?:\/\//, "")}</span>
         </p>
         <CertificateActions url={url} id={c.id} trackName={c.track.name} issued={c.issuedAt.toISOString()} />
+        <ShareButtons className="justify-center" path={`/c/${c.id}`} text={`${c.username} completed the ${c.track.name} track on ${SITE_NAME}`} />
         <p className="text-center text-[12px]">
           <Link href="/" className="text-phosphor hover:underline">Learn Verilog on {SITE_NAME}</Link>
         </p>

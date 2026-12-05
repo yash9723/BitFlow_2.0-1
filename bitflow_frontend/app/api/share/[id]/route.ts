@@ -6,6 +6,7 @@
  */
 
 import { NextResponse } from "next/server";
+import { countEvent } from "@/lib/events";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
 import { guardianPending } from "@/lib/privacy";
@@ -57,6 +58,7 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     select: { id: true, title: true, public: true, slug: true, description: true, topics: true, publishedAt: true },
   });
   if ("slug" in data) await audit(user.id, data.slug ? "repo.publish" : "repo.unpublish", params.id, data.slug ?? undefined);
+  if (data.slug && !share.publishedAt) await countEvent("publish");
   if (data.slug && !share.publishedAt) await recordActivity(user.id, "repo", params.id, `${user.username}/${data.slug}`, repoPath(user.username, data.slug));
   return NextResponse.json(updated);
 }

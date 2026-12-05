@@ -28,6 +28,15 @@ model User {
   pinned           String?   // JSON: up to 6 "s:<share id>" | "ip:<package>"
   prefs            String?   // editor + Sandbox preferences, JSON (lib/prefs.ts); only what differs from the defaults
   indexable        Boolean   @default(true)  // search engines may list /u/<username> and its repos (opt-out)
+  // Email (lib/email.ts): opt-in, adults only, used once verified. emailHash = sha256 of the normalized address, so
+  // "verified on another account" is a lookup (an index, not a unique constraint: see guardianTokenHash).
+  email            String?
+  emailHash        String?
+  emailVerifiedAt  DateTime?
+  emailPrefs       String?   // JSON: { digest, notify, streak } switches + the day each was last sent
+  emailTokenHash   String?   // sha256 of the verification link's token
+  emailTokenExp    DateTime?
+  referredById     String?   // who invited this user (/join?ref=); no relation: cleared when the inviter is deleted
   oauthAccounts    OAuthAccount[]
   createdAt   DateTime       @default(now())
 
@@ -76,6 +85,9 @@ model User {
   repoComments     RepoComment[]
 
   @@index([guardianTokenHash])
+  @@index([emailHash])
+  @@index([emailTokenHash])
+  @@index([referredById])
 }
 
 // ============================================================================

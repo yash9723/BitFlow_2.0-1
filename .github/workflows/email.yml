@@ -1,0 +1,32 @@
+# Daily at 14:30 UTC (20:00 in India): the scheduled email (bitflow_frontend/app/api/cron/email). Each call sends at
+# most a small batch and says how many are still due, so each job is called until none are (or 10 calls).
+# Needs the CRON_SECRET repository secret, the same value as CRON_SECRET in Vercel. Until Brevo is set up in Vercel
+# (BREVO_API_KEY, EMAIL_FROM) the site answers { off: true } and the job passes. Counts only in the log.
+name: Email
+
+on:
+  schedule:
+    - cron: "30 14 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send the due email
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE: https://bitflowvlsi.com
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "::error::CRON_SECRET isn't set."; exit 1; fi
+          for job in streak notify digest; do
+            for i in $(seq 1 10); do
+              body=$(curl -fsS --max-time 70 -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron/email?job=$job") || { echo "::error::$job: the site didn't answer."; exit 1; }
+              echo "$job: $body" | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "$body" | jq -e 'has("remaining")' >/dev/null || { echo "::error::$job: not a JSON answer."; exit 1; }
+              [ "$(echo "$body" | jq -r '.remaining > 0 and (.sent + .skipped) > 0')" = "true" ] || break
+            done
+          done

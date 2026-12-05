@@ -6,6 +6,7 @@
  */
 import type { Metadata } from "next";
 import Link from "next/link";
+import ShareButtons from "@/components/ShareButtons";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import jwt from "jsonwebtoken";
@@ -125,6 +126,7 @@ export default async function VerifyPage({ params }: Props) {
                       className="w-full font-mono text-[10px] bg-void border border-rim rounded p-2 text-pale break-all" />
           </div>
         </details>
+        {status === "valid" && <ShareButtons className="mt-6" path={`/verify/${c.id}`} text={`Verified on ${SITE_NAME}: ${subject.achievement.name}`} />}
       </div>
     </main>
   );

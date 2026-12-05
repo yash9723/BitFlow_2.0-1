@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { createSession, getSessionUser } from "@/lib/auth-utils";
 import { reportError } from "@/lib/error-log";
 import { audit } from "@/lib/privacy-server";
+import { takeReferrer } from "@/lib/invites";
+import { countEvent } from "@/lib/events";
 import { safeNext } from "@/lib/site";
 import { FLOW_COOKIE, NO_PASSWORD, decodeFlow, fetchIdentity, stateMatches, uniqueUsername } from "@/lib/oauth";
 
@@ -54,12 +56,14 @@ export async function GET(request: Request, { params }: { params: { provider: st
           username,
           password: NO_PASSWORD,
           usernamePending: true,
+          referredById: await takeReferrer(),
           oauthAccounts: { create: { provider: flow.provider, providerAccountId: identity.id } },
           xp: { create: { totalXp: 0, unlockedModules: JSON.stringify(["mod_logic_gates"]) } },
         },
         select: { id: true, role: true, bannedAt: true },
       });
       await audit(user.id, "oauth.signup", user.id, flow.provider);
+      await countEvent("signup");
     }
     await createSession(user.id);
     return go(safeNext(flow.next, user.role));

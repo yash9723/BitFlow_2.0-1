@@ -4,6 +4,7 @@
  * by name unless you're under 18. Returns their follower count.
  */
 import { NextResponse } from "next/server";
+import { countEvent } from "@/lib/events";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
 import { rateLimit } from "@/lib/rate-limit";
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
   const had = !!(await prisma.follow.findUnique({ where: key, select: { createdAt: true } }));
   if (body.on && !had) {
     const made = await prisma.follow.create({ data: { followerId: me.id, followeeId: them.id } }).then(() => true, () => false);
-    if (made) await notify(them.id, "follow", me, null, null);
+    if (made) await Promise.all([notify(them.id, "follow", me, null, null), countEvent("follow")]);
   } else if (!body.on && had) await prisma.follow.deleteMany({ where: { followerId: me.id, followeeId: them.id } });
   const { followers } = await followCounts(them.id);
   return NextResponse.json({ following: body.on, followers });

@@ -16,6 +16,7 @@ import { parseJsonList } from "@/lib/identity";
 import { isRepo, repoPath } from "@/lib/repo";
 import { hiddenRefs } from "@/lib/repo-server";
 import { followCounts } from "@/lib/social-server";
+import { INVITE_BADGE_AT } from "@/lib/invites";
 
 const BEGINNER: LearningLevel = "Verilog Beginner";
 
@@ -161,6 +162,8 @@ export async function profileStats(userId: string): Promise<ProfileData | null> 
 
   const solved = solvedProgress.length;
   const beginnerSolved = solvedProgress.filter((p) => p.question.learningLevel === BEGINNER).length;
+  // Invitees who solved a problem (each one an XpEvent "invite:<id>" for the inviter: lib/invites.ts). Counted, never named.
+  const recruited = await prisma.xpEvent.count({ where: { userId: user.id, source: { startsWith: "invite:" } } });
   const badges = [
     { id: "first-solve", label: "First Solve",  description: "Solve your first problem",           earned: solved >= 1 },
     { id: "solved-10",   label: "Ten Down",     description: "Solve 10 problems",                  earned: solved >= 10 },
@@ -169,6 +172,7 @@ export async function profileStats(userId: string): Promise<ProfileData | null> 
     { id: "streak-7",    label: "Week Streak",  description: "Be active 7 days in a row",          earned: maxStreak >= 7 },
     { id: "beginner",    label: "Foundations",  description: "Solve every Beginner problem",       earned: beginnerTotal > 0 && beginnerSolved >= beginnerTotal },
     { id: "contest",     label: "Contender",    description: "Submit a solution during a contest", earned: contested },
+    { id: "recruiter",   label: "Recruiter",    description: `Invite ${INVITE_BADGE_AT} people who go on to solve a problem`, earned: recruited >= INVITE_BADGE_AT },
   ];
 
   const work: WorkItem[] = [

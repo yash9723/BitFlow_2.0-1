@@ -224,3 +224,55 @@ test("editor settings: a change in profile settings is saved to the account and 
   // The data download has them.
   expect((await api(page, "GET", "/api/profile/export")).body.account.prefs).toEqual({ theme: "light" });
 });
+
+test("invites: a sign-up through someone's link is counted for them, never named", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const host = await browser.newPage(), guest = await browser.newPage();
+  const a = `inva_${stamp}`, b = `invb_${stamp}`;
+  await register(host, a);
+  const mine = (await api(host, "GET", "/api/invites")).body;
+  expect(mine).toMatchObject({ allowed: true, path: `/join?ref=${a}`, joined: 0, solved: 0 });
+
+  // The link remembers the inviter and opens sign-up with a note; signing up records it.
+  await guest.goto(mine.path);
+  await expect(guest).toHaveURL(/\/login\?mode=register&invited=1/);
+  await expect(guest.getByText("You were invited to BitFlow")).toBeVisible();
+  await register(guest, b);
+  expect((await api(guest, "GET", "/api/profile/export")).body.invites).toMatchObject({ invitedBySomeone: true, joinedWithYourLink: 0 });
+  expect((await api(host, "GET", "/api/invites")).body).toMatchObject({ joined: 1, solved: 0 });
+  // The inviter's own export counts the sign-up and names no one.
+  const exp = (await api(host, "GET", "/api/profile/export")).body;
+  expect(exp.invites).toEqual({ invitedBySomeone: false, joinedWithYourLink: 1, solvedAProblem: 0 });
+  expect(JSON.stringify(exp)).not.toContain(b);
+  // A made-up inviter leaves no note and no link.
+  await guest.context().clearCookies();
+  await guest.goto("/join?ref=nobody_like_this_" + stamp);
+  await expect(guest).toHaveURL(/\/login\?mode=register$/);
+});
+
+test("email: off until Brevo is set up, and unsubscribe links must be signed", async ({ page }) => {
+  test.setTimeout(120_000);
+  await register(page, `mail_${stamp}`);
+  const st = (await api(page, "GET", "/api/email")).body;
+  expect(st).toMatchObject({ allowed: true, email: null, verified: false });
+  if (!st.enabled) {
+    // CI has no BREVO_API_KEY: nothing can be sent, and the settings card stays hidden.
+    expect((await api(page, "PUT", "/api/email", { email: "someone@example.com" })).status).toBe(503);
+    await page.goto("/profile#settings");
+    await page.getByRole("tab", { name: "settings" }).click();
+    await expect(page.getByRole("heading", { name: "Editor and Sandbox" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Email", exact: true })).toHaveCount(0);
+  }
+  // Switches save without an address too; the export has none.
+  expect((await api(page, "PATCH", "/api/email", { streak: true, digest: false })).body.prefs).toEqual({ digest: false, notify: false, streak: true });
+  expect((await api(page, "GET", "/api/profile/export")).body.email).toBeNull();
+  // Unsubscribing needs the link's signature; a forged one changes nothing.
+  const me = (await api(page, "GET", "/api/auth/me")).body.user;
+  const forged = await page.evaluate(async (u) => (await fetch(`/api/email/unsubscribe?u=${u}&k=all&s=${"A".repeat(32)}`, { method: "POST" })).status, me.id);
+  expect(forged).toBe(400);
+  expect((await api(page, "GET", "/api/email")).body.prefs.streak).toBe(true);
+  await page.goto(`/unsubscribe?u=${me.id}&k=all&s=${"A".repeat(32)}`);
+  await expect(page.getByRole("heading", { name: "This link isn't valid" })).toBeVisible();
+  // The scheduled job needs the cron secret.
+  expect([401, 503]).toContain((await api(page, "GET", "/api/cron/email?job=digest")).status);
+});

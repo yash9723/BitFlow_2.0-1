@@ -14,6 +14,8 @@ import Link from "next/link";
 import AccountSecurity from "@/components/AccountSecurity";
 import AccountData from "@/components/AccountData";
 import EditorSettings from "@/components/EditorSettings";
+import EmailSettings from "@/components/EmailSettings";
+import ShareButtons from "@/components/ShareButtons";
 import { useAuth } from "@/hooks/useAuth";
 import type { ProfileData } from "@/lib/profile";
 import SiteHeader from "@/components/SiteHeader";
@@ -445,6 +447,7 @@ export default function ProfileView({ data, own, reportable, hiddenNotice, follo
               <h2 className="text-[11px] uppercase tracking-wider text-ghost mb-3">Editor and Sandbox</h2>
               <EditorSettings />
             </div>
+            <EmailSettings />
             <AccountData />
             <div className="border border-rim rounded-xl p-5 bg-pit">
             {own && (
@@ -476,6 +479,7 @@ export default function ProfileView({ data, own, reportable, hiddenNotice, follo
             </div>
             {data.identity.bio && <p className="text-[12px] text-ghost mb-3 break-words">{data.identity.bio}</p>}
             <FollowCard username={data.user.username} counts={data.social} linked={data.publicProfile} following={following} />
+            {data.publicProfile && <ShareButtons className="mb-3" path={`/u/${data.user.username}`} text={`${data.user.username} on BitFlow`} />}
             {reportable && <div className="mb-3"><ReportButton kind="user" refId={data.user.username} /></div>}
             {data.identity.links.length > 0 && (
               <ul className="space-y-1 mb-3">

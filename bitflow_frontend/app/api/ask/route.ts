@@ -16,6 +16,7 @@ import { aiGate } from "@/lib/ai-gate";
 import { AINotConfiguredError, chatWithFallback, getProvider, pickModel } from "@/lib/ai-providers";
 import { recordUsage } from "@/lib/ai-budget";
 import { reportError } from "@/lib/error-log";
+import { countPath } from "@/lib/events";
 import { problemHref } from "@/lib/problem-href";
 import { ARTICLES } from "@/lib/articles";
 import { ACADEMY_TOPICS } from "@/lib/academy-content";
@@ -31,15 +32,8 @@ export const maxDuration = 60;   // two provider tries of PROVIDER_TIMEOUT_MS (l
 let staticDocs: Doc[] | null = null;
 let paperIndex: Index | null = null;   // ~2000 arXiv cs.AR abstracts (scripts/arxiv-harvest.mjs), indexed once per server
 
-/**
- * How often Ask is answered from BitFlow alone, needs arXiv papers, or finds nothing: one daily counter each in
- * PageView (seen in /admin's analytics). No question text, no user.
- */
-async function count(path: string) {
-  const key = { day: new Date().toISOString().slice(0, 10), path, referrer: "" };
-  await prisma.pageView.upsert({ where: { day_path_referrer: key }, create: { ...key, count: 1 }, update: { count: { increment: 1 } } })
-    .catch(() => prisma.pageView.update({ where: { day_path_referrer: key }, data: { count: { increment: 1 } } }).catch(() => {}));
-}
+/** How often Ask is answered from BitFlow alone, needs arXiv papers, or finds nothing (lib/events.ts). No question text, no user. */
+const count = (path: string) => countPath(path);
 
 /** Every open problem's public statement; locked "find the bug" problems and archived ones are left out (lib/unlock.ts). */
 const problemDocs = unstable_cache(async () => {

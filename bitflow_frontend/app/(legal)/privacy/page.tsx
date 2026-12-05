@@ -77,6 +77,12 @@ export default function PrivacyPage() {
           The repo&apos;s owner and admins can remove them; reports on them work like reports on problem comments.</li>
         <li><strong>Editor settings:</strong> your editor and Sandbox preferences (theme, font, waveform colour and similar),
           kept in your browser and, when you&apos;re signed in, with your account so they follow you to other devices.</li>
+        <li><strong>Email (optional, 18 and over only):</strong> if you add an address, we keep it, whether you confirmed it, which
+          emails you switched on (weekly digest, daily summary of notifications, streak reminder) and the day each was last sent.
+          We use it only for those emails and the confirmation link, never for anything else. Every email has an unsubscribe link,
+          and you can remove the address in your settings.</li>
+        <li><strong>Invites:</strong> if you sign up through someone&apos;s invite link, we note who invited you. They see only how many
+          people joined with their link and how many solved a problem, never who.</li>
         <li><strong>Reports</strong> you make about a repo, shared design or profile: what you reported, your reason and when,
           so an admin can review it. The person you reported isn&apos;t told who reported them.</li>
         <li><strong>Consent records:</strong> when you accepted this notice and, for under-18 accounts, the parent&apos;s name,
@@ -92,7 +98,8 @@ export default function PrivacyPage() {
         <strong> Render</strong> (the simulator that runs your code, and while you pair on a project, keeps the two editors in
         step: the code is held only in memory and is gone when you both leave), <strong>Neon</strong> (the database),
         <strong> Amazon Web Services</strong> (the simulators and the chip-layout service that run your code and designs),
-        <strong> GitHub</strong> (encrypted backups), and, only if you use the AI tutor or Ask BitStorm, the configured AI provider (such as OpenAI, Google, Anthropic or
+        <strong> GitHub</strong> (encrypted backups), <strong>Brevo</strong> (sends the emails you switch on, so it gets your
+        address and the email&apos;s text), and, only if you use the AI tutor or Ask BitStorm, the configured AI provider (such as OpenAI, Google, Anthropic or
         Groq). Some of them process data outside India, which the DPDP Act allows except to countries the Government restricts.
       </p>
 

@@ -11,6 +11,7 @@ type Report = {
   perDay: { day: string; views: number }[];
   pages: { path: string; views: number }[];
   referrers: { host: string; views: number }[];
+  counters?: { name: string; count: number }[];   // the product funnel (/events#...), Ask outcomes, email budget
 };
 
 function Table({ title, rows }: { title: string; rows: [string, number][] }) {
@@ -63,6 +64,7 @@ export default function AnalyticsAdmin() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Table title="Top pages" rows={report.pages.map((p) => [p.path, p.views])} />
             <Table title="Referring sites" rows={report.referrers.map((r) => [r.host, r.views])} />
+            <Table title="Events and counters" rows={(report.counters ?? []).map((c) => [c.name, c.count])} />
           </div>
         </div>
       )}

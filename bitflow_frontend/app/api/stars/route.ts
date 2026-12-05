@@ -4,6 +4,7 @@
  * banned. The owner is told (lib/social.ts; an under-18 shows as "Someone"). Returns the new count.
  */
 import { NextResponse } from "next/server";
+import { countEvent } from "@/lib/events";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
 import { rateLimit } from "@/lib/rate-limit";
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
   if (!target) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
   const changed = await setStar(me.id, body.kind, body.ref, body.on);
-  if (changed && body.on) await notify(target.ownerId, "star", me, target.title, target.href);
+  if (changed && body.on) await Promise.all([notify(target.ownerId, "star", me, target.title, target.href), countEvent("star")]);
   const row = body.kind === "repo"
     ? await prisma.sharedDesign.findUnique({ where: { id: body.ref }, select: { stars: true } })
     : await prisma.ipPackage.findUnique({ where: { name: body.ref }, select: { stars: true } });

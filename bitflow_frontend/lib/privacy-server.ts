@@ -72,6 +72,7 @@ export async function deleteAccount(userId: string, actorId: string | null, why:
     ...(me?.bannedAt ? [] : await starBumps(userId, -1)),
     prisma.star.deleteMany({ where: { OR: [{ kind: "repo", ref: { in: designs } }, { kind: "ip", ref: { in: ips } }] } }),
     prisma.notification.deleteMany({ where: { actorId: userId } }),
+    prisma.user.updateMany({ where: { referredById: userId }, data: { referredById: null } }),   // people they invited
     prisma.repoComment.updateMany({ where: { id: { in: reported }, reports: { gt: 0 } }, data: { reports: { decrement: 1 } } }),
     prisma.repoCommentReport.deleteMany({ where: { userId } }),
     prisma.commentReport.deleteMany({ where: { userId } }),

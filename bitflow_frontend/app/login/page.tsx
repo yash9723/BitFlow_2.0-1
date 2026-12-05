@@ -178,6 +178,9 @@ export default function LoginPage() {
         {/* The form: heavier glass, so the words stay legible over whatever drifts behind */}
         <div className={GLASS + " flex flex-col justify-center px-6 py-10 sm:px-10 bg-pit/60 backdrop-blur-xl"}>
           <div className="w-full max-w-[400px] mx-auto">
+            {isSignUp && params.get("invited") && (
+              <p className="mb-4 text-sm text-phosphor">You were invited to BitFlow. Create an account to get started.</p>
+            )}
             <nav aria-label="Sign in or register" className="flex bg-void/50 border border-rim/60 rounded-lg p-1 mb-8">
               <Link href={tabHref(false)} scroll={false} aria-current={!isSignUp ? "page" : undefined} className={tab(!isSignUp)}>
                 Sign in

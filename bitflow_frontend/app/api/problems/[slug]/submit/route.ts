@@ -28,6 +28,7 @@ import { claimDailyBonus, getDailyQuestion } from "@/lib/daily";
 import { reportError } from "@/lib/error-log";
 import { problemHref } from "@/lib/problem-href";
 import { recordActivity } from "@/lib/social-server";
+import { creditInviter } from "@/lib/invites";
 import { cookies } from "next/headers";
 import { lockedAttemptFor } from "@/lib/interview-server";
 import { LOCK_COOKIE, MAX_SUBMITS_PER_PROBLEM, leaseLive } from "@/lib/lock";
@@ -194,6 +195,8 @@ export async function POST(
   });
 
   // A first Arena solve is public news for followers (lib/social-server.ts); practice solves aren't.
+  // A first solve of anything credits whoever invited this user (once per invitee: lib/invites.ts).
+  if (user && saved && saved.xpEarned > 0) await creditInviter(user.id);
   if (user && saved && saved.xpEarned > 0 && question.learningLevel === "Arena") await recordActivity(user.id, "solve", question.slug, question.title, problemHref(question));
 
   const scores = await metrics;

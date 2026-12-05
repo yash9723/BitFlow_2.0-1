@@ -16,6 +16,7 @@ import ReportButton from "@/components/ReportButton";
 import ShareControls from "@/components/ShareControls";
 import SiteHeader from "@/components/SiteHeader";
 import StarButton from "@/components/StarButton";
+import ShareButtons from "@/components/ShareButtons";
 import OpenSharedCircuit from "@/components/studio/OpenSharedCircuit";
 import { avatarFor, encodeAvatar } from "@/lib/avatar";
 import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
@@ -116,6 +117,7 @@ export default async function SharedDesignView({ s, me, notice }: { s: Share; me
                            repo={isOwner ? { owner: s.owner.username, slug: s.slug ?? slugify(s.title), description: s.description ?? "",
                                              topics: topics.join(" "), published: isRepo(s) } : null} />
             {repo && <StarButton kind="repo" refId={s.id} starred={starred} count={s.stars} signedIn={!!me} next={repoPath(s.owner.username, s.slug!)} />}
+            {repo && <ShareButtons path={repoPath(s.owner.username, s.slug!)} text={`${s.owner.username}/${s.slug} on BitFlow`} />}
             {s.kind === "circuit"
               ? typeof circuit !== "string" && <OpenSharedCircuit json={s.designCode} />
               : <ForkButton shareId={s.id} designCode={s.designCode} testbenchCode={s.testbenchCode} files={files}

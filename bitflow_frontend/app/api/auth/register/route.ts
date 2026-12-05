@@ -7,6 +7,8 @@ import { rateLimit } from "@/lib/rate-limit";
 import { reportError } from "@/lib/error-log";
 import { CONSENT_VERSION, birthProblem, isMinor } from "@/lib/privacy";
 import { audit } from "@/lib/privacy-server";
+import { takeReferrer } from "@/lib/invites";
+import { countEvent } from "@/lib/events";
 
 export const dynamic = "force-dynamic";
 
@@ -107,9 +109,11 @@ export async function POST(request: Request) {
 
     // Create user and hash password
     const passwordHash = hashPassword(password);
+    const referredById = await takeReferrer();
     const user = await prisma.user.create({
       data: {
         username: normalizedUsername,
+        referredById,
         password: passwordHash,
         role,
         birthYear,
@@ -133,6 +137,7 @@ export async function POST(request: Request) {
     });
 
     await createSession(user.id);
+    await countEvent("signup");
     await audit(user.id, "consent.given", user.id, `notice ${CONSENT_VERSION}${minor ? "; under 18, parent consent pending" : ""}`);
 
     return NextResponse.json({ user, guardianPending: minor });

@@ -70,4 +70,8 @@ assert.ok(/contentReport\.deleteMany\(\{ where: \{ OR: \[\{ kind: "user", ref: u
 assert.ok(deletion.includes("prisma.repoCommentReport.deleteMany({ where: { userId } })"), "deleteAccount must remove repo-comment reports");
 assert.ok(deletion.includes("prisma.notification.deleteMany({ where: { actorId: userId } })"), "deleteAccount must remove notifications naming the user");
 
+// User.referredById has no relation either (lib/invites.ts): deleting an inviter unlinks the people they invited.
+assert.ok(deletion.includes("prisma.user.updateMany({ where: { referredById: userId }, data: { referredById: null } })"), "deleteAccount must unlink invitees");
+assert.ok(/email: email \? \{ address: email/.test(exportRoute) && exportRoute.includes("invites: {"), "the export must include the email address and invite counts");
+
 console.log(`dpdp.check: ok (${checked} user-linked models covered by deletion and export)`);

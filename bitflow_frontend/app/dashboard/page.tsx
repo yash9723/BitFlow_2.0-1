@@ -22,6 +22,7 @@ import { firstSteps, showFirstSteps } from "@/lib/dashboard";
 const STEPS_KEY = "bitflow_first_steps_hidden";
 import Workspaces from "@/components/dashboard/WorkspaceCard";
 import FollowingFeed from "@/components/dashboard/FollowingFeed";
+import InviteCard from "@/components/dashboard/InviteCard";
 import type { DailyInfo } from "@/lib/dashboard";
 
 
@@ -463,6 +464,9 @@ function DashboardContent() {
           <SectionTitle>Following</SectionTitle>
           <FollowingFeed />
         </section>
+
+        {/* ── Invite (adults only: the card renders nothing otherwise) ── */}
+        <InviteCard title={<SectionTitle>Invite</SectionTitle>} />
       </main>
 
       <DashboardFooter />
