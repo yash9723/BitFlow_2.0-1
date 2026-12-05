@@ -23,8 +23,10 @@ export default async function ProfileImage({ params }: { params: { username: str
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", gap: 64, padding: 80, background: "#07080a", color: "#e8e9ee" }}>
-        <div style={{ display: "flex", flexWrap: "wrap", width: SIZE * px, height: SIZE * px, background: a.palette[0], border: "4px solid #00e87a" }}>
-          {a.cells.map((c, i) => <div key={i} style={{ width: px, height: px, background: a.palette[c] }} />)}
+        <div style={{ display: "flex", padding: 4, background: "#00e87a" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", width: SIZE * px, height: SIZE * px, background: a.palette[0] }}>
+            {a.cells.map((c, i) => <div key={i} style={{ width: px, height: px, background: a.palette[c] }} />)}
+          </div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
           <div style={{ display: "flex", fontSize: 28, letterSpacing: 6, color: "#00e87a" }}>BITFLOW</div>

@@ -39,7 +39,7 @@ export default function AvatarEditor({ username, initial, onSaved }: { username:
            style={{ gridTemplateColumns: `repeat(${SIZE}, 18px)`, background: a.palette[0] }}>
         {Array.from({ length: CELLS }, (_, i) => (
           <button key={i} type="button" aria-label={`Pixel ${Math.floor(i / SIZE) + 1},${(i % SIZE) + 1}`}
-                  onPointerDown={(e) => { e.preventDefault(); setPainting(true); paint(i); }}
+                  onPointerDown={(e) => { e.preventDefault(); e.currentTarget.releasePointerCapture(e.pointerId); setPainting(true); paint(i); }}
                   onPointerEnter={() => painting && paint(i)}
                   className="w-[18px] h-[18px] outline outline-1 outline-white/5"
                   style={{ background: a.cells[i] ? a.palette[a.cells[i]] : "transparent" }} />
@@ -56,7 +56,7 @@ export default function AvatarEditor({ username, initial, onSaved }: { username:
             {[0, 1, 2, 3].map((k) => (
               <label key={k} className={`flex flex-col items-center gap-1 p-1 rounded border cursor-pointer ${ink === k ? "border-phosphor" : "border-rim"}`}>
                 <input type="radio" name="ink" className="sr-only" checked={ink === k} onChange={() => setInk(k)} />
-                <input type="color" value={a.palette[k]} onChange={(e) => setColour(k, e.target.value)} aria-label={k ? `Colour ${k}` : "Background"}
+                <input type="color" value={a.palette[k]} onClick={() => setInk(k)} onChange={(e) => setColour(k, e.target.value)} aria-label={k ? `Colour ${k}` : "Background"}
                        className="w-8 h-6 bg-transparent border-0 p-0 cursor-pointer" />
                 <span className="text-dim text-[9px]">{k ? `ink ${k}` : "erase"}</span>
               </label>

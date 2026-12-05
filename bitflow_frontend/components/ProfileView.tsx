@@ -154,7 +154,7 @@ function PublicProfileCard({ username, initial }: { username: string; initial: b
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="text-[11px] font-bold uppercase tracking-wider text-bright">Public profile</div>
-          <div className="text-[10.5px] text-ghost mt-1">{on ? "Anyone with the link can see your stats, badges and certificates." : "Only you can see this page."}</div>
+          <div className="text-[10.5px] text-ghost mt-1">{on ? "Anyone can see your stats, badges, certificates, bio, links and pinned work, and search engines may list the page." : "Only you can see this page."}</div>
         </div>
         <LogicToggle on={on} onChange={toggle} label="Public profile" disabled={busy} />
       </div>
@@ -251,9 +251,9 @@ function SkillsCard({ skills, credentials, own }: { skills: ProfileData["skills"
 }
 const LEVEL_RANK: Record<string, number> = { Foundation: 0, Practitioner: 1, Advanced: 2 };
 
-/** Pinned work, or the latest public work when nothing is pinned. */
+/** Pinned work. Visitors see only what was pinned; on your own page, your latest public work until you pin some. */
 function WorkCard({ identity, own }: { identity: ProfileData["identity"]; own: boolean }) {
-  const items = identity.pinned.length ? identity.pinned : identity.work.slice(0, MAX_PINNED);
+  const items = identity.pinned.length || !own ? identity.pinned : identity.work.slice(0, MAX_PINNED);
   if (!items.length && !own) return null;
   return (
     <div className="border border-rim rounded-xl p-6 bg-pit">
