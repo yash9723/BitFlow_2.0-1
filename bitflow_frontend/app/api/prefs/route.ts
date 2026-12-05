@@ -25,6 +25,7 @@ export async function PUT(request: Request) {
   if (!success) return NextResponse.json({ error: "Too many changes. Please wait a few minutes." }, { status: 429 });
   const prefs = parsePrefs(await request.json().catch(() => null));
   const diff = diffPrefs(prefs);
-  await prisma.user.update({ where: { id: me.id }, data: { prefs: Object.keys(diff).length ? JSON.stringify(diff) : null } });
+  // "{}" (not null) after a reset: null means "never saved", and another device would upload its old settings.
+  await prisma.user.update({ where: { id: me.id }, data: { prefs: JSON.stringify(diff) } });
   return NextResponse.json(prefs);
 }

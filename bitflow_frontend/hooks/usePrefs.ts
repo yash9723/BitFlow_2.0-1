@@ -11,6 +11,7 @@ import { DEFAULT_PREFS, diffPrefs, parsePrefs, type Prefs } from "@/lib/prefs";
 const KEY = "bitflow_prefs";
 let current: Prefs | null = null;
 let fetched = false;
+let signedIn = false;
 let saveTimer = 0;
 const put = (p: Prefs) => fetch("/api/prefs", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) }).catch(() => {});
 const listeners = new Set<() => void>();
@@ -30,6 +31,9 @@ export function usePrefs(): [Prefs, (patch: Partial<Prefs>) => void] {
   const { user } = useAuth();
   const prefs = useSyncExternalStore(subscribe, read, () => DEFAULT_PREFS);
   useEffect(() => {
+    // Signing out leaves nothing behind for the next person on this browser.
+    if (!user && signedIn) { signedIn = false; fetched = false; try { localStorage.removeItem(KEY); } catch { /* none */ } set(DEFAULT_PREFS); }
+    if (user) signedIn = true;
     if (!user || fetched) return;
     fetched = true;
     fetch("/api/prefs").then((r) => (r.ok ? r.json() : undefined)).then((p) => {

@@ -453,10 +453,11 @@ function SandboxContent() {
    * remembers its open/closed state across refreshes.
    */
   const [isAIOpen, setIsAIOpen] = useState(false);
-  // The AI panel starts the way the learner chose (lib/prefs.ts); after that it's theirs to toggle.
+  // The AI panel follows the saved choice (lib/prefs.ts, which may arrive from the server a moment later) until
+  // the learner opens or closes it themselves.
   const [prefs] = usePrefs();
-  const aiChosen = useRef(false);
-  useEffect(() => { if (!aiChosen.current) { aiChosen.current = true; setIsAIOpen(prefs.aiOpen); } }, [prefs.aiOpen]);
+  const aiTouched = useRef(false);
+  useEffect(() => { if (!aiTouched.current) setIsAIOpen(prefs.aiOpen); }, [prefs.aiOpen]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [synthOpen, setSynthOpen] = useState(false);
   const [asicOpen, setAsicOpen] = useState(false);
@@ -520,7 +521,7 @@ function SandboxContent() {
       window.alert((err as Error).message || "Sharing failed.");
     }
   }, [designCode, testbenchCode, extraFiles, designLanguage, testbenchLanguage]);
-  const toggleAI = useCallback(() => setIsAIOpen((v) => !v), []);
+  const toggleAI = useCallback(() => { aiTouched.current = true; setIsAIOpen((v) => !v); }, []);
 
   // ── Export state ──────────────────────────────────────────────────────────
 
@@ -1126,7 +1127,7 @@ function SandboxContent() {
 
       <AIAssistantPanel
         isOpen={isAIOpen}
-        onClose={() => setIsAIOpen(false)}
+        onClose={() => { aiTouched.current = true; setIsAIOpen(false); }}
         designCode={designCode}
         testbenchCode={testbenchCode}
         result={result}

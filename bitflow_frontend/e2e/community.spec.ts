@@ -207,9 +207,20 @@ test("editor settings: a change in profile settings is saved to the account and 
   expect(prefs.fontSize).toBe(13);
   // Junk is ignored, not stored.
   expect((await api(page, "PUT", "/api/prefs", { theme: "neon", fontSize: 99 })).body).toMatchObject({ theme: "phosphor-dark", fontSize: 20 });
-  expect((await api(page, "PUT", "/api/prefs", { theme: "light" })).status).toBe(200);
+  expect((await api(page, "PUT", "/api/prefs", { theme: "light", aiOpen: true })).status).toBe(200);
   await page.goto("/sandbox");
   await expect(page.locator(".monaco-editor.vs").first()).toBeVisible({ timeout: 60_000 });
+  // The AI panel starts open, as chosen.
+  await expect(page.getByRole("button", { name: "Close AI assistant" })).toBeVisible();
+  // The gear opens the settings; a change applies to the open editor at once.
+  await page.getByRole("button", { name: "Editor and Sandbox settings" }).click();
+  const drawer = page.getByRole("dialog", { name: "Editor and Sandbox settings" });
+  const put = page.waitForResponse((r) => r.url().endsWith("/api/prefs") && r.request().method() === "PUT");
+  await drawer.getByLabel("Theme").selectOption("phosphor-amber");
+  await expect(page.locator(".monaco-editor.vs-dark").first()).toBeVisible();
+  await put;   // the drawer's save lands before the next one
+  await drawer.getByLabel("Close settings").click();
+  expect((await api(page, "PUT", "/api/prefs", { theme: "light" })).status).toBe(200);
   // The data download has them.
   expect((await api(page, "GET", "/api/profile/export")).body.account.prefs).toEqual({ theme: "light" });
 });

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { DiffEditor, loader } from "@monaco-editor/react";
 import PixelLoader from "@/components/pixel/PixelLoader";
 import PixelEmpty from "@/components/pixel/PixelEmpty";
+import { usePrefs } from "@/hooks/usePrefs";
 
 loader.config({ paths: { vs: "/monaco/vs" } });   // same self-hosted Monaco as Editor.tsx
 
@@ -48,6 +49,7 @@ const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export default function SubmissionHistory({ slug, currentCode, onLoad, refreshOn = [], file = "design" }: Props) {
+  const [{ theme }] = usePrefs();   // Monaco themes are page-wide: keep the one the learner chose
   const [rows,  setRows]  = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [diff,  setDiff]  = useState<{ row: Row; code: string } | null>(null);
@@ -140,7 +142,7 @@ export default function SubmissionHistory({ slug, currentCode, onLoad, refreshOn
                 original={diff.code}
                 modified={currentCode}
                 language="verilog"
-                theme="phosphor-dark"
+                theme={theme}
                 options={{ readOnly: true, minimap: { enabled: false }, fontSize: 12, scrollBeyondLastLine: false }}
               />
             </div>
