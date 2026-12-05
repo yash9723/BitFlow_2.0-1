@@ -20,7 +20,7 @@ const parse = <T,>(s: string | null, d: T): T => { try { return s ? JSON.parse(s
 export default async function IpLibraryPage({ searchParams }: { searchParams: { q?: string } }) {
   const q = (searchParams.q ?? "").trim().toLowerCase().slice(0, 60);
   const pkgs = await prisma.ipPackage.findMany({
-    where: q ? { OR: [{ name: { contains: q } }, { description: { contains: q } }] } : {},
+    where: { owner: { bannedAt: null }, ...(q ? { OR: [{ name: { contains: q } }, { description: { contains: q } }] } : {}) },
     orderBy: { updatedAt: "desc" }, take: 100,
     select: { name: true, description: true, license: true, versions: { where: { yankedAt: null }, select: { version: true, badges: true } } },
   });

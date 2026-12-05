@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
 import { compareSemver } from "@/lib/ip";
+import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export async function GET(request: Request, { params }: { params: { name: string
   const want = new URL(request.url).searchParams.get("version");
   const pkg = await prisma.ipPackage.findUnique({
     where: { name: params.name },
-    select: { name: true, description: true, license: true, createdAt: true, owner: { select: { username: true } },
+    select: { name: true, description: true, license: true, createdAt: true, owner: { select: { id: true, username: true, ...PRIVACY_SELECT } },
               versions: { select: { version: true, createdAt: true, yankedAt: true, badges: true } } },
   });
   if (!pkg) return NextResponse.json({ error: "No block by that name." }, { status: 404 });
@@ -29,7 +30,7 @@ export async function GET(request: Request, { params }: { params: { name: string
     select: { version: true, manifest: true, files: true, sha256: true, readme: true, top: true, badges: true, checkRunId: true, yankedAt: true, createdAt: true },
   });
   return NextResponse.json({
-    name: pkg.name, description: pkg.description, license: pkg.license, owner: pkg.owner.username, createdAt: pkg.createdAt,
+    name: pkg.name, description: pkg.description, license: pkg.license, owner: publicName(pkg.owner), createdAt: pkg.createdAt,
     versions: versions.map((x) => ({ version: x.version, createdAt: x.createdAt, yanked: !!x.yankedAt, badges: parse(x.badges, []) })),
     version: v && { ...v, manifest: parse(v.manifest, null), files: parse(v.files, {}), top: parse(v.top, null), badges: parse(v.badges, []) },
   }, { headers: { "Cache-Control": "public, max-age=60" } });

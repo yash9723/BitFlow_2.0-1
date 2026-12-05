@@ -26,6 +26,7 @@ model User {
   links            String?   // JSON: up to 4 https URLs
   avatar           String?
   pinned           String?   // JSON: up to 6 "s:<share id>" | "ip:<package>"
+  indexable        Boolean   @default(true)  // search engines may list /u/<username> and its repos (opt-out)
   oauthAccounts    OAuthAccount[]
   createdAt   DateTime       @default(now())
 
@@ -65,6 +66,7 @@ model User {
   checkRuns        CheckRun[]
   ipPackages       IpPackage[]
   stormRuns        StormRun[]
+  contentReports   ContentReport[]
 
   @@index([guardianTokenHash])
 }
@@ -396,6 +398,13 @@ model SharedDesign {
   forkOf        String?                       // the share it was forked from (credit on its page)
   forks         Int      @default(0)          // times it was forked into someone's projects
   projectId     String?                       // the owner's project it was shared from: sharing it again updates this link
+  // Published as a repo at /u/<owner>/<slug> (lib/repo.ts). slug is unique per owner, checked in app code
+  // (a unique constraint would stop `prisma db push` on existing rows).
+  slug          String?
+  description   String?                       // 200 characters
+  topics        String?                       // JSON: up to 5 lowercase topics
+  stars         Int      @default(0)
+  publishedAt   DateTime?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @default(now()) @updatedAt   // the owner can update the code; the link stays the same
 
@@ -404,6 +413,7 @@ model SharedDesign {
   @@index([ownerId])
   @@index([public, forks])
   @@index([ownerId, projectId])
+  @@index([ownerId, slug])
 }
 
 // ============================================================================
@@ -734,6 +744,23 @@ model CommentReport {
   comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
 
   @@id([commentId, userId])
+}
+
+// A report on a public repo or profile (lib/repo.ts): one per reporter; 3 open ones hide the item until an admin
+// reviews it. Kept when the admin keeps the item (dismissedAt), so the same people can't hide it again at once.
+model ContentReport {
+  id        String   @id @default(cuid())
+  kind      String   // "design" (a SharedDesign id) | "user" (a User id)
+  ref       String
+  userId    String   // who reported it
+  reason    String?  // 200 characters
+  createdAt DateTime @default(now())
+  dismissedAt DateTime? // an admin reviewed it and kept the item
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([kind, ref, userId])
+  @@index([kind, ref])
 }
 
 // One row per AI answer (lib/ai-budget.ts): what it cost, so spend can be seen and capped per day.

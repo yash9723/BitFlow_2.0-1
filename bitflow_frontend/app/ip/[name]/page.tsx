@@ -10,6 +10,8 @@ import SiteHeader from "@/components/SiteHeader";
 import IpBadges from "@/components/IpBadges";
 import IpImport from "@/components/IpImport";
 import { compareSemver, type Badge } from "@/lib/ip";
+import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
+import { ownerShown } from "@/lib/repo";
 import type { ModuleInfo } from "@/lib/studio/tbgen";
 
 export const dynamic = "force-dynamic";
@@ -20,19 +22,19 @@ const parse = <T,>(s: string | null, d: T): T => { try { return s ? JSON.parse(s
 async function load(name: string) {
   return prisma.ipPackage.findUnique({
     where: { name },
-    select: { name: true, description: true, license: true, owner: { select: { username: true, publicProfile: true } },
+    select: { name: true, description: true, license: true, owner: { select: { id: true, username: true, publicProfile: true, bannedAt: true, ...PRIVACY_SELECT } },
               versions: { select: { version: true, createdAt: true, yankedAt: true, readme: true, top: true, badges: true, files: true, manifest: true } } },
   });
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await load(params.name);
-  return p ? { title: `${p.name}: verified IP`, description: p.description } : { title: "Block not found", robots: { index: false } };
+  return p && !p.owner.bannedAt ? { title: `${p.name}: verified IP`, description: p.description } : { title: "Block not found", robots: { index: false } };
 }
 
 export default async function IpBlockPage({ params, searchParams }: Props) {
   const p = await load(params.name);
-  if (!p) notFound();
+  if (!p || p.owner.bannedAt) notFound();
   const versions = [...p.versions].sort((a, b) => compareSemver(b.version, a.version));
   const v = searchParams.v ? versions.find((x) => x.version === searchParams.v) : versions.find((x) => !x.yankedAt) ?? versions[0];
   if (!v) notFound();
@@ -50,7 +52,7 @@ export default async function IpBlockPage({ params, searchParams }: Props) {
           {v.yankedAt && <p className="text-[12px] text-danger">This version was withdrawn by its author.</p>}
           <p className="text-[13px] text-pale">{p.description}</p>
           <p className="text-[12px] text-ghost">
-            {p.license} · by {p.owner.publicProfile ? <Link href={`/u/${p.owner.username}`} className="text-info hover:underline">{p.owner.username}</Link> : p.owner.username}
+            {p.license} · by {ownerShown(p.owner) ? <Link href={`/u/${p.owner.username}`} className="text-info hover:underline">{p.owner.username}</Link> : publicName(p.owner)}
             {" "}· published {v.createdAt.toISOString().slice(0, 10)}
           </p>
           <IpBadges badges={parse<Badge[]>(v.badges, [])} />

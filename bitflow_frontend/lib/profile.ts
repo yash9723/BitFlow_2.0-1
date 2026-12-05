@@ -13,6 +13,8 @@ import { userSkills } from "@/lib/skills-server";
 import { credentialName } from "@/lib/credentials";
 import type { LearningLevel } from "@/lib/problem-types";
 import { parseJsonList } from "@/lib/identity";
+import { isRepo, repoPath } from "@/lib/repo";
+import { hiddenRefs } from "@/lib/repo-server";
 
 const BEGINNER: LearningLevel = "Verilog Beginner";
 
@@ -25,6 +27,8 @@ const toDateKey = (d: Date) => d.toISOString().slice(0, 10); // YYYY-MM-DD
 export interface ProfileData {
   user: { id: string; username: string; role: string; createdAt: string };
   publicProfile: boolean;
+  /** Search engines may list the profile and its repos (User.indexable). */
+  indexable: boolean;
   totalXp: number;
   totalSolved: number;
   totalProblems: number;
@@ -46,20 +50,20 @@ export interface ProfileData {
   identity: { avatar: string | null; bio: string | null; links: string[]; pinned: WorkItem[]; work: WorkItem[] };
 }
 
-/** A public piece of work: a shared design listed on /explore, or a published IP block. */
-export interface WorkItem { ref: string; kind: "design" | "ip"; title: string; href: string; detail: string }
+/** A public piece of work: a repo (lib/repo.ts), a shared design listed on /explore, or a published IP block. */
+export interface WorkItem { ref: string; kind: "repo" | "design" | "ip"; title: string; href: string; detail: string }
 
 export async function profileStats(userId: string): Promise<ProfileData | null> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, username: true, role: true, createdAt: true, publicProfile: true, avatar: true, bio: true, links: true, pinned: true },
+    select: { id: true, username: true, role: true, createdAt: true, publicProfile: true, indexable: true, avatar: true, bio: true, links: true, pinned: true },
   });
   if (!user) return null;
 
   const oneYearAgo = new Date();
   oneYearAgo.setDate(oneYearAgo.getDate() - 365);
 
-  const [xpRecord, solvedProgress, questionCounts, activitySubs, recentAcceptedRaw, totalSubmissions, beginnerTotal, contests, tracks, skills, credentials, designs, ipPackages] =
+  const [xpRecord, solvedProgress, questionCounts, activitySubs, recentAcceptedRaw, totalSubmissions, beginnerTotal, contests, tracks, skills, credentials, designs, ipPackages, hidden] =
     await Promise.all([
       prisma.userXp.findUnique({ where: { userId } }),
       prisma.userProgress.findMany({
@@ -87,8 +91,10 @@ export async function profileStats(userId: string): Promise<ProfileData | null> 
       trackProgress(userId),
       userSkills(userId),
       prisma.credential.findMany({ where: { userId, shown: true, revokedAt: null }, orderBy: { issuedAt: "desc" }, select: { id: true, kind: true, jwt: true } }),
-      prisma.sharedDesign.findMany({ where: { ownerId: userId, public: true }, orderBy: { updatedAt: "desc" }, take: 30, select: { id: true, title: true, forks: true, kind: true } }),
+      prisma.sharedDesign.findMany({ where: { ownerId: userId, public: true }, orderBy: { updatedAt: "desc" }, take: 30,
+                                     select: { id: true, title: true, forks: true, kind: true, public: true, slug: true, publishedAt: true, description: true, stars: true } }),
       prisma.ipPackage.findMany({ where: { ownerId: userId }, orderBy: { updatedAt: "desc" }, take: 30, select: { name: true, description: true } }),
+      hiddenRefs("design"),
     ]);
 
   // Took part in a contest: any SUBMIT to one of its problems inside its window
@@ -164,14 +170,20 @@ export async function profileStats(userId: string): Promise<ProfileData | null> 
 
   const work: WorkItem[] = [
     ...ipPackages.map((p) => ({ ref: `ip:${p.name}`, kind: "ip" as const, title: p.name, href: `/ip/${p.name}`, detail: p.description })),
-    ...designs.map((d) => ({ ref: `s:${d.id}`, kind: "design" as const, title: d.title, href: `/s/${d.id}`,
-                             detail: `${d.kind === "circuit" ? "Circuit" : "Design"}${d.forks ? ` · ${d.forks} fork${d.forks === 1 ? "" : "s"}` : ""}` })),
+    ...designs.filter((d) => !hidden.has(d.id)).map((d) => {
+      const repo = isRepo(d) && user.publicProfile;
+      const counts = `${repo && d.stars ? ` · ★ ${d.stars}` : ""}${d.forks ? ` · ${d.forks} fork${d.forks === 1 ? "" : "s"}` : ""}`;
+      return { ref: `s:${d.id}`, kind: repo ? "repo" as const : "design" as const, title: repo ? d.slug! : d.title,
+               href: repo ? repoPath(user.username, d.slug!) : `/s/${d.id}`,
+               detail: (repo && d.description ? d.description : d.kind === "circuit" ? "Circuit" : "Design") + counts };
+    }),
   ];
   const byRef = new Map(work.map((w) => [w.ref, w]));
-  const { publicProfile, avatar, bio, links, pinned, ...publicUser } = user;
+  const { publicProfile, indexable, avatar, bio, links, pinned, ...publicUser } = user;
   return {
     user: { ...publicUser, createdAt: user.createdAt.toISOString() },
     publicProfile,
+    indexable,
     badges,
     dailyStreak: currentStreak(xpRecord),
     totalXp: xpRecord?.totalXp || 0,

@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import EmbedPlayer from "@/components/EmbedPlayer";
 import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
 import { fileNames, parseFiles, runsInBrowser } from "@/lib/share";
+import { visibility } from "@/lib/repo-server";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: { id: string } }) {
@@ -19,9 +20,10 @@ export default async function EmbedPage({ params }: { params: { id: string } }) 
   const s = await prisma.sharedDesign.findUnique({
     where:  { id: params.id },
     select: { id: true, title: true, designCode: true, testbenchCode: true, files: true, kind: true, designLang: true, tbLang: true,
-              owner: { select: { id: true, username: true, ...PRIVACY_SELECT } } },
+              owner: { select: { id: true, username: true, bannedAt: true, ...PRIVACY_SELECT } } },
   });
-  if (!s || s.kind !== "sandbox") {
+  // Framed on other sites, so no viewer: hidden (banned owner, reported) is hidden for everyone here.
+  if (!s || s.kind !== "sandbox" || (await visibility("design", s.id, s.owner, null)) !== "shown") {
     return <div className="h-screen grid place-items-center bg-void text-dim font-mono text-[12px]">This design isn&apos;t available.</div>;
   }
   return (

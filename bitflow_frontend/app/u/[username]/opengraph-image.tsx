@@ -1,11 +1,13 @@
 /**
  * app/u/[username]/opengraph-image.tsx — the link preview for a public profile: pixel avatar, name, solved
- * count and XP. Same visibility rule as the page: opted in, adult, not banned; anyone else gets a plain card.
+ * count and XP. Same visibility rule as the page: opted in, adult, not banned, not hidden by reports; anyone
+ * else gets a plain card.
  */
 import { ImageResponse } from "next/og";
 import { prisma } from "@/lib/prisma";
 import { PRIVACY_SELECT, isMinor } from "@/lib/privacy";
 import { SIZE, decodeAvatar, defaultAvatar } from "@/lib/avatar";
+import { visibility } from "@/lib/repo-server";
 
 export const alt = "BitFlow profile";
 export const size = { width: 1200, height: 630 };
@@ -16,7 +18,7 @@ export default async function ProfileImage({ params }: { params: { username: str
     where: { username: decodeURIComponent(params.username) },
     select: { id: true, username: true, avatar: true, bio: true, publicProfile: true, bannedAt: true, ...PRIVACY_SELECT, xp: { select: { totalXp: true } } },
   });
-  const shown = u && u.publicProfile && !u.bannedAt && !isMinor(u) ? u : null;
+  const shown = u && u.publicProfile && !u.bannedAt && !isMinor(u) && (await visibility("user", u.id, u, null)) === "shown" ? u : null;
   const solved = shown ? await prisma.userProgress.count({ where: { userId: shown.id, solved: true } }) : 0;
   const a = decodeAvatar(shown?.avatar) ?? defaultAvatar(shown?.username ?? "bitflow");
   const px = 22;

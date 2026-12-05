@@ -1,0 +1,52 @@
+"use client";
+/**
+ * components/admin/ReportsAdmin.tsx — reported repos, shared designs and profiles (/api/admin/reports).
+ * Keep closes the reports; Remove unlists a design or makes a profile private. Bans are on the Users tab.
+ */
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { Failed, Loading, ago, getJson } from "./ui";
+
+interface Row { kind: "design" | "user"; ref: string; count: number; reasons: string[]; last: string; title: string; owner: string | null; href: string | null }
+
+export default function ReportsAdmin() {
+  const [data, setData] = useState<{ hideAt: number; reports: Row[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(() => {
+    setError(null);
+    getJson<{ hideAt: number; reports: Row[] }>("/api/admin/reports").then(setData, (e) => setError(e.message));
+  }, []);
+  useEffect(load, [load]);
+
+  const act = async (r: Row, action: "keep" | "remove") => {
+    if (action === "remove" && !window.confirm(r.kind === "design" ? `Unlist and unpublish "${r.title}"?` : `Make ${r.title}'s profile private?`)) return;
+    const res = await fetch("/api/admin/reports", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: r.kind, ref: r.ref, action }) });
+    if (res.ok) load(); else setError((await res.json().catch(() => ({}))).error ?? "Failed.");
+  };
+
+  return (
+    <div className="space-y-3 font-mono text-[10px]">
+      <p className="text-dim">Open reports on repos, shared designs and public profiles. {data?.hideAt ?? 3} hide an item from everyone but its owner until you keep or remove it.</p>
+      {error && <Failed message={error} retry={load} />}
+      {!data && !error && <Loading what="reports" />}
+      {data?.reports.length === 0 && <p className="text-dim">Nothing reported.</p>}
+      {data?.reports.map((r) => (
+        <div key={`${r.kind}:${r.ref}`} className={`border rounded p-2 ${r.count >= data.hideAt ? "border-danger/30 bg-danger/5" : "border-rim/40"}`}>
+          <div className="flex flex-wrap items-center gap-2 text-dim">
+            <span className="uppercase text-ghost">{r.kind === "design" ? "Design" : "Profile"}</span>
+            {r.href ? <Link href={r.href} className="text-info hover:underline">{r.title}</Link> : <span>{r.title}</span>}
+            {r.kind === "design" && r.owner && <span>by {r.owner}</span>}
+            <span className="text-warn">{r.count} report{r.count === 1 ? "" : "s"}</span>
+            {r.count >= data.hideAt && <span className="text-danger">hidden</span>}
+            <span>{ago(r.last)}</span>
+            <span className="ml-auto flex gap-1">
+              <button onClick={() => act(r, "keep")} className="px-2 py-0.5 rounded border border-rim hover:text-bright">Keep</button>
+              <button onClick={() => act(r, "remove")} className="px-2 py-0.5 rounded border border-danger/40 text-danger hover:bg-danger/10">Remove</button>
+            </span>
+          </div>
+          {r.reasons.length > 0 && <ul className="mt-1 text-[11px] text-pale list-disc pl-4">{r.reasons.map((x, i) => <li key={i} className="break-words">{x}</li>)}</ul>}
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -22,9 +22,9 @@ export async function GET() {
   }
 }
 
-// PATCH /api/profile { avatar?, bio?, links?, pinned? } | { publicProfile?: boolean } | { nomineeName?, nomineeContact? } — opt in or out of
-// the public page /u/<username> (never for under-18s), or name the person who may exercise your
-// data rights if you can't (DPDP s.14; empty strings remove the nominee).
+// PATCH /api/profile { avatar?, bio?, links?, pinned? } | { publicProfile?: boolean } | { indexable: boolean } | { nomineeName?, nomineeContact? } —
+// opt in or out of the public page /u/<username> (never for under-18s) and of search engines listing it and your repos,
+// or name the person who may exercise your data rights if you can't (DPDP s.14; empty strings remove the nominee).
 export async function PATCH(request: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
@@ -55,6 +55,10 @@ export async function PATCH(request: Request) {
     await prisma.user.update({ where: { id: user.id }, data: { nomineeName: nomineeName || null, nomineeContact: nomineeContact || null } });
     await audit(user.id, nomineeName ? "consent.nominee.set" : "consent.nominee.removed", user.id);
     return NextResponse.json({ nomineeName: nomineeName || null, nomineeContact: nomineeContact || null });
+  }
+  if (typeof body?.indexable === "boolean") {
+    await prisma.user.update({ where: { id: user.id }, data: { indexable: body.indexable } });
+    return NextResponse.json({ indexable: body.indexable });
   }
   if (typeof body?.publicProfile !== "boolean") {
     return NextResponse.json({ error: "publicProfile must be true or false." }, { status: 400 });

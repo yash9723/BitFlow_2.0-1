@@ -57,9 +57,12 @@ export function ipHash(request: Request): string | null {
 
 /** Delete an account and everything linked to it; the audit keeps only the fact and the id. */
 export async function deleteAccount(userId: string, actorId: string | null, why: string): Promise<void> {
-  // Comment reports have no relation to cascade through; everything else goes with the user.
+  // Comment reports, and reports about this user or their designs (ContentReport.ref), have no relation to
+  // cascade through; everything else goes with the user.
+  const designs = (await prisma.sharedDesign.findMany({ where: { ownerId: userId }, select: { id: true } })).map((d) => d.id);
   await prisma.$transaction([
     prisma.commentReport.deleteMany({ where: { userId } }),
+    prisma.contentReport.deleteMany({ where: { OR: [{ kind: "user", ref: userId }, { kind: "design", ref: { in: designs } }] } }),
     prisma.user.delete({ where: { id: userId } }),
   ]);
   await audit(actorId, "account.deleted", userId, why);

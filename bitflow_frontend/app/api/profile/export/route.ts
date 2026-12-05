@@ -23,9 +23,9 @@ export async function GET(request: Request) {
   if (!success) return NextResponse.json({ error: "You can download your data 3 times an hour. Please try again later." }, { status: 429 });
 
   const id = me.id;
-  const [user, xp, progress, submissions, projects, shares, certificates, comments, memberships, owned, guardians, events, lessons, mocks, oauth, xpLog, live, credentials, tokens, checkRuns, ipPackages, stormRuns] = await Promise.all([
+  const [user, xp, progress, submissions, projects, shares, certificates, comments, memberships, owned, guardians, events, lessons, mocks, oauth, xpLog, live, credentials, tokens, checkRuns, ipPackages, stormRuns, reports] = await Promise.all([
     prisma.user.findUnique({ where: { id }, select: {
-      username: true, role: true, publicProfile: true, bio: true, links: true, avatar: true, pinned: true, createdAt: true, announcementsSeenAt: true,
+      username: true, role: true, publicProfile: true, indexable: true, bio: true, links: true, avatar: true, pinned: true, createdAt: true, announcementsSeenAt: true,
       birthYear: true, birthMonth: true, consentVersion: true, consentAt: true, guardianStatus: true, guardianAllowAi: true, nomineeName: true, nomineeContact: true } }),
     prisma.userXp.findUnique({ where: { userId: id }, select: { totalXp: true, dailyStreak: true, streakFreezes: true, lastDailyBonus: true, updatedAt: true } }),
     prisma.userProgress.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" },
@@ -37,7 +37,8 @@ export async function GET(request: Request) {
     prisma.project.findMany({ where: { ownerId: id }, orderBy: { createdAt: "asc" },
       select: { name: true, designCode: true, testbenchCode: true, files: true, designLanguage: true, testbenchLanguage: true, pins: true, createdAt: true, updatedAt: true,
                 versions: { orderBy: { createdAt: "asc" }, select: { createdAt: true, message: true, designCode: true, testbenchCode: true, files: true, designLanguage: true, testbenchLanguage: true, pins: true } } } }),
-    prisma.sharedDesign.findMany({ where: { ownerId: id }, select: { id: true, title: true, designCode: true, testbenchCode: true, files: true, createdAt: true } }),
+    prisma.sharedDesign.findMany({ where: { ownerId: id }, select: { id: true, title: true, designCode: true, testbenchCode: true, files: true, createdAt: true,
+                                                                public: true, slug: true, description: true, topics: true, stars: true, publishedAt: true } }),
     prisma.certificate.findMany({ where: { userId: id }, select: { id: true, track: true, issuedAt: true } }),
     prisma.comment.findMany({ where: { userId: id }, select: { body: true, hidden: true, createdAt: true, question: { select: { slug: true } } } }),
     prisma.classMember.findMany({ where: { userId: id }, select: { role: true, joinedAt: true, classroom: { select: { name: true } } } }),
@@ -54,6 +55,8 @@ export async function GET(request: Request) {
     prisma.apiToken.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { name: true, prefix: true, scopes: true, createdAt: true, lastUsedAt: true, revokedAt: true } }),
     prisma.checkRun.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { id: true, source: true, status: true, manifest: true, report: true, inputsSha: true, createdAt: true, finishedAt: true } }),    prisma.ipPackage.findMany({ where: { ownerId: id }, orderBy: { createdAt: "asc" }, select: { name: true, description: true, license: true, createdAt: true, versions: { select: { version: true, sha256: true, createdAt: true, yankedAt: true } } } }),
     prisma.stormRun.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { id: true, title: true, spec: true, points: true, status: true, createdAt: true, finishedAt: true } }),
+    // Reports you filed. Reports about your work are not yours to read: they would name who reported it.
+    prisma.contentReport.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { kind: true, ref: true, reason: true, createdAt: true } }),
   ]);
   if (!user) return NextResponse.json({ error: "Account not found." }, { status: 404 });
   await audit(id, "data.exported", id);
@@ -78,7 +81,8 @@ export async function GET(request: Request) {
     })),
     ...(submissions.length > MAX_SUBMISSIONS ? { submissionsNote: `Only your ${MAX_SUBMISSIONS} most recent submissions are included.` } : {}),
     projects: projects.map((p) => ({ ...p, files: parse(p.files), pins: parse(p.pins), versions: p.versions.map((v) => ({ ...v, files: parse(v.files), pins: parse(v.pins) })) })),
-    shareLinks: shares.map((s) => ({ ...s, url: `/s/${s.id}`, files: parse(s.files) })),
+    shareLinks: shares.map((s) => ({ ...s, url: s.slug && s.publishedAt ? `/u/${user.username}/${s.slug}` : `/s/${s.id}`, files: parse(s.files), topics: parse(s.topics) })),
+    reportsFiled: reports,
     certificates: certificates.map((c) => ({ ...c, url: `/c/${c.id}` })),
     comments: comments.map(({ question, ...c }) => ({ problem: question.slug, ...c })),
     mockInterviews: mocks.map((m) => ({ ...m, problems: parse(m.problems), timeline: parse(m.timeline) })),

@@ -1,9 +1,11 @@
 /**
  * e2e/community.spec.ts — profiles (lib/identity.ts, lib/avatar.ts): draw and save a pixel avatar, write a bio and
- * a link, and see them on the public page /u/<username> and in the header; bad links are refused.
+ * a link, and see them on the public page /u/<username> and in the header; bad links are refused. Repos
+ * (lib/repo.ts): publish a shared design at /u/<username>/<name>, find it on Explore, report it, and keep it out
+ * of search engines.
  * API calls go through the page's fetch (the session cookie is Secure on CI's http production build).
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 
 const stamp = Date.now().toString(36);
 
@@ -67,4 +69,64 @@ test("a learner draws an avatar, writes a bio and a link, and the public profile
   // Back to the default drawing.
   expect((await api(page, "PATCH", "/api/profile", { avatar: null })).status).toBe(200);
   expect((await api(page, "GET", "/api/auth/me")).body.user.avatar).toBeNull();
+});
+
+test("a learner publishes a repo; it shows on its page and Explore, can be reported, and leaves search on request", async ({ page, browser }: { page: Page; browser: Browser }) => {
+  test.setTimeout(240_000);
+  const name = `repo_${stamp}`;
+  await register(page, name);
+
+  // A repo needs a public profile.
+  const shared = await api(page, "POST", "/api/share", {
+    title: "Tiny ALU", designCode: "module alu(input a, b, output y);\n  assign y = a & b;\nendmodule\n", testbenchCode: "module tb; endmodule\n",
+    files: [{ name: "README.md", content: "# Tiny ALU\n\nAn **AND** gate, for now." }],
+  });
+  expect(shared.status).toBe(201);
+  const id = shared.body.id as string;
+  expect((await api(page, "PATCH", `/api/share/${id}`, { slug: "tiny-alu" })).status).toBe(403);
+  expect((await api(page, "PATCH", "/api/profile", { publicProfile: true })).status).toBe(200);
+  expect((await api(page, "PATCH", `/api/share/${id}`, { slug: "opengraph-image" })).status).toBe(400);
+  const topic = `t${stamp}`.slice(0, 24);
+  const pub = await api(page, "PATCH", `/api/share/${id}`, { slug: "tiny-alu", description: "A one-gate ALU", topics: `alu ${topic}` });
+  expect(pub.status).toBe(200);
+  expect(pub.body.public).toBe(true);
+
+  // Its page: owner/name, description, topics, README; the share link redirects there.
+  await page.goto(`/u/${name}/tiny-alu`);
+  await expect(page.getByRole("heading", { name: /tiny ALU/i })).toBeVisible();
+  await expect(page.getByText("A one-gate ALU")).toBeVisible();
+  await expect(page.getByText("An AND gate, for now.")).toBeVisible();
+  await page.goto(`/s/${id}`);
+  await expect(page).toHaveURL(new RegExp(`/u/${name}/tiny-alu$`));
+  // On Explore under its topic, and by search; on the profile as a repo.
+  await page.goto(`/explore?topic=${topic}`);
+  await expect(page.getByRole("link", { name: `${name}/tiny-alu` })).toBeVisible();
+  await page.goto(`/explore?q=one-gate`);
+  await expect(page.getByRole("link", { name: `${name}/tiny-alu` })).toBeVisible();
+  await page.goto(`/u/${name}`);
+  await expect(page.getByRole("link", { name: "tiny-alu" })).toBeVisible();
+
+  // Search engines: listed by default, noindex once switched off.
+  expect(await page.locator('meta[name="robots"][content*="noindex"]').count()).toBe(0);
+  expect((await api(page, "PATCH", "/api/profile", { indexable: false })).status).toBe(200);
+  await page.goto(`/u/${name}/tiny-alu`);
+  expect(await page.locator('meta[name="robots"][content*="noindex"]').count()).toBeGreaterThan(0);
+
+  // You can't report your own; someone else can, once.
+  expect((await api(page, "POST", "/api/report", { kind: "design", ref: id })).status).toBe(400);
+  const other = await browser.newContext();
+  const page2 = await other.newPage();
+  await register(page2, `rep_${stamp}`);
+  expect((await api(page2, "POST", "/api/report", { kind: "design", ref: id, reason: "test" })).status).toBe(200);
+  expect((await api(page2, "POST", "/api/report", { kind: "design", ref: id, reason: "again" })).status).toBe(200);
+  expect((await api(page2, "POST", "/api/report", { kind: "user", ref: name })).status).toBe(200);
+  await other.close();
+
+  // Unlisting unpublishes: the repo page is gone (a streamed not-found page may still answer 200), the share link works again.
+  expect((await api(page, "PATCH", `/api/share/${id}`, { public: false })).status).toBe(200);
+  await page.goto(`/u/${name}/tiny-alu`);
+  await expect(page.getByText("A one-gate ALU")).toHaveCount(0);
+  await page.goto(`/s/${id}`);
+  await expect(page).toHaveURL(new RegExp(`/s/${id}$`));
+  await expect(page.getByRole("heading", { name: "Tiny ALU" })).toBeVisible();
 });

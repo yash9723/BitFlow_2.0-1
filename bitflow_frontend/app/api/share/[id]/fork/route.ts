@@ -10,6 +10,7 @@ import { getSessionUser } from "@/lib/auth-utils";
 import { rateLimit } from "@/lib/rate-limit";
 import { MAX_PROJECTS } from "@/lib/projects";
 import { parseFiles } from "@/lib/share";
+import { visibility } from "@/lib/repo-server";
 
 export const dynamic = "force-dynamic";
 
@@ -21,9 +22,12 @@ export async function POST(request: Request, { params }: { params: { id: string 
 
   const s = await prisma.sharedDesign.findUnique({
     where: { id: params.id },
-    select: { id: true, title: true, designCode: true, testbenchCode: true, files: true, kind: true, designLang: true, tbLang: true },
+    select: { id: true, title: true, designCode: true, testbenchCode: true, files: true, kind: true, designLang: true, tbLang: true,
+              owner: { select: { id: true, bannedAt: true } } },
   });
-  if (!s || s.kind !== "sandbox") return NextResponse.json({ error: "Shared design not found." }, { status: 404 });
+  if (!s || s.kind !== "sandbox" || (await visibility("design", s.id, s.owner, me)) === "hidden") {
+    return NextResponse.json({ error: "Shared design not found." }, { status: 404 });
+  }
   if (await prisma.project.count({ where: { ownerId: me.id } }) >= MAX_PROJECTS) {
     return NextResponse.json({ error: `You have ${MAX_PROJECTS} projects, the most there can be. Delete one to fork this.` }, { status: 409 });
   }

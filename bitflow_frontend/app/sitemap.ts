@@ -14,6 +14,9 @@ import { LESSONS } from "@/lib/lab/lessons";
 import { ACADEMY_TOPIC_META } from "@/lib/academy-meta";
 import { ARTICLES } from "@/lib/articles";
 import { CHALLENGES } from "@/lib/studio/circuit-challenges";
+import { PRIVACY_SELECT } from "@/lib/privacy";
+import { ownerShown, repoPath } from "@/lib/repo";
+import { hiddenRefs } from "@/lib/repo-server";
 
 const SITEMAP_PAGES: [path: string, priority: number][] = [
   ["/", 1], ["/announcements", 0.7], ["/about", 0.8], ["/studio", 0.8], ["/lab", 0.9], ["/lab/credits", 0.3],
@@ -42,7 +45,30 @@ async function problemPaths(): Promise<[string, number][]> {
   }
 }
 
+/**
+ * Public profiles and their repos whose owners let search engines list them (User.indexable): adults, not
+ * banned, not hidden by reports (lib/repo-server.ts). ponytail: capped at 5000 users; split the sitemap past that.
+ */
+async function communityPaths(): Promise<[string, number][]> {
+  try {
+    const [users, hiddenUsers, hiddenDesigns] = await Promise.all([
+      prisma.user.findMany({
+        where: { publicProfile: true, indexable: true, bannedAt: null }, take: 5000, orderBy: { createdAt: "asc" },
+        select: { id: true, username: true, publicProfile: true, bannedAt: true, ...PRIVACY_SELECT,
+                  sharedDesigns: { where: { public: true, slug: { not: null }, publishedAt: { not: null } }, select: { id: true, slug: true } } },
+      }),
+      hiddenRefs("user"), hiddenRefs("design"),
+    ]);
+    return users.filter((u) => ownerShown(u) && !hiddenUsers.has(u.id)).flatMap((u): [string, number][] => [
+      [`/u/${encodeURIComponent(u.username)}`, 0.4],
+      ...u.sharedDesigns.filter((d) => !hiddenDesigns.has(d.id)).map((d): [string, number] => [repoPath(encodeURIComponent(u.username), d.slug!), 0.4]),
+    ]);
+  } catch {
+    return [];
+  }
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const pages = [...SITEMAP_PAGES, ...(await problemPaths())];
+  const pages = [...SITEMAP_PAGES, ...(await problemPaths()), ...(await communityPaths())];
   return pages.map(([path, priority]) => ({ url: `${SITE_URL}${path}`, priority }));
 }

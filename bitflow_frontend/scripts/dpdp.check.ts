@@ -63,5 +63,7 @@ for (const { name, body } of models) {
 assert.ok(checked >= 8, `expected the user-linked models to be found (got ${checked})`);
 // CommentReport has no relation to cascade through, so deleteAccount removes it explicitly.
 assert.ok(deletion.includes("prisma.commentReport.deleteMany"), "deleteAccount must remove comment reports");
+// ContentReport.ref points at a user or a design without a relation: reports about them go too.
+assert.ok(/contentReport\.deleteMany\(\{ where: \{ OR: \[\{ kind: "user", ref: userId \}/.test(deletion), "deleteAccount must remove reports about the user and their designs");
 
 console.log(`dpdp.check: ok (${checked} user-linked models covered by deletion and export)`);

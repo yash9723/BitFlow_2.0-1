@@ -25,7 +25,7 @@ export async function GET(_request: Request, { params }: { params: { slug: strin
   }
 
   const comments = await prisma.comment.findMany({
-    where:   { questionId: access.question.id, hidden: false },
+    where:   { questionId: access.question.id, hidden: false, user: { bannedAt: null } },   // a ban hides their comments
     orderBy: { createdAt: "asc" },
     take:    500,
     select:  { id: true, body: true, createdAt: true, userId: true, user: { select: { id: true, username: true, avatar: true, ...PRIVACY_SELECT } },

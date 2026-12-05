@@ -60,9 +60,12 @@ export default function PrivacyPage() {
           pixel avatar and your scores. Students under 18 appear as &quot;Student&quot; with a short code and a default avatar
           instead; the avatar they draw is shown only to them.</li>
         <li><strong>Public profile (off by default, never for under-18s):</strong> if you switch it on, anyone can see your stats,
-          badges and certificates at its link, together with the bio, links and pinned work you choose to add, and search
-          engines may list the page. Switching it off hides all of it.</li>
+          badges and certificates at its link, together with the bio, links and pinned work you choose to add and the designs
+          you publish as repos (their code, README, description and topics). Search engines may list the page and your repos
+          unless you switch that off in your profile settings. Switching the profile off hides all of it.</li>
         <li><strong>Comments</strong> you post on solved problems, visible to other solvers.</li>
+        <li><strong>Reports</strong> you make about a repo, shared design or profile: what you reported, your reason and when,
+          so an admin can review it. The person you reported isn&apos;t told who reported them.</li>
         <li><strong>Consent records:</strong> when you accepted this notice and, for under-18 accounts, the parent&apos;s name,
           relationship, choices and a keyed hash of their IP address, as evidence of consent.</li>
         <li><strong>Your nominee</strong>, if you name one (below).</li>

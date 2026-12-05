@@ -28,6 +28,7 @@ import { signal } from "@/lib/signalfx";
 import type { Animation } from "@/lib/pixel/bitzy";
 import Avatar from "@/components/Avatar";
 import AvatarEditor from "@/components/AvatarEditor";
+import ReportButton from "@/components/ReportButton";
 import { MAX_BIO, MAX_LINKS, MAX_PINNED, linkLabel } from "@/lib/identity";
 
 /** Days since the last day with any activity (Infinity if none). Keys are YYYY-MM-DD. */
@@ -136,16 +137,17 @@ function levelForCount(count: number) {
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Own-profile switch for /u/<username>, with a copyable link when on. */
-function PublicProfileCard({ username, initial }: { username: string; initial: boolean }) {
+function PublicProfileCard({ username, initial, initialIndexable }: { username: string; initial: boolean; initialIndexable: boolean }) {
   const [on, setOn] = useState(initial);
+  const [indexable, setIndexable] = useState(initialIndexable);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const url = typeof window !== "undefined" ? `${window.location.origin}/u/${encodeURIComponent(username)}` : `/u/${username}`;
 
-  const toggle = async () => {
+  const toggle = async (body: { publicProfile: boolean } | { indexable: boolean }) => {
     setBusy(true);
-    const res = await fetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ publicProfile: !on }) });
-    if (res.ok) setOn(!on);
+    const res = await fetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (res.ok) "publicProfile" in body ? setOn(body.publicProfile) : setIndexable(body.indexable);
     setBusy(false);
   };
 
@@ -154,10 +156,16 @@ function PublicProfileCard({ username, initial }: { username: string; initial: b
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="text-[11px] font-bold uppercase tracking-wider text-bright">Public profile</div>
-          <div className="text-[10.5px] text-ghost mt-1">{on ? "Anyone can see your stats, badges, certificates, bio, links and pinned work, and search engines may list the page." : "Only you can see this page."}</div>
+          <div className="text-[10.5px] text-ghost mt-1">{on ? `Anyone can see your stats, badges, certificates, bio, links, pinned work and repos${indexable ? ", and search engines may list them" : ""}.` : "Only you can see this page."}</div>
         </div>
-        <LogicToggle on={on} onChange={toggle} label="Public profile" disabled={busy} />
+        <LogicToggle on={on} onChange={() => toggle({ publicProfile: !on })} label="Public profile" disabled={busy} />
       </div>
+      {on && (
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <div className="text-[10.5px] text-ghost">List my profile and repos in search engines (Google, Bing and others)</div>
+          <LogicToggle on={indexable} onChange={() => toggle({ indexable: !indexable })} label="Search engines" disabled={busy} />
+        </div>
+      )}
       {on && (
         <div className="mt-3 flex items-center gap-2">
           <Link href={`/u/${encodeURIComponent(username)}`} className="flex-1 min-w-0 truncate text-[11px] font-mono text-phosphor hover:underline">{url.replace(/^https?:\/\//, "")}</Link>
@@ -263,7 +271,7 @@ function WorkCard({ identity, own }: { identity: ProfileData["identity"]; own: b
           {items.map((w) => (
             <li key={w.ref} className="border border-rim rounded-lg p-3 hover:border-phosphor/50 transition-colors">
               <Link href={w.href} className="text-[12.5px] text-info hover:underline font-mono break-all">{w.title}</Link>
-              <div className="text-[10px] uppercase tracking-wider text-dim mt-0.5">{w.kind === "ip" ? "IP block" : "Shared design"}</div>
+              <div className="text-[10px] uppercase tracking-wider text-dim mt-0.5">{w.kind === "ip" ? "IP block" : w.kind === "repo" ? "Repo" : "Shared design"}</div>
               <p className="text-[11px] text-ghost mt-1 line-clamp-2">{w.detail}</p>
             </li>
           ))}
@@ -271,6 +279,25 @@ function WorkCard({ identity, own }: { identity: ProfileData["identity"]; own: b
       ) : (
         <p className="text-[12px] text-ghost">Nothing public yet. Share a design to <Link href="/explore" className="text-info hover:underline">Explore</Link> or publish an <Link href="/ip" className="text-info hover:underline">IP block</Link>, then pin it here.</p>
       )}
+    </div>
+  );
+}
+
+/** Every published repo (lib/repo.ts), newest first: what a visitor came to see. */
+function ReposCard({ work }: { work: ProfileData["identity"]["work"] }) {
+  const repos = work.filter((w) => w.kind === "repo");
+  if (!repos.length) return null;
+  return (
+    <div className="border border-rim rounded-xl p-6 bg-pit">
+      <div className="text-[11px] font-bold uppercase tracking-wider text-bright mb-3">Repos <span className="text-dim">{repos.length}</span></div>
+      <ul className="divide-y divide-rim/50">
+        {repos.map((w) => (
+          <li key={w.ref} className="py-2 first:pt-0 last:pb-0">
+            <Link href={w.href} className="text-[12.5px] text-info hover:underline font-mono break-all">{w.title}</Link>
+            <p className="text-[11px] text-ghost mt-0.5 line-clamp-2">{w.detail}</p>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -340,7 +367,7 @@ function IdentityCard({ username, identity, minor, onAvatar }: { username: strin
   );
 }
 
-export default function ProfileView({ data, own }: { data: ProfileData; own: boolean }) {
+export default function ProfileView({ data, own, reportable, hiddenNotice }: { data: ProfileData; own: boolean; reportable?: boolean; hiddenNotice?: boolean }) {
   const { logout, user: me } = useAuth();
   const [avatar, setAvatar] = useState(data.identity.avatar);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -372,6 +399,11 @@ export default function ProfileView({ data, own }: { data: ProfileData; own: boo
     <div className="min-h-screen bg-void text-bright">
       {/* Nav */}
       <SiteHeader />
+      {hiddenNotice && (
+        <p className="max-w-6xl mx-auto mt-6 rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-[12px] text-danger">
+          Hidden from others: this profile was reported. An admin will review it.
+        </p>
+      )}
 
       {own && (
         <div role="tablist" aria-label="Profile" className="max-w-6xl mx-auto px-6 pt-6 flex gap-1 font-term text-[11px] uppercase">
@@ -388,7 +420,7 @@ export default function ProfileView({ data, own }: { data: ProfileData; own: boo
         <div className="max-w-3xl mx-auto px-6 py-8 grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
           <IdentityCard username={data.user.username} identity={data.identity} minor={!!me?.minor} onAvatar={setAvatar} />
           <div className="space-y-6">
-            <PublicProfileCard username={data.user.username} initial={data.publicProfile} />
+            <PublicProfileCard username={data.user.username} initial={data.publicProfile} initialIndexable={data.indexable} />
             <AccountSecurity />
           </div>
           <div className="space-y-6">
@@ -422,6 +454,7 @@ export default function ProfileView({ data, own }: { data: ProfileData; own: boo
               </div>
             </div>
             {data.identity.bio && <p className="text-[12px] text-ghost mb-3 break-words">{data.identity.bio}</p>}
+            {reportable && <div className="mb-3"><ReportButton kind="user" refId={data.user.username} /></div>}
             {data.identity.links.length > 0 && (
               <ul className="space-y-1 mb-3">
                 {data.identity.links.map((l) => (
@@ -482,6 +515,7 @@ export default function ProfileView({ data, own }: { data: ProfileData; own: boo
         {/* ── Main content ─────────────────────────────────────────── */}
         <main className="space-y-6">
           <WorkCard identity={data.identity} own={own} />
+          <ReposCard work={data.identity.work} />
           {/* Solved ring + difficulty breakdown */}
           <div className="border border-rim rounded-xl p-6 bg-pit grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-6 items-center">
             <div className="relative w-32 h-32 shrink-0 mx-auto sm:mx-0">
