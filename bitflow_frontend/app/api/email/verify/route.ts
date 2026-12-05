@@ -1,7 +1,8 @@
 /**
- * GET /api/email/verify?token= — the link in the confirmation email (lib/email-server.ts sendVerification). Single use,
+ * POST /api/email/verify (form: token) — the button on /email/confirm, where the confirmation email's link lands
+ * (lib/email-server.ts sendVerification). A POST, so a mail scanner opening the link confirms nothing. Single use,
  * 24 hours. An address can be confirmed on one account only: checked here, in the same transaction that confirms it.
- * Redirects to the profile settings with ?email=verified|taken|expired.
+ * Goes back to /email/confirm?status=verified|taken|expired.
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -11,10 +12,10 @@ import { audit } from "@/lib/privacy-server";
 
 export const dynamic = "force-dynamic";
 
-const go = (request: Request, status: "verified" | "taken" | "expired") => NextResponse.redirect(new URL(`/profile?email=${status}#settings`, request.url), 303);
+const go = (request: Request, status: "verified" | "taken" | "expired") => NextResponse.redirect(new URL(`/email/confirm?status=${status}`, request.url), 303);
 
-export async function GET(request: Request) {
-  const token = new URL(request.url).searchParams.get("token") ?? "";
+export async function POST(request: Request) {
+  const token = String((await request.formData().catch(() => null))?.get("token") ?? "");
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return go(request, "expired");
   const hash = tokenHash(token);
   const result = await prisma.$transaction(async (tx) => {

@@ -265,7 +265,7 @@ test("email: off until Brevo is set up, and unsubscribe links must be signed", a
   }
   // Switches save without an address too; the export has none.
   expect((await api(page, "PATCH", "/api/email", { streak: true, digest: false })).body.prefs).toEqual({ digest: false, notify: false, streak: true });
-  expect((await api(page, "GET", "/api/profile/export")).body.email).toBeNull();
+  expect((await api(page, "GET", "/api/profile/export")).body.email).toEqual({ address: null, verifiedAt: null, settings: { digest: false, notify: false, streak: true, sent: {} } });
   // Unsubscribing needs the link's signature; a forged one changes nothing.
   const me = (await api(page, "GET", "/api/auth/me")).body.user;
   const forged = await page.evaluate(async (u) => (await fetch(`/api/email/unsubscribe?u=${u}&k=all&s=${"A".repeat(32)}`, { method: "POST" })).status, me.id);

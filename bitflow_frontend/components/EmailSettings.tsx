@@ -15,11 +15,6 @@ const SWITCHES = [
   ["streak", "Streak reminder", "On days your daily-challenge streak would end"],
 ] as const;
 
-const NOTE: Record<string, string> = {
-  verified: "Your address is confirmed.",
-  taken: "That address is already confirmed on another account.",
-  expired: "That link has expired or was already used. Send a new one.",
-};
 
 export default function EmailSettings() {
   const [s, setS] = useState<State | null>(null);
@@ -29,8 +24,6 @@ export default function EmailSettings() {
 
   useEffect(() => {
     fetch("/api/email").then((r) => (r.ok ? r.json() : null)).then(setS).catch(() => {});
-    const status = new URLSearchParams(location.search).get("email");
-    if (status && NOTE[status]) setMsg(NOTE[status]);
   }, []);
   if (!s?.enabled || !s.allowed) return null;
 
@@ -44,7 +37,7 @@ export default function EmailSettings() {
   const save = async () => {
     const { ok, d } = await call("PUT", { email: input });
     if (!ok) return setMsg(d.error ?? "Couldn't save that address.");
-    setMsg(d.verified ? NOTE.verified : "We sent a link to that address. Open it within 24 hours to confirm.");
+    setMsg(d.verified ? "That address is already confirmed." : "We sent a link to that address. Open it within 24 hours to confirm.");
     setInput("");
     const g = await fetch("/api/email").then((r) => r.json()).catch(() => null);
     if (g) setS(g);
@@ -89,7 +82,10 @@ export default function EmailSettings() {
       {s.email && (
         <button onClick={remove} disabled={busy} className="text-[12px] text-ghost hover:text-danger underline">Remove my address</button>
       )}
-      <p className="text-[11px] text-ghost">Used only for these messages. Every email has an unsubscribe link.</p>
+      <p className="text-[11px] text-ghost">
+        Once you confirm, you get the weekly digest; the daily summary and streak reminder stay off until you switch them on.
+        Used only for these messages, and every email has an unsubscribe link.
+      </p>
     </div>
   );
 }

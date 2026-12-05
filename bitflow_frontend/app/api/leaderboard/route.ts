@@ -20,7 +20,7 @@ const LIMIT = 50;
 const RANKED = { totalXp: { gt: 0 }, user: { role: { not: "ADMIN" } } };
 
 const USER_SELECT = { id: true, username: true, publicProfile: true, avatar: true, ...PRIVACY_SELECT };
-const WEEK_USERS = { user: { role: { not: "ADMIN" } } };
+const WEEK_USERS = { user: { role: { not: "ADMIN" } }, NOT: { source: { startsWith: "invite:" } } };   // invite XP (lib/invites.ts) is earned by others' work
 
 /** This week's top: XP log sums since Monday, highest first. */
 async function weekTop(since: Date) {

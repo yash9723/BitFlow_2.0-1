@@ -83,7 +83,7 @@ export async function GET(request: Request) {
     site: "bitflowvlsi.tech",
     account: { ...account, prefs: parse(account.prefs) },   // editor and Sandbox settings (lib/prefs.ts)
     // Email (lib/email.ts): the address, whether it's confirmed, the switches and when each was last sent.
-    email: email ? { address: email, verifiedAt: emailVerifiedAt, settings: parseEmailPrefs(emailPrefs) } : null,
+    email: email || emailPrefs ? { address: email, verifiedAt: emailVerifiedAt, settings: parseEmailPrefs(emailPrefs) } : null,
     // Invites (lib/invites.ts): whether someone invited you, and how many joined with your link. Never who: that's them.
     invites: { invitedBySomeone: !!referredById, joinedWithYourLink: invites.joined, solvedAProblem: invites.solved },
     connectedAccounts: oauth,   // Google/GitHub sign-in: only the provider's account id is kept

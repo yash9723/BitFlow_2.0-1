@@ -3,7 +3,8 @@
  * .github/workflows/email.yml with `Authorization: Bearer $CRON_SECRET`. At most BATCH messages a call; the response
  * says how many are still due so the workflow calls again. Counts only (the repository is public). With email off it
  * answers 200 { off: true } so the job stays green until Brevo is set up.
- *   digest  weekly, on each user's own weekday (digestDay): people you follow, your streak, new problems, contests
+ *   digest  weekly, on each user's own weekday (digestDay, or the day after if that run was missed): people you
+ *           follow, your streak, new problems, contests
  *   notify  daily, opt-in: unread notifications since the last summary
  *   streak  daily, opt-in: your daily-challenge streak ends at 00:00 UTC unless you solve today
  * Who gets mail is checked at send time: adult, not banned, address confirmed, switch on, not sent today.
@@ -25,6 +26,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const BATCH = 40;
+const TIME_BUDGET_MS = 45_000;   // stop well inside maxDuration (each send can take up to 15 s)
 const DAY_MS = 86_400_000;
 const same = (a: string, b: string) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const abs = (href: string) => (href.startsWith("http") ? href : `${SITE_URL}${href}`);
@@ -38,7 +40,7 @@ function due(kind: EmailKind, r: Recipient, today: string, weekday: number): boo
   if (!p[kind] || p.sent[kind] === today) return false;
   if (kind === "digest") {
     const last = p.sent.digest ? Date.parse(p.sent.digest) : 0;
-    return digestDay(r.id) === weekday && Date.parse(today) - last >= 6 * DAY_MS;
+    return (weekday - digestDay(r.id) + 7) % 7 <= 1 && Date.parse(today) - last >= 6 * DAY_MS;
   }
   if (kind === "streak") {
     const tomorrow = todayKey(new Date(Date.parse(today) + DAY_MS));
@@ -109,13 +111,16 @@ export async function GET(request: Request) {
               xp: { select: { lastDailyBonus: true, dailyStreak: true, streakFreezes: true } } },
   });
   const queue = people.filter((r) => mayEmail(r) && due(job, r, today, weekday));
+  const started = Date.now();
   let sent = 0, skipped = 0, failed = 0, capped = false;
   for (const r of queue.slice(0, BATCH)) {
-    // Claim first (a second run sees it done), then compose; nothing to say is a skip, not a retry.
-    if (!(await claimSend(r.id, r.emailPrefs, job, today))) { skipped++; continue; }
+    if (Date.now() - started > TIME_BUDGET_MS) break;
+    // Nothing to say: marked done for today. Otherwise budget first (over the cap, nothing is marked and it stays
+    // due), then claim (a parallel run that got there first wins), then send.
     const msg = await compose(job, r, today);
-    if (!msg) { skipped++; continue; }
+    if (!msg) { await claimSend(r.id, r.emailPrefs, job, today); skipped++; continue; }
     if (!(await reserveSend(true))) { capped = true; break; }
+    if (!(await claimSend(r.id, r.emailPrefs, job, today))) { skipped++; continue; }
     const { html, text } = render(msg.heading, msg.lines, { why: WHY[job], unsubscribe: unsubscribeUrl(r.id, job) });
     const res = await sendEmail({ to: r.email!, subject: msg.subject, html, text, oneClick: oneClickUrl(r.id, job) });
     if (res.sent) sent++; else failed++;

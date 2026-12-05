@@ -78,7 +78,8 @@ export default function PrivacyPage() {
         <li><strong>Editor settings:</strong> your editor and Sandbox preferences (theme, font, waveform colour and similar),
           kept in your browser and, when you&apos;re signed in, with your account so they follow you to other devices.</li>
         <li><strong>Email (optional, 18 and over only):</strong> if you add an address, we keep it, whether you confirmed it, which
-          emails you switched on (weekly digest, daily summary of notifications, streak reminder) and the day each was last sent.
+          emails you get (the weekly digest once you confirm the address; the daily summary of notifications and the streak
+          reminder only if you switch them on) and the day each was last sent.
           We use it only for those emails and the confirmation link, never for anything else. Every email has an unsubscribe link,
           and you can remove the address in your settings.</li>
         <li><strong>Invites:</strong> if you sign up through someone&apos;s invite link, we note who invited you. They see only how many
@@ -105,7 +106,8 @@ export default function PrivacyPage() {
 
       <h2>Cookies, analytics and the AI tutor</h2>
       <p>
-        One strictly necessary cookie, <code>bitflow_session</code>, keeps you signed in for up to a week. Local storage keeps
+        One strictly necessary cookie, <code>bitflow_session</code>, keeps you signed in for up to a week. If you open someone&apos;s
+        invite link, a <code>bf_ref</code> cookie remembers who invited you for up to 30 days, until you sign up. Local storage keeps
         editor drafts on your own device. We count page views with a daily counter per page that stores no IP address,
         account or identifier, and nothing is counted if your browser sends Do Not Track or Global Privacy Control.
         Google Analytics 4 runs only if you accept it in the cookie banner (anonymised IP, no advertising); &quot;Cookie

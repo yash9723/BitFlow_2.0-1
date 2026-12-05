@@ -25,7 +25,7 @@ export async function sendVerification(userId: string, email: string): Promise<b
   const { token, hash } = newToken();
   await prisma.user.update({ where: { id: userId }, data: { emailTokenHash: hash, emailTokenExp: new Date(Date.now() + TOKEN_TTL_MS) } });
   if (!(await reserveSend(false))) return false;
-  const link = `${SITE_URL}/api/email/verify?token=${token}`;
+  const link = `${SITE_URL}/email/confirm?token=${token}`;
   const { html, text } = render("Confirm your email address", [
     `Someone (we hope you) asked to get ${SITE_NAME} email at this address. Confirm it within 24 hours:`,
     { text: "Confirm my address", href: link },
