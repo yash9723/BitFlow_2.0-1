@@ -2,8 +2,12 @@ import type { Metadata } from "next";
 import FollowList from "@/components/FollowList";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { robots: { index: false } };
+type Props = { params: { username: string } };
 
-export default function Page({ params }: { params: { username: string } }) {
+export function generateMetadata({ params }: Props): Metadata {
+  return { title: `People ${decodeURIComponent(params.username)} follows`, robots: { index: false } };
+}
+
+export default function Page({ params }: Props) {
   return <FollowList username={params.username} which="following" />;
 }
