@@ -67,7 +67,7 @@ async function issue(userId: string, kind: CredentialKind, ref: string, achievem
   const issuedAt = new Date();
   const jwt = signCredential(credentialClaims(SITE_URL, id, kind, achievement, evidence, issuedAt), key);
   const credential = await prisma.credential.create({ data: { id, userId, kind, ref, jwt, issuedAt } });
-  await recordActivity(userId, "credential", id, achievement.name, `/verify/${id}`);
+  if (kind !== "track") await recordActivity(userId, "credential", id, achievement.name, `/verify/${id}`);   // a track's certificate is already news
   return { credential };
 }
 

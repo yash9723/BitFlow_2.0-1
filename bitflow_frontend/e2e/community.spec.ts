@@ -168,7 +168,12 @@ test("social: B stars, follows and comments on A's repo; A is notified, B's feed
   const feed = await api(pb, "GET", "/api/feed");
   expect((feed.body.items as { kind: string; actor: { username: string } }[]).some((i) => i.kind === "repo" && i.actor.username === a)).toBe(true);
   await pb.goto(`/u/${a}/followers`);
-  await expect(pb.getByRole("link", { name: b })).toBeVisible();
+  await expect(pb.getByRole("main").getByRole("link", { name: b, exact: true })).toBeVisible();
+  // B's data download has the new kinds of data.
+  const exp = await api(pb, "GET", "/api/profile/export");
+  expect(exp.body.stars).toHaveLength(1);
+  expect(exp.body.following).toEqual([expect.objectContaining({ username: a })]);
+  expect(exp.body.repoComments).toHaveLength(1);
 
   // Three reports hide B's comment (the author can't report it).
   const cid = (await api(pb, "GET", `/api/share/${id}/comments`)).body.comments[0].id as string;

@@ -4,7 +4,7 @@
  */
 import { prisma } from "./prisma";
 import { reportError } from "./error-log";
-import { PRIVACY_SELECT, isMinor, type PrivacyUser } from "./privacy";
+import { PRIVACY_SELECT, type PrivacyUser } from "./privacy";
 import { isRepo, ownerShown, repoPath } from "./repo";
 import { hiddenRefs } from "./repo-server";
 import { FEED_PAGE, namedActor, type ActivityKind, type NotifyKind, type StarKind } from "./social";
@@ -49,11 +49,12 @@ export async function notify(userId: string, kind: NotifyKind, actor: PrivacyUse
     .catch((err) => reportError("[social] notify failed:", err));
 }
 
-/** Record a public event for followers' feeds. Adults only; under-18 activity is never kept. The same event within an hour is kept once. */
+/** Record a public event for followers' feeds: only while the profile is shown (public, adult, not banned), so nothing
+ * is kept for under-18s or private profiles. The same event within an hour is kept once. */
 export async function recordActivity(actorId: string, kind: ActivityKind, ref: string, title: string, href: string) {
   try {
-    const u = await prisma.user.findUnique({ where: { id: actorId }, select: PRIVACY_SELECT });
-    if (!u || isMinor(u)) return;
+    const u = await prisma.user.findUnique({ where: { id: actorId }, select: { publicProfile: true, bannedAt: true, ...PRIVACY_SELECT } });
+    if (!u || !ownerShown(u)) return;
     const recent = await prisma.activity.findFirst({ where: { actorId, kind, ref, createdAt: { gt: new Date(Date.now() - 3_600_000) } }, select: { id: true } });
     if (recent) return;
     await prisma.activity.create({ data: { actorId, kind, ref, title, href } });

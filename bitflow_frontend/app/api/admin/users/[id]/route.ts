@@ -16,7 +16,7 @@ import { userActionProblem } from "@/lib/admin-rules";
 import { isMinor } from "@/lib/privacy";
 import { audit, deleteAccount } from "@/lib/privacy-server";
 import { reportError } from "@/lib/error-log";
-import { adjustStarsFor } from "@/lib/social-server";
+import { starBumps } from "@/lib/social-server";
 
 export const dynamic = "force-dynamic";
 
@@ -45,11 +45,13 @@ export async function PATCH(request: Request, { params }: { params: { id: string
       await prisma.$transaction([
         prisma.user.update({ where: { id: target.id }, data: { bannedAt: new Date() } }),
         prisma.session.deleteMany({ where: { userId: target.id } }),
+        ...(target.bannedAt ? [] : await starBumps(target.id, -1)),   // a banned user's stars stop counting
       ]);
-      if (!target.bannedAt) await adjustStarsFor(target.id, -1);   // a banned user's stars stop counting
     } else {
-      await prisma.user.update({ where: { id: target.id }, data: { bannedAt: null } });
-      if (target.bannedAt) await adjustStarsFor(target.id, 1);
+      await prisma.$transaction([
+        prisma.user.update({ where: { id: target.id }, data: { bannedAt: null } }),
+        ...(target.bannedAt ? await starBumps(target.id, 1) : []),
+      ]);
     }
     await audit(actor.id, `admin.user.${action}`, target.id);
     return NextResponse.json({ ok: true });

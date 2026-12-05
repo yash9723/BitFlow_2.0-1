@@ -2,7 +2,6 @@
 /** The header's inbox: links to /notifications (follows, stars, forks, comments on your repos) with the unread count. */
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { badgeText } from "@/lib/announcements";
 
@@ -10,7 +9,6 @@ export const NOTIFICATIONS_SEEN = "bitflow:notifications-seen";
 
 export default function NotificationBell() {
   const { user } = useAuth();
-  const pathname = usePathname();
   const [unread, setUnread] = useState(0);
 
   useEffect(() => {
@@ -20,7 +18,7 @@ export default function NotificationBell() {
     const clear = () => setUnread(0);
     window.addEventListener(NOTIFICATIONS_SEEN, clear);
     return () => { live = false; window.removeEventListener(NOTIFICATIONS_SEEN, clear); };
-  }, [user, pathname]);
+  }, [user]);
 
   if (!user) return null;
   return (

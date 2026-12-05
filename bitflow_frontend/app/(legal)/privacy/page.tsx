@@ -69,7 +69,7 @@ export default function PrivacyPage() {
           are counted but never named.</li>
         <li><strong>Activity:</strong> while your profile is public, people who follow you see in their feed when you publish or
           update a repo, publish an IP block, earn a certificate or credential, or first solve an Arena problem. Nothing is
-          recorded for students under 18.</li>
+          recorded while your profile is private, or for students under 18.</li>
         <li><strong>Notifications:</strong> when someone follows you, or stars, forks or comments on your work, we keep a note
           for you. It names them only while their profile is public, and never if they are under 18 (&quot;Someone&quot;
           instead).</li>
