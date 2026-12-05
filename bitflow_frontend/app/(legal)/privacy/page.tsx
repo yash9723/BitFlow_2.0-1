@@ -17,7 +17,7 @@ export default function PrivacyPage() {
   return (
     <>
       <h1>Privacy notice</h1>
-      <p className="text-ghost text-[12px]">Version {CONSENT_VERSION} · last updated 1 December 2026</p>
+      <p className="text-ghost text-[12px]">Version {CONSENT_VERSION} · last updated 5 December 2026</p>
 
       <p>
         {SITE_NAME} is run by {OPERATOR} (&quot;we&quot;), the Data Fiduciary for your personal data under India&apos;s Digital
@@ -56,10 +56,12 @@ export default function PrivacyPage() {
           anyone with its link.</li>
         <li><strong>Classes:</strong> if you join a class, its teachers see your username and your progress on the class&apos;s
           assignments.</li>
-        <li><strong>Public boards:</strong> the leaderboard, contest standings and smallest-design boards show your username and
-          scores. Students under 18 appear as &quot;Student&quot; with a short code instead.</li>
-        <li><strong>Public profile (off by default, never for under-18s):</strong> if you switch it on, anyone can see your stats
-          and badges at its link.</li>
+        <li><strong>Public boards:</strong> the leaderboard, contest standings and smallest-design boards show your username, your
+          pixel avatar and your scores. Students under 18 appear as &quot;Student&quot; with a short code and a default avatar
+          instead; the avatar they draw is shown only to them.</li>
+        <li><strong>Public profile (off by default, never for under-18s):</strong> if you switch it on, anyone can see your stats,
+          badges and certificates at its link, together with the bio, links and pinned work you choose to add, and search
+          engines may list the page. Switching it off hides all of it.</li>
         <li><strong>Comments</strong> you post on solved problems, visible to other solvers.</li>
         <li><strong>Consent records:</strong> when you accepted this notice and, for under-18 accounts, the parent&apos;s name,
           relationship, choices and a keyed hash of their IP address, as evidence of consent.</li>

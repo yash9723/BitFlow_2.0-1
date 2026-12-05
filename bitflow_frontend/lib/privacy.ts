@@ -13,7 +13,7 @@
  * Self-check: scripts/dpdp.check.ts.
  */
 
-export const CONSENT_VERSION = "2026-12-01";
+export const CONSENT_VERSION = "2026-12-05";
 export const GRIEVANCE_DAYS = 90;      // DPDP Rules: answer grievances within 90 days
 export const LOG_RETENTION_DAYS = 365; // DPDP Rules: keep processing logs at least a year
 export const GUARDIAN_LINK_DAYS = 7;
