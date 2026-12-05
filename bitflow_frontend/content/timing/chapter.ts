@@ -26,6 +26,7 @@ const chapter: AcademyTopic = {
       blocks: [
         p("A flip-flop needs a moment to make its decision. **Setup time** is how long D must be stable before the clock edge. **Hold time** is how long it must stay stable after the edge. **Clock-to-Q** is how long Q takes to change after the edge. Break the window and the flip-flop can misbehave."),
         { kind: "anim", id: "setup-hold" },
+        { kind: "anim", id: "fig-timing-shutter" },
       ],
     },
     {

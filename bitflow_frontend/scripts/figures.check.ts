@@ -15,9 +15,11 @@ import * as camRig from "../lib/figures/cam-rig";
 import * as gantry from "../lib/figures/gantry";
 import * as gantryRig from "../lib/figures/gantry-rig";
 import rtlToGds from "../content/rtl-to-gds/chapter";
+import * as shutter from "../lib/figures/shutter-rig";
+import { readFileSync } from "node:fs";
 import { SKY130_TEACH } from "../lib/analog/mos";
 import * as dram from "../lib/figures/dram";
-import { MOORE_101, dramLeak, dramRefresh, latchFfTick, rippleSteps, shiftStep } from "../lib/academy/anim";
+import { MOORE_101, captureResult, dramLeak, dramRefresh, latchFfTick, rippleSteps, shiftStep } from "../lib/academy/anim";
 
 // ── the inverter's truth ──
 {
@@ -181,6 +183,28 @@ assert.equal(camRig.clockCam({ ...camRig.restCam(1, 1), target: 2.5, next: 2 }).
     const ls = gantryRig.layers(gantryRig.stateAt(t));
     assert.equal(new Set(ls.map((l) => l.id)).size, ls.length, "gantry layer ids are unique");
     for (const l of ls) assert.ok(!/NaN|undefined|Infinity/.test(l.svg), `gantry ${l.id} draws cleanly at ${t}`);
+  }
+}
+
+// ── the setup/hold rail: the chapter's own window, captureResult's verdicts, and a Q flag that ends where they say ──
+{
+  const src = readFileSync("components/academy/anim/systems.tsx", "utf8");
+  assert.ok(src.includes(`const setup = ${shutter.SETUP}, hold = ${shutter.HOLD}`), "the rail's window is the chapter's SetupHold animation's");
+  assert.ok(src.includes(`X(${shutter.CLK_Q})`), "Q changes clk-to-q after the edge, as in the chapter's animation");
+  for (let e = -50; e <= 50; e++) {
+    const edge = e / 10, r = shutter.resultOf(edge);
+    assert.equal(r, captureResult(edge, 1.5, 1), `${edge} ns: the rail's verdict is captureResult's`);
+    const end = shutter.qTarget(edge, shutter.SPAN);
+    assert.equal(end, r === "new" ? 1 : r === "old" ? 0 : shutter.settlesTo(edge), `${edge} ns: Q ends where the verdict says`);
+    assert.equal(shutter.qTarget(edge, shutter.CLK_Q - 0.01), 0, `${edge} ns: Q holds its old value until clk-to-q`);
+    if (r === "metastable") assert.equal(shutter.qTarget(edge, (shutter.CLK_Q + shutter.SETTLE) / 2), 0.5, `${edge} ns: metastable Q hangs halfway`);
+    assert.equal(shutter.dAt(edge, edge - 0.01), 0, "D is 0 until it changes"); assert.equal(shutter.dAt(edge, edge), 1, "and 1 from then");
+    assert.ok(shutter.readoutOf(edge).length <= 50, `${edge} ns: the readout fits`);
+  }
+  for (const [edge, tau] of [[-3, -5.5], [-3, 2], [0.5, 2], [2, -1], [-1, 4], [4.5, 5.5]]) {
+    const ls = shutter.layers({ edge, tau, d: shutter.dAt(edge, tau), shut: tau >= 0 ? 1 : 0, q: shutter.qTarget(edge, tau), shake: 0.9 });
+    assert.equal(new Set(ls.map((l) => l.id)).size, ls.length, "rail layer ids are unique");
+    for (const l of ls) assert.ok(!/NaN|undefined|Infinity/.test(l.svg), `rail ${l.id} draws cleanly at ${edge}, ${tau}`);
   }
 }
 

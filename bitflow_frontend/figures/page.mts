@@ -15,6 +15,7 @@ import * as odo from "../lib/figures/odometer-rig";
 import * as sluice from "../lib/figures/sluice-rig";
 import * as cam from "../lib/figures/cam-rig";
 import * as gantry from "../lib/figures/gantry-rig";
+import * as shutter from "../lib/figures/shutter-rig";
 import { settleInverter, settleNand } from "../lib/figures/cmos";
 
 const [name = "inverter", arg = "0.9", theme = "dark"] = process.argv.slice(2);
@@ -144,4 +145,19 @@ if (name === "gantry") {
   const file = `figures/out/gantry-${arg}${theme === "light" ? "-light" : ""}.html`;
   writeFileSync(file, html);
   console.log("wrote", file, "duration", gantry.DURATION.toFixed(1), gantry.STAGES.map((s) => `${s} ${gantry.stageStart(s).toFixed(1)}`).join(" "));
+}
+
+if (name === "shutter") {
+  // edge,tau in ns  e.g. -3,2 (D changed 3 ns before the edge, the cursor 2 ns after it)
+  const [edge, tau] = arg.split(",").map(Number);
+  const pose = { edge, tau, d: shutter.dAt(edge, tau), shut: tau >= 0 ? 1 : 0, q: shutter.qTarget(edge, tau), shake: 0 };
+  const body = shutter.layers(pose).map((l) => `<g data-layer="${l.id}">${l.svg}</g>`);
+  const svg = k.figureSvg({ width: shutter.WIDTH, height: shutter.HEIGHT, label: shutter.LABEL, body });
+  const html = k.pageHtml({
+    title: "Setup and hold", theme: theme as "dark" | "light", width: 720,
+    body: k.plateHtml({ fig: "Fig 17.1", title: "A photo finish", hint: "Move D", readout: shutter.readoutOf(edge), body: `<div class="iso-stage">${svg}</div>` }),
+  });
+  const file = `figures/out/shutter-${arg}${theme === "light" ? "-light" : ""}.html`;
+  writeFileSync(file, html);
+  console.log("wrote", file);
 }
