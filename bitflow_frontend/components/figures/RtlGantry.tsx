@@ -26,7 +26,7 @@ export default function RtlGantry() {
       fig: "Fig 25.1", title: "A layout, plotted", hint: "Pick a stage, or ← →", readout: readoutOf(st),
       keys: [
         { mark: "lit", label: "The cell in the head's grip: a standard cell lifted from the library tray on its way to a row slot" },
-        { mark: "raised", label: "The wires: metal 1 along the rows, metal 2 across them, with a via (dot) wherever the two meet" },
+        { mark: "raised", label: "The wires: metal 1 (blue) along the rows, metal 2 (amber) across them, a via (dot) wherever they meet; the clock is green" },
       ],
       caption: "The back half of the flow on the chapter's 2-bit counter, in SkyWater 130 nm cells. Floorplan: the head rules the core and the power rails between its three rows. Placement: it sets two flip-flops, an inverter and an XOR into legal row slots, 61% of the core. Clock tree: it adds a clock buffer and draws the clock to both flip-flops. Routing: the four other nets, 34 µm of wire (49 µm with the clock). Signoff: the checks find no design-rule violations and the layout matches the netlist.",
       body: `<div class="iso-stage" tabindex="0" role="group" aria-label="Gantry plotter building a layout. Left and right arrows step between the flow's stages.">${svg}</div><div class="bf-fig-inputs">${btns}</div>`,

@@ -47,6 +47,7 @@ interface Step { t0: number; t1: number; stage: Stage; from: P3; to: P3; draw?: 
 export const SEGS = g.route();
 export const MARKS: Mark[] = [];
 const { w: CW, h: CH } = g.CORE;
+const toneOf = (m: Mark) => (m.seg && g.NETS.find((n) => n.id === m.seg!.net)?.clock ? "green" : m.kind === "m1" ? "blue" : "amber");
 const zOf = (kind: Mark["kind"]) => (kind === "floor" ? DT : kind === "m1" ? M1_Z : M2_Z);
 
 function build() {
@@ -187,17 +188,20 @@ function layout(s: GantryState) {
   };
   out.push(L(marks.filter((m) => m.kind === "floor").map((m) => line(m)).join(""), { tone: "mid" }));
   if (part?.kind === "floor") out.push(L(line(part, s.partial), { tone: "hi" }));
-  if (s.drawn >= FLOOR_MARKS) out.push(D([at([0, g.rowY(1), DT])], { size: 0.9, tone: "mid" }));   // the clk input port on the core edge
+  if (s.drawn >= FLOOR_MARKS) out.push(`<g data-tint="green">${D([at([0, g.rowY(1), DT])], { size: 0.9, tone: "hi" })}</g>`);   // the clk input port on the core edge
   const cells = s.placed.map((id) => g.CELLS.find((x) => x.id === id)!).sort((a, b) => k.depthOf([a.site * g.SW, g.rowY(a.row), DT], P) - k.depthOf([b.site * g.SW, g.rowY(b.row), DT], P));
   for (const c of cells) {
     const b = g.cellBox(c);
     out.push(cellSolid(b.x + b.w / 2, b.y + b.d / 2, b.w, DT, "mid"));
     out.push(D(Object.keys(g.LIBRARY[c.type].pins).map((p) => { const [x, y] = g.pinAt(`${c.id}.${p}`); return at([x, y, DT + CELL_H]); }), { size: 0.5, tone: "lo" }));
   }
-  out.push(L(marks.filter((m) => m.kind === "m1").map((m) => line(m)).join(""), { tone: "hi" }));
-  out.push(L(marks.filter((m) => m.kind === "m2").map((m) => line(m)).join(""), { tone: "hi" }));
-  if (part && part.kind !== "floor") out.push(L(line(part, s.partial), { tone: "hi" }));
-  out.push(D(g.viasOf(segsDrawn(s)).map((v) => at([v.at[0], v.at[1], M2_Z])), { size: 0.75, tone: "hi" }));
+  // Slight colour, by layer: metal 1 blue, metal 2 amber, and the clock green on both.
+  const metal = marks.filter((m) => m.kind !== "floor");
+  for (const tone of ["blue", "amber", "green"] as const) out.push(L(metal.filter((m) => toneOf(m) === tone).map((m) => line(m)).join(""), { tone }));
+  if (part && part.kind !== "floor") out.push(L(line(part, s.partial), { tone: toneOf(part) }));
+  const vias = g.viasOf(segsDrawn(s)), isClock = (net: string) => !!g.NETS.find((n) => n.id === net)?.clock;
+  out.push(D(vias.filter((v) => !isClock(v.net)).map((v) => at([v.at[0], v.at[1], M2_Z])), { size: 0.75, tone: "hi" }));
+  out.push(`<g data-tint="green">${D(vias.filter((v) => isClock(v.net)).map((v) => at([v.at[0], v.at[1], M2_Z])), { size: 0.75, tone: "hi" })}</g>`);
   return out.join("");
 }
 
