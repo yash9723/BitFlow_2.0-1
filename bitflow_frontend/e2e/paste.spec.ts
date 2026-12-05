@@ -21,13 +21,12 @@ async function register(page: Page, username: string) {
   await page.waitForURL((url) => url.pathname.startsWith("/problems/the-first-wire"), { timeout: 90_000 });
 }
 
-/** Dispatch a paste of `text` into the first editor; true when the editor cancelled it. */
+/** Dispatch a paste of `text` into the first editor. (defaultPrevented says nothing: Monaco prevents it when it pastes too.) */
 const paste = (page: Page, text: string) => page.evaluate((t) => {
   const dt = new DataTransfer();
   dt.setData("text/plain", t);
   const ev = new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true });
   document.querySelector(".monaco-editor textarea")!.dispatchEvent(ev);
-  return ev.defaultPrevented;
 }, text);
 
 test("a problem's editor refuses outside pastes but accepts its own copied text", async ({ page }) => {
@@ -36,12 +35,13 @@ test("a problem's editor refuses outside pastes but accepts its own copied text"
   const editor = page.locator(".monaco-editor").first();
   await editor.waitFor({ timeout: 90_000 });
   await editor.click();
-  const lines = () => editor.locator(".view-lines").textContent();
+  const lines = async () => ((await editor.locator(".view-lines").textContent()) ?? "").replace(/ /g, " ");
   const before = await lines();
 
-  expect(await paste(page, "module copied_answer(input a, output y); assign y = a; endmodule")).toBe(true);
+  await paste(page, "module copied_answer(input a, output y); assign y = a; endmodule");
   await expect(page.getByRole("status").filter({ hasText: "Pasting from outside is turned off" })).toBeVisible();
   expect(await lines()).toBe(before);
+  expect(before).not.toContain("copied_answer");
 
   // Type a line, select it, copy it inside the editor: that text pastes.
   await page.keyboard.press("Control+End");
@@ -50,5 +50,6 @@ test("a problem's editor refuses outside pastes but accepts its own copied text"
   await page.keyboard.press("Shift+Home");
   await editor.evaluate((el) => el.dispatchEvent(new ClipboardEvent("copy", { bubbles: true })));
   await page.keyboard.press("End");
-  expect(await paste(page, "// my own line")).toBe(false);
+  await paste(page, "// my own line");
+  await expect.poll(lines).toContain("// my own line// my own line");
 });
