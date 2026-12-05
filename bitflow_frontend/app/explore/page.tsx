@@ -8,6 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
 import SiteHeader from "@/components/SiteHeader";
 import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
+import { avatarFor, encodeAvatar } from "@/lib/avatar";
+import Avatar from "@/components/Avatar";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Explore shared designs", description: "Verilog, VHDL and circuit designs shared by BitFlow learners: open, run and fork them." };
@@ -22,7 +24,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: { so
       where: { public: true },
       orderBy: newest ? [{ updatedAt: "desc" }] : [{ forks: "desc" }, { updatedAt: "desc" }],
       take: PAGE,
-      select: { id: true, title: true, kind: true, designLang: true, tbLang: true, forks: true, updatedAt: true, owner: { select: { id: true, username: true, ...PRIVACY_SELECT } } },
+      select: { id: true, title: true, kind: true, designLang: true, tbLang: true, forks: true, updatedAt: true, owner: { select: { id: true, username: true, avatar: true, ...PRIVACY_SELECT } } },
     }),
     getSessionUser(),
   ]);
@@ -54,7 +56,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: { so
                     {d.kind === "circuit" ? "Circuit" : (LANG[d.designLang] ?? d.designLang) + (d.tbLang === "python" ? " · cocotb" : "")}
                   </div>
                   <div className="mt-1 font-semibold break-words">{d.title}</div>
-                  <div className="mt-2 text-[11px] text-dim font-mono">
+                  <div className="mt-2 text-[11px] text-dim font-mono flex items-center gap-1.5">
+                    <Avatar value={encodeAvatar(avatarFor(d.owner, me?.id))} seed={d.owner.username} size={16} />
                     {publicName(d.owner, me?.id)} · {d.updatedAt.toISOString().slice(0, 10)}{d.forks > 0 ? ` · ${d.forks} ${d.forks === 1 ? "fork" : "forks"}` : ""}
                   </div>
                 </Link>

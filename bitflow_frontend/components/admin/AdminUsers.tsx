@@ -81,6 +81,7 @@ export default function AdminUsers() {
                       {u.role === "ADMIN"
                         ? <button className="text-warn hover:underline" onClick={() => act(u, "demote", `Remove admin rights from ${u.username}?`, `${u.username} is no longer an admin.`)}>Demote</button>
                         : <button className="text-info hover:underline" onClick={() => act(u, "promote", `Make ${u.username} an admin? They'll get full access, including hidden tests and everyone's data.`, `${u.username} is now an admin.`)}>Promote</button>}
+                      <button className="text-ghost hover:underline" onClick={() => act(u, "reset-profile", `Reset ${u.username}'s avatar, bio and links to the defaults?`, `${u.username}'s profile is reset.`)}>Reset profile</button>
                       {u.bannedAt
                         ? <button className="text-phosphor hover:underline" onClick={() => act(u, "unban", `Let ${u.username} sign in again?`, `${u.username} can sign in again.`)}>Unban</button>
                         : <button className="text-warn hover:underline" onClick={() => act(u, "ban", `Ban ${u.username}? They'll be signed out and can't sign in.`, `${u.username} is banned.`)}>Ban</button>}

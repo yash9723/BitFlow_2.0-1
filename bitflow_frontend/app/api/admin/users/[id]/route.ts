@@ -1,7 +1,9 @@
 /**
  * Admin: change one account.
  *
- * PATCH /api/admin/users/[id] { action: "promote" | "demote" | "ban" | "unban" | "delete" }
+ * PATCH /api/admin/users/[id] { action: "promote" | "demote" | "ban" | "unban" | "delete" | "reset-profile" }
+ *
+ * reset-profile clears an avatar, bio and links someone reported (back to the default drawing).
  *
  * A ban signs the account out at once and blocks signing in (User.bannedAt, lib/auth-utils.ts).
  * Delete removes the account and everything linked to it. An admin can't act on their own
@@ -36,6 +38,8 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     }
     if (action === "promote" || action === "demote") {
       await prisma.user.update({ where: { id: target.id }, data: { role: action === "promote" ? "ADMIN" : "STUDENT" } });
+    } else if (action === "reset-profile") {
+      await prisma.user.update({ where: { id: target.id }, data: { avatar: null, bio: null, links: null } });
     } else if (action === "ban") {
       await prisma.$transaction([
         prisma.user.update({ where: { id: target.id }, data: { bannedAt: new Date() } }),

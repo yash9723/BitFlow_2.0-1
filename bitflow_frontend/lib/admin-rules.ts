@@ -74,7 +74,7 @@ export function userActionProblem(
   target: { id: string; role: string; minor: boolean },
   adminCount: number,
 ): string | null {
-  if (!["promote", "demote", "ban", "unban", "delete"].includes(action)) return "Unknown action.";
+  if (!["promote", "demote", "ban", "unban", "delete", "reset-profile"].includes(action)) return "Unknown action.";
   if (target.id === actorId) return "You can't change your own account here.";
   if (action === "promote" && target.minor) return "Admin accounts need an adult.";
   if (action === "promote" && target.role === "ADMIN") return "Already an admin.";

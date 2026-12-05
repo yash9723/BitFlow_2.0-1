@@ -12,6 +12,7 @@ import ProfileView from "@/components/ProfileView";
 import { getSessionUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
 import { profileStats } from "@/lib/profile";
+import { PRIVACY_SELECT, isMinor } from "@/lib/privacy";
 
 export const dynamic = "force-dynamic";
 
@@ -20,12 +21,13 @@ type Props = { params: { username: string } };
 // cache(): the metadata and the page both look the user up; one query per request
 const findUser = cache((username: string) => prisma.user.findUnique({
   where: { username: decodeURIComponent(username) },
-  select: { id: true, publicProfile: true },
+  select: { id: true, publicProfile: true, bannedAt: true, ...PRIVACY_SELECT },
 }));
 
+/** Opted in, an adult, and not banned. The flag alone isn't trusted: it may predate an age or a ban. */
 async function publicUserId(username: string): Promise<string | null> {
   const user = await findUser(username);
-  return user?.publicProfile ? user.id : null;
+  return user?.publicProfile && !user.bannedAt && !isMinor(user) ? user.id : null;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

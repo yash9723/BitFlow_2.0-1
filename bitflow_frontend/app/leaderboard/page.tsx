@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
+import Avatar from "@/components/Avatar";
 
-type Entry = { rank: number; username: string; profile: boolean; totalXp: number; solved: number; isMe: boolean };
+type Entry = { rank: number; username: string; profile: boolean; avatar: string; totalXp: number; solved: number; isMe: boolean };
 type Mine = { username: string; totalXp: number; solved: number; rank: number | null } | null;
 type Daily = {
   date: string;
@@ -120,6 +121,7 @@ export default function LeaderboardPage() {
                       #{e.rank}
                     </td>
                     <td className="px-2 py-2.5 text-pale truncate max-w-0 w-full">
+                      <Avatar value={e.avatar} seed={e.username} size={18} className="inline-block align-[-4px] mr-2" />
                       {e.profile
                         ? <Link href={`/u/${encodeURIComponent(e.username)}`} className="hover:text-phosphor hover:underline">{e.username}</Link>
                         : e.username}

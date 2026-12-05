@@ -10,6 +10,7 @@ interface UserProfile {
   createdAt: string;
   // Privacy flags from /api/auth/me (lib/privacy.ts)
   minor?: boolean;
+  avatar?: string | null;   // lib/avatar.ts; null = the default for the username
   needsConsent?: boolean;
   guardianPending?: boolean;
   aiAllowed?: boolean;

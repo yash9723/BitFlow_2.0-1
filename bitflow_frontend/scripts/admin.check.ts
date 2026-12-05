@@ -36,10 +36,11 @@ assert.ok(errorOf({ hiddenTestcases: { testbench: "tb" } }), "must be a list");
 const me = "me";
 const student = { id: "s", role: "STUDENT", minor: false };
 const admin = { id: "a", role: "ADMIN", minor: false };
-for (const action of ["promote", "demote", "ban", "unban", "delete"]) {
+for (const action of ["promote", "demote", "ban", "unban", "delete", "reset-profile"]) {
   assert.ok(userActionProblem(action, me, { ...admin, id: me }, 5), `${action} on yourself`);
 }
 assert.equal(userActionProblem("promote", me, student, 1), null);
+assert.equal(userActionProblem("reset-profile", me, { ...student, minor: true }, 1), null, "any account's avatar can be reset");
 assert.ok(userActionProblem("promote", me, { ...student, minor: true }, 1), "a minor can't be an admin");
 assert.ok(userActionProblem("promote", me, admin, 2));
 assert.ok(userActionProblem("demote", me, student, 2));

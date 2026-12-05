@@ -12,6 +12,7 @@ import { trackProgress, type TrackProgress } from "@/lib/tracks";
 import { userSkills } from "@/lib/skills-server";
 import { credentialName } from "@/lib/credentials";
 import type { LearningLevel } from "@/lib/problem-types";
+import { parseJsonList } from "@/lib/identity";
 
 const BEGINNER: LearningLevel = "Verilog Beginner";
 
@@ -41,19 +42,24 @@ export interface ProfileData {
   skills: Array<{ id: string; name: string; level: string | null; assessed: string | null }>;
   /** Signed credentials the learner shows on their profile (lib/credentials.ts), not withdrawn. */
   credentials: Array<{ id: string; name: string; kind: string }>;
+  /** What they wrote about themselves (lib/identity.ts); avatar is the stored string, null = default. */
+  identity: { avatar: string | null; bio: string | null; links: string[]; pinned: WorkItem[]; work: WorkItem[] };
 }
+
+/** A public piece of work: a shared design listed on /explore, or a published IP block. */
+export interface WorkItem { ref: string; kind: "design" | "ip"; title: string; href: string; detail: string }
 
 export async function profileStats(userId: string): Promise<ProfileData | null> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, username: true, role: true, createdAt: true, publicProfile: true },
+    select: { id: true, username: true, role: true, createdAt: true, publicProfile: true, avatar: true, bio: true, links: true, pinned: true },
   });
   if (!user) return null;
 
   const oneYearAgo = new Date();
   oneYearAgo.setDate(oneYearAgo.getDate() - 365);
 
-  const [xpRecord, solvedProgress, questionCounts, activitySubs, recentAcceptedRaw, totalSubmissions, beginnerTotal, contests, tracks, skills, credentials] =
+  const [xpRecord, solvedProgress, questionCounts, activitySubs, recentAcceptedRaw, totalSubmissions, beginnerTotal, contests, tracks, skills, credentials, designs, ipPackages] =
     await Promise.all([
       prisma.userXp.findUnique({ where: { userId } }),
       prisma.userProgress.findMany({
@@ -81,6 +87,8 @@ export async function profileStats(userId: string): Promise<ProfileData | null> 
       trackProgress(userId),
       userSkills(userId),
       prisma.credential.findMany({ where: { userId, shown: true, revokedAt: null }, orderBy: { issuedAt: "desc" }, select: { id: true, kind: true, jwt: true } }),
+      prisma.sharedDesign.findMany({ where: { ownerId: userId, public: true }, orderBy: { updatedAt: "desc" }, take: 30, select: { id: true, title: true, forks: true, kind: true } }),
+      prisma.ipPackage.findMany({ where: { ownerId: userId }, orderBy: { updatedAt: "desc" }, take: 30, select: { name: true, description: true } }),
     ]);
 
   // Took part in a contest: any SUBMIT to one of its problems inside its window
@@ -154,7 +162,13 @@ export async function profileStats(userId: string): Promise<ProfileData | null> 
     { id: "contest",     label: "Contender",    description: "Submit a solution during a contest", earned: contested },
   ];
 
-  const { publicProfile, ...publicUser } = user;
+  const work: WorkItem[] = [
+    ...ipPackages.map((p) => ({ ref: `ip:${p.name}`, kind: "ip" as const, title: p.name, href: `/ip/${p.name}`, detail: p.description })),
+    ...designs.map((d) => ({ ref: `s:${d.id}`, kind: "design" as const, title: d.title, href: `/s/${d.id}`,
+                             detail: `${d.kind === "circuit" ? "Circuit" : "Design"}${d.forks ? ` · ${d.forks} fork${d.forks === 1 ? "" : "s"}` : ""}` })),
+  ];
+  const byRef = new Map(work.map((w) => [w.ref, w]));
+  const { publicProfile, avatar, bio, links, pinned, ...publicUser } = user;
   return {
     user: { ...publicUser, createdAt: user.createdAt.toISOString() },
     publicProfile,
@@ -173,5 +187,10 @@ export async function profileStats(userId: string): Promise<ProfileData | null> 
     tracks,
     skills: skills.filter((s) => s.level || s.assessed).map((s) => ({ id: s.id, name: s.name, level: s.level, assessed: s.assessed })),
     credentials: credentials.map((c) => ({ id: c.id, kind: c.kind, name: credentialName(c.jwt) })),
+    identity: {
+      avatar, bio, links: parseJsonList(links),
+      pinned: parseJsonList(pinned).map((r) => byRef.get(r)).filter((w): w is WorkItem => !!w),   // drops work since unpublished
+      work,
+    },
   };
 }

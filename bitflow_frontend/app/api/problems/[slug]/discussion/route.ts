@@ -9,6 +9,7 @@ import { getSessionUser } from "@/lib/auth-utils";
 import { rateLimit } from "@/lib/rate-limit";
 import { commentProblem, discussionAccess } from "@/lib/discussion";
 import { PRIVACY_SELECT, canComment, publicName } from "@/lib/privacy";
+import { avatarFor, encodeAvatar } from "@/lib/avatar";
 
 export const dynamic = "force-dynamic";
 
@@ -27,13 +28,13 @@ export async function GET(_request: Request, { params }: { params: { slug: strin
     where:   { questionId: access.question.id, hidden: false },
     orderBy: { createdAt: "asc" },
     take:    500,
-    select:  { id: true, body: true, createdAt: true, userId: true, user: { select: { id: true, username: true, ...PRIVACY_SELECT } },
+    select:  { id: true, body: true, createdAt: true, userId: true, user: { select: { id: true, username: true, avatar: true, ...PRIVACY_SELECT } },
                reportedBy: { where: { userId: user!.id }, select: { userId: true } } },
   });
   return NextResponse.json({
     editorial: access.question.editorial,
     comments:  comments.map((c) => ({
-      id: c.id, body: c.body, createdAt: c.createdAt, username: publicName(c.user, user!.id),
+      id: c.id, body: c.body, createdAt: c.createdAt, username: publicName(c.user, user!.id), avatar: encodeAvatar(avatarFor(c.user, user!.id)),
       mine: c.userId === user!.id, reported: c.reportedBy.length > 0,
     })),
   });
@@ -59,5 +60,6 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     data:   { questionId: access.question.id, userId: user!.id, body: body.trim() },
     select: { id: true, body: true, createdAt: true },
   });
-  return NextResponse.json({ comment: { ...c, username: user!.username, mine: true, reported: false } }, { status: 201 });
+  const mine = await prisma.user.findUnique({ where: { id: user!.id }, select: { avatar: true } });
+  return NextResponse.json({ comment: { ...c, username: user!.username, avatar: mine?.avatar ?? undefined, mine: true, reported: false } }, { status: 201 });
 }

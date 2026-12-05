@@ -21,6 +21,11 @@ model User {
   publicProfile    Boolean   @default(false) // opt-in: /u/<username> shows stats, badges, certificates
   bannedAt         DateTime? // set by an admin: signed out and can't sign in (lib/auth-utils.ts)
   usernamePending  Boolean   @default(false) // made by Google/GitHub sign-in: picks a username at the first prompt
+  // On /u/<username> (lib/identity.ts). Avatar: a 12x12 pixel drawing as a short string (lib/avatar.ts), null = default.
+  bio              String?   // 160 characters
+  links            String?   // JSON: up to 4 https URLs
+  avatar           String?
+  pinned           String?   // JSON: up to 6 "s:<share id>" | "ip:<package>"
   oauthAccounts    OAuthAccount[]
   createdAt   DateTime       @default(now())
 

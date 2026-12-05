@@ -8,8 +8,9 @@ import HoldButton from "@/components/HoldButton";
 import { useCallback, useEffect, useState } from "react";
 import { renderMarkdown } from "@/components/ArenaProblemStatement";
 import PixelEmpty from "@/components/pixel/PixelEmpty";
+import Avatar from "@/components/Avatar";
 
-interface Comment { id: string; body: string; createdAt: string; username: string; mine: boolean; reported: boolean }
+interface Comment { id: string; body: string; createdAt: string; username: string; avatar?: string; mine: boolean; reported: boolean }
 const MAX = 2000;
 
 export default function Discussion({ slug, refreshKey }: { slug: string; refreshKey?: unknown }) {
@@ -58,6 +59,7 @@ export default function Discussion({ slug, refreshKey }: { slug: string; refresh
       {data.comments.map((c) => (
         <div key={c.id} className="border-b border-rim/30 pb-2">
           <div className="flex items-center gap-2 text-[9px] text-dim">
+            <Avatar value={c.avatar} seed={c.username} size={14} />
             <span className="text-ghost">{c.username}</span>
             <span>{new Date(c.createdAt).toLocaleDateString()}</span>
             <span className="ml-auto flex gap-2">

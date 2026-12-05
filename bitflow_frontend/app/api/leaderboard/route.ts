@@ -12,13 +12,14 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
 import { reportError } from "@/lib/error-log";
 import { PRIVACY_SELECT, isMinor, publicName } from "@/lib/privacy";
+import { avatarFor, encodeAvatar } from "@/lib/avatar";
 
 export const dynamic = "force-dynamic";
 
 const LIMIT = 50;
 const RANKED = { totalXp: { gt: 0 }, user: { role: { not: "ADMIN" } } };
 
-const USER_SELECT = { id: true, username: true, publicProfile: true, ...PRIVACY_SELECT };
+const USER_SELECT = { id: true, username: true, publicProfile: true, avatar: true, ...PRIVACY_SELECT };
 const WEEK_USERS = { user: { role: { not: "ADMIN" } } };
 
 /** This week's top: XP log sums since Monday, highest first. */
@@ -63,6 +64,7 @@ export async function GET(req: NextRequest) {
         rank,
         username: publicName(t.user, me?.id),   // under-18s appear as "Student xxxx" (lib/privacy.ts)
         profile:  t.user.publicProfile && !isMinor(t.user),   // links to /u/<username> only when opted in
+        avatar:   encodeAvatar(avatarFor(t.user, me?.id)),    // under-18s: the default for their pseudonym
         totalXp:  t.totalXp,
         solved:   solvedBy.get(t.userId) ?? 0,
         isMe:     t.userId === me?.id,

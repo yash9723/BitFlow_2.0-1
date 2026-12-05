@@ -1,0 +1,39 @@
+/**
+ * app/u/[username]/opengraph-image.tsx — the link preview for a public profile: pixel avatar, name, solved
+ * count and XP. Same visibility rule as the page: opted in, adult, not banned; anyone else gets a plain card.
+ */
+import { ImageResponse } from "next/og";
+import { prisma } from "@/lib/prisma";
+import { PRIVACY_SELECT, isMinor } from "@/lib/privacy";
+import { SIZE, decodeAvatar, defaultAvatar } from "@/lib/avatar";
+
+export const alt = "BitFlow profile";
+export const size = { width: 1200, height: 630 };
+export const contentType = "image/png";
+
+export default async function ProfileImage({ params }: { params: { username: string } }) {
+  const u = await prisma.user.findUnique({
+    where: { username: decodeURIComponent(params.username) },
+    select: { id: true, username: true, avatar: true, bio: true, publicProfile: true, bannedAt: true, ...PRIVACY_SELECT, xp: { select: { totalXp: true } } },
+  });
+  const shown = u && u.publicProfile && !u.bannedAt && !isMinor(u) ? u : null;
+  const solved = shown ? await prisma.userProgress.count({ where: { userId: shown.id, solved: true } }) : 0;
+  const a = decodeAvatar(shown?.avatar) ?? defaultAvatar(shown?.username ?? "bitflow");
+  const px = 22;
+  return new ImageResponse(
+    (
+      <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", gap: 64, padding: 80, background: "#07080a", color: "#e8e9ee" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", width: SIZE * px, height: SIZE * px, background: a.palette[0], border: "4px solid #00e87a" }}>
+          {a.cells.map((c, i) => <div key={i} style={{ width: px, height: px, background: a.palette[c] }} />)}
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+          <div style={{ display: "flex", fontSize: 28, letterSpacing: 6, color: "#00e87a" }}>BITFLOW</div>
+          <div style={{ display: "flex", fontSize: 72, fontWeight: 800, marginTop: 12 }}>{shown?.username ?? "Profile"}</div>
+          {shown?.bio && <div style={{ display: "flex", fontSize: 30, color: "#9598ac", marginTop: 16 }}>{shown.bio}</div>}
+          {shown && <div style={{ display: "flex", fontSize: 34, marginTop: 28, color: "#c9cbd6" }}>{solved} solved · {(shown.xp?.totalXp ?? 0).toLocaleString()} XP</div>}
+        </div>
+      </div>
+    ),
+    size,
+  );
+}

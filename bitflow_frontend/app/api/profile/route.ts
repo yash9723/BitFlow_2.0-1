@@ -6,6 +6,7 @@ import { profileStats } from "@/lib/profile";
 import { reportError } from "@/lib/error-log";
 import { isMinor } from "@/lib/privacy";
 import { audit, deleteAccount } from "@/lib/privacy-server";
+import { profileEdit } from "@/lib/identity";
 
 export const dynamic = "force-dynamic";
 
@@ -21,13 +22,32 @@ export async function GET() {
   }
 }
 
-// PATCH /api/profile { publicProfile?: boolean, nomineeName?, nomineeContact? } — opt in or out of
+// PATCH /api/profile { avatar?, bio?, links?, pinned? } | { publicProfile?: boolean } | { nomineeName?, nomineeContact? } — opt in or out of
 // the public page /u/<username> (never for under-18s), or name the person who may exercise your
 // data rights if you can't (DPDP s.14; empty strings remove the nominee).
 export async function PATCH(request: Request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const body = await request.json().catch(() => ({}));
+  // { avatar?, bio?, links?, pinned? }: what /u/<username> shows about you (lib/identity.ts)
+  if (["avatar", "bio", "links", "pinned"].some((k) => k in (body ?? {}))) {
+    const { success } = await rateLimit(request, { limit: 30, windowMs: 10 * 60_000, prefix: "profile-edit", key: `user:${user.id}` });
+    if (!success) return NextResponse.json({ error: "Too many changes. Please wait a few minutes." }, { status: 429 });
+    const edit = profileEdit(body, isMinor(user));
+    if ("error" in edit) return NextResponse.json({ error: edit.error }, { status: 400 });
+    if (edit.data.pinned) {   // only your own public work can be pinned
+      const refs: string[] = JSON.parse(edit.data.pinned);
+      const shares = refs.filter((r) => r.startsWith("s:")).map((r) => r.slice(2));
+      const ips = refs.filter((r) => r.startsWith("ip:")).map((r) => r.slice(3));
+      const [s, p] = await Promise.all([
+        prisma.sharedDesign.count({ where: { id: { in: shares }, ownerId: user.id, public: true } }),
+        prisma.ipPackage.count({ where: { name: { in: ips }, ownerId: user.id } }),
+      ]);
+      if (s !== shares.length || p !== ips.length) return NextResponse.json({ error: "You can only pin your own public designs and IP blocks." }, { status: 400 });
+    }
+    await prisma.user.update({ where: { id: user.id }, data: edit.data });
+    return NextResponse.json({ ok: true, ...edit.data });
+  }
   if ("nomineeName" in (body ?? {}) || "nomineeContact" in (body ?? {})) {
     const clean = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 120) : "");
     const nomineeName = clean(body.nomineeName), nomineeContact = clean(body.nomineeContact);

@@ -26,6 +26,9 @@ import LogicToggle from "@/components/signal/LogicToggle";
 import PixelFire from "@/components/PixelFire";
 import { signal } from "@/lib/signalfx";
 import type { Animation } from "@/lib/pixel/bitzy";
+import Avatar from "@/components/Avatar";
+import AvatarEditor from "@/components/AvatarEditor";
+import { MAX_BIO, MAX_LINKS, MAX_PINNED, linkLabel } from "@/lib/identity";
 
 /** Days since the last day with any activity (Infinity if none). Keys are YYYY-MM-DD. */
 function daysSinceActive(activity: Record<string, number>, now = Date.now()) {
@@ -248,8 +251,98 @@ function SkillsCard({ skills, credentials, own }: { skills: ProfileData["skills"
 }
 const LEVEL_RANK: Record<string, number> = { Foundation: 0, Practitioner: 1, Advanced: 2 };
 
+/** Pinned work, or the latest public work when nothing is pinned. */
+function WorkCard({ identity, own }: { identity: ProfileData["identity"]; own: boolean }) {
+  const items = identity.pinned.length ? identity.pinned : identity.work.slice(0, MAX_PINNED);
+  if (!items.length && !own) return null;
+  return (
+    <div className="border border-rim rounded-xl p-6 bg-pit">
+      <div className="text-[11px] font-bold uppercase tracking-wider text-bright mb-3">{identity.pinned.length ? "Pinned" : "Work"}</div>
+      {items.length ? (
+        <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {items.map((w) => (
+            <li key={w.ref} className="border border-rim rounded-lg p-3 hover:border-phosphor/50 transition-colors">
+              <Link href={w.href} className="text-[12.5px] text-info hover:underline font-mono break-all">{w.title}</Link>
+              <div className="text-[10px] uppercase tracking-wider text-dim mt-0.5">{w.kind === "ip" ? "IP block" : "Shared design"}</div>
+              <p className="text-[11px] text-ghost mt-1 line-clamp-2">{w.detail}</p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-[12px] text-ghost">Nothing public yet. Share a design to <Link href="/explore" className="text-info hover:underline">Explore</Link> or publish an <Link href="/ip" className="text-info hover:underline">IP block</Link>, then pin it here.</p>
+      )}
+    </div>
+  );
+}
+
+/** Own settings: avatar, bio, links and pins (PATCH /api/profile, lib/identity.ts). */
+function IdentityCard({ username, identity, minor, onAvatar }: { username: string; identity: ProfileData["identity"]; minor: boolean; onAvatar: (v: string | null) => void }) {
+  const [bio, setBio] = useState(identity.bio ?? "");
+  const [links, setLinks] = useState<string[]>(() => [...identity.links, ...Array(MAX_LINKS).fill("")].slice(0, MAX_LINKS));
+  const [pinned, setPinned] = useState<string[]>(identity.pinned.map((w) => w.ref));
+  const [status, setStatus] = useState<string | null>(null);
+  const togglePin = (ref: string) => setPinned((p) => p.includes(ref) ? p.filter((r) => r !== ref) : p.length < MAX_PINNED ? [...p, ref] : p);
+  const save = async () => {
+    setStatus("Saving…");
+    const res = await fetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bio, links, pinned }) });
+    const json = await res.json().catch(() => ({}));
+    setStatus(res.ok ? "Saved" : json.error ?? "Couldn't save.");
+  };
+  return (
+    <div className="border border-rim rounded-xl p-5 bg-pit space-y-5 md:col-span-2">
+      <div>
+        <div className="text-[11px] font-bold uppercase tracking-wider text-bright mb-3">Avatar</div>
+        <AvatarEditor username={username} initial={identity.avatar} onSaved={onAvatar} />
+      </div>
+      {minor ? (
+        <p className="text-[11px] text-ghost">Only you see this drawing: everyone else sees you as a student with a default avatar. A bio, links and pinned work are for public profiles, from 18.</p>
+      ) : (
+        <div className="space-y-4 text-[12px]">
+          <label className="block">
+            <span className="text-[10px] uppercase tracking-wider text-ghost">Bio</span>
+            <textarea value={bio} onChange={(e) => setBio(e.target.value)} maxLength={MAX_BIO} rows={2}
+                      placeholder="RTL designer, learning timing closure." className="mt-1 w-full bg-void border border-rim rounded p-2 text-bright" />
+            <span className="text-[10px] text-dim">{bio.length}/{MAX_BIO}</span>
+          </label>
+          <fieldset>
+            <legend className="text-[10px] uppercase tracking-wider text-ghost mb-1">Links (https)</legend>
+            <div className="grid sm:grid-cols-2 gap-2">
+              {links.map((l, i) => (
+                <input key={i} type="url" value={l} placeholder={i === 0 ? "https://github.com/you" : i === 1 ? "https://linkedin.com/in/you" : "https://"}
+                       onChange={(e) => setLinks((ls) => ls.map((x, j) => (j === i ? e.target.value : x)))}
+                       className="bg-void border border-rim rounded p-2 text-bright font-mono text-[11px]" aria-label={`Link ${i + 1}`} />
+              ))}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend className="text-[10px] uppercase tracking-wider text-ghost mb-1">Pinned (up to {MAX_PINNED})</legend>
+            {identity.work.length ? (
+              <ul className="space-y-1">
+                {identity.work.map((w) => (
+                  <li key={w.ref}>
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" checked={pinned.includes(w.ref)} onChange={() => togglePin(w.ref)} />
+                      <span className="font-mono text-bright">{w.title}</span>
+                      <span className="text-dim text-[10px]">{w.kind === "ip" ? "IP block" : "design"}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-ghost text-[11px]">Your public designs and IP blocks appear here to pin.</p>}
+          </fieldset>
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={save} className="px-3 py-1.5 rounded bg-phosphor text-void font-semibold text-[11px]">Save profile</button>
+            {status && <span role="status" className="text-ghost text-[11px]">{status}</span>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ProfileView({ data, own }: { data: ProfileData; own: boolean }) {
-  const { logout } = useAuth();
+  const { logout, user: me } = useAuth();
+  const [avatar, setAvatar] = useState(data.identity.avatar);
   const [loggingOut, setLoggingOut] = useState(false);
   // Own profile: Overview or Settings (#settings), so account controls don't bury the stats.
   const [tab, setTab] = useState<"overview" | "settings">("overview");
@@ -293,6 +386,7 @@ export default function ProfileView({ data, own }: { data: ProfileData; own: boo
 
       {own && tab === "settings" ? (
         <div className="max-w-3xl mx-auto px-6 py-8 grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+          <IdentityCard username={data.user.username} identity={data.identity} minor={!!me?.minor} onAvatar={setAvatar} />
           <div className="space-y-6">
             <PublicProfileCard username={data.user.username} initial={data.publicProfile} />
             <AccountSecurity />
@@ -321,14 +415,20 @@ export default function ProfileView({ data, own }: { data: ProfileData; own: boo
         <aside className="space-y-6">
           <div className="border border-rim rounded-xl p-5 bg-pit">
             <div className="flex items-center gap-4 mb-4">
-              <div className="w-16 h-16 rounded-full bg-phosphor text-void flex items-center justify-center font-display font-bold text-2xl shrink-0">
-                {data.user.username.charAt(0).toUpperCase()}
-              </div>
+              <Avatar value={avatar} seed={data.user.username} size={64} label={`${data.user.username}'s avatar`} />
               <div className="min-w-0">
                 <h1 className="font-serif text-lg text-bright truncate">{data.user.username}</h1>
                 <div className={`text-[10px] uppercase tracking-wider ${tier.color}`}>{tier.label} · <span className="font-pixel text-[15px] normal-case tracking-normal">LV {levelFromXp(data.totalXp).level}</span></div>
               </div>
             </div>
+            {data.identity.bio && <p className="text-[12px] text-ghost mb-3 break-words">{data.identity.bio}</p>}
+            {data.identity.links.length > 0 && (
+              <ul className="space-y-1 mb-3">
+                {data.identity.links.map((l) => (
+                  <li key={l} className="text-[11px] truncate"><a href={l} rel="nofollow ugc noopener noreferrer" target="_blank" className="text-info hover:underline">{linkLabel(l)}</a></li>
+                ))}
+              </ul>
+            )}
             <div className="text-[11px] text-dim">Member since {memberSince}</div>
           </div>
 
@@ -381,6 +481,7 @@ export default function ProfileView({ data, own }: { data: ProfileData; own: boo
 
         {/* ── Main content ─────────────────────────────────────────── */}
         <main className="space-y-6">
+          <WorkCard identity={data.identity} own={own} />
           {/* Solved ring + difficulty breakdown */}
           <div className="border border-rim rounded-xl p-6 bg-pit grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-6 items-center">
             <div className="relative w-32 h-32 shrink-0 mx-auto sm:mx-0">
