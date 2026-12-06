@@ -8,7 +8,7 @@ import { useState } from "react";
 export default function ReportButton({ kind, refId }: { kind: "design" | "user"; refId: string }) {
   const [done, setDone] = useState(false);
   const report = async () => {
-    const reason = window.prompt("What's wrong with it? (spam, offensive, copied work...)");
+    const reason = window.prompt("What's wrong with it? (spam, offensive, copied work, profile photo...)");
     if (reason === null) return;
     const res = await fetch("/api/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, ref: refId, reason }) });
     const data = await res.json().catch(() => ({}));

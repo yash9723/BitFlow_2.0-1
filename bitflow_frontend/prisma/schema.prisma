@@ -13,76 +13,79 @@ generator client {
 // ============================================================================
 
 model User {
-  id          String         @id @default(uuid())
-  username    String         @unique
-  password    String
-  role        String         @default("STUDENT") // "STUDENT" | "ADMIN"
-  recoveryCodeHash String?   // one-time password-reset code (scrypt, like passwords); null = none
-  publicProfile    Boolean   @default(false) // opt-in: /u/<username> shows stats, badges, certificates
+  id               String         @id @default(uuid())
+  username         String         @unique
+  password         String
+  role             String         @default("STUDENT") // "STUDENT" | "ADMIN"
+  recoveryCodeHash String? // one-time password-reset code (scrypt, like passwords); null = none
+  publicProfile    Boolean        @default(false) // opt-in: /u/<username> shows stats, badges, certificates
   bannedAt         DateTime? // set by an admin: signed out and can't sign in (lib/auth-utils.ts)
-  usernamePending  Boolean   @default(false) // made by Google/GitHub sign-in: picks a username at the first prompt
+  usernamePending  Boolean        @default(false) // made by Google/GitHub sign-in: picks a username at the first prompt
   // On /u/<username> (lib/identity.ts). Avatar: a 12x12 pixel drawing as a short string (lib/avatar.ts), null = default.
-  bio              String?   // 160 characters
-  links            String?   // JSON: up to 4 https URLs
+  bio              String? // 160 characters
+  links            String? // JSON: up to 4 https URLs
   avatar           String?
-  pinned           String?   // JSON: up to 6 "s:<share id>" | "ip:<package>"
-  prefs            String?   // editor + Sandbox preferences, JSON (lib/prefs.ts); only what differs from the defaults
-  indexable        Boolean   @default(true)  // search engines may list /u/<username> and its repos (opt-out)
+  pinned           String? // JSON: up to 6 "s:<share id>" | "ip:<package>"
+  prefs            String? // editor + Sandbox preferences, JSON (lib/prefs.ts); only what differs from the defaults
+  indexable        Boolean        @default(true) // search engines may list /u/<username> and its repos (opt-out)
+  look             String? // banner, accent, status, README as JSON (lib/look.ts); only what's set
+  photoAt          DateTime? // when the shown profile photo (UserPhoto) was uploaded; null = the pixel avatar is shown
+  photo            UserPhoto?
   // Email (lib/email.ts): opt-in, adults only, used once verified. emailHash = sha256 of the normalized address, so
   // "verified on another account" is a lookup (an index, not a unique constraint: see guardianTokenHash).
   email            String?
   emailHash        String?
   emailVerifiedAt  DateTime?
-  emailPrefs       String?   // JSON: { digest, notify, streak } switches + the day each was last sent
-  emailTokenHash   String?   // sha256 of the verification link's token
+  emailPrefs       String? // JSON: { digest, notify, streak } switches + the day each was last sent
+  emailTokenHash   String? // sha256 of the verification link's token
   emailTokenExp    DateTime?
-  referredById     String?   // who invited this user (/join?ref=); no relation: cleared when the inviter is deleted
+  referredById     String? // who invited this user (/join?ref=); no relation: cleared when the inviter is deleted
   oauthAccounts    OAuthAccount[]
-  createdAt   DateTime       @default(now())
+  createdAt        DateTime       @default(now())
 
   // DPDP (lib/privacy.ts). Month and year of birth only: enough to tell whether a parent must consent.
   birthYear         Int?
-  birthMonth        Int?      // 1-12
-  guardianStatus    String    @default("none") // "none" (adult) | "pending" | "granted"
-  guardianAllowAi   Boolean   @default(false)  // the parent allowed the AI tutor
+  birthMonth        Int? // 1-12
+  guardianStatus    String            @default("none") // "none" (adult) | "pending" | "granted"
+  guardianAllowAi   Boolean           @default(false) // the parent allowed the AI tutor
   // sha256 of the parent link's token (24 random bytes, so an index is enough: a unique
   // constraint makes `prisma db push` stop on a data-loss warning for existing rows)
   guardianTokenHash String?
   guardianTokenExp  DateTime? // the link's expiry before a parent has consented; null after
-  consentVersion    String?   // lib/privacy.ts CONSENT_VERSION accepted; null = asked at next visit
+  consentVersion    String? // lib/privacy.ts CONSENT_VERSION accepted; null = asked at next visit
   consentAt         DateTime?
-  nomineeName       String?   // the person who may exercise this user's rights (DPDP s.14)
+  nomineeName       String? // the person who may exercise this user's rights (DPDP s.14)
   nomineeContact    String?
   guardianConsents  GuardianConsent[]
 
   // Relations
-  progress    UserProgress[]
-  xp          UserXp?
-  submissions Submission[]
-  sessions    Session[]
-  ownedClasses     Classroom[]   @relation("OwnedClasses")
-  classMemberships ClassMember[]
-  sharedDesigns    SharedDesign[]
-  projects         Project[]
-  certificates     Certificate[]
-  comments         Comment[]
+  progress            UserProgress[]
+  xp                  UserXp?
+  submissions         Submission[]
+  sessions            Session[]
+  ownedClasses        Classroom[]      @relation("OwnedClasses")
+  classMemberships    ClassMember[]
+  sharedDesigns       SharedDesign[]
+  projects            Project[]
+  certificates        Certificate[]
+  comments            Comment[]
   announcementsSeenAt DateTime? // last opened /announcements: everything newer shows on the bell
-  lessonProgress   LessonProgress[]
-  xpEvents         XpEvent[]
-  liveSnapshots    LiveSnapshot[]
-  mockInterviews   MockInterview[]
-  credentials      Credential[]
-  apiTokens        ApiToken[]
-  checkRuns        CheckRun[]
-  ipPackages       IpPackage[]
-  stormRuns        StormRun[]
-  contentReports   ContentReport[]
-  stars            Star[]
-  following        Follow[]       @relation("Following")
-  followers        Follow[]       @relation("Followers")
-  activities       Activity[]
-  notifications    Notification[]
-  repoComments     RepoComment[]
+  lessonProgress      LessonProgress[]
+  xpEvents            XpEvent[]
+  liveSnapshots       LiveSnapshot[]
+  mockInterviews      MockInterview[]
+  credentials         Credential[]
+  apiTokens           ApiToken[]
+  checkRuns           CheckRun[]
+  ipPackages          IpPackage[]
+  stormRuns           StormRun[]
+  contentReports      ContentReport[]
+  stars               Star[]
+  following           Follow[]         @relation("Following")
+  followers           Follow[]         @relation("Followers")
+  activities          Activity[]
+  notifications       Notification[]
+  repoComments        RepoComment[]
 
   @@index([guardianTokenHash])
   @@index([emailHash])
@@ -95,57 +98,57 @@ model User {
 // ============================================================================
 
 model Question {
-  id                  String   @id @default(uuid())
-  slug                String   @unique
-  title               String
-  difficulty          String   // "Easy" | "Medium" | "Hard" | "Expert"
-  category            String   // "FSM" | "Combinational" | "Sequential" etc.
-  tags                String   // JSON stringified string[]
-  learningLevel       String   // "Beginner" | "Intermediate" | "Advanced" | "Arena"
-  orderIndex          Int
-  moduleId            String
+  id            String @id @default(uuid())
+  slug          String @unique
+  title         String
+  difficulty    String // "Easy" | "Medium" | "Hard" | "Expert"
+  category      String // "FSM" | "Combinational" | "Sequential" etc.
+  tags          String // JSON stringified string[]
+  learningLevel String // "Beginner" | "Intermediate" | "Advanced" | "Arena"
+  orderIndex    Int
+  moduleId      String
 
   // Content
-  statement           String   // Markdown
-  constraints         String   // JSON stringified string[]
-  examples            String   // JSON stringified ProblemExample[]
-  hints               String   // JSON stringified Hint[]
-  solutionExplanation String?  // Markdown
-  editorial           String?  // Markdown by an admin; shown only to solvers (lib/discussion.ts)
+  statement           String // Markdown
+  constraints         String // JSON stringified string[]
+  examples            String // JSON stringified ProblemExample[]
+  hints               String // JSON stringified Hint[]
+  solutionExplanation String? // Markdown
+  editorial           String? // Markdown by an admin; shown only to solvers (lib/discussion.ts)
 
   // Code
-  starterCode         String
-  testbenchSkeleton   String?  // For Arena (user writes testbench)
-  publicTestbench     String
-  hiddenTestcases     String   // JSON stringified Testcase[]
-  hiddenTestbench     String?
-  dataFiles           String?  // JSON {filename: content}: extra input files, e.g. a $readmemh hex file
-  referenceSolution   String?  // Verified correct design (testbench problems: model testbench); never sent to clients
-  problemType         String   @default("design") // "design" | "testbench" (student writes tb.v for a given DUT)
-  mutants             String?  // testbench problems: JSON Mutant[] (lib/mutants.ts) the model testbench catches; never sent to clients
-  unlockAfter         String?  // slug that must be solved first: a "find the bug" problem is one edit from that problem's answer (lib/unlock.ts)
-  publicTestcases     String   // JSON stringified Testcase[]
+  starterCode       String
+  testbenchSkeleton String? // For Arena (user writes testbench)
+  publicTestbench   String
+  hiddenTestcases   String // JSON stringified Testcase[]
+  hiddenTestbench   String?
+  dataFiles         String? // JSON {filename: content}: extra input files, e.g. a $readmemh hex file
+  referenceSolution String? // Verified correct design (testbench problems: model testbench); never sent to clients
+  problemType       String  @default("design") // "design" | "testbench" (student writes tb.v for a given DUT)
+  mutants           String? // testbench problems: JSON Mutant[] (lib/mutants.ts) the model testbench catches; never sent to clients
+  unlockAfter       String? // slug that must be solved first: a "find the bug" problem is one edit from that problem's answer (lib/unlock.ts)
+  publicTestcases   String // JSON stringified Testcase[]
 
   // Evaluation
-  expectedOutputMode  String   @default("stdout_compare")
-  waveformRequired    Boolean  @default(false)
+  expectedOutputMode String  @default("stdout_compare")
+  waveformRequired   Boolean @default(false)
 
   // Rewards
-  xpReward            Int      @default(300)
-  xpBonusNoHints      Int?
+  xpReward       Int  @default(300)
+  xpBonusNoHints Int?
 
   // Admin (app/api/admin/problems/[slug])
-  archived            Boolean  @default(false)  // hidden from learners; submissions are kept
-  adminEditedAt       DateTime?                 // set when an admin edits it: the seed then leaves this row alone
+  archived      Boolean   @default(false) // hidden from learners; submissions are kept
+  adminEditedAt DateTime? // set when an admin edits it: the seed then leaves this row alone
 
   // Timestamps
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Relations
-  progress            UserProgress[]
-  submissions         Submission[]
-  comments            Comment[]
+  progress    UserProgress[]
+  submissions Submission[]
+  comments    Comment[]
 }
 
 // ============================================================================
@@ -153,9 +156,9 @@ model Question {
 // ============================================================================
 
 model UserProgress {
-  id            String    @id @default(uuid())
-  userId        String
-  problemId     String    // References Question.id
+  id        String @id @default(uuid())
+  userId    String
+  problemId String // References Question.id
 
   // Status
   solved        Boolean   @default(false)
@@ -165,12 +168,12 @@ model UserProgress {
   hintsUnlocked String    @default("[]") // JSON stringified number[]
 
   // Timestamps
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Relations
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  question      Question  @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [problemId], references: [id], onDelete: Cascade)
 
   @@unique([userId, problemId])
 }
@@ -184,12 +187,12 @@ model UserXp {
   userId          String   @unique
   totalXp         Int      @default(0)
   unlockedModules String   @default("[\"mod_logic_gates\"]")
-  lastDailyBonus  String?  // UTC date (YYYY-MM-DD) the daily-challenge bonus was last awarded
+  lastDailyBonus  String? // UTC date (YYYY-MM-DD) the daily-challenge bonus was last awarded
   dailyStreak     Int      @default(0) // consecutive days the daily bonus was claimed, as of lastDailyBonus
   streakFreezes   Int      @default(0) // missed days the streak can survive (lib/daily.ts: one per 7-day run, at most 2)
   updatedAt       DateTime @updatedAt
 
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// One row per XP award, for the weekly leaderboard and daily quests (lib/xp.ts). `source` names
@@ -202,7 +205,7 @@ model XpEvent {
   source    String
   createdAt DateTime @default(now())
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, source])
   @@index([createdAt])
@@ -213,76 +216,76 @@ model XpEvent {
 // ============================================================================
 
 model Submission {
-  id              String   @id @default(uuid())
-  userId          String?
-  problemId       String   // References Question.id
+  id        String  @id @default(uuid())
+  userId    String?
+  problemId String // References Question.id
 
   // The code user wrote
-  designCode      String   // design.v content
-  testbenchCode   String   // tb.v content (either public or user-written)
-  language        String   @default("verilog") // of the code the learner wrote: "verilog" | "vhdl" | "python" (cocotb)
+  designCode    String // design.v content
+  testbenchCode String // tb.v content (either public or user-written)
+  language      String @default("verilog") // of the code the learner wrote: "verilog" | "vhdl" | "python" (cocotb)
 
   // Run type
-  submissionType  String   @default("RUN") // "RUN" | "SUBMIT"
-  attemptNumber   Int      @default(1)
+  submissionType String @default("RUN") // "RUN" | "SUBMIT"
+  attemptNumber  Int    @default(1)
 
   // Simulation Results (captured verbatim from backend)
-  simStatus       String   // "SUCCESS" | "COMPILE_ERROR" | "RUNTIME_ERROR" | "TIMEOUT"
-  simStdout       String?  // Full stdout from iverilog/vvp
-  simStderr       String?  // Full stderr
-  simExitCode     Int?     // Raw exit code
-  durationMs      Int?     // Wall clock time of simulation
+  simStatus   String // "SUCCESS" | "COMPILE_ERROR" | "RUNTIME_ERROR" | "TIMEOUT"
+  simStdout   String? // Full stdout from iverilog/vvp
+  simStderr   String? // Full stderr
+  simExitCode Int? // Raw exit code
+  durationMs  Int? // Wall clock time of simulation
 
   // Testcase Results (per-testcase breakdown)
-  testcaseResults String   @default("[]") // JSON: [{id, passed, expected, actual, description}]
-  numTestsPassed  Int      @default(0)
-  numTestsTotal   Int      @default(0)
+  testcaseResults String @default("[]") // JSON: [{id, passed, expected, actual, description}]
+  numTestsPassed  Int    @default(0)
+  numTestsTotal   Int    @default(0)
 
   // Waveform (for debugging/analysis)
-  waveformVcd     String?  // Base64-encoded VCD if available
+  waveformVcd String? // Base64-encoded VCD if available
 
   // XP
-  xpEarned        Int      @default(0)
-  accepted        Boolean  @default(false) // True if ALL hidden testcases pass
+  xpEarned Int     @default(0)
+  accepted Boolean @default(false) // True if ALL hidden testcases pass
 
   // Optimization scores of accepted SUBMITs (Yosys, 2-input gates + muxes)
-  gateCount       Int?
-  logicDepth      Int?
-  ffBits          Int?
-  fmaxMhz         Float?   // timing problems (lib/arena/timing.ts): place-and-route Fmax on an iCE40-HX8K
-  areaUm2         Float?   // standard-cell area on Sky130 HD (POST /metrics), for the smallest-chip leaderboard
+  gateCount  Int?
+  logicDepth Int?
+  ffBits     Int?
+  fmaxMhz    Float? // timing problems (lib/arena/timing.ts): place-and-route Fmax on an iCE40-HX8K
+  areaUm2    Float? // standard-cell area on Sky130 HD (POST /metrics), for the smallest-chip leaderboard
 
   // Opt-in "after layout" leaderboard (layout/ service, OpenROAD on Sky130 HD): set on an accepted SUBMIT
   // when its author asks for a layout. Ranked by routed area, only when every sign-off check passed.
-  layoutJobId     String?  // the layout service's job id
-  layoutState     String?  // "pending" | "done" | "failed"
-  layoutMessage   String?  // why it failed or doesn't rank, in plain words
-  layoutAreaUm2   Float?   // routed cell area (ORFS 6_report "Design area")
-  layoutSlackNs   Float?   // worst setup slack after routing, typical corner, at layoutPeriodNs
-  layoutPeriodNs  Float?   // the clock period it was laid out at
-  layoutClean     Boolean? // routing DRC, deck DRC, LVS, equivalence and antenna all passed
-  layoutEngine    String?  // the flow that scored it ("librelane"; null = before 2026-11-30, ORFS): boards rank one flow
+  layoutJobId    String? // the layout service's job id
+  layoutState    String? // "pending" | "done" | "failed"
+  layoutMessage  String? // why it failed or doesn't rank, in plain words
+  layoutAreaUm2  Float? // routed cell area (ORFS 6_report "Design area")
+  layoutSlackNs  Float? // worst setup slack after routing, typical corner, at layoutPeriodNs
+  layoutPeriodNs Float? // the clock period it was laid out at
+  layoutClean    Boolean? // routing DRC, deck DRC, LVS, equivalence and antenna all passed
+  layoutEngine   String? // the flow that scored it ("librelane"; null = before 2026-11-30, ORFS): boards rank one flow
 
   // Opt-in "fastest after layout" board (lib/speed.ts): after a clean layout entry, the same solution laid out
   // again down a fixed ladder of clock periods. Ranked by speedMhz = 1000 / (period - slack) at the tightest
   // period that met timing (typical corner) with every sign-off check passing.
-  speedJobId      String?  // the layout job running now
-  speedState      String?  // "pending" | "done" | "failed"
-  speedMessage    String?  // why it failed, in plain words
-  speedRuns       String?  // JSON stringified { top, clock, runs: [{ periodNs, jobId, pass, slackNs }] }
-  speedMhz        Float?   // the score; null until the sweep is done
-  speedPeriodNs   Float?   // the tightest period that passed
+  speedJobId    String? // the layout job running now
+  speedState    String? // "pending" | "done" | "failed"
+  speedMessage  String? // why it failed, in plain words
+  speedRuns     String? // JSON stringified { top, clock, runs: [{ periodNs, jobId, pass, slackNs }] }
+  speedMhz      Float? // the score; null until the sweep is done
+  speedPeriodNs Float? // the tightest period that passed
 
   // Wrong SUBMITs: shortest differing input sequence vs. the reference, as a text
   // table (lib/grading.ts counterexampleTable). Shown to the AI tutor.
-  counterexample  String?
+  counterexample String?
 
   // Timestamps
-  createdAt       DateTime @default(now())
+  createdAt DateTime @default(now())
 
   // Relations
-  user            User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  question        Question @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  user     User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [problemId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([problemId])
@@ -301,12 +304,12 @@ model Submission {
 // provider's account id is kept: no email, name or picture.
 model OAuthAccount {
   id                String   @id @default(uuid())
-  provider          String   // "google" | "github"
-  providerAccountId String   // Google "sub", GitHub numeric id
+  provider          String // "google" | "github"
+  providerAccountId String // Google "sub", GitHub numeric id
   userId            String
   createdAt         DateTime @default(now())
 
-  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
   @@unique([userId, provider])
@@ -319,7 +322,7 @@ model Session {
   expiresAt DateTime
   createdAt DateTime @default(now())
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([token])
 }
@@ -330,11 +333,11 @@ model Session {
 // ============================================================================
 
 model Classroom {
-  id          String        @id @default(uuid())
-  name        String
-  joinCode    String        @unique
-  ownerId     String
-  createdAt   DateTime      @default(now())
+  id        String   @id @default(uuid())
+  name      String
+  joinCode  String   @unique
+  ownerId   String
+  createdAt DateTime @default(now())
 
   owner       User          @relation("OwnedClasses", fields: [ownerId], references: [id], onDelete: Cascade)
   members     ClassMember[]
@@ -345,10 +348,10 @@ model Classroom {
 /// A running live lab (lib/live-lab.ts): while it exists, students who joined send their Sandbox code and last
 /// run, and the class's teachers see them. Ending the lab deletes the row and, with it, every snapshot.
 model LiveLab {
-  id        String         @id @default(uuid())
-  classId   String         @unique
+  id        String   @id @default(uuid())
+  classId   String   @unique
   startedBy String
-  startedAt DateTime       @default(now())
+  startedAt DateTime @default(now())
 
   classroom Classroom      @relation(fields: [classId], references: [id], onDelete: Cascade)
   snapshots LiveSnapshot[]
@@ -359,25 +362,25 @@ model LiveSnapshot {
   id        String   @id @default(uuid())
   labId     String
   userId    String
-  files     String   @default("[]")  // JSON [{name, content}]: design, testbench, extra files
-  run       String?                  // JSON {status, passed, total, firstError}: the last run (lib/live-lab.ts runSummary)
-  note      String?                  // from the teacher
+  files     String   @default("[]") // JSON [{name, content}]: design, testbench, extra files
+  run       String? // JSON {status, passed, total, firstError}: the last run (lib/live-lab.ts runSummary)
+  note      String? // from the teacher
   joinedAt  DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  lab       LiveLab  @relation(fields: [labId], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lab  LiveLab @relation(fields: [labId], references: [id], onDelete: Cascade)
+  user User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([labId, userId])
   @@index([userId])
 }
 
 model ClassMember {
-  id        String    @id @default(uuid())
-  classId   String
-  userId    String
-  role      String    @default("STUDENT") // "TEACHER" | "STUDENT"
-  joinedAt  DateTime  @default(now())
+  id       String   @id @default(uuid())
+  classId  String
+  userId   String
+  role     String   @default("STUDENT") // "TEACHER" | "STUDENT"
+  joinedAt DateTime @default(now())
 
   classroom Classroom @relation(fields: [classId], references: [id], onDelete: Cascade)
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -387,14 +390,14 @@ model ClassMember {
 }
 
 model Assignment {
-  id           String    @id @default(uuid())
+  id           String   @id @default(uuid())
   classId      String
   title        String
   dueAt        DateTime
-  problemSlugs String    // JSON stringified string[] (Question.slug)
-  createdAt    DateTime  @default(now())
+  problemSlugs String // JSON stringified string[] (Question.slug)
+  createdAt    DateTime @default(now())
 
-  classroom    Classroom @relation(fields: [classId], references: [id], onDelete: Cascade)
+  classroom Classroom @relation(fields: [classId], references: [id], onDelete: Cascade)
 
   @@index([classId])
 }
@@ -404,31 +407,31 @@ model Assignment {
 // ============================================================================
 
 model SharedDesign {
-  id            String   @id                 // short random slug, e.g. "k3Fq9xZp"
+  id            String    @id // short random slug, e.g. "k3Fq9xZp"
   ownerId       String
   title         String
   designCode    String
   testbenchCode String
-  files         String?  // JSON [{name, content}]: more design files (lib/project-files.ts)
-  kind          String   @default("sandbox")  // "sandbox", or "circuit": designCode holds the circuit's JSON
-  designLang    String   @default("verilog")  // "verilog" | "vhdl"
-  tbLang        String   @default("verilog")  // "verilog" | "vhdl" | "python" (cocotb)
-  public        Boolean  @default(false)      // listed in /explore; the link works either way
-  forkOf        String?                       // the share it was forked from (credit on its page)
-  forks         Int      @default(0)          // times it was forked into someone's projects
-  projectId     String?                       // the owner's project it was shared from: sharing it again updates this link
+  files         String? // JSON [{name, content}]: more design files (lib/project-files.ts)
+  kind          String    @default("sandbox") // "sandbox", or "circuit": designCode holds the circuit's JSON
+  designLang    String    @default("verilog") // "verilog" | "vhdl"
+  tbLang        String    @default("verilog") // "verilog" | "vhdl" | "python" (cocotb)
+  public        Boolean   @default(false) // listed in /explore; the link works either way
+  forkOf        String? // the share it was forked from (credit on its page)
+  forks         Int       @default(0) // times it was forked into someone's projects
+  projectId     String? // the owner's project it was shared from: sharing it again updates this link
   // Published as a repo at /u/<owner>/<slug> (lib/repo.ts). slug is unique per owner, checked in app code
   // (a unique constraint would stop `prisma db push` on existing rows).
   slug          String?
-  description   String?                       // 200 characters
-  topics        String?                       // JSON: up to 5 lowercase topics
-  stars         Int      @default(0)
+  description   String? // 200 characters
+  topics        String? // JSON: up to 5 lowercase topics
+  stars         Int       @default(0)
   publishedAt   DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @default(now()) @updatedAt   // the owner can update the code; the link stays the same
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now()) @updatedAt // the owner can update the code; the link stays the same
 
-  owner         User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  comments      RepoComment[]
+  owner    User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  comments RepoComment[]
 
   @@index([ownerId])
   @@index([public, forks])
@@ -446,20 +449,20 @@ model Project {
   name              String
   designCode        String
   testbenchCode     String
-  files             String?  // JSON [{name, content}]: more design files (lib/project-files.ts)
+  files             String? // JSON [{name, content}]: more design files (lib/project-files.ts)
   designLanguage    String   @default("verilog")
   testbenchLanguage String   @default("verilog")
-  pins              String?  // JSON {"<board>:<top>": constraints text} (components/BitstreamTab.tsx)
-  forkOf            String?  // the shared design (/s/<id>) this project was forked from
-  kind              String   @default("sandbox")  // "sandbox", or "circuit": designCode holds the circuit's JSON
+  pins              String? // JSON {"<board>:<top>": constraints text} (components/BitstreamTab.tsx)
+  forkOf            String? // the shared design (/s/<id>) this project was forked from
+  kind              String   @default("sandbox") // "sandbox", or "circuit": designCode holds the circuit's JSON
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  owner             User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  versions          ProjectVersion[]
-  testCases         TestCase[]
-  testRuns          TestRun[]
-  pairInvite        PairInvite?
+  owner      User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  versions   ProjectVersion[]
+  testCases  TestCase[]
+  testRuns   TestRun[]
+  pairInvite PairInvite?
 
   @@index([ownerId, updatedAt])
 }
@@ -467,12 +470,12 @@ model Project {
 // Pair mode (lib/pair.ts): a link that lets one other person edit this project with its owner, live. Only its hash is kept.
 model PairInvite {
   id        String   @id @default(uuid())
-  projectId String   @unique   // one live link per project: a new one replaces it
+  projectId String   @unique // one live link per project: a new one replaces it
   tokenHash String   @unique
   expiresAt DateTime
   createdAt DateTime @default(now())
 
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
 }
@@ -487,10 +490,10 @@ model ProjectVersion {
   designLanguage    String   @default("verilog")
   testbenchLanguage String   @default("verilog")
   pins              String?
-  message           String?  // "Saved by you", "Restored ...": set by an explicit save
+  message           String? // "Saved by you", "Restored ...": set by an explicit save
   createdAt         DateTime @default(now())
 
-  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([projectId, createdAt])
 }
@@ -505,7 +508,7 @@ model Contest {
   title        String
   startsAt     DateTime
   endsAt       DateTime
-  problemSlugs String   // JSON stringified string[] (Question.slug)
+  problemSlugs String // JSON stringified string[] (Question.slug)
   createdAt    DateTime @default(now())
 
   @@index([startsAt])
@@ -551,14 +554,14 @@ model RateLimit {
 // ============================================================================
 
 model ContactMessage {
-  id        String   @id @default(uuid())
-  createdAt DateTime @default(now())
-  name      String
-  email     String
-  subject   String
-  message   String
-  handled   Boolean  @default(false)
-  kind      String   @default("general") // "general" | "grievance" (data requests: answer within 90 days)
+  id         String    @id @default(uuid())
+  createdAt  DateTime  @default(now())
+  name       String
+  email      String
+  subject    String
+  message    String
+  handled    Boolean   @default(false)
+  kind       String    @default("general") // "general" | "grievance" (data requests: answer within 90 days)
   resolvedAt DateTime? // set when handled; the row is deleted a year later (lib/privacy.ts)
 
   @@index([createdAt])
@@ -569,14 +572,14 @@ model ContactMessage {
 model Feedback {
   id         String    @id @default(uuid())
   createdAt  DateTime  @default(now())
-  kind       String    // "survey" | "general" | "helpful" | "problem"
-  rating     Int?      // survey: 1–5
-  helpful    Boolean?  // helpful: the vote
-  category   String?   // general: bug | idea | other; problem: wrong-tests | unclear | typo | other
+  kind       String // "survey" | "general" | "helpful" | "problem"
+  rating     Int? // survey: 1–5
+  helpful    Boolean? // helpful: the vote
+  category   String? // general: bug | idea | other; problem: wrong-tests | unclear | typo | other
   message    String?
-  path       String    // the page it was sent from
-  target     String?   // article / chapter / problem slug
-  userId     String?   // set when signed in
+  path       String // the page it was sent from
+  target     String? // article / chapter / problem slug
+  userId     String? // set when signed in
   handled    Boolean   @default(false)
   resolvedAt DateTime? // set when handled; the row is deleted a year later (lib/error-log.ts)
 
@@ -597,44 +600,44 @@ model Feedback {
 model LessonProgress {
   id          String    @id @default(uuid())
   userId      String
-  kind        String    // "lab" | "academy"
+  kind        String // "lab" | "academy"
   slug        String
   done        Boolean   @default(false)
-  quizScore   Int?      // best quiz score (correct answers), Academy only
-  draft       String?   // the lesson's code as last edited, Lab only
-  hwBoard     String?   // the real board it was verified on (Board Lab "Check on my board")
+  quizScore   Int? // best quiz score (correct answers), Academy only
+  draft       String? // the lesson's code as last edited, Lab only
+  hwBoard     String? // the real board it was verified on (Board Lab "Check on my board")
   xpAwarded   Int       @default(0)
   completedAt DateTime?
   updatedAt   DateTime  @updatedAt
 
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, kind, slug])
 }
 
 // A timed mock interview (lib/interview.ts). Results come from the user's Submissions in its window.
 model MockInterview {
-  id         String    @id @default(uuid())
-  userId     String
-  problems   String    // JSON stringified string[] (Question.slug)
-  startedAt  DateTime  @default(now())
-  endsAt     DateTime
-  finishedAt DateTime? // set when the learner ends it early
+  id           String    @id @default(uuid())
+  userId       String
+  problems     String // JSON stringified string[] (Question.slug)
+  startedAt    DateTime  @default(now())
+  endsAt       DateTime
+  finishedAt   DateTime? // set when the learner ends it early
   // A verified assessment (lib/skills.ts) is a mock with a skill: same window, same closed tutor/hints/editorials.
-  skill        String?  // lib/skills.ts SKILLS[].id; null = an ordinary mock interview
-  level        String?  // "Foundation" | "Practitioner" | "Advanced"
-  repeats      String?  // JSON string[]: set problems the learner had solved before (the report says so)
-  timeline     String?  // JSON { [slug]: { at: number, events: TimelineEvent[] }[] } (lib/timeline.ts), server-stamped batches
-  replayShared Boolean  @default(false) // the learner lets anyone holding its credential link replay the timeline
+  skill        String? // lib/skills.ts SKILLS[].id; null = an ordinary mock interview
+  level        String? // "Foundation" | "Practitioner" | "Advanced"
+  repeats      String? // JSON string[]: set problems the learner had solved before (the report says so)
+  timeline     String? // JSON { [slug]: { at: number, events: TimelineEvent[] }[] } (lib/timeline.ts), server-stamped batches
+  replayShared Boolean   @default(false) // the learner lets anyone holding its credential link replay the timeline
   // Locked mode (lib/lock.ts): fullscreen in one tab, Submits only from the tab holding the lease, 3 strikes end it.
-  locked     Boolean   @default(false) // started under locked mode (older attempts never are)
-  strikes    Int       @default(0)
-  strikeLog  String?   // JSON { at: ISO, kind: "left" | "fullscreen" | "second-tab" }[]
-  lockTab    String?   // the tab holding the lease
-  lockBeatAt DateTime? // when that tab last checked in
-  endReason  String?   // "strikes" when the third strike ended it
+  locked       Boolean   @default(false) // started under locked mode (older attempts never are)
+  strikes      Int       @default(0)
+  strikeLog    String? // JSON { at: ISO, kind: "left" | "fullscreen" | "second-tab" }[]
+  lockTab      String? // the tab holding the lease
+  lockBeatAt   DateTime? // when that tab last checked in
+  endReason    String? // "strikes" when the third strike ended it
 
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, startedAt])
   @@index([userId, skill, level, startedAt])
@@ -643,16 +646,16 @@ model MockInterview {
 /// A signed credential (lib/credentials.ts): the JWT is what anyone verifies; revokedAt and the holder's account
 /// are checked live on /verify/<id>. One per learner and thing: a track, a skill at a level, an assessment.
 model Credential {
-  id        String    @id        // short random id, the public /verify/<id> URL
+  id        String    @id // short random id, the public /verify/<id> URL
   userId    String
-  kind      String    // "track" | "skill" | "assessment"
-  ref       String    // track id | "<skill>:<level>" | MockInterview.id
+  kind      String // "track" | "skill" | "assessment"
+  ref       String // track id | "<skill>:<level>" | MockInterview.id
   jwt       String
-  shown     Boolean   @default(true)  // on the public profile (the /verify link works either way)
+  shown     Boolean   @default(true) // on the public profile (the /verify link works either way)
   issuedAt  DateTime  @default(now())
   revokedAt DateTime? // the holder (or an admin) withdrew it
 
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, kind, ref])
   @@index([userId])
@@ -664,7 +667,7 @@ model Announcement {
   id            String    @id @default(uuid())
   title         String
   body          String
-  kind          String    // lib/announcements.ts ANNOUNCEMENT_KINDS
+  kind          String // lib/announcements.ts ANNOUNCEMENT_KINDS
   version       String?
   pinned        Boolean   @default(false)
   publishedAt   DateTime  @default(now())
@@ -675,16 +678,16 @@ model Announcement {
 }
 
 model GuardianConsent {
-  id            String    @id @default(uuid())
+  id            String   @id @default(uuid())
   userId        String
   guardianName  String
-  relationship  String    // "parent" | "guardian"
+  relationship  String // "parent" | "guardian"
   adultDeclared Boolean
   allowAi       Boolean
-  ipHash        String?   // sha256 of the parent's IP with a server secret: evidence, not tracking
-  createdAt     DateTime  @default(now())
+  ipHash        String? // sha256 of the parent's IP with a server secret: evidence, not tracking
+  createdAt     DateTime @default(now())
 
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }
@@ -692,10 +695,10 @@ model GuardianConsent {
 model AuditLog {
   id        String   @id @default(uuid())
   createdAt DateTime @default(now())
-  actorId   String?  // who did it (null = the system or a parent link)
-  action    String   // e.g. "consent.given", "guardian.granted", "account.deleted", "admin.problem.edit"
-  targetId  String?  // the user/problem/contest it was about
-  detail    String?  // short, no secrets
+  actorId   String? // who did it (null = the system or a parent link)
+  action    String // e.g. "consent.given", "guardian.granted", "account.deleted", "admin.problem.edit"
+  targetId  String? // the user/problem/contest it was about
+  detail    String? // short, no secrets
 
   @@index([createdAt])
   @@index([targetId])
@@ -727,10 +730,10 @@ model ErrorLog {
 model Certificate {
   id       String   @id // short random id used in the public URL
   userId   String
-  track    String   // lib/tracks.ts TRACKS[].id
+  track    String // lib/tracks.ts TRACKS[].id
   issuedAt DateTime @default(now())
 
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, track])
 }
@@ -743,7 +746,7 @@ model Comment {
   id         String   @id @default(uuid())
   questionId String
   userId     String
-  body       String   // plain text, at most 2000 characters
+  body       String // plain text, at most 2000 characters
   hidden     Boolean  @default(false)
   reports    Int      @default(0)
   createdAt  DateTime @default(now())
@@ -761,7 +764,7 @@ model CommentReport {
   userId    String
   createdAt DateTime @default(now())
 
-  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
 
   @@id([commentId, userId])
 }
@@ -775,11 +778,11 @@ model CommentReport {
 // change in the same transaction.
 model Star {
   userId    String
-  kind      String   // "repo" | "ip"
+  kind      String // "repo" | "ip"
   ref       String
   createdAt DateTime @default(now())
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, kind, ref])
   @@index([kind, ref, createdAt])
@@ -791,8 +794,8 @@ model Follow {
   followeeId String
   createdAt  DateTime @default(now())
 
-  follower   User     @relation("Following", fields: [followerId], references: [id], onDelete: Cascade)
-  followee   User     @relation("Followers", fields: [followeeId], references: [id], onDelete: Cascade)
+  follower User @relation("Following", fields: [followerId], references: [id], onDelete: Cascade)
+  followee User @relation("Followers", fields: [followeeId], references: [id], onDelete: Cascade)
 
   @@id([followerId, followeeId])
   @@index([followeeId, createdAt])
@@ -802,13 +805,13 @@ model Follow {
 model Activity {
   id        String   @id @default(cuid())
   actorId   String
-  kind      String   // "repo" | "repo-update" | "ip" | "credential" | "certificate" | "solve"
-  ref       String   // share id | "name@version" | credential id | certificate id | problem slug
+  kind      String // "repo" | "repo-update" | "ip" | "credential" | "certificate" | "solve"
+  ref       String // share id | "name@version" | credential id | certificate id | problem slug
   title     String
   href      String
   createdAt DateTime @default(now())
 
-  actor     User     @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  actor User @relation(fields: [actorId], references: [id], onDelete: Cascade)
 
   @@index([actorId, createdAt])
 }
@@ -817,14 +820,14 @@ model Activity {
 model Notification {
   id        String    @id @default(cuid())
   userId    String
-  kind      String    // "follow" | "star" | "fork" | "comment"
-  actorId   String?   // no relation: deleted with either account (lib/privacy-server.ts)
+  kind      String // "follow" | "star" | "fork" | "comment"
+  actorId   String? // no relation: deleted with either account (lib/privacy-server.ts)
   title     String?
   href      String?
   readAt    DateTime?
   createdAt DateTime  @default(now())
 
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([actorId])
@@ -832,16 +835,16 @@ model Notification {
 
 // Comments on a repo: plain text, 2000 characters; hidden after 3 reports (like problem comments).
 model RepoComment {
-  id         String   @id @default(uuid())
-  shareId    String
-  userId     String
-  body       String
-  hidden     Boolean  @default(false)
-  reports    Int      @default(0)
-  createdAt  DateTime @default(now())
+  id        String   @id @default(uuid())
+  shareId   String
+  userId    String
+  body      String
+  hidden    Boolean  @default(false)
+  reports   Int      @default(0)
+  createdAt DateTime @default(now())
 
-  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  share      SharedDesign       @relation(fields: [shareId], references: [id], onDelete: Cascade)
+  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  share      SharedDesign        @relation(fields: [shareId], references: [id], onDelete: Cascade)
   reportedBy RepoCommentReport[]
 
   @@index([shareId, createdAt])
@@ -853,7 +856,7 @@ model RepoCommentReport {
   userId    String
   createdAt DateTime @default(now())
 
-  comment   RepoComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  comment RepoComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
 
   @@id([commentId, userId])
 }
@@ -861,15 +864,15 @@ model RepoCommentReport {
 // A report on a public repo or profile (lib/repo.ts): one per reporter; 3 open ones hide the item until an admin
 // reviews it. Kept when the admin keeps the item (dismissedAt), so the same people can't hide it again at once.
 model ContentReport {
-  id        String   @id @default(cuid())
-  kind      String   // "design" (a SharedDesign id) | "user" (a User id)
-  ref       String
-  userId    String   // who reported it
-  reason    String?  // 200 characters
-  createdAt DateTime @default(now())
+  id          String    @id @default(cuid())
+  kind        String // "design" (a SharedDesign id) | "user" (a User id)
+  ref         String
+  userId      String // who reported it
+  reason      String? // 200 characters
+  createdAt   DateTime  @default(now())
   dismissedAt DateTime? // an admin reviewed it and kept the item
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([kind, ref, userId])
   @@index([kind, ref])
@@ -880,13 +883,13 @@ model ContentReport {
 model AiUsage {
   id           String   @id @default(cuid())
   userId       String
-  kind         String   // "sandbox" | "quick" | "tutor"
-  provider     String   // "gemini" | "agent" | ...
+  kind         String // "sandbox" | "quick" | "tutor"
+  provider     String // "gemini" | "agent" | ...
   model        String
   inputTokens  Int
   outputTokens Int
   cachedTokens Int      @default(0)
-  paise        Int      // estimated cost, ₹1 = 100 paise
+  paise        Int // estimated cost, ₹1 = 100 paise
   latencyMs    Int
   createdAt    DateTime @default(now())
 
@@ -904,26 +907,26 @@ model TestCase {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  runs              TestRun[]
+  project Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  runs    TestRun[]
 
   @@index([projectId])
 }
 
 // One test's result in one "Run all" (batchId); versionId is the saved version the design matched, if any.
 model TestRun {
-  id          String   @id @default(uuid())
-  projectId   String
-  testCaseId  String
-  batchId     String
-  versionId   String?
-  passed      Boolean
-  durationMs  Int?
-  summary     String?
-  createdAt   DateTime @default(now())
+  id         String   @id @default(uuid())
+  projectId  String
+  testCaseId String
+  batchId    String
+  versionId  String?
+  passed     Boolean
+  durationMs Int?
+  summary    String?
+  createdAt  DateTime @default(now())
 
-  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  testCase    TestCase @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
+  project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  testCase TestCase @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
 
   @@index([projectId, createdAt])
 }
@@ -934,36 +937,36 @@ model ApiToken {
   id         String    @id @default(uuid())
   userId     String
   name       String
-  hash       String    @unique   // sha256 hex of the whole token
-  prefix     String              // the token's first characters, to tell tokens apart in the list
-  scopes     String    @default("checks")   // space-separated
+  hash       String    @unique // sha256 hex of the whole token
+  prefix     String // the token's first characters, to tell tokens apart in the list
+  scopes     String    @default("checks") // space-separated
   createdAt  DateTime  @default(now())
   lastUsedAt DateTime?
   revokedAt  DateTime?
 
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }
 
 /// One check run (lib/checks.ts): a project's lint, tests, CDC, synthesis, timing and equivalence, run on the server.
 model CheckRun {
-  id          String    @id        // short random id, the /checks/<id> URL
-  userId      String
-  source      String    @default("cli")   // "cli" | "web" | "github"
-  manifest    String    // JSON, as parsed (lib/checks.ts Manifest)
-  inputsSha   String    // sha256 of the manifest and every file it read, so the same inputs can be recognised
-  status      String    @default("running") // "running" | "pass" | "fail" | "error"
-  report      String?   // JSON CheckReport, when finished
+  id         String    @id // short random id, the /checks/<id> URL
+  userId     String
+  source     String    @default("cli") // "cli" | "web" | "github"
+  manifest   String // JSON, as parsed (lib/checks.ts Manifest)
+  inputsSha  String // sha256 of the manifest and every file it read, so the same inputs can be recognised
+  status     String    @default("running") // "running" | "pass" | "fail" | "error"
+  report     String? // JSON CheckReport, when finished
   // Where it ran, e.g. "github:owner/repo@main" or "github:owner/repo#pr-12": a pull request's run is compared with
   // the latest finished run of its base branch's label (lib/checks.ts compareMetrics), and badges show a label's latest.
-  label       String?
-  commitSha   String?
-  createdAt   DateTime  @default(now())
-  finishedAt  DateTime?
+  label      String?
+  commitSha  String?
+  createdAt  DateTime  @default(now())
+  finishedAt DateTime?
 
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  ipVersion   IpVersion?
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ipVersion IpVersion?
 
   @@index([userId, createdAt])
   @@index([userId, label, createdAt])
@@ -971,17 +974,17 @@ model CheckRun {
 
 /// A hardware IP block in the library (lib/ip.ts): a name its owner holds, and its published versions.
 model IpPackage {
-  id          String      @id @default(uuid())
-  name        String      @unique   // lowercase, e.g. "sync-fifo"
+  id          String   @id @default(uuid())
+  name        String   @unique // lowercase, e.g. "sync-fifo"
   ownerId     String
   description String
-  license     String      // SPDX id (lib/ip.ts LICENSES)
-  stars       Int         @default(0)   // Star rows of kind "ip" (lib/social.ts)
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  license     String // SPDX id (lib/ip.ts LICENSES)
+  stars       Int      @default(0) // Star rows of kind "ip" (lib/social.ts)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  owner       User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  versions    IpVersion[]
+  owner    User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  versions IpVersion[]
 
   @@index([ownerId])
 }
@@ -991,19 +994,19 @@ model IpPackage {
 model IpVersion {
   id         String    @id @default(uuid())
   packageId  String
-  version    String    // semver x.y.z
-  manifest   String    // JSON bitflow.json (lib/checks.ts Manifest)
-  files      String    // JSON { path: text }: the sources, testbenches and reference the checks ran on
-  sha256     String    // of the manifest and files, as CheckRun.inputsSha
+  version    String // semver x.y.z
+  manifest   String // JSON bitflow.json (lib/checks.ts Manifest)
+  files      String // JSON { path: text }: the sources, testbenches and reference the checks ran on
+  sha256     String // of the manifest and files, as CheckRun.inputsSha
   readme     String?
-  top        String?   // JSON ModuleInfo of the top module (ports, parameters), for the interface table
-  badges     String    // JSON Badge[] from the check run (lib/ip.ts badgesFrom)
+  top        String? // JSON ModuleInfo of the top module (ports, parameters), for the interface table
+  badges     String // JSON Badge[] from the check run (lib/ip.ts badgesFrom)
   checkRunId String    @unique
   yankedAt   DateTime? // withdrawn by its owner: still readable, no longer offered
   createdAt  DateTime  @default(now())
 
-  package    IpPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
-  checkRun   CheckRun  @relation(fields: [checkRunId], references: [id], onDelete: Cascade)
+  package  IpPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  checkRun CheckRun  @relation(fields: [checkRunId], references: [id], onDelete: Cascade)
 
   @@unique([packageId, version])
 }
@@ -1012,16 +1015,28 @@ model IpVersion {
 /// (gates, depth, flip-flop bits, the browser test run) are the author's; finalists' Sky130 numbers and serverPassed
 /// were measured by the server when the run was saved. The /storm/<id> report is public by its id.
 model StormRun {
-  id          String    @id        // short random id, the /storm/<id> URL
-  userId      String
-  title       String
-  spec        String    // JSON StormSpec
-  points      String    // JSON StormPoint[]
-  status      String    @default("measuring") // "measuring" | "done"
-  createdAt   DateTime  @default(now())
-  finishedAt  DateTime?
+  id         String    @id // short random id, the /storm/<id> URL
+  userId     String
+  title      String
+  spec       String // JSON StormSpec
+  points     String // JSON StormPoint[]
+  status     String    @default("measuring") // "measuring" | "done"
+  createdAt  DateTime  @default(now())
+  finishedAt DateTime?
 
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+/// A profile photo (lib/photo.ts): a small WebP/JPEG the browser cropped to 256×256, adults only. In its own table so
+/// User rows stay small. `removedAt`: an admin removed it (data emptied); no new upload for PHOTO_BLOCK_DAYS.
+model UserPhoto {
+  userId    String    @id
+  data      Bytes
+  mime      String // "image/webp" | "image/jpeg"
+  createdAt DateTime  @default(now())
+  removedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

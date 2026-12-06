@@ -5,7 +5,8 @@
  */
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import Avatar from "@/components/Avatar";
+import UserFace from "@/components/UserFace";
+import { photoUrl } from "@/lib/photo";
 import UserLink from "@/components/UserLink";
 import SiteHeader from "@/components/SiteHeader";
 import { prisma } from "@/lib/prisma";
@@ -14,7 +15,7 @@ import { ownerShown, REPORTS_TO_HIDE } from "@/lib/repo";
 import { hiddenRefs, openReports } from "@/lib/repo-server";
 import { plural } from "@/lib/social";
 
-const PERSON = { select: { id: true, username: true, avatar: true, publicProfile: true, bannedAt: true, ...PRIVACY_SELECT } } as const;
+const PERSON = { select: { id: true, username: true, avatar: true, photoAt: true, publicProfile: true, bannedAt: true, ...PRIVACY_SELECT } } as const;
 const LIMIT = 200; // ponytail: one page; add paging when someone passes 200
 
 export default async function FollowList({ username, which }: { username: string; which: "followers" | "following" }) {
@@ -42,7 +43,7 @@ export default async function FollowList({ username, which }: { username: string
             {shown.map((p) => (
               <li key={p.id}>
                 <UserLink username={p.username} className="flex items-center gap-3 px-4 py-2.5 text-[13px] hover:bg-shaft">
-                  <Avatar value={p.avatar} seed={p.username} size={24} />
+                  <UserFace photo={p.photoAt ? photoUrl(p.username, p.photoAt) : null} avatar={p.avatar} seed={p.username} size={24} />
                   <span>{p.username}</span>
                 </UserLink>
               </li>

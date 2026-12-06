@@ -30,14 +30,24 @@ const DIFF_COLOUR: Record<string, string> = {
 // Re-implements only what ProblemStatement.tsx already does, no new deps.
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** `s` as an absolute https URL, or null. */
+export function httpsUrl(s: string): string | null {
+  try { const u = new URL(s); return u.protocol === "https:" ? u.href : null; } catch { return null; }
+}
+
 export function renderMarkdown(md: string): React.ReactNode {
   const lines = md.split("\n");
   const out: React.ReactNode[] = [];
   let i = 0;
 
   const inlineFormat = (text: string): React.ReactNode => {
-    const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
+    const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\[[^\]\n]+\]\([^)\s]+\))/g);
     return parts.map((part, idx) => {
+      const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(part);
+      if (link) {   // https only; anything else (javascript:, data:, relative) stays plain text
+        const href = httpsUrl(link[2]);
+        return href ? <a key={idx} href={href} rel="nofollow ugc noopener noreferrer" target="_blank" className="text-info hover:underline break-words">{link[1]}</a> : part;
+      }
       if (part.startsWith("`") && part.endsWith("`"))
         return <code key={idx} className="font-mono text-[10px] bg-surface px-1 py-0.5 rounded text-phosphor border border-rim/30">{part.slice(1, -1)}</code>;
       if (part.startsWith("**") && part.endsWith("**"))

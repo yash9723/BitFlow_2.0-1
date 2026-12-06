@@ -7,6 +7,7 @@ import { reportError } from "@/lib/error-log";
 import { isMinor } from "@/lib/privacy";
 import { audit, deleteAccount } from "@/lib/privacy-server";
 import { profileEdit } from "@/lib/identity";
+import { lookEdit } from "@/lib/look";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export async function GET() {
   }
 }
 
-// PATCH /api/profile { avatar?, bio?, links?, pinned? } | { publicProfile?: boolean } | { indexable: boolean } | { nomineeName?, nomineeContact? } —
+// PATCH /api/profile { avatar?, bio?, links?, pinned? } | { look } | { publicProfile?: boolean } | { indexable: boolean } | { nomineeName?, nomineeContact? } —
 // opt in or out of the public page /u/<username> (never for under-18s) and of search engines listing it and your repos,
 // or name the person who may exercise your data rights if you can't (DPDP s.14; empty strings remove the nominee).
 export async function PATCH(request: Request) {
@@ -47,6 +48,16 @@ export async function PATCH(request: Request) {
     }
     await prisma.user.update({ where: { id: user.id }, data: edit.data });
     return NextResponse.json({ ok: true, ...edit.data });
+  }
+  // { look: { banner?, accent?, status?, readme? } }: how /u/<username> looks (lib/look.ts); adults only
+  if ("look" in (body ?? {})) {
+    const { success } = await rateLimit(request, { limit: 30, windowMs: 10 * 60_000, prefix: "profile-edit", key: `user:${user.id}` });
+    if (!success) return NextResponse.json({ error: "Too many changes. Please wait a few minutes." }, { status: 429 });
+    const current = await prisma.user.findUnique({ where: { id: user.id }, select: { look: true } });
+    const edit = lookEdit(body.look, current?.look ?? null, isMinor(user));
+    if ("error" in edit) return NextResponse.json({ error: edit.error }, { status: 400 });
+    await prisma.user.update({ where: { id: user.id }, data: { look: edit.look } });
+    return NextResponse.json({ ok: true, look: edit.look });
   }
   if ("nomineeName" in (body ?? {}) || "nomineeContact" in (body ?? {})) {
     const clean = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 120) : "");

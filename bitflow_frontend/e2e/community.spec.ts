@@ -9,7 +9,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 
 const stamp = Date.now().toString(36);
 
-async function register(page: Page, username: string) {
+async function register(page: Page, username: string, birthYear = "2000") {
   await page.addInitScript(() => { try { localStorage.setItem("bitflow_analytics_consent", "denied"); } catch { /* none */ } });
   await page.goto("/login?next=/profile", { waitUntil: "networkidle" });
   await page.getByRole("link", { name: "Register", exact: true }).click();
@@ -17,11 +17,11 @@ async function register(page: Page, username: string) {
   await page.getByLabel("Email", { exact: true }).fill(`e2e_${Date.now()}_${Math.random().toString(36).slice(2, 7)}@example.com`);
   await page.getByPlaceholder("••••••••").first().fill("community-test-pass-1");
   await page.getByLabel("Birth month").selectOption("1");
-  await page.getByLabel("Birth year").selectOption("2000");
+  await page.getByLabel("Birth year").selectOption(birthYear);
   await page.getByLabel(/I have read the privacy notice/).check();
   await page.waitForTimeout(3_500);   // the sign-up form's minimum time (lib/bot-check.ts)
   await page.locator('button[type="submit"]').click();
-  await page.waitForURL((url) => url.pathname.startsWith("/profile"), { timeout: 90_000 });
+  await page.waitForURL((url) => url.pathname.startsWith("/profile") || url.pathname.startsWith("/dashboard"), { timeout: 90_000 });
 }
 
 async function api(page: Page, method: string, url: string, body?: unknown) {
@@ -288,4 +288,70 @@ test("share cards: an unsigned or unknown solve is not found, and link previews 
     return `${r.status} ${r.headers.get("content-type")}`;
   })), [`/u/nobody_${stamp}/solved/no-such-problem/0123456789abcdef0123/opengraph-image`, `/contests/no-such-contest/opengraph-image`, `/u/nobody_${stamp}/opengraph-image`]);
   expect(kinds).toEqual(Array(3).fill("200 image/png"));
+});
+
+/** POST raw image bytes to the photo upload, through the page's fetch (keeps the session cookie). */
+async function uploadPhoto(page: Page, bytes: number[], type: string) {
+  return page.evaluate(async ([b, t]) => {
+    const r = await fetch("/api/profile/photo", { method: "POST", headers: { "Content-Type": t as string }, body: new Uint8Array(b as number[]) });
+    return { status: r.status, body: await r.json().catch(() => ({})) };
+  }, [bytes, type] as const);
+}
+/** A minimal 256×256 JPEG header (SOI, APP0 or APP1 Exif, SOF0, SOS, EOI): enough for lib/photo.ts checkPhoto. */
+const jpeg = (exif = false) => [
+  0xff, 0xd8, ...(exif ? [0xff, 0xe1, 0, 8, 0x45, 0x78, 0x69, 0x66, 0, 0] : [0xff, 0xe0, 0, 6, 0x4a, 0x46, 0x49, 0x46]),
+  0xff, 0xc0, 0, 11, 8, 1, 0, 1, 0, 1, 1, 0x11, 0, 0xff, 0xda, 0, 2, 0xff, 0xd9,
+];
+
+test("profile look and photo: an adult sets a banner, status, README and photo; the public page shows them; under-18s can't", async ({ page, browser }: { page: Page; browser: Browser }) => {
+  test.setTimeout(240_000);
+  const name = `look_${stamp}`;
+  await register(page, name);
+  await page.goto("/profile#settings");
+  await page.getByRole("tab", { name: "settings" }).click();
+
+  await page.getByLabel("Show a banner").check();
+  await page.getByRole("button", { name: "Banner chips" }).click();
+  await page.getByPlaceholder("🔧 building a RISC-V core").fill("tuning a FIFO");
+  await page.getByPlaceholder(/## About me/).fill("## Hello\nSee [my site](https://example.com/me) and [bad](javascript:alert(1)).");
+  const saved = page.waitForResponse((r) => r.url().endsWith("/api/profile") && r.request().method() === "PATCH");
+  await page.getByRole("button", { name: "Save look" }).click();
+  expect((await saved).status()).toBe(200);
+
+  // Refused by the server whatever the page sends.
+  expect((await api(page, "PATCH", "/api/profile", { look: { accent: "constructor" } })).status).toBe(400);
+  expect((await api(page, "PATCH", "/api/profile", { look: { banner: "b1.zz" } })).status).toBe(400);
+
+  // Photo: a clean small JPEG is taken; one carrying EXIF, or a PNG, is not.
+  expect((await uploadPhoto(page, jpeg(true), "image/jpeg")).status).toBe(400);
+  expect((await uploadPhoto(page, [0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, ...Array(40).fill(0)], "image/webp")).status).toBe(400);
+  const up = await uploadPhoto(page, jpeg(), "image/jpeg");
+  expect(up.status).toBe(200);
+  expect(up.body.photo).toMatch(new RegExp(`^/api/u/${name}/photo\?v=`));
+
+  // Private profile: strangers get no photo; public: they do, and the page shows the look.
+  const stranger = await browser.newPage();
+  expect((await stranger.request.get(up.body.photo)).status()).toBe(404);
+  expect((await api(page, "PATCH", "/api/profile", { publicProfile: true })).status).toBe(200);
+  const photo = await stranger.request.get(up.body.photo);
+  expect(photo.status()).toBe(200);
+  expect(photo.headers()["content-type"]).toBe("image/jpeg");
+  await stranger.goto(`/u/${name}`);
+  await expect(stranger.getByRole("img", { name: `${name}'s banner` })).toBeVisible();
+  await expect(stranger.getByText("tuning a FIFO").first()).toBeVisible();
+  await expect(stranger.getByRole("heading", { name: "Hello" })).toBeVisible();
+  await expect(stranger.getByRole("link", { name: "my site" })).toHaveAttribute("rel", /nofollow/);
+  await expect(stranger.getByRole("link", { name: "bad" })).toHaveCount(0);
+  await expect(stranger.getByRole("img", { name: `${name}'s photo` })).toBeVisible();
+  await stranger.close();
+
+  // Removing it brings the pixel avatar back.
+  expect((await api(page, "DELETE", "/api/profile/photo")).status).toBe(200);
+
+  // Under 18: no photo, no look.
+  const kid = await browser.newPage();
+  await register(kid, `lookkid_${stamp}`, String(new Date().getFullYear() - 13));
+  expect((await uploadPhoto(kid, jpeg(), "image/jpeg")).status).toBe(403);
+  expect((await api(kid, "PATCH", "/api/profile", { look: { status: "hi" } })).status).toBe(400);
+  await kid.close();
 });

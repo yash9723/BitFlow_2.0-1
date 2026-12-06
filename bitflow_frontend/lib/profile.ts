@@ -17,6 +17,8 @@ import { isRepo, repoPath } from "@/lib/repo";
 import { hiddenRefs } from "@/lib/repo-server";
 import { followCounts } from "@/lib/social-server";
 import { INVITE_BADGE_AT } from "@/lib/invites";
+import { parseLook, type Look } from "@/lib/look";
+import { photoUrl } from "@/lib/photo";
 
 const BEGINNER: LearningLevel = "Verilog Beginner";
 
@@ -49,7 +51,9 @@ export interface ProfileData {
   /** Signed credentials the learner shows on their profile (lib/credentials.ts), not withdrawn. */
   credentials: Array<{ id: string; name: string; kind: string }>;
   /** What they wrote about themselves (lib/identity.ts); avatar is the stored string, null = default. */
-  identity: { avatar: string | null; bio: string | null; links: string[]; pinned: WorkItem[]; work: WorkItem[] };
+  identity: { avatar: string | null; bio: string | null; links: string[]; pinned: WorkItem[]; work: WorkItem[];
+              /** Banner, accent, status and README (lib/look.ts); photo = their uploaded photo's URL, or null. */
+              look: Look; photo: string | null };
   /** Followers and following, banned accounts left out (lib/social-server.ts). */
   social: { followers: number; following: number };
 }
@@ -60,7 +64,7 @@ export interface WorkItem { ref: string; kind: "repo" | "design" | "ip"; title: 
 export async function profileStats(userId: string): Promise<ProfileData | null> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, username: true, role: true, createdAt: true, publicProfile: true, indexable: true, avatar: true, bio: true, links: true, pinned: true },
+    select: { id: true, username: true, role: true, createdAt: true, publicProfile: true, indexable: true, avatar: true, bio: true, links: true, pinned: true, look: true, photoAt: true },
   });
   if (!user) return null;
 
@@ -186,7 +190,7 @@ export async function profileStats(userId: string): Promise<ProfileData | null> 
     }),
   ];
   const byRef = new Map(work.map((w) => [w.ref, w]));
-  const { publicProfile, indexable, avatar, bio, links, pinned, ...publicUser } = user;
+  const { publicProfile, indexable, avatar, bio, links, pinned, look, photoAt, ...publicUser } = user;
   return {
     user: { ...publicUser, createdAt: user.createdAt.toISOString() },
     publicProfile,
@@ -210,6 +214,8 @@ export async function profileStats(userId: string): Promise<ProfileData | null> 
       avatar, bio, links: parseJsonList(links),
       pinned: parseJsonList(pinned).map((r) => byRef.get(r)).filter((w): w is WorkItem => !!w),   // drops work since unpublished
       work,
+      look: parseLook(look),
+      photo: photoAt ? photoUrl(user.username, photoAt) : null,
     },
     social: await followCounts(userId),
   };

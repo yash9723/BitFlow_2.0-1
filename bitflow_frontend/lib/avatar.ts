@@ -3,13 +3,15 @@
  * string on User.avatar. No uploads, so there is nothing to host or scan. Everyone has a default drawn from
  * a hash of their name. Pure (browser and server). Self-check: scripts/identity.check.ts.
  *
- * Format: "a1.<4 colours as 24 hex digits>.<144 cells, 2 bits each, as 48 base64url characters>"
+ * Format: "a1.<4 colours as 24 hex digits>.<144 cells, 2 bits each, as 48 base64url characters>", or
+ * "a2.<colours>.<frame 1>.<frame 2>" for a two-frame animation (the Avatar component alternates them when asked;
+ * everything else, emails and share images included, uses frame 1 = `cells`).
  */
 import { isMinor, publicName, type PrivacyUser } from "./privacy";
 
 export const SIZE = 12;
 export const CELLS = SIZE * SIZE;
-export interface Avatar { palette: [string, string, string, string]; cells: number[] }
+export interface Avatar { palette: [string, string, string, string]; cells: number[]; frame2?: number[] }
 
 /** Dark background plus three inks, in the site's phosphor style. The editor offers these first. */
 export const PRESETS: Avatar["palette"][] = [
@@ -24,33 +26,47 @@ export const PRESETS: Avatar["palette"][] = [
 const HEX = /^#[0-9a-f]{6}$/;
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-export function encodeAvatar(a: Avatar): string {
+/** 2-bit cells (a multiple of 12 long) as base64url: 4 cells per byte, 3 bytes per 4 characters, no padding. */
+export function packCells(cells: number[]): string {
   const bytes: number[] = [];
-  for (let i = 0; i < CELLS; i += 4) bytes.push(a.cells[i] << 6 | a.cells[i + 1] << 4 | a.cells[i + 2] << 2 | a.cells[i + 3]);
+  for (let i = 0; i < cells.length; i += 4) bytes.push(cells[i] << 6 | cells[i + 1] << 4 | cells[i + 2] << 2 | cells[i + 3]);
   let out = "";
-  for (let i = 0; i < bytes.length; i += 3) {        // 36 bytes: a whole number of 3-byte groups, no padding
+  for (let i = 0; i < bytes.length; i += 3) {
     const n = bytes[i] << 16 | bytes[i + 1] << 8 | bytes[i + 2];
     out += B64[n >> 18 & 63] + B64[n >> 12 & 63] + B64[n >> 6 & 63] + B64[n & 63];
   }
-  return `a1.${a.palette.map((c) => c.slice(1)).join("")}.${out}`;
+  return out;
+}
+export function unpackCells(s: string): number[] {
+  const cells: number[] = [];
+  for (let i = 0; i < s.length; i += 4) {
+    const n = B64.indexOf(s[i]) << 18 | B64.indexOf(s[i + 1]) << 12 | B64.indexOf(s[i + 2]) << 6 | B64.indexOf(s[i + 3]);
+    for (const b of [n >> 16 & 255, n >> 8 & 255, n & 255]) cells.push(b >> 6 & 3, b >> 4 & 3, b >> 2 & 3, b & 3);
+  }
+  return cells;
+}
+export const paletteHex = (p: string[]) => p.map((c) => c.slice(1)).join("");
+export const hexPalette = (h: string) => [0, 1, 2, 3].map((i) => "#" + h.slice(i * 6, i * 6 + 6)) as Avatar["palette"];
+
+export function encodeAvatar(a: Avatar): string {
+  const pal = paletteHex(a.palette);
+  return a.frame2 ? `a2.${pal}.${packCells(a.cells)}.${packCells(a.frame2)}` : `a1.${pal}.${packCells(a.cells)}`;
 }
 
 /** The avatar a string holds, or null when it isn't one (anything malformed falls back to the default). */
 export function decodeAvatar(s: unknown): Avatar | null {
   if (typeof s !== "string") return null;
-  const m = /^a1\.([0-9a-f]{24})\.([A-Za-z0-9_-]{48})$/.exec(s);
+  const m = /^a1\.([0-9a-f]{24})\.([A-Za-z0-9_-]{48})$/.exec(s) ?? /^a2\.([0-9a-f]{24})\.([A-Za-z0-9_-]{48})\.([A-Za-z0-9_-]{48})$/.exec(s);
   if (!m) return null;
-  const palette = [0, 1, 2, 3].map((i) => "#" + m[1].slice(i * 6, i * 6 + 6)) as Avatar["palette"];
-  const cells: number[] = [];
-  for (let i = 0; i < 48; i += 4) {
-    const n = B64.indexOf(m[2][i]) << 18 | B64.indexOf(m[2][i + 1]) << 12 | B64.indexOf(m[2][i + 2]) << 6 | B64.indexOf(m[2][i + 3]);
-    for (const b of [n >> 16 & 255, n >> 8 & 255, n & 255]) cells.push(b >> 6 & 3, b >> 4 & 3, b >> 2 & 3, b & 3);
-  }
-  return { palette, cells };
+  return { palette: hexPalette(m[1]), cells: unpackCells(m[2]), ...(m[3] ? { frame2: unpackCells(m[3]) } : {}) };
 }
 
+/** Just the first frame: for lists, emails and share images. */
+export const stillAvatar = (a: Avatar): Avatar => ({ palette: a.palette, cells: a.cells });
+
+const validCells = (cells: number[]) => cells.length === CELLS && cells.every((c) => c === 0 || c === 1 || c === 2 || c === 3);
 export const validAvatar = (a: Avatar) =>
-  a.palette.length === 4 && a.palette.every((c) => HEX.test(c)) && a.cells.length === CELLS && a.cells.every((c) => c === 0 || c === 1 || c === 2 || c === 3);
+  a.palette.length === 4 && a.palette.every((c) => HEX.test(c)) && validCells(a.cells) && (!a.frame2 || validCells(a.frame2));
 
 /** FNV-1a: a stable seed from a name. */
 function hash(s: string): number {

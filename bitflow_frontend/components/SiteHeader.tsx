@@ -20,7 +20,7 @@ import { levelFromXp } from "@/lib/levels";
 import { PaletteButton } from "@/components/CommandPalette";
 import AnnouncementBell from "@/components/AnnouncementBell";
 import NotificationBell from "@/components/NotificationBell";
-import Avatar from "@/components/Avatar";
+import UserFace from "@/components/UserFace";
 import { ThemePicker } from "@/components/AppearanceSettings";
 
 export const OPEN_NAV = "bitflow:nav";
@@ -96,7 +96,7 @@ function AccountMenu() {
       {xp !== null && <LevelChip level={levelFromXp(xp).level} href="/profile" className="hidden sm:inline-flex" />}
       <button onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
               className="flex items-center gap-2 px-2 py-1 rounded-lg border border-rim hover:border-muted text-[11px] text-pale">
-        <Avatar value={user.avatar} seed={user.username} size={20} />
+        <UserFace photo={user.photo} avatar={user.avatar} seed={user.username} size={20} />
         <span className="hidden sm:inline max-w-[9rem] truncate">{user.username}</span>
       </button>
       {open && (

@@ -30,7 +30,7 @@ export async function GET(request: Request) {
   const id = me.id;
   const [user, xp, progress, submissions, projects, shares, certificates, comments, memberships, owned, guardians, events, lessons, mocks, oauth, xpLog, live, credentials, tokens, checkRuns, ipPackages, stormRuns, reports, stars, following, followers, activity, notifications, repoComments, repoCommentReports] = await Promise.all([
     prisma.user.findUnique({ where: { id }, select: {
-      username: true, role: true, publicProfile: true, indexable: true, bio: true, links: true, avatar: true, pinned: true, prefs: true, createdAt: true, announcementsSeenAt: true,
+      username: true, role: true, publicProfile: true, indexable: true, bio: true, links: true, avatar: true, pinned: true, look: true, prefs: true, createdAt: true, announcementsSeenAt: true,
       email: true, emailVerifiedAt: true, emailPrefs: true, referredById: true,
       birthYear: true, birthMonth: true, consentVersion: true, consentAt: true, guardianStatus: true, guardianAllowAi: true, nomineeName: true, nomineeContact: true } }),
     prisma.userXp.findUnique({ where: { userId: id }, select: { totalXp: true, dailyStreak: true, streakFreezes: true, lastDailyBonus: true, updatedAt: true } }),
@@ -75,13 +75,16 @@ export async function GET(request: Request) {
   ]);
   if (!user) return NextResponse.json({ error: "Account not found." }, { status: 404 });
   await audit(id, "data.exported", id);
+  const photo = await prisma.userPhoto.findUnique({ where: { userId: id }, select: { mime: true, data: true, createdAt: true, removedAt: true } });
 
   const { birthYear, birthMonth, consentVersion, consentAt, guardianStatus, guardianAllowAi, nomineeName, nomineeContact, email, emailVerifiedAt, emailPrefs, referredById, ...account } = user;
   const invites = await inviteCounts(id);
   const data = {
     exportedAt: new Date().toISOString(),
     site: "bitflowvlsi.tech",
-    account: { ...account, prefs: parse(account.prefs) },   // editor and Sandbox settings (lib/prefs.ts)
+    account: { ...account, prefs: parse(account.prefs), look: parse(account.look),   // editor settings (lib/prefs.ts); profile banner, status, README (lib/look.ts)
+               photo: photo && { mime: photo.mime, createdAt: photo.createdAt, removedAt: photo.removedAt,   // your uploaded profile photo
+                                 base64: photo.data.length ? Buffer.from(photo.data).toString("base64") : null } },
     // Email (lib/email.ts): the address, whether it's confirmed, the switches and when each was last sent.
     email: email || emailPrefs ? { address: email, verifiedAt: emailVerifiedAt, settings: parseEmailPrefs(emailPrefs) } : null,
     // Invites (lib/invites.ts): whether someone invited you, and how many joined with your link. Never who: that's them.

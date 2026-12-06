@@ -17,12 +17,17 @@ import { hiddenRefs } from "./repo-server";
 import { TRENDING_DAYS } from "./social";
 import { compareSemver } from "./ip";
 import { SEARCH_PAGE, likePattern, listable, type PeopleSort } from "./search";
+import { encodeBanner, parseLook } from "./look";
+import { photoUrl } from "./photo";
 
 const CANDIDATES = 500;
 
 const PERSON = {
-  id: true, username: true, avatar: true, bio: true, publicProfile: true, bannedAt: true, usernamePending: true, createdAt: true, ...PRIVACY_SELECT,
+  id: true, username: true, avatar: true, bio: true, look: true, photoAt: true, publicProfile: true, bannedAt: true, usernamePending: true, createdAt: true, ...PRIVACY_SELECT,
 } as const;
+
+/** Everyone returned here is listable, so an uploaded photo is shown. */
+const face = (u: { username: string; photoAt: Date | null }) => (u.photoAt ? photoUrl(u.username, u.photoAt) : null);
 
 const page = <T,>(all: T[], offset: number, size = SEARCH_PAGE) => ({
   items: all.slice(offset, offset + size),
@@ -31,7 +36,7 @@ const page = <T,>(all: T[], offset: number, size = SEARCH_PAGE) => ({
 });
 
 export type PersonResult = {
-  username: string; avatar: string | null; bio: string | null; followers: number; xp: number; joined: string;
+  username: string; avatar: string | null; photo: string | null; status: string | null; bio: string | null; followers: number; xp: number; joined: string;
   repos: { slug: string; title: string; stars: number }[]; following: boolean;
 };
 
@@ -86,7 +91,7 @@ export async function searchPeople(o: { q: string; sort: PeopleSort; topic?: str
     reposOf.set(r.ownerId, list);
   }
   const results: PersonResult[] = items.map((p) => ({
-    username: p.username, avatar: p.avatar, bio: p.bio, followers: followers.get(p.id) ?? 0, xp: xp.get(p.id) ?? 0,
+    username: p.username, avatar: p.avatar, photo: face(p), status: parseLook(p.look).status, bio: p.bio, followers: followers.get(p.id) ?? 0, xp: xp.get(p.id) ?? 0,
     joined: p.createdAt.toISOString().slice(0, 10), repos: reposOf.get(p.id) ?? [], following: following.has(p.id),
   }));
   return { items: results, next, total };
@@ -166,7 +171,8 @@ export async function userCard(username: string) {
     prisma.sharedDesign.count({ where: { ownerId: u.id, public: true, slug: { not: null }, publishedAt: { not: null } } }),
     prisma.userXp.findUnique({ where: { userId: u.id }, select: { totalXp: true } }),
   ]);
-  return { username: u.username, avatar: u.avatar, bio: u.bio, followers, repos, xp: xp?.totalXp ?? 0, joined: u.createdAt.toISOString().slice(0, 10) };
+  const look = parseLook(u.look);
+  return { username: u.username, avatar: u.avatar, photo: face(u), status: look.status, banner: look.banner ? encodeBanner(look.banner) : null, accent: look.accent, bio: u.bio, followers, repos, xp: xp?.totalXp ?? 0, joined: u.createdAt.toISOString().slice(0, 10) };
 }
 
 /** The most used topics among published repos, for the directory's filter chips. */

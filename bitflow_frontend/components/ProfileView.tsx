@@ -30,8 +30,13 @@ import LogicToggle from "@/components/signal/LogicToggle";
 import PixelFire from "@/components/PixelFire";
 import { signal } from "@/lib/signalfx";
 import type { Animation } from "@/lib/pixel/bitzy";
-import Avatar from "@/components/Avatar";
 import AvatarEditor from "@/components/AvatarEditor";
+import UserFace from "@/components/UserFace";
+import ProfileBanner from "@/components/ProfileBanner";
+import LookEditor from "@/components/LookEditor";
+import PhotoCropper from "@/components/PhotoCropper";
+import Readme from "@/components/Readme";
+import { ACCENTS, type Look } from "@/lib/look";
 import ReportButton from "@/components/ReportButton";
 import FollowButton from "@/components/FollowButton";
 import { MAX_BIO, MAX_LINKS, MAX_PINNED, linkLabel } from "@/lib/identity";
@@ -308,7 +313,10 @@ function ReposCard({ work }: { work: ProfileData["identity"]["work"] }) {
 }
 
 /** Own settings: avatar, bio, links and pins (PATCH /api/profile, lib/identity.ts). */
-function IdentityCard({ username, identity, minor, onAvatar }: { username: string; identity: ProfileData["identity"]; minor: boolean; onAvatar: (v: string | null) => void }) {
+function IdentityCard({ username, identity, minor, avatar, photo, look, onAvatar, onPhoto, onLook }: {
+  username: string; identity: ProfileData["identity"]; minor: boolean; avatar: string | null; photo: string | null; look: Look;
+  onAvatar: (v: string | null) => void; onPhoto: (v: string | null) => void; onLook: (l: Look) => void;
+}) {
   const [bio, setBio] = useState(identity.bio ?? "");
   const [links, setLinks] = useState<string[]>(() => [...identity.links, ...Array(MAX_LINKS).fill("")].slice(0, MAX_LINKS));
   const [pinned, setPinned] = useState<string[]>(identity.pinned.map((w) => w.ref));
@@ -326,6 +334,19 @@ function IdentityCard({ username, identity, minor, onAvatar }: { username: strin
         <div className="text-[11px] font-bold uppercase tracking-wider text-bright mb-3">Avatar</div>
         <AvatarEditor username={username} initial={identity.avatar} onSaved={onAvatar} />
       </div>
+      {!minor && (
+        <div>
+          <div className="text-[11px] font-bold uppercase tracking-wider text-bright mb-1">Profile photo</div>
+          <p className="text-[11px] text-ghost mb-3">Optional: a photo shows instead of your pixel avatar on your public profile, in search and on hover cards.</p>
+          <PhotoCropper photo={photo} onChange={onPhoto} />
+        </div>
+      )}
+      {!minor && (
+        <div>
+          <div className="text-[11px] font-bold uppercase tracking-wider text-bright mb-3">Profile look</div>
+          <LookEditor username={username} look={look} avatar={avatar} photo={photo} onSaved={onLook} />
+        </div>
+      )}
       {minor ? (
         <p className="text-[11px] text-ghost">Only you see this drawing: everyone else sees you as a student with a default avatar. A bio, links and pinned work are for public profiles, from 18.</p>
       ) : (
@@ -390,6 +411,9 @@ function FollowCard({ username, counts, linked, following }: { username: string;
 export default function ProfileView({ data, own, reportable, hiddenNotice, following }: { data: ProfileData; own: boolean; reportable?: boolean; hiddenNotice?: boolean; following?: boolean }) {
   const { logout, user: me } = useAuth();
   const [avatar, setAvatar] = useState(data.identity.avatar);
+  const [photo, setPhoto] = useState(data.identity.photo);
+  const [look, setLook] = useState(data.identity.look);
+  const accent = ACCENTS[look.accent];
   const [loggingOut, setLoggingOut] = useState(false);
   // Own profile: Overview or Settings (#settings), so account controls don't bury the stats.
   const [tab, setTab] = useState<"overview" | "settings">("overview");
@@ -438,7 +462,8 @@ export default function ProfileView({ data, own, reportable, hiddenNotice, follo
 
       {own && tab === "settings" ? (
         <div className="max-w-3xl mx-auto px-6 py-8 grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-          <IdentityCard username={data.user.username} identity={data.identity} minor={!!me?.minor} onAvatar={setAvatar} />
+          <IdentityCard username={data.user.username} identity={data.identity} minor={!!me?.minor} avatar={avatar} photo={photo} look={look}
+                        onAvatar={setAvatar} onPhoto={setPhoto} onLook={setLook} />
           <div className="space-y-6">
             <PublicProfileCard username={data.user.username} initial={data.publicProfile} initialIndexable={data.indexable} />
             <AccountSecurity />
@@ -471,14 +496,17 @@ export default function ProfileView({ data, own, reportable, hiddenNotice, follo
       <div className="max-w-6xl mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6">
         {/* ── Left sidebar ─────────────────────────────────────────── */}
         <aside className="space-y-6">
-          <div className="border border-rim rounded-xl p-5 bg-pit">
-            <div className="flex items-center gap-4 mb-4">
-              <Avatar value={avatar} seed={data.user.username} size={64} label={`${data.user.username}'s avatar`} />
+          <div className="border rounded-xl p-5 bg-pit overflow-hidden" style={{ borderColor: look.accent === "phosphor" ? undefined : `${accent}55` }}>
+            {look.banner && <div className="-mx-5 -mt-5 mb-[-28px]"><ProfileBanner banner={look.banner} label={`${data.user.username}'s banner`} /></div>}
+            <div className="relative flex items-end gap-4 mb-4">
+              <UserFace photo={photo} avatar={avatar} seed={data.user.username} size={64} label={`${data.user.username}'s ${photo ? "photo" : "avatar"}`} animate
+                        className={look.banner ? "ring-4 ring-pit" : ""} />
               <div className="min-w-0">
                 <h1 className="font-serif text-lg text-bright truncate">{data.user.username}</h1>
                 <div className={`text-[10px] uppercase tracking-wider ${tier.color}`}>{tier.label} · <span className="font-pixel text-[15px] normal-case tracking-normal">LV {levelFromXp(data.totalXp).level}</span></div>
               </div>
             </div>
+            {look.status && <p className="text-[12px] mb-2 break-words" style={{ color: accent }}>{look.status}</p>}
             {data.identity.bio && <p className="text-[12px] text-ghost mb-3 break-words">{data.identity.bio}</p>}
             <FollowCard username={data.user.username} counts={data.social} linked={data.publicProfile} following={following} />
             {data.publicProfile && <ShareButtons className="mb-3" path={`/u/${data.user.username}`} text={`${data.user.username} on BitFlow`} />}
@@ -542,6 +570,12 @@ export default function ProfileView({ data, own, reportable, hiddenNotice, follo
 
         {/* ── Main content ─────────────────────────────────────────── */}
         <main className="space-y-6">
+          {look.readme && (
+            <section aria-label="README" className="border border-rim rounded-xl p-6 bg-pit" style={{ borderTop: `2px solid ${accent}` }}>
+              <div className="text-[10px] font-mono uppercase tracking-wider text-dim mb-2">{data.user.username}/README.md</div>
+              <Readme md={look.readme} />
+            </section>
+          )}
           <WorkCard identity={data.identity} own={own} />
           <ReposCard work={data.identity.work} />
           {/* Solved ring + difficulty breakdown */}

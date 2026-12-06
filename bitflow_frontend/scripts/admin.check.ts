@@ -36,7 +36,7 @@ assert.ok(errorOf({ hiddenTestcases: { testbench: "tb" } }), "must be a list");
 const me = "me";
 const student = { id: "s", role: "STUDENT", minor: false };
 const admin = { id: "a", role: "ADMIN", minor: false };
-for (const action of ["promote", "demote", "ban", "unban", "delete", "reset-profile"]) {
+for (const action of ["promote", "demote", "ban", "unban", "delete", "reset-profile", "remove-photo"]) {
   assert.ok(userActionProblem(action, me, { ...admin, id: me }, 5), `${action} on yourself`);
 }
 assert.equal(userActionProblem("promote", me, student, 1), null);

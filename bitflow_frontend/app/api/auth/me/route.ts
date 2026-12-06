@@ -1,3 +1,4 @@
+import { photoUrl } from "@/lib/photo";
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
@@ -14,7 +15,7 @@ export async function GET() {
     if (!user) return NextResponse.json({ user: null });
     // For the profile's Connected accounts (components/AccountSecurity.tsx).
     const login = await prisma.user.findUnique({
-      where: { id: user.id }, select: { password: true, avatar: true, oauthAccounts: { select: { provider: true } }, xp: { select: { totalXp: true } } },
+      where: { id: user.id }, select: { password: true, avatar: true, photoAt: true, oauthAccounts: { select: { provider: true } }, xp: { select: { totalXp: true } } },
     });
     return NextResponse.json({
       user: {
@@ -27,6 +28,7 @@ export async function GET() {
         aiAllowed:       canUseAi(user),
         totalXp:         login?.xp?.totalXp ?? 0,
         avatar:          login?.avatar ?? null,   // your own drawing (lib/avatar.ts), for the header
+        photo:           login?.photoAt ? photoUrl(user.username, login.photoAt) : null,   // your uploaded photo (lib/photo.ts), if any
       },
     });
   } catch (err) {

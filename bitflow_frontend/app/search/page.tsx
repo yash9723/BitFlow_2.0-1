@@ -7,7 +7,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
-import Avatar from "@/components/Avatar";
+import UserFace from "@/components/UserFace";
 import UserLink from "@/components/UserLink";
 import FollowButton from "@/components/FollowButton";
 import ProjectCard from "@/components/ProjectCard";
@@ -83,7 +83,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
             {r.items.map((u) => (
               <li key={u.username} className="flex flex-col rounded-lg border border-rim bg-shaft p-4 hover:border-phosphor/40 transition-colors">
                 <div className="flex items-center gap-3">
-                  <Avatar value={u.avatar} seed={u.username} size={44} />
+                  <UserFace photo={u.photo} avatar={u.avatar} seed={u.username} size={44} />
                   <div className="min-w-0">
                     <UserLink username={u.username} className="block font-semibold truncate hover:text-phosphor" />
                     <div className="text-[10.5px] font-mono text-dim">
@@ -91,6 +91,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
                     </div>
                   </div>
                 </div>
+                {u.status && <p className="mt-2 text-[11.5px] text-phosphor/90 truncate">{u.status}</p>}
                 {u.bio && <p className="mt-2 text-[12px] text-pale line-clamp-2 break-words">{u.bio}</p>}
                 {u.repos.length > 0 && (
                   <ul className="mt-2 space-y-0.5 text-[11px] font-mono">

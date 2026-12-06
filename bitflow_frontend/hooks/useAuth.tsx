@@ -11,6 +11,7 @@ interface UserProfile {
   // Privacy flags from /api/auth/me (lib/privacy.ts)
   minor?: boolean;
   avatar?: string | null;   // lib/avatar.ts; null = the default for the username
+  photo?: string | null;    // uploaded profile photo URL (lib/photo.ts), shown instead of the avatar
   needsConsent?: boolean;
   guardianPending?: boolean;
   aiAllowed?: boolean;

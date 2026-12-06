@@ -1,9 +1,11 @@
 /**
  * Admin: change one account.
  *
- * PATCH /api/admin/users/[id] { action: "promote" | "demote" | "ban" | "unban" | "delete" | "reset-profile" }
+ * PATCH /api/admin/users/[id] { action: "promote" | "demote" | "ban" | "unban" | "delete" | "reset-profile" | "remove-photo" }
  *
- * reset-profile clears an avatar, bio and links someone reported (back to the default drawing).
+ * reset-profile clears an avatar, bio, links and profile look someone reported (back to the default drawing).
+ * remove-photo takes down an uploaded photo: its bytes are deleted, the row stays with removedAt, which blocks a new
+ * upload for PHOTO_BLOCK_DAYS (lib/photo.ts).
  *
  * A ban signs the account out at once and blocks signing in (User.bannedAt, lib/auth-utils.ts).
  * Delete removes the account and everything linked to it. An admin can't act on their own
@@ -40,7 +42,12 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     if (action === "promote" || action === "demote") {
       await prisma.user.update({ where: { id: target.id }, data: { role: action === "promote" ? "ADMIN" : "STUDENT" } });
     } else if (action === "reset-profile") {
-      await prisma.user.update({ where: { id: target.id }, data: { avatar: null, bio: null, links: null } });
+      await prisma.user.update({ where: { id: target.id }, data: { avatar: null, bio: null, links: null, look: null } });
+    } else if (action === "remove-photo") {
+      await prisma.$transaction([
+        prisma.userPhoto.updateMany({ where: { userId: target.id }, data: { data: Buffer.alloc(0), removedAt: new Date() } }),
+        prisma.user.update({ where: { id: target.id }, data: { photoAt: null } }),
+      ]);
     } else if (action === "ban") {
       await prisma.$transaction([
         prisma.user.update({ where: { id: target.id }, data: { bannedAt: new Date() } }),

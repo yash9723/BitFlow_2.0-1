@@ -532,3 +532,8 @@
   [data-live] .ws-shine { animation: ws-shine 1.6s var(--ws-ease) infinite; }
 }
 @media (prefers-reduced-motion: reduce) { .ws-card, .ws-card:hover { transform: none; } }
+
+/* Two-frame pixel avatars (components/Avatar.tsx): frame 2 shows for half of each 1.2 s beat; still under reduced motion. */
+.av-f2 { opacity: 0; }
+@keyframes av_swap { 0% { opacity: 0; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) { .av-f2 { animation: av_swap 1.2s step-end infinite; } }

@@ -14,13 +14,14 @@ import { reportError } from "@/lib/error-log";
 import { PRIVACY_SELECT, isMinor, publicName } from "@/lib/privacy";
 import { avatarFor, encodeAvatar } from "@/lib/avatar";
 import { hiddenRefs } from "@/lib/repo-server";
+import { photoUrl } from "@/lib/photo";
 
 export const dynamic = "force-dynamic";
 
 const LIMIT = 50;
 const RANKED = { totalXp: { gt: 0 }, user: { role: { not: "ADMIN" }, bannedAt: null } };   // banned accounts aren't ranked
 
-const USER_SELECT = { id: true, username: true, publicProfile: true, avatar: true, ...PRIVACY_SELECT };
+const USER_SELECT = { id: true, username: true, publicProfile: true, avatar: true, photoAt: true, ...PRIVACY_SELECT };
 const WEEK_USERS = { user: { role: { not: "ADMIN" }, bannedAt: null }, NOT: { source: { startsWith: "invite:" } } };   // invite XP (lib/invites.ts) is earned by others' work
 
 /** This week's top: XP log sums since Monday, highest first. */
@@ -66,6 +67,7 @@ export async function GET(req: NextRequest) {
         username: publicName(t.user, me?.id),   // under-18s appear as "Student xxxx" (lib/privacy.ts)
         profile:  t.user.publicProfile && !isMinor(t.user) && !hidden.has(t.userId),   // links to /u/<username> only when it's shown
         avatar:   encodeAvatar(avatarFor(t.user, me?.id)),    // under-18s: the default for their pseudonym
+        photo:    t.user.photoAt && (t.user.id === me?.id || (t.user.publicProfile && !isMinor(t.user) && !hidden.has(t.userId))) ? photoUrl(t.user.username, t.user.photoAt) : null,
         totalXp:  t.totalXp,
         solved:   solvedBy.get(t.userId) ?? 0,
         isMe:     t.userId === me?.id,
