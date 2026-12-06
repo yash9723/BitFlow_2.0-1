@@ -18,5 +18,5 @@ export async function GET(request: Request) {
   let raw: unknown;
   try { raw = JSON.parse(Buffer.from(d, "base64url").toString("utf8")); } catch { return notFound(); }
   const gif = sceneGif(scene(k, cleanData(raw)));
-  return new Response(Buffer.from(gif), { headers: { "Content-Type": "image/gif", "Cache-Control": "public, max-age=31536000, immutable" } });
+  return new Response(Buffer.from(gif), { headers: { "Content-Type": "image/gif", "Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable" } });
 }

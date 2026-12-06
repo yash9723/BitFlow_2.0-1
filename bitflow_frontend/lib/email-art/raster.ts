@@ -10,7 +10,7 @@ export const PALETTE: string[] = [
   "#07080a", "#0d0e11", "#13141a", "#1a1b22", "#22232d", "#2e3040", "#80839d", "#9598ac",   // 0-7  void … ghost
   "#b0b3cc", "#e8eaf6", "#0a2418", "#00b05c", "#00e87a", "#00ff88", "#ffb84d", "#7a5420",   // 8-15 pale, bright, phosphor ramp, warn
   "#ff4f4f", "#0f2a1c", "#174230", "#2f7a52", "#101218", "#1b1d26", "#3a3d4f", "#5b6080",   // 16-23 danger, m1, m2, via, cell, cell edge, pad, pad lit
-  "#00602f", "#0d0e11", "#00e87a", "#7dffb8", "#00863f", "#0f1014", "#121319", "#000000",   // 24 tail, 25-28 avatar, 29-30 tiles, 31 spare
+  "#00602f", "#0d0e11", "#00e87a", "#7dffb8", "#00863f", "#111217", "#17181f", "#000000",   // 24 tail, 25-28 avatar, 29-30 tiles, 31 spare
 ];
 export const I = {
   void: 0, pit: 1, shaft: 2, surface: 3, rim: 4, muted: 5, dim: 6, ghost: 7, pale: 8, bright: 9,

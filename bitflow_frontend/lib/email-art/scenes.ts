@@ -160,17 +160,24 @@ function pointAt(path: Pt[], s: number): Pt {
   return path[path.length - 1];
 }
 const easeOut = (x: number) => 1 - Math.pow(1 - x, 3);
-const TAIL = [I.glow, I.glow, I.phos, I.phos, I.phos, I.phosDim, I.phosDim, I.phosDim, I.tail, I.tail, I.tail];
+/** Colour of the wire `back` pixels behind the signal's head: hot, then cooling to a charged trace. */
+const behind = (back: number) => (back < 2 ? I.glow : back < 6 ? I.phos : back < 14 ? I.phosDim : I.tail);
 
-/** A signal on a net: bright head and a fading tail, fast off the driver and settling at the far pin. */
+/**
+ * A signal on a net: a bright head with a halo, the wire behind it charged and cooling, fast off the driver and
+ * settling at the far pin. After it lands the whole net glows, then cools back to bare metal.
+ */
 function pulse(r: Raster, net: Net, t: number) {
-  if (t <= net.t0 || t >= net.t1) return;
   const L = pathLength(net.path);
-  const head = easeOut((t - net.t0) / (net.t1 - net.t0)) * L;
-  for (let k = TAIL.length - 1; k >= 0; k--) {
-    if (head - k < 0) continue;
-    const [x, y] = pointAt(net.path, head - k);
-    r.set(x, y, TAIL[k]);
+  if (t > net.t0 && t < net.t1) {
+    const head = easeOut((t - net.t0) / (net.t1 - net.t0)) * L;
+    for (let s = 0; s <= head; s++) { const [x, y] = pointAt(net.path, s); r.set(x, y, behind(head - s)); }
+    const [hx, hy] = pointAt(net.path, head);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) r.set(hx + dx, hy + dy, I.phos);
+    r.set(hx, hy, I.glow);
+  } else if (t >= net.t1 && t < net.t1 + 0.1) {
+    const c = t < net.t1 + 0.05 ? I.phosDim : I.tail;
+    for (let s = 0; s <= L; s++) { const [x, y] = pointAt(net.path, s); r.set(x, y, c); }
   }
 }
 
@@ -187,6 +194,12 @@ function digits(r: Raster, x: number, y: number, n: number, places: number, w: n
   return s.length * (w + 4) - 4;
 }
 const digitsWidth = (n: number, places: number, w: number) => Math.max(places, String(n).length) * (w + 4) - 4;
+
+/** A number counting up to `n` from `start` for `dur`, drawn hot, then held hot a moment before it cools. */
+function rollTo(t: number, start: number, dur: number, n: number, draw: (v: number, on: number) => void, hold = 0.06) {
+  if (t >= start && t < start + dur) draw(Math.round(easeOut((t - start) / dur) * n), I.glow);
+  else if (t >= start + dur && t < start + dur + hold) draw(n, I.glow);
+}
 
 // ── scenes ───────────────────────────────────────────────────────────────────────────────────────────
 
@@ -208,7 +221,10 @@ function verify(): Scene {
       text(r, 235 - (textWidth("CONFIRM") >> 1), 55, "CONFIRM", I.phos);
     },
     nets: [{ path: net, t0: 0.1, t1: 0.42 }, { path: net, t0: 0.44, t1: 0.76 }],
-    flashes: [0.42, 0.76].map((t) => ({ t, draw: (r: Raster) => r.frame(199, 41, 72, 36, I.glow) })),
+    flashes: [
+      ...[0.42, 0.76].map((t) => ({ t, draw: (r: Raster) => r.frame(199, 41, 72, 36, I.glow) })),
+      ...[0.06, 0.4].map((t) => ({ t, draw: (r: Raster) => r.frame(50, 52, 36, 24, I.phos) })),
+    ],
     anim(r, t) {   // power-on: a wavefront runs along both rails
       if (t >= 0.5) return;
       const x = EDGE + Math.floor(easeOut(t / 0.5) * (W - 2 * EDGE - 12));
@@ -228,8 +244,15 @@ function welcome(d: ArtData): Scene {
       paths.forEach((p) => wire(r, p));
       for (const b of blocks) { macro(r, 196, b.y, 80, 18); text(r, 236 - (textWidth(b.name) >> 1), b.y + 6, b.name, I.bright); }
     },
-    nets: paths.map((path, i) => ({ path, t0: 0.08 + i * 0.12, t1: 0.42 + i * 0.12 })),
-    flashes: blocks.map((b, i) => ({ t: 0.42 + i * 0.12, draw: (r: Raster) => r.frame(196, b.y, 80, 18, I.phos) })),
+    nets: paths.map((path, i) => ({ path, t0: 0.24 + i * 0.1, t1: 0.52 + i * 0.1 })),
+    flashes: blocks.map((b, i) => ({ t: 0.52 + i * 0.1, draw: (r: Raster) => { r.frame(196, b.y, 80, 18, I.glow); text(r, 236 - (textWidth(b.name) >> 1), b.y + 6, b.name, I.glow); } })),
+    anim(r, t) {   // your avatar scans in, row by row, under a bright line
+      if (t >= 0.22) return;
+      const shown = Math.floor(easeOut(t / 0.22) * 12);
+      r.rect(34, 42 + shown * 3, 36, (12 - shown) * 3, I.shaft);
+      if (shown < 12) r.rect(34, 42 + shown * 3, 36, 1, I.glow);
+      r.frame(32, 40, 40, 40, I.glow);
+    },
   };
 }
 
@@ -259,6 +282,12 @@ function digest(d: ArtData): Scene {
       { t: 0.34, draw: (r: Raster) => r.frame(98, 34, 78, 56, I.glow) },
       ...rows.map((_, i) => ({ t: 0.58 + i * 0.08, draw: (r: Raster) => r.frame(200, 35 + i * 18, 74, 15, I.phos) })),
     ],
+    anim(r, t) {
+      if (t < 0.08) r.frame(28, 40, 40, 40, I.glow);
+      const places = Math.max(2, String(n).length);
+      rollTo(t, 0.34, 0.12, n, (v, on) => digits(r, 137 - (digitsWidth(n, 2, 14) >> 1), 42, v, places, 14, 26, 3, on));
+      rows.forEach((row, i) => rollTo(t, 0.58 + i * 0.08, 0.1, row.v, (v, on) => digits(r, 248, 37 + i * 18 - 1, v, 2, 8, 13, 2, on)));
+    },
   };
 }
 
@@ -287,9 +316,11 @@ function streak(d: ArtData): Scene {
       });
       text(r, 140, 92, "LATCH CLOSES 00:00 UTC", I.dim, "mini");
     },
-    nets: lit.map((i, k) => ({ path: bus(i), t0: 0.06 + k * 0.07, t1: 0.3 + k * 0.07 })),
-    flashes: lit.map((i, k) => ({ t: 0.3 + k * 0.07, draw: (r: Raster) => r.rect(cx(i) + 2, 54, 11, 11, I.glow) })),
-    anim(r, t) {   // today's flip-flop isn't latched yet: it toggles, under 2 times a second
+    nets: lit.map((i, k) => ({ path: bus(i), t0: 0.2 + k * 0.06, t1: 0.4 + k * 0.06 })),
+    flashes: lit.map((i, k) => ({ t: 0.4 + k * 0.06, draw: (r: Raster) => r.rect(cx(i) + 2, 54, 11, 11, I.glow) })),
+    anim(r, t) {
+      rollTo(t, 0, 0.16, n, (v, on) => digits(r, 73 - (digitsWidth(n, 2, 14) >> 1), 44, v, Math.max(2, String(n).length), 14, 26, 3, on));
+      // today's flip-flop isn't latched yet: it toggles, under 2 times a second
       if (dueAt >= 0 && Math.floor(t * FRAMES / 7) % 2 === 1) r.rect(cx(dueAt) + 2, 54, 11, 11, I.warn);
     },
   };
@@ -322,6 +353,9 @@ function notify(d: ArtData): Scene {
       ...ev.map((_, i) => ({ t: 0.3 + i * 0.06, draw: (r: Raster) => r.rect(160, rowY(i) + 1, 14, 5, I.glow) })),
       { t: last + 0.24, draw: (r: Raster) => r.frame(214, 36, 62, 50, I.glow) },
     ],
+    anim(r, t) {
+      rollTo(t, last + 0.24, 0.06, n, (v, on) => digits(r, 245 - (digitsWidth(n, 2, 14) >> 1), 42, v, Math.max(2, String(n).length), 14, 26, 3, on), 0.04);
+    },
   };
 }
 
@@ -344,7 +378,7 @@ export function frames(s: Scene): Raster[] {
     const t = k / FRAMES, r = still.clone();
     s.anim?.(r, t);
     scanPad(r, t);
-    for (const f of s.flashes) if (t >= f.t && t < f.t + 0.08) f.draw(r);
+    for (const f of s.flashes) if (t >= f.t && t < f.t + 0.12) f.draw(r);
     for (const net of s.nets) pulse(r, net, t);
     out.push(r);
   }

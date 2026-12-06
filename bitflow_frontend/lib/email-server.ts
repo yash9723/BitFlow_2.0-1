@@ -68,9 +68,18 @@ export async function sendWelcome(userId: string): Promise<boolean> {
     { text: "Open the Sandbox and build anything in Verilog", href: `${SITE_URL}/sandbox` },
     { text: "Learn the ideas in the Academy, step by step", href: `${SITE_URL}/academy` },
     { button: "Start building", href: `${SITE_URL}/dashboard` },
-    "Your weekly digest is on: one email a week with your streak, new problems and contests. You can change that in your settings.",
+    parseEmailPrefs(u.emailPrefs).digest
+      ? "Your weekly digest is on: one email a week with your streak, new problems and contests. You can change that in your settings."
+      : "Want a weekly digest with your streak, new problems and contests? Switch it on in your settings.",
   ], { why: `You got this once, because you confirmed this address in ${SITE_NAME}'s settings.`, unsubscribe: unsubscribeUrl(u.id, "all") },
   { tag: "Welcome", preheader: "Your address is confirmed. Here's where to start.",
     hero: { src: artUrl("welcome", { a: avatar }), alt: "Your avatar on a chip, wired to three blocks: Learn, Build and Compete" } });
-  return (await sendEmail({ to: u.email, subject: `Welcome to ${SITE_NAME}`, html, text, oneClick: oneClickUrl(u.id, "all") })).sent;
+  const sent = (await sendEmail({ to: u.email, subject: `Welcome to ${SITE_NAME}`, html, text, oneClick: oneClickUrl(u.id, "all") })).sent;
+  if (!sent) {   // give the claim back, so a later confirmation can try again
+    const cur = await prisma.user.findUnique({ where: { id: u.id }, select: { emailPrefs: true } });
+    const p = parseEmailPrefs(cur?.emailPrefs);
+    delete p.sent.welcome;
+    await prisma.user.updateMany({ where: { id: u.id, emailPrefs: cur?.emailPrefs ?? null }, data: { emailPrefs: JSON.stringify(p) } });
+  }
+  return sent;
 }

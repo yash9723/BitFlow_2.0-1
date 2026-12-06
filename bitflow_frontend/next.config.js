@@ -75,6 +75,8 @@ const nextConfig = {
       { source: "/vendor/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       // Board Lab 3D models (scripts/board-models.mjs): a week, so a rebuilt model still arrives.
       { source: "/models/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
+      // Email frame pictures and the heading font, loaded by mail clients from other origins (fonts need CORS).
+      { source: "/email/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }, { key: "Cache-Control", value: "public, max-age=86400" }] },
       // /flash: cross-origin isolated, so openFPGALoader's WebAssembly threads get SharedArrayBuffer.
       // credentialless (not require-corp) still lets cross-origin scripts like analytics load, without cookies.
       {
