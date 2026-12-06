@@ -6,6 +6,7 @@
  *
  * Banner format: "b1.<4 colours as 24 hex digits>.<576 cells, 2 bits each, as 192 base64url characters>"
  */
+import type { CSSProperties } from "react";
 import { hexPalette, packCells, paletteHex, unpackCells, PRESETS } from "./avatar";
 
 export const BANNER_W = 48;
@@ -15,6 +16,13 @@ export const MAX_STATUS = 60;
 export const MAX_README = 4000;
 
 export const ACCENTS = { phosphor: "#00e87a", amber: "#ffb84d", cyan: "#4db8ff", magenta: "#ff6b9a", violet: "#c58bff" } as const;
+/** The same accents dark enough to read on a light site theme (4.5:1 on every light page colour, scripts/look.check.ts). */
+export const ACCENTS_ON_LIGHT: Record<keyof typeof ACCENTS, string> = { phosphor: "#00672f", amber: "#7a4d00", cyan: "#08589a", magenta: "#961a54", violet: "#5e35a0" };
+/**
+ * CSS variables for a profile accent's text: --look on a dark site theme, --look-l on a light one. Pair with the class
+ * text-[color:var(--look)] [[data-theme=light]_&]:text-[color:var(--look-l)] (written out where it's used, for Tailwind).
+ */
+export const lookTextVars = (a: keyof typeof ACCENTS) => ({ "--look": ACCENTS[a], "--look-l": ACCENTS_ON_LIGHT[a] }) as CSSProperties;
 export type Accent = keyof typeof ACCENTS;
 const isAccent = (a: unknown): a is Accent => typeof a === "string" && Object.hasOwn(ACCENTS, a);
 

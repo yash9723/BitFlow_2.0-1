@@ -9,7 +9,7 @@ import ProfileBanner from "@/components/ProfileBanner";
 import UserFace from "@/components/UserFace";
 import Readme from "@/components/Readme";
 import { PixelGrid, PixelTools, applyTool, useUndo, type Tool } from "@/components/PixelEditor";
-import { ACCENTS, BANNER_CELLS, BANNER_H, BANNER_W, MAX_README, MAX_STATUS, STARTER_BANNERS, encodeBanner, starterBanner, type Accent, type Banner, type Look } from "@/lib/look";
+import { ACCENTS, lookTextVars, BANNER_CELLS, BANNER_H, BANNER_W, MAX_README, MAX_STATUS, STARTER_BANNERS, encodeBanner, starterBanner, type Accent, type Banner, type Look } from "@/lib/look";
 
 export default function LookEditor({ username, look, avatar, photo, onSaved }: {
   username: string; look: Look; avatar: string | null; photo: string | null; onSaved: (l: Look) => void;
@@ -45,7 +45,7 @@ export default function LookEditor({ username, look, avatar, photo, onSaved }: {
           <UserFace photo={photo} avatar={avatar} seed={username} size={44} className="ring-2 ring-void" />
           <div className="min-w-0 pb-0.5">
             <div className="font-serif text-bright truncate">{username}</div>
-            {status.trim() && <div className="text-[11px] truncate" style={{ color: colour }}>{status.trim()}</div>}
+            {status.trim() && <div className="text-[11px] truncate text-[color:var(--look)] [[data-theme=light]_&]:text-[color:var(--look-l)]" style={lookTextVars(accent)}>{status.trim()}</div>}
           </div>
         </div>
       </div>

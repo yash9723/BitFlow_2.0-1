@@ -36,7 +36,7 @@ import ProfileBanner from "@/components/ProfileBanner";
 import LookEditor from "@/components/LookEditor";
 import PhotoCropper from "@/components/PhotoCropper";
 import Readme from "@/components/Readme";
-import { ACCENTS, type Look } from "@/lib/look";
+import { ACCENTS, lookTextVars, type Look } from "@/lib/look";
 import ReportButton from "@/components/ReportButton";
 import FollowButton from "@/components/FollowButton";
 import { MAX_BIO, MAX_LINKS, MAX_PINNED, linkLabel } from "@/lib/identity";
@@ -501,12 +501,13 @@ export default function ProfileView({ data, own, reportable, hiddenNotice, follo
             <div className="relative flex items-end gap-4 mb-4">
               <UserFace photo={photo} avatar={avatar} seed={data.user.username} size={64} label={`${data.user.username}'s ${photo ? "photo" : "avatar"}`} animate
                         className={look.banner ? "ring-4 ring-pit" : ""} />
-              <div className="min-w-0">
+              {/* Only the avatar overlaps the banner: the name sits below it, readable in light and dark themes. */}
+              <div className={`min-w-0 ${look.banner ? "pt-7" : ""}`}>
                 <h1 className="font-serif text-lg text-bright truncate">{data.user.username}</h1>
                 <div className={`text-[10px] uppercase tracking-wider ${tier.color}`}>{tier.label} · <span className="font-pixel text-[15px] normal-case tracking-normal">LV {levelFromXp(data.totalXp).level}</span></div>
               </div>
             </div>
-            {look.status && <p className="text-[12px] mb-2 break-words" style={{ color: accent }}>{look.status}</p>}
+            {look.status && <p className="text-[12px] mb-2 break-words text-[color:var(--look)] [[data-theme=light]_&]:text-[color:var(--look-l)]" style={lookTextVars(look.accent)}>{look.status}</p>}
             {data.identity.bio && <p className="text-[12px] text-ghost mb-3 break-words">{data.identity.bio}</p>}
             <FollowCard username={data.user.username} counts={data.social} linked={data.publicProfile} following={following} />
             {data.publicProfile && <ShareButtons className="mb-3" path={`/u/${data.user.username}`} text={`${data.user.username} on BitFlow`} />}

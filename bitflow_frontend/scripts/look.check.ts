@@ -66,3 +66,27 @@ import("../components/ArenaProblemStatement").then(({ httpsUrl }) => {
     assert.equal(httpsUrl(bad), null, bad);
   console.log("look.check links: ok");
 });
+
+// A profile accent's light-theme text colour reads at 4.5:1 on every light site theme's page colours (app/globals.css).
+{
+  const { readFileSync } = require("node:fs") as typeof import("node:fs");
+  const { ACCENTS_ON_LIGHT } = require("../lib/look") as typeof import("../lib/look");
+  const css = readFileSync("app/globals.css", "utf8");
+  const lum = (c: number[]) => { const f = (x: number) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  for (const sel of ['[data-theme="light"]', '[data-skin="paper"]', '[data-skin="datasheet"]']) {
+    const i = css.indexOf(`  ${sel} {`);
+    assert.ok(i >= 0, sel);
+    const body = css.slice(i, css.indexOf("}", i));
+    for (const bg of ["void", "pit", "shaft", "surface"]) {
+      const m = new RegExp(String.raw`--bf-${bg}:\s*(\d+) (\d+) (\d+);`).exec(body);
+      assert.ok(m, `${sel} ${bg}`);
+      for (const [a, hex] of Object.entries(ACCENTS_ON_LIGHT)) {
+        const c = [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
+        const r = ratio(c, m!.slice(1).map(Number));
+        assert.ok(r >= 4.5, `${a} on ${sel} ${bg}: ${r.toFixed(2)}`);
+      }
+    }
+  }
+  console.log("look.check light accents: ok");
+}
