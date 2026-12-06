@@ -34,6 +34,7 @@ async function signIn(page: Page, register: boolean) {
     await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
   }
   await page.getByPlaceholder("e.g. system_operator").fill(username);
+  await page.getByLabel("Email", { exact: true }).fill(`e2e_${Date.now()}_${Math.random().toString(36).slice(2, 7)}@example.com`);
   await page.getByPlaceholder("••••••••").first().fill(password);
   if (register) {
     await page.getByLabel("Birth month").selectOption("1");

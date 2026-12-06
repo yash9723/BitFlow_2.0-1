@@ -5,6 +5,7 @@
  *   • every model that holds a user's data is deleted with the account (onDelete: Cascade, or
  *     deleted explicitly in lib/privacy-server.ts deleteAccount) and is in the data export.
  */
+import { mayEmail } from "../lib/email-server";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -75,3 +76,13 @@ assert.ok(deletion.includes("prisma.user.updateMany({ where: { referredById: use
 assert.ok(/email: email \|\| emailPrefs \? \{ address: email/.test(exportRoute) && exportRoute.includes("invites: {"), "the export must include the email address and invite counts");
 
 console.log(`dpdp.check: ok (${checked} user-linked models covered by deletion and export)`);
+
+// Email: adults, and under-18s only once a parent has agreed (lib/email-server.ts).
+{
+  const kid = { birthYear: new Date().getUTCFullYear() - 12, birthMonth: 1 };
+  assert.equal(mayEmail({ ...kid, guardianStatus: "pending" }), false, "no email to a child before a parent agrees");
+  assert.equal(mayEmail({ ...kid, guardianStatus: "granted" }), true);
+  assert.equal(mayEmail({ birthYear: 1990, birthMonth: 1, guardianStatus: "none" }), true);
+  assert.equal(mayEmail({ birthYear: 1990, birthMonth: 1, bannedAt: new Date() }), false);
+  console.log("dpdp: email waits for the parent");
+}

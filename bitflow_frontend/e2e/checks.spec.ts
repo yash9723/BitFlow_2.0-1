@@ -18,6 +18,7 @@ async function register(page: Page, username: string) {
   await page.goto("/login?next=/tokens", { waitUntil: "networkidle" });
   await page.getByRole("link", { name: "Register", exact: true }).click();
   await page.getByPlaceholder("e.g. system_operator").fill(username);
+  await page.getByLabel("Email", { exact: true }).fill(`e2e_${Date.now()}_${Math.random().toString(36).slice(2, 7)}@example.com`);
   await page.getByPlaceholder("••••••••").first().fill("checks-test-pass-1");
   await page.getByLabel("Birth month").selectOption("1");
   await page.getByLabel("Birth year").selectOption("2000");

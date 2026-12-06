@@ -6,12 +6,28 @@ import { prisma } from "@/lib/prisma";
 import { countPath } from "@/lib/events";
 import { PRIVACY_SELECT, isMinor, type PrivacyUser } from "@/lib/privacy";
 import { decodeAvatar, defaultAvatar, encodeAvatar } from "@/lib/avatar";
-import { BULK_CAP, DAILY_CAP, TOKEN_TTL_MS, artUrl, newToken, oneClickUrl, parseEmailPrefs, render, sendEmail, unsubscribeUrl, type SentKind } from "@/lib/email";
+import { audit } from "@/lib/privacy-server";
+import { rateLimit } from "@/lib/rate-limit";
+import { BULK_CAP, DAILY_CAP, TOKEN_TTL_MS, artUrl, emailEnabled, emailHash, newToken, oneClickUrl, parseEmailPrefs, render, sendEmail, unsubscribeUrl, type SentKind } from "@/lib/email";
 import { todayKey } from "@/lib/daily";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
-/** Email is for adults only (a parent's consent doesn't extend to it); banned users get none. */
-export const mayEmail = (u: PrivacyUser & { bannedAt?: Date | null }) => !isMinor(u) && !u.bannedAt;
+/** Nothing goes to an under-18 account until a parent has agreed (lib/privacy.ts); banned users get none. */
+export const mayEmail = (u: PrivacyUser & { bannedAt?: Date | null }) => !u.bannedAt && (!isMinor(u) || u.guardianStatus === "granted");
+
+/**
+ * The address given at sign-up (app/api/auth/register, or the consent prompt for Google/GitHub accounts): saved
+ * unconfirmed, and the link goes out now, or once a parent agrees (app/api/privacy/guardian). The account works either way.
+ */
+export async function saveSignupEmail(request: Request, user: PrivacyUser & { id: string }, email: string): Promise<boolean> {
+  const hash = emailHash(email);
+  await prisma.user.update({ where: { id: user.id }, data: { email, emailHash: hash, emailVerifiedAt: null } });
+  await audit(user.id, "email.set", user.id);
+  if (!mayEmail(user) || !emailEnabled()) return false;
+  // The same per-address limit as the settings form, so sign-ups can't be used to mail a stranger repeatedly.
+  const { success } = await rateLimit(request, { key: hash, limit: 2, windowMs: 3600_000, prefix: "email-set-to" });
+  return success && sendVerification(user.id, email);
+}
 
 /**
  * Take one message from today's budget (a counter in PageView, so it's in /admin's analytics as /email#budget).

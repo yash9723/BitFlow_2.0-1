@@ -1,6 +1,6 @@
 /**
- * /api/email — your email address and what's sent to it (lib/email.ts). Adults only; nothing is sent until the address
- * is confirmed with the link mailed to it.
+ * /api/email — your email address and what's sent to it (lib/email.ts). Nothing is sent until the address
+ * is confirmed with the link mailed to it, and nothing to an under-18 account before a parent agrees.
  *   GET            { enabled, allowed, email (masked), pending, verified, prefs }
  *   PUT { email }  set (or change) the address and mail a confirmation link
  *   PATCH { digest?, notify?, streak? }   switches
@@ -34,7 +34,7 @@ export async function GET() {
 export async function PUT(request: Request) {
   const me = await getSessionUser();
   if (!me) return signInRequired();
-  if (!mayEmail(me)) return NextResponse.json({ error: "Email is for learners 18 and over." }, { status: 403 });
+  if (!mayEmail(me)) return NextResponse.json({ error: "A parent needs to agree first. Send them the link from your dashboard." }, { status: 403 });
   if (!emailEnabled()) return NextResponse.json({ error: "Email isn't set up on this site yet." }, { status: 503 });
   const body = (await request.json().catch(() => ({}))) ?? {};
   // { resend: true } sends the link again to the address already saved (the form shows it masked).

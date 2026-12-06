@@ -227,6 +227,25 @@ export default function LoginPage() {
                 />
               </div>
 
+              {isSignUp && (
+                <div>
+                  <label htmlFor="email" className="block font-mono text-caption text-pale mb-1.5">Email</label>
+                  <input
+                    id="email"
+                    type="email"
+                    required
+                    maxLength={254}
+                    autoComplete="email"
+                    value={consent.email ?? ""}
+                    onChange={(e) => { const v = e.target.value; setConsent((c) => ({ ...c, email: v })); }}
+                    placeholder="e.g. ada@example.com"
+                    aria-describedby="email-hint"
+                    className="bf-input w-full h-11 bg-void/60 border border-rim rounded-lg px-3.5 font-mono text-body text-bright placeholder-dim/50 focus:outline-none focus:border-phosphor focus:ring-2 focus:ring-phosphor/25 transition-[border-color,box-shadow]"
+                  />
+                  <p id="email-hint" className="font-mono text-[11px] text-dim mt-1.5">We&apos;ll send a link to confirm it. You can start straight away.</p>
+                </div>
+              )}
+
               <div>
                 <PasswordInput
                   id="password"

@@ -57,7 +57,7 @@ export default function ConsentGate() {
           Please read the <Link href="/privacy" target="_blank" className="text-phosphor hover:underline">privacy notice</Link>
           {askBirth ? ", tell us your month and year of birth," : ""} and confirm to carry on.
         </p>
-        <ConsentFields value={value} onChange={setValue} askBirth={askBirth} />
+        <ConsentFields value={value} onChange={setValue} askBirth={askBirth} askEmail={askName} />
         {error && <p role="alert" className="text-[12px] text-danger">{error}</p>}
         <div className="flex gap-2">
           <button type="submit" disabled={busy} className="flex-1 py-2 rounded-lg bg-phosphor text-void text-[12px] font-bold disabled:opacity-50">Agree and continue</button>

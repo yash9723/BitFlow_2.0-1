@@ -9,6 +9,8 @@ import { CONSENT_VERSION, birthProblem, isMinor } from "@/lib/privacy";
 import { audit } from "@/lib/privacy-server";
 import { takeReferrer } from "@/lib/invites";
 import { countEvent } from "@/lib/events";
+import { normalizeEmail } from "@/lib/email";
+import { saveSignupEmail } from "@/lib/email-server";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +56,11 @@ export async function POST(request: Request) {
     const badName = usernameProblem(normalizedUsername);
     if (badName) {
       return NextResponse.json({ error: badName }, { status: 400 });
+    }
+
+    const email = normalizeEmail(body.email);
+    if (!email) {
+      return NextResponse.json({ error: body.email ? "That doesn't look like an email address." : "Enter your email address. We'll send a link to confirm it." }, { status: 400 });
     }
 
     const weak = passwordProblem(password);
@@ -139,8 +146,11 @@ export async function POST(request: Request) {
     await createSession(user.id);
     await countEvent("signup");
     await audit(user.id, "consent.given", user.id, `notice ${CONSENT_VERSION}${minor ? "; under 18, parent consent pending" : ""}`);
+    // The account is usable now; a failed send only means the learner presses Resend in their settings.
+    const emailSent = await saveSignupEmail(request, { id: user.id, birthYear, birthMonth, guardianStatus: minor ? "pending" : "none" }, email)
+      .catch(async (e) => { await reportError("Sign-up email:", e); return false; });
 
-    return NextResponse.json({ user, guardianPending: minor });
+    return NextResponse.json({ user, guardianPending: minor, emailSent });
   } catch (err: any) {
     await reportError("Registration error:", err);
     return NextResponse.json(

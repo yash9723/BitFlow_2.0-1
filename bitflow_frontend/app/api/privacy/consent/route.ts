@@ -3,10 +3,10 @@
  *
  * GET  — what you agreed to and when, the parent consents on your account, and the
  *        privacy-related events in the audit trail.
- * POST { consent: true, birthYear?, birthMonth?, username? } — accept the current notice. Accounts
+ * POST { consent: true, birthYear?, birthMonth?, username?, email? } — accept the current notice. Accounts
  *        made before the notice existed, or by Google/GitHub sign-in, also give their month and year
  *        of birth here (once; a correction later goes through /contact, so safe mode can't be
- *        switched off by hand). Google/GitHub accounts choose their username here too.
+ *        switched off by hand). Google/GitHub accounts choose their username and give their email here too.
  */
 import { NextResponse } from "next/server";
 import { getSessionUser, usernameProblem } from "@/lib/auth-utils";
@@ -14,6 +14,8 @@ import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
 import { CONSENT_VERSION, birthProblem, isMinor } from "@/lib/privacy";
 import { audit } from "@/lib/privacy-server";
+import { normalizeEmail } from "@/lib/email";
+import { saveSignupEmail } from "@/lib/email-server";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +44,9 @@ export async function POST(request: Request) {
 
   const data: { consentVersion: string; consentAt: Date; birthYear?: number; birthMonth?: number; guardianStatus?: string; username?: string; usernamePending?: boolean } =
     { consentVersion: CONSENT_VERSION, consentAt: new Date() };
-  // Accounts made by Google/GitHub sign-in pick their username here (app/api/auth/oauth).
+  // Accounts made by Google/GitHub sign-in pick their username and give an email here (app/api/auth/oauth).
+  const email = user.usernamePending ? normalizeEmail(body.email) : null;
+  if (user.usernamePending && !email) return NextResponse.json({ error: body.email ? "That doesn't look like an email address." : "Enter your email address. We'll send a link to confirm it." }, { status: 400 });
   if (user.usernamePending) {
     const username = typeof body.username === "string" ? body.username.trim() : "";
     const bad = usernameProblem(username);
@@ -62,6 +66,7 @@ export async function POST(request: Request) {
     Object.assign(data, { birthYear, birthMonth, guardianStatus: minor ? "pending" : "none", ...(minor ? { publicProfile: false } : {}) });
   }
   await prisma.user.update({ where: { id: user.id }, data });
+  if (email) await saveSignupEmail(request, { ...user, ...data }, email).catch((e) => console.warn("consent: sign-up email failed", e instanceof Error ? e.message : e));
   await audit(user.id, "consent.given", user.id, `notice ${CONSENT_VERSION}${data.guardianStatus === "pending" ? "; under 18, parent consent pending" : ""}`);
   return NextResponse.json({ ok: true, minor, guardianPending: minor && (data.guardianStatus ?? user.guardianStatus) !== "granted" });
 }

@@ -129,7 +129,7 @@ async function createAccounts(base, n) {
     await sleep(3200);   // the server refuses sign-ups faster than 3 s after the token was issued
     const username = `loadtest-${rid()}`, password = crypto.randomBytes(15).toString("base64url");
     const r = await hit(base, "/api/auth/register", json({
-      username, password, role: "STUDENT", consent: true, birthYear: 1995, birthMonth: 6, formToken, website: "",
+      username, password, role: "STUDENT", consent: true, email: `${username}@example.com`, birthYear: 1995, birthMonth: 6, formToken, website: "",
     }));
     if (r.status === 429) { console.log("  register limit hit, waiting 65 s"); await sleep(65_000); continue; }
     const cookie = r.setCookie.map((c) => c.split(";")[0]).find((c) => c.startsWith("bitflow_session="));

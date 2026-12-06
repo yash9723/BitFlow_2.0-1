@@ -10,6 +10,8 @@
  * POST { token, action: "withdraw", confirm: "delete" } — withdraw consent: the account and all
  *                                              its data are deleted (nothing may be processed without it)
  */
+import { emailEnabled } from "@/lib/email";
+import { sendVerification } from "@/lib/email-server";
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
@@ -65,6 +67,11 @@ export async function POST(request: Request) {
         prisma.user.update({ where: { id: user.id }, data: { guardianStatus: "granted", guardianAllowAi: allowAi, guardianTokenExp: null } }),
       ]);
       await audit(null, "guardian.granted", user.id, `${relationship}; AI tutor ${allowAi ? "allowed" : "not allowed"}`);
+      // The student's address waited for this (lib/email-server.ts mayEmail): now the confirmation link can go.
+      const kid = await prisma.user.findUnique({ where: { id: user.id }, select: { email: true, emailVerifiedAt: true } });
+      if (kid?.email && !kid.emailVerifiedAt && emailEnabled()) {
+        await sendVerification(user.id, kid.email).catch((e) => console.warn("guardian: email link failed", e instanceof Error ? e.message : e));
+      }
       return NextResponse.json({ ok: true, status: "granted", allowAi });
     }
 

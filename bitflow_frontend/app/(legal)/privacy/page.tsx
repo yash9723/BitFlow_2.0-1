@@ -30,7 +30,7 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>Account:</strong> your username, a salted hash of your password (never the password itself), an optional
           recovery code (also only a hash), and your <em>month and year</em> of birth. <em>Why:</em> to sign you in, and to know
-          whether a parent must agree (under 18). We don&apos;t ask for your phone or real name, and an email address is optional (see Email below).</li>
+          whether a parent must agree (under 18). We don&apos;t ask for your phone or real name. We do ask for an email address when you sign up (see Email below).</li>
         <li><strong>Google or GitHub sign-in (optional):</strong> if you choose it, Google or GitHub tells us your account ID there,
           and your email address (Google) or login name (GitHub). We use the email or login once, to suggest a username, and
           don&apos;t keep it; we keep only the account ID. <em>Why:</em> to recognise you when you sign in that way. You can
@@ -77,11 +77,13 @@ export default function PrivacyPage() {
           The repo&apos;s owner and admins can remove them; reports on them work like reports on problem comments.</li>
         <li><strong>Editor settings:</strong> your editor and Sandbox preferences (theme, font, waveform colour and similar),
           kept in your browser and, when you&apos;re signed in, with your account so they follow you to other devices.</li>
-        <li><strong>Email (optional, 18 and over only):</strong> if you add an address, we keep it, whether you confirmed it, which
+        <li><strong>Email:</strong> you give an address when you sign up (accounts made earlier may not have one). We keep it,
+          whether you confirmed it, which
           emails you get (a one-time welcome message and the weekly digest once you confirm the address; the daily summary of
           notifications and the streak reminder only if you switch them on) and the day each was last sent.
+          You can use {SITE_NAME} before confirming it. If you&apos;re under 18, nothing is sent to it until a parent agrees.
           We use it only for those emails and the confirmation link, never for anything else. Every email has an unsubscribe link,
-          and you can remove the address in your settings.</li>
+          and you can change or remove the address in your settings.</li>
         <li><strong>Invites:</strong> if you sign up through someone&apos;s invite link, we note who invited you. They see only how many
           people joined with their link and how many solved a problem, never who.</li>
         <li><strong>Reports</strong> you make about a repo, shared design or profile: what you reported, your reason and when,
@@ -125,7 +127,7 @@ export default function PrivacyPage() {
         Under the DPDP Act a parent or legal guardian must consent for anyone under 18. When an under-18 student signs up, they
         get a link to send their parent, who reads this notice and consents on their own device; the parent can come back to the
         same link to change their choices or withdraw consent, which deletes the account. Until a parent consents the student can
-        practise, but can&apos;t join a class or use the AI tutor. For every under-18 account, always: no analytics or tracking of
+        practise, but can&apos;t join a class or use the AI tutor, and no email is sent to the address they gave. For every under-18 account, always: no analytics or tracking of
         any kind, no public profile, no username on public boards, no comments and no verified assessments; the AI tutor and Ask
         BitStorm only if the parent allows it.
         The parent&apos;s identity is declared, not verified with documents; if you believe a child is using {SITE_NAME} without a
@@ -160,7 +162,7 @@ export default function PrivacyPage() {
       <p>
         Traffic is encrypted with HTTPS, passwords are hashed with scrypt, the database can only be opened with credentials that
         only our servers hold, and backups are encrypted. If a personal-data breach happens, we will tell the Data Protection Board and everyone affected
-        without delay, and within 72 hours, with a notice on the site (most accounts have no email address) explaining what happened, what
+        without delay, and within 72 hours, with a notice on the site (not every account has a confirmed email address) explaining what happened, what
         data was involved, what we are doing and what you can do.
       </p>
 
