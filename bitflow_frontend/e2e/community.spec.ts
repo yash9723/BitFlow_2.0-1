@@ -251,11 +251,12 @@ test("invites: a sign-up through someone's link is counted for them, never named
   await expect(guest).toHaveURL(/\/login\?mode=register$/);
 });
 
-test("email: off until Brevo is set up, and unsubscribe links must be signed", async ({ page }) => {
+test("email: sign-up saves the address unconfirmed, nothing sends until Brevo is set up, and unsubscribe links must be signed", async ({ page }) => {
   test.setTimeout(120_000);
   await register(page, `mail_${stamp}`);
   const st = (await api(page, "GET", "/api/email")).body;
-  expect(st).toMatchObject({ allowed: true, email: null, verified: false });
+  expect(st).toMatchObject({ allowed: true, verified: false, pending: true });
+  expect(st.email).toMatch(/@example\.com$/);   // given at sign-up, shown masked
   if (!st.enabled) {
     // CI has no BREVO_API_KEY: nothing can be sent, and the settings card stays hidden.
     expect((await api(page, "PUT", "/api/email", { email: "someone@example.com" })).status).toBe(503);
@@ -264,9 +265,9 @@ test("email: off until Brevo is set up, and unsubscribe links must be signed", a
     await expect(page.getByRole("heading", { name: "Editor and Sandbox" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Email", exact: true })).toHaveCount(0);
   }
-  // Switches save without an address too; the export has none.
+  // Switches save before the address is confirmed; the export has the address, unconfirmed.
   expect((await api(page, "PATCH", "/api/email", { streak: true, digest: false })).body.prefs).toEqual({ digest: false, notify: false, streak: true });
-  expect((await api(page, "GET", "/api/profile/export")).body.email).toEqual({ address: null, verifiedAt: null, settings: { digest: false, notify: false, streak: true, sent: {} } });
+  expect((await api(page, "GET", "/api/profile/export")).body.email).toMatchObject({ address: expect.stringMatching(/^e2e_.*@example\.com$/), verifiedAt: null, settings: { digest: false, notify: false, streak: true, sent: {} } });
   // Unsubscribing needs the link's signature; a forged one changes nothing.
   const me = (await api(page, "GET", "/api/auth/me")).body.user;
   const forged = await page.evaluate(async (u) => (await fetch(`/api/email/unsubscribe?u=${u}&k=all&s=${"A".repeat(32)}`, { method: "POST" })).status, me.id);
