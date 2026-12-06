@@ -33,7 +33,7 @@ test("site theme from the account menu, and a dashboard layout, survive a reload
 
   // Theme and accent from the account menu apply at once.
   await page.locator('button[aria-haspopup="menu"]').click();
-  await page.getByRole("menuitemradio", { name: "Light" }).click();
+  await page.getByRole("menuitemradio", { name: "Light", exact: true }).click();
   await page.getByRole("menuitemradio", { name: "Cyan" }).click();
   await expect.poll(() => htmlTheme(page)).toEqual(["light", "cyan"]);
   await page.keyboard.press("Escape");
@@ -46,11 +46,11 @@ test("site theme from the account menu, and a dashboard layout, survive a reload
 
   // Layout: hide Design Studio, move Following to the top.
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "Edit layout" }).click();
+  await page.getByRole("button", { name: "Edit layout", exact: true }).click();
   await page.getByRole("checkbox", { name: "Design Studio" }).uncheck();
   for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Move Following up" }).click();
   await expect(page.getByRole("button", { name: "Move Following up" })).toBeDisabled();
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
   await page.waitForTimeout(1_000);
   await page.reload({ waitUntil: "networkidle" });
   await expect.poll(() => sectionTitles(page)).toContain("Today");

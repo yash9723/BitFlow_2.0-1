@@ -33,7 +33,7 @@ export default function AnnouncementStrip() {
         <span className="apex-bright font-semibold">{post.title}</span>
         <span className="apex-steel"> · Read more</span>
       </Link>
-      <button onClick={dismiss} aria-label="Dismiss this announcement" className="relative w-8 h-8 shrink-0 rounded-lg apex-steel hover:text-white">✕</button>
+      <button onClick={dismiss} aria-label="Dismiss this announcement" className="relative w-8 h-8 shrink-0 rounded-lg apex-steel hover:text-bright">✕</button>
     </div>
   );
 }
