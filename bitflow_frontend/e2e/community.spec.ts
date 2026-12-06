@@ -201,7 +201,7 @@ test("editor settings: a change in profile settings is saved to the account and 
   await page.goto("/profile#settings");
   await page.getByRole("tab", { name: "settings" }).click();
   const saved = page.waitForResponse((r) => r.url().endsWith("/api/prefs") && r.request().method() === "PUT");
-  await page.getByLabel("Theme", { exact: true }).selectOption("light");
+  await page.getByRole("combobox", { name: /^Theme/ }).selectOption("light");   // not the site-theme picker beside it
   expect((await saved).status()).toBe(200);
   const prefs = (await api(page, "GET", "/api/prefs")).body;
   expect(prefs.theme).toBe("light");
@@ -217,7 +217,7 @@ test("editor settings: a change in profile settings is saved to the account and 
   await page.getByRole("button", { name: "Editor and Sandbox settings" }).click();
   const drawer = page.getByRole("dialog", { name: "Editor and Sandbox settings" });
   const put = page.waitForResponse((r) => r.url().endsWith("/api/prefs") && r.request().method() === "PUT");
-  await drawer.getByLabel("Theme", { exact: true }).selectOption("phosphor-amber");
+  await drawer.getByLabel("Theme").selectOption("phosphor-amber");
   await expect(page.locator(".monaco-editor.vs-dark").first()).toBeVisible();
   await put;   // the drawer's save lands before the next one
   await drawer.getByLabel("Close settings").click();
