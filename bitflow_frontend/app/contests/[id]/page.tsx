@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useServerClock, formatDuration } from "../clock";
 import PixelLoader from "@/components/pixel/PixelLoader";
 import PixelEmpty from "@/components/pixel/PixelEmpty";
+import ShareButtons from "@/components/ShareButtons";
 
 type Result = { solved: boolean; wrong: number; minutes: number | null };
 type Row = { rank: number; username: string; solved: number; penalty: number; problems: Record<string, Result>; isMe: boolean };
@@ -15,6 +16,7 @@ type Data = {
   problems: { label: string; slug: string; title: string; difficulty: string; href: string }[];
   standings: Row[];
   me: Row | null;
+  canShare?: boolean;
 };
 
 const REFRESH_MS = 15_000;
@@ -84,6 +86,10 @@ export default function ContestPage({ params }: { params: { id: string } }) {
         </span>
         {status !== "ended" && (
           <span className="font-mono text-2xl text-bright" aria-live="off">{formatDuration((status === "upcoming" ? start : end) - now)}</span>
+        )}
+        {status === "ended" && data.canShare && data.me && (
+          <ShareButtons path={`/contests/${data.contest.id}`}
+                        text={`I placed #${data.me.rank} in "${data.contest.title}" on BitFlow, solving ${data.me.solved} of ${data.problems.length}`} />
         )}
       </div>
 

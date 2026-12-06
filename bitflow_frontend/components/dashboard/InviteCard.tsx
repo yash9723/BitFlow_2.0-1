@@ -5,7 +5,10 @@ import ShareButtons from "@/components/ShareButtons";
 
 type Invites = { allowed: boolean; path?: string; xp?: number; max?: number; joined?: number; solved?: number };
 
-export default function InviteCard({ title }: { title: ReactNode }) {
+/** From a week on, the share says so: a streak is the brag worth posting. */
+const STREAK_TO_SHARE = 7;
+
+export default function InviteCard({ title, streak = 0 }: { title: ReactNode; streak?: number }) {
   const [d, setD] = useState<Invites | null>(null);
   useEffect(() => { fetch("/api/invites").then((r) => (r.ok ? r.json() : null)).then(setD).catch(() => {}); }, []);
   if (!d?.allowed || !d.path) return null;
@@ -20,7 +23,9 @@ export default function InviteCard({ title }: { title: ReactNode }) {
       <p className="text-bright">
         {d.joined ? `${d.joined} joined with your link, ${d.solved} solved a problem.` : "Nobody has joined with your link yet."}
       </p>
-      <ShareButtons path={d.path} text="I'm learning Verilog and chip design on BitFlow. Join me:" />
+      <ShareButtons path={d.path} text={streak >= STREAK_TO_SHARE
+        ? `${streak} days in a row learning Verilog and chip design on BitFlow. Join me:`
+        : "I'm learning Verilog and chip design on BitFlow. Join me:"} />
     </div>
     </section>
   );

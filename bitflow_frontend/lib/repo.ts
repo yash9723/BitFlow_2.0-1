@@ -13,7 +13,7 @@ export const REPORTS_TO_HIDE = 3;   // reports that hide a repo or profile until
 /** Lowercase letters, digits and inner dashes, 1-40 characters. */
 export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 /** Paths under /u/<username>/ the site uses or will use (OG images, Phase 3 tabs). */
-export const RESERVED_SLUGS = new Set(["opengraph-image", "twitter-image", "stars", "followers", "following", "repos", "activity", "settings"]);
+export const RESERVED_SLUGS = new Set(["opengraph-image", "twitter-image", "stars", "followers", "following", "repos", "activity", "settings", "solved"]);
 export const TOPIC_RE = /^[a-z0-9][a-z0-9-]{0,23}$/;
 
 export function slugProblem(s: unknown): string | null {

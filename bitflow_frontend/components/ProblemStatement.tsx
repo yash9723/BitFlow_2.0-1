@@ -24,6 +24,7 @@ import { designReviewPrompt, type DesignScores } from "@/lib/ai-prompts";
 import Discussion from "./Discussion";
 import { CounterexampleView, FailingWaveformView } from "./WaveformPanel";
 import SubmissionReceipt from "./SubmissionReceipt";
+import ShareButtons from "./ShareButtons";
 import Link from "next/link";
 import { ALL_MODULES } from "@/lib/path/curriculum";
 import { pathHref, problemKey } from "@/lib/path/state";
@@ -206,6 +207,7 @@ export default function ProblemStatement({
         {submission && (
           <Section title="Last Submission">
             <SubmissionReceipt result={submission} title={problem.title} />
+            {submission.accepted && submission.share && <ShareButtons className="mt-2" path={submission.share} text={`I solved "${problem.title}" on BitFlow`} />}
             {!submission.accepted && onExplainFailure && <ExplainFailureButton onClick={onExplainFailure} />}
             {submission.accepted && onReviewDesign && history && <ReviewDesignButton slug={history.slug} submission={submission} onAsk={onReviewDesign} />}
             {submission.accepted && ALL_MODULES.some((m) => m.id === problem.moduleId) && (

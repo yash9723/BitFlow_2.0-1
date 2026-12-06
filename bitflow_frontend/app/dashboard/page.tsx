@@ -466,7 +466,7 @@ function DashboardContent() {
         </section>
 
         {/* ── Invite (adults only: the card renders nothing otherwise) ── */}
-        <InviteCard title={<SectionTitle>Invite</SectionTitle>} />
+        <InviteCard title={<SectionTitle>Invite</SectionTitle>} streak={daily?.streak ?? 0} />
       </main>
 
       <DashboardFooter />

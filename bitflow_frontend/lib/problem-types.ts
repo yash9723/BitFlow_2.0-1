@@ -266,6 +266,8 @@ export interface SubmissionResult {
   totalDurationMs: number;
   /** The design.v code that was submitted */
   submittedCode:  string;
+  /** The public "Solved X in N tries" card to share (lib/share-cards.ts), or null. */
+  share?:         string | null;
   /** XP earned from this submission (0 if not first solve) */
   xpEarned:       number;
   /** Your total XP after it (signed in only): shows when a level was crossed */

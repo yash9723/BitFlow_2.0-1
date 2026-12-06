@@ -108,6 +108,8 @@ export interface ArenaVerdictItem {
 
 export interface ArenaSubmissionResult {
   id:              string;
+  /** The public "Solved X in N tries" card to share (lib/share-cards.ts), or null. */
+  share?:          string | null;
   problemId:       string;
   timestamp:       number;
   verdicts:        ArenaVerdictItem[];

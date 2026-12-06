@@ -29,6 +29,7 @@ import { reportError } from "@/lib/error-log";
 import { problemHref } from "@/lib/problem-href";
 import { recordActivity } from "@/lib/social-server";
 import { creditInviter } from "@/lib/invites";
+import { solvedCard, solvedPath } from "@/lib/share-cards";
 import { cookies } from "next/headers";
 import { lockedAttemptFor } from "@/lib/interview-server";
 import { LOCK_COOKIE, MAX_SUBMITS_PER_PROBLEM, leaseLive } from "@/lib/lock";
@@ -227,6 +228,10 @@ export async function POST(
     ? (await prisma.userXp.findUnique({ where: { userId: user.id }, select: { totalXp: true } }).catch(() => null))?.totalXp ?? null
     : null;
 
+  // A shareable "Solved X in N tries" card, when this solve would show on a public profile. Never during a locked test.
+  const share = user && grade.accepted && !attempt && (await solvedCard(user.username, question.slug).catch(() => null))
+    ? solvedPath(user.username, question.slug) : null;
+
   return NextResponse.json({
     submission: {
       id:              saved?.id ?? crypto.randomUUID(),
@@ -247,6 +252,7 @@ export async function POST(
       counterexample:  cx,
       metrics:         scores,
       timing:          timing ? { fmaxMhz, targetMhz: timing.targetMhz } : null,
+      share,
     },
   });
 }

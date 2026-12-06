@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
 import { contestStatus, parseSlugs, PENALTY_MINUTES, standings } from "@/lib/contests";
 import { problemHref } from "@/lib/problem-href";
-import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
+import { PRIVACY_SELECT, isMinor, publicName } from "@/lib/privacy";
 
 export const dynamic = "force-dynamic";
 
@@ -53,5 +53,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
 
   const strip = ({ userId, ...r }: (typeof rows)[number]) => ({ ...r, isMe: !!me && userId === me.id });
   const mine = me ? rows.find((r) => r.userId === me.id) : undefined;
-  return NextResponse.json({ ...base, problems, standings: rows.slice(0, 100).map(strip), me: mine ? strip(mine) : null });
+  // An adult may share their own finished result (the share text names only their rank).
+  const canShare = !!mine && status === "ended" && !isMinor(me!);
+  return NextResponse.json({ ...base, problems, standings: rows.slice(0, 100).map(strip), me: mine ? strip(mine) : null, canShare });
 }

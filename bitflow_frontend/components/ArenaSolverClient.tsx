@@ -18,6 +18,7 @@ import Terminal from "@/components/Terminal";
 import WaveformPanel, { CounterexampleView, FailingWaveformView } from "@/components/WaveformPanel";
 import { WaveformPanelWrapper } from "./WaveformPanelWrapper";
 import PixelLoader from "@/components/pixel/PixelLoader";
+import ShareButtons from "@/components/ShareButtons";
 
 // Monaco is browser-only; the panels start closed, so they load after the page.
 const Editor = dynamic(() => import("@/components/Editor"), {
@@ -181,6 +182,9 @@ export function ArenaSolverClient({ problem }: Props) {
             {hook.submission?.accepted && !writesTb && (
               <ReviewDesignButton slug={problem.slug} submission={hook.submission}
                                   onAsk={(prompt) => { setTutorOpen(true); setAiAsk({ id: Date.now(), prompt }); }} />
+            )}
+            {hook.submission?.accepted && hook.submission.share && (
+              <ShareButtons path={hook.submission.share} text={`I solved "${problem.title}" on BitFlow`} />
             )}
             {hook.submission?.timing && <TimingResult {...hook.submission.timing} />}
             {hook.submission?.counterexample && <CounterexampleView data={hook.submission.counterexample} />}
