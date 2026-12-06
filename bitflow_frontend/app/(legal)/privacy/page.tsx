@@ -17,7 +17,7 @@ export default function PrivacyPage() {
   return (
     <>
       <h1>Privacy notice</h1>
-      <p className="text-ghost text-[12px]">Version {CONSENT_VERSION} · last updated 5 December 2026</p>
+      <p className="text-ghost text-[12px]">Version {CONSENT_VERSION} · last updated 6 December 2026</p>
 
       <p>
         {SITE_NAME} is run by {OPERATOR} (&quot;we&quot;), the Data Fiduciary for your personal data under India&apos;s Digital
@@ -30,7 +30,7 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>Account:</strong> your username, a salted hash of your password (never the password itself), an optional
           recovery code (also only a hash), and your <em>month and year</em> of birth. <em>Why:</em> to sign you in, and to know
-          whether a parent must agree (under 18). We don&apos;t ask for your email, phone or real name.</li>
+          whether a parent must agree (under 18). We don&apos;t ask for your phone or real name, and an email address is optional (see Email below).</li>
         <li><strong>Google or GitHub sign-in (optional):</strong> if you choose it, Google or GitHub tells us your account ID there,
           and your email address (Google) or login name (GitHub). We use the email or login once, to suggest a username, and
           don&apos;t keep it; we keep only the account ID. <em>Why:</em> to recognise you when you sign in that way. You can
@@ -160,7 +160,7 @@ export default function PrivacyPage() {
       <p>
         Traffic is encrypted with HTTPS, passwords are hashed with scrypt, the database can only be opened with credentials that
         only our servers hold, and backups are encrypted. If a personal-data breach happens, we will tell the Data Protection Board and everyone affected
-        without delay, and within 72 hours, with a notice on the site (we don&apos;t have your email) explaining what happened, what
+        without delay, and within 72 hours, with a notice on the site (most accounts have no email address) explaining what happened, what
         data was involved, what we are doing and what you can do.
       </p>
 
