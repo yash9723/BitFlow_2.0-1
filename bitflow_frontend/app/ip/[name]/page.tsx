@@ -4,6 +4,7 @@
  */
 import type { Metadata } from "next";
 import Link from "next/link";
+import UserLink from "@/components/UserLink";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import SiteHeader from "@/components/SiteHeader";
@@ -56,7 +57,7 @@ export default async function IpBlockPage({ params, searchParams }: Props) {
           {v.yankedAt && <p className="text-[12px] text-danger">This version was withdrawn by its author.</p>}
           <p className="text-[13px] text-pale">{p.description}</p>
           <p className="text-[12px] text-ghost">
-            {p.license} · by {ownerShown(p.owner) ? <Link href={`/u/${p.owner.username}`} className="text-info hover:underline">{p.owner.username}</Link> : publicName(p.owner)}
+            {p.license} · by {ownerShown(p.owner) ? <UserLink username={p.owner.username} className="text-info hover:underline" /> : publicName(p.owner)}
             {" "}· published {v.createdAt.toISOString().slice(0, 10)}
           </p>
           <IpBadges badges={parse<Badge[]>(v.badges, [])} />

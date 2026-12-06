@@ -7,6 +7,7 @@
  */
 
 import Link from "next/link";
+import UserLink from "@/components/UserLink";
 import { prisma } from "@/lib/prisma";
 import Avatar from "@/components/Avatar";
 import ForkButton from "@/components/ForkButton";
@@ -90,13 +91,13 @@ export default async function SharedDesignView({ s, me, notice }: { s: Share; me
           <div className="min-w-0 space-y-1">
             <div className="text-[10px] uppercase tracking-[0.18em] text-phosphor">{kindLine}</div>
             <h1 className="font-serif text-3xl break-words">
-              {repo && <Link href={`/u/${s.owner.username}`} className="text-dim hover:text-phosphor">{s.owner.username} / </Link>}
+              {repo && <><UserLink username={s.owner.username} className="text-dim hover:text-phosphor" /><span className="text-dim"> / </span></>}
               {s.title}
             </h1>
             {repo && s.description && <p className="text-[13px] text-pale">{s.description}</p>}
             <p className="text-[12px] text-dim flex flex-wrap items-center gap-1.5">
               <Avatar value={encodeAvatar(avatarFor(s.owner, me?.id))} seed={s.owner.username} size={16} />
-              {repo ? <Link href={`/u/${s.owner.username}`} className="hover:text-phosphor">{name}</Link> : <span>by {name}</span>}
+              {repo ? <UserLink username={s.owner.username} className="hover:text-phosphor">{name}</UserLink> : <span>by {name}</span>}
               <span>· {day(repo ? s.publishedAt! : s.createdAt)}{edited}</span>
               {typeof circuit === "object" && circuit && <span>· {circuit.parts.length} parts</span>}
               {s.forks > 0 && <span>· forked {s.forks} {s.forks === 1 ? "time" : "times"}</span>}

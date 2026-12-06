@@ -22,8 +22,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 export async function GET(request: Request) {
-  const { items } = await searchIp({ q: cleanQuery(new URL(request.url).searchParams.get("q")), offset: 0 });
-  return NextResponse.json({ blocks: items.slice(0, 100) }, { headers: { "Cache-Control": "public, max-age=60" } });
+  const { items } = await searchIp({ q: cleanQuery(new URL(request.url).searchParams.get("q")), offset: 0, size: 100 });
+  return NextResponse.json({ blocks: items }, { headers: { "Cache-Control": "public, max-age=60" } });
 }
 
 export async function POST(request: Request) {

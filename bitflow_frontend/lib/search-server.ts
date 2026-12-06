@@ -24,9 +24,9 @@ const PERSON = {
   id: true, username: true, avatar: true, bio: true, publicProfile: true, bannedAt: true, usernamePending: true, createdAt: true, ...PRIVACY_SELECT,
 } as const;
 
-const page = <T,>(all: T[], offset: number) => ({
-  items: all.slice(offset, offset + SEARCH_PAGE),
-  next: offset + SEARCH_PAGE < all.length ? offset + SEARCH_PAGE : null,
+const page = <T,>(all: T[], offset: number, size = SEARCH_PAGE) => ({
+  items: all.slice(offset, offset + size),
+  next: offset + size < all.length ? offset + size : null,
   total: all.length,
 });
 
@@ -39,7 +39,7 @@ export type PersonResult = {
 export async function searchPeople(o: { q: string; sort: PeopleSort; topic?: string | null; offset: number; viewerId?: string | null }) {
   const topic = o.topic && TOPIC_RE.test(o.topic) ? o.topic : null;
   const ids = o.q
-    ? (await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "User" WHERE LOWER("username") LIKE ${likePattern(o.q)} OR LOWER(COALESCE("bio", '')) LIKE ${likePattern(o.q)} LIMIT ${CANDIDATES * 2}`).map((r) => r.id)
+    ? (await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "User" WHERE "publicProfile" = ${true} AND "bannedAt" IS NULL AND (LOWER("username") LIKE ${likePattern(o.q)} OR LOWER(COALESCE("bio", '')) LIKE ${likePattern(o.q)}) LIMIT ${CANDIDATES * 2}`).map((r) => r.id)
     : null;
   const [rows, hidden] = await Promise.all([
     prisma.user.findMany({
@@ -112,7 +112,7 @@ export async function searchProjects(o: { q: string; sort: ProjectSort; topic?: 
   const topic = o.topic && TOPIC_RE.test(o.topic) ? o.topic : null;
   const trend = o.sort === "trending" ? await trending() : null;
   const ids = o.q
-    ? (await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "SharedDesign" WHERE LOWER("title") LIKE ${likePattern(o.q)} OR LOWER(COALESCE("description", '')) LIKE ${likePattern(o.q)} OR LOWER(COALESCE("slug", '')) LIKE ${likePattern(o.q)} LIMIT ${CANDIDATES * 2}`).map((r) => r.id)
+    ? (await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "SharedDesign" WHERE "public" = ${true} AND (LOWER("title") LIKE ${likePattern(o.q)} OR LOWER(COALESCE("description", '')) LIKE ${likePattern(o.q)} OR LOWER(COALESCE("slug", '')) LIKE ${likePattern(o.q)}) LIMIT ${CANDIDATES * 2}`).map((r) => r.id)
     : null;
   const idFilter = ids && trend ? ids.filter((id) => trend.has(id)) : ids ?? (trend ? Array.from(trend.keys()) : null);
   const [rows, hiddenDesigns, hiddenUsers] = await Promise.all([
@@ -138,7 +138,7 @@ export async function searchProjects(o: { q: string; sort: ProjectSort; topic?: 
 export type IpResult = { name: string; description: string; license: string; owner: string; updatedAt: Date; version: string; badges: unknown[] };
 
 /** Published IP blocks (with a version that isn't yanked) matching `q` in name or description, newest first. */
-export async function searchIp(o: { q: string; offset: number }) {
+export async function searchIp(o: { q: string; offset: number; size?: number }) {
   const ids = o.q
     ? (await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "IpPackage" WHERE LOWER("name") LIKE ${likePattern(o.q)} OR LOWER("description") LIKE ${likePattern(o.q)} LIMIT ${CANDIDATES}`).map((r) => r.id)
     : null;
@@ -154,7 +154,7 @@ export async function searchIp(o: { q: string; offset: number }) {
     return latest ? [{ name: p.name, description: p.description, license: p.license, owner: publicName(p.owner), updatedAt: p.updatedAt,
                        version: latest.version, badges: parse(latest.badges) }] : [];
   });
-  return page(blocks, o.offset);
+  return page(blocks, o.offset, o.size);
 }
 
 /** The hover card: a small public summary, or null when the profile isn't shown (same rule as search). */

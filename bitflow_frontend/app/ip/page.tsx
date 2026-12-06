@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 export default async function IpLibraryPage({ searchParams }: { searchParams: { q?: string } }) {
   const q = cleanQuery(searchParams.q);
-  const blocks = (await searchIp({ q, offset: 0 })).items.slice(0, 100)
+  const blocks = (await searchIp({ q, offset: 0, size: 100 })).items
     .map((b) => ({ ...b, latest: b.version, badges: b.badges as Badge[] }));
 
   return (

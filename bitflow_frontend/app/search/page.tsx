@@ -22,6 +22,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Search people and projects",
   description: "Find BitFlow learners, their hardware design repos and verified IP blocks.",
+  robots: { index: false, follow: true },   // bios of people who opted out of search engines (User.indexable) show here
 };
 
 const TABS: [SearchTab, string][] = [["people", "People"], ["projects", "Projects"], ["ip", "IP blocks"]];

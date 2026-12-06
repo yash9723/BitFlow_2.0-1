@@ -51,22 +51,22 @@ export default function UserLink({ username, className = "", children }: { usern
             onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) open(); }} onBlur={close}>
         {children ?? username}
       </Link>
-      {pos && card && (
-        <div role="tooltip" onPointerEnter={() => clearTimeout(timer.current)} onPointerLeave={close}
-             style={{ left: pos.left, top: pos.top }}
-             className="fixed z-[90] w-72 rounded-lg border border-rim bg-pit p-3 shadow-2xl text-left font-sans pointer-events-auto">
-          <div className="flex items-center gap-3">
+      {pos && card && (   // spans, so the card is valid inside a <p> or <span>
+        <span role="tooltip" onPointerEnter={() => clearTimeout(timer.current)} onPointerLeave={close}
+              style={{ left: pos.left, top: pos.top }}
+              className="fixed z-[90] block w-72 rounded-lg border border-rim bg-pit p-3 shadow-2xl text-left font-sans whitespace-normal">
+          <span className="flex items-center gap-3">
             <Avatar value={card.avatar} seed={card.username} size={40} />
-            <div className="min-w-0">
-              <div className="font-semibold text-bright truncate">{card.username}</div>
-              <div className="text-[10.5px] font-mono text-dim">joined {card.joined}</div>
-            </div>
-          </div>
-          {card.bio && <p className="mt-2 text-[12px] text-pale line-clamp-3 break-words">{card.bio}</p>}
-          <div className="mt-2 text-[11px] font-mono text-ghost">
+            <span className="block min-w-0">
+              <span className="block font-semibold text-bright truncate">{card.username}</span>
+              <span className="block text-[10.5px] font-mono text-dim">joined {card.joined}</span>
+            </span>
+          </span>
+          {card.bio && <span className="mt-2 block text-[12px] text-pale line-clamp-3 break-words">{card.bio}</span>}
+          <span className="mt-2 block text-[11px] font-mono text-ghost">
             {card.followers} {card.followers === 1 ? "follower" : "followers"} · {card.repos} {card.repos === 1 ? "repo" : "repos"} · {card.xp.toLocaleString("en-US")} XP
-          </div>
-        </div>
+          </span>
+        </span>
       )}
     </>
   );
