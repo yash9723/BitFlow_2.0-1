@@ -37,7 +37,9 @@ export default function EmailSettings() {
   const save = async () => {
     const { ok, d } = await call("PUT", { email: input });
     if (!ok) return setMsg(d.error ?? "Couldn't save that address.");
-    setMsg(d.verified ? "That address is already confirmed." : "We sent a link to that address. Open it within 24 hours to confirm.");
+    setMsg(d.verified ? "That address is already confirmed."
+      : d.sent === false ? "Saved, but the email couldn't be sent just now. Try Resend in a few minutes."
+      : "We sent a link to that address. Open it within 24 hours to confirm.");
     setInput("");
     const g = await fetch("/api/email").then((r) => r.json()).catch(() => null);
     if (g) setS(g);

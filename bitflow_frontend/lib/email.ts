@@ -125,8 +125,12 @@ export async function sendEmail(m: Outgoing, doFetch: typeof fetch = fetch): Pro
       }),
       signal: AbortSignal.timeout(15_000),
     });
-    return res.ok ? { sent: true } : { sent: false, reason: `brevo ${res.status}` };
-  } catch {
+    if (res.ok) return { sent: true };
+    // Brevo's reason (e.g. an unauthorised IP, a bad key) goes to the runtime log; the address never does.
+    console.warn("email: brevo refused", res.status, (await res.text().catch(() => "")).slice(0, 300));
+    return { sent: false, reason: `brevo ${res.status}` };
+  } catch (e) {
+    console.warn("email: brevo unreachable", e instanceof Error ? e.message : e);
     return { sent: false, reason: "network" };
   }
 }
