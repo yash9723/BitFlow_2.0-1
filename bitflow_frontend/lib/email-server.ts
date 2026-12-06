@@ -27,10 +27,12 @@ export async function sendVerification(userId: string, email: string): Promise<b
   if (!(await reserveSend(false))) return false;
   const link = `${SITE_URL}/email/confirm?token=${token}`;
   const { html, text } = render("Confirm your email address", [
-    `Someone (we hope you) asked to get ${SITE_NAME} email at this address. Confirm it within 24 hours:`,
-    { text: "Confirm my address", href: link },
+    `Someone (we hope you) asked to get ${SITE_NAME} email at this address. Confirm it within 24 hours and you're set.`,
+    { button: "Confirm my address", href: link },
+    { note: `Button not working? Paste this into your browser: ${link}` },
     "If it wasn't you, ignore this message: nothing more will be sent.",
-  ], { why: `You got this because this address was entered in ${SITE_NAME}'s settings.`, unsubscribe: null });
+  ], { why: `You got this because this address was entered in ${SITE_NAME}'s settings.`, unsubscribe: null },
+  { tag: "Confirm email", preheader: "One click to start getting your weekly digest." });
   return (await sendEmail({ to: email, subject: `Confirm your ${SITE_NAME} email`, html, text })).sent;
 }
 

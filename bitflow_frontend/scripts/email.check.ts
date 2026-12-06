@@ -52,6 +52,13 @@ assert.ok(html.includes("Hi &lt;b&gt;") && html.includes("a&amp;b") && html.incl
 assert.ok(text.includes("a&b: https://x/?a=1&b=\"2\"") && text.includes("Unsubscribe: https://u/?s=1"));
 assert.ok(!E.render("h", [], { why: "w", unsubscribe: null }).html.includes("Unsubscribe"));
 
+{
+  const r = E.render("h", [{ section: "<s>", count: 2 }, { button: "<b>", href: "https://x/?a=\"1\"" }, { note: "<n>" },
+    { stat: 3, label: "<l>", cells: ["on", "off", "due"] }], { why: "w", unsubscribe: null }, { tag: "<t>", preheader: "<p>" });
+  assert.ok(["<s>", "<b>", "<n>", "<l>", "<t>", "<p>"].every((x) => !r.html.includes(x)) && r.html.includes("&lt;s&gt;") && r.html.includes("&quot;1&quot;"));
+  assert.ok(r.text.includes("## <S>") && r.text.includes('<b>: https://x/?a="1"') && r.text.includes("3 <l>"));
+}
+
 // ── From header ──
 assert.deepEqual(E.parseFrom("BitFlow <noreply@bitflowvlsi.com>"), { name: "BitFlow", email: "noreply@bitflowvlsi.com" });
 assert.deepEqual(E.parseFrom("noreply@bitflowvlsi.com"), { name: "BitFlow", email: "noreply@bitflowvlsi.com" });

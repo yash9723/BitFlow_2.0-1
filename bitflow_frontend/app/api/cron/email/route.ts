@@ -32,7 +32,7 @@ const same = (a: string, b: string) => a.length === b.length && crypto.timingSaf
 const abs = (href: string) => (href.startsWith("http") ? href : `${SITE_URL}${href}`);
 
 type Recipient = { id: string; email: string | null; emailPrefs: string | null; createdAt: Date; xp: { lastDailyBonus: string | null; dailyStreak: number; streakFreezes: number } | null };
-type Message = { subject: string; heading: string; lines: Line[] } | null;
+type Message = { subject: string; heading: string; lines: Line[]; preheader: string } | null;
 
 /** Whether `kind` is due for this user today (switch on, not already sent in its period). */
 function due(kind: EmailKind, r: Recipient, today: string, weekday: number): boolean {
@@ -52,9 +52,11 @@ function due(kind: EmailKind, r: Recipient, today: string, weekday: number): boo
 async function compose(kind: EmailKind, r: Recipient, today: string): Promise<Message> {
   if (kind === "streak") {
     const n = r.xp!.dailyStreak;
-    return { subject: `Your ${n}-day streak ends tonight (UTC)`, heading: `Keep your ${n}-day streak`, lines: [
+    return { subject: `Your ${n}-day streak ends tonight (UTC)`, heading: `Keep your ${n}-day streak`,
+      preheader: "Today's challenge is still open. Solve it before 00:00 UTC.", lines: [
+      { stat: n, label: "day streak, today still to do", cells: [...Array<"off" | "on">(7 - Math.min(n, 6) - 1).fill("off"), ...Array<"on">(Math.min(n, 6)).fill("on"), "due"] },
       `Today's daily challenge isn't solved yet. Your streak ends at 00:00 UTC (05:30 in India) unless you solve it.`,
-      { text: "Open today's challenge", href: `${SITE_URL}/dashboard` },
+      { button: "Open today's challenge", href: `${SITE_URL}/dashboard` },
     ] };
   }
   if (kind === "notify") {
@@ -65,9 +67,11 @@ async function compose(kind: EmailKind, r: Recipient, today: string): Promise<Me
     const actors = await prisma.user.findMany({ where: { id: { in: rows.map((n) => n.actorId).filter((x): x is string => !!x) } },
       select: { id: true, username: true, publicProfile: true, bannedAt: true, ...PRIVACY_SELECT } });
     const name = new Map(actors.filter(ownerShown).map((a) => [a.id, a.username]));
-    return { subject: `${plural(rows.length, "new notification")} on ${SITE_NAME}`, heading: "What happened to your work", lines: [
-      ...rows.map((n) => notifyText(n.kind, n.actorId ? name.get(n.actorId) ?? null : null, n.title)),
-      { text: "See all notifications", href: `${SITE_URL}/notifications` },
+    return { subject: `${plural(rows.length, "new notification")} on ${SITE_NAME}`, heading: "What happened to your work",
+      preheader: notifyText(rows[0].kind, rows[0].actorId ? name.get(rows[0].actorId) ?? null : null, rows[0].title), lines: [
+      { section: "Since your last summary", count: rows.length },
+      ...rows.map((n) => ({ text: notifyText(n.kind, n.actorId ? name.get(n.actorId) ?? null : null, n.title), href: `${SITE_URL}/notifications` })),
+      { button: "See all notifications", href: `${SITE_URL}/notifications` },
     ] };
   }
   // digest
@@ -82,13 +86,18 @@ async function compose(kind: EmailKind, r: Recipient, today: string): Promise<Me
   const recent = feed.items.filter((i) => Date.parse(i.createdAt) >= weekAgo.getTime()).slice(0, 6);
   if (!recent.length && !problems.length && !contests.length) return null;
   const streak = r.xp ? currentStreak(r.xp, today) : 0;
-  return { subject: `Your week on ${SITE_NAME}`, heading: "Your week on BitFlow", lines: [
-    ...(streak ? [`You're on a ${streak}-day streak.`] : []),
-    ...(recent.length ? ["From people you follow:", ...recent.map((i) => ({ text: `${i.actor.username} ${activityText(i.kind, i.title)}`, href: abs(i.href) }))] : []),
-    ...(problems.length ? ["New problems:", ...problems.map((q) => ({ text: q.title, href: abs(problemHref(q)) }))] : []),
-    ...(contests.length ? ["Contests:", ...contests.map((c) => ({ text: `${c.title} (${c.startsAt.toISOString().slice(0, 10)})`, href: `${SITE_URL}/contests/${c.id}` }))] : []),
+  const parts = [recent.length && plural(recent.length, "update"), problems.length && plural(problems.length, "new problem"),
+    contests.length && plural(contests.length, "contest")].filter(Boolean).join(", ");
+  return { subject: `Your week on ${SITE_NAME}`, heading: "Your week on BitFlow", preheader: `This week: ${parts}.`, lines: [
+    ...(streak ? [{ stat: streak, label: "day streak" }] : []),
+    ...(recent.length ? [{ section: "From people you follow", count: recent.length }, ...recent.map((i) => ({ text: `${i.actor.username} ${activityText(i.kind, i.title)}`, href: abs(i.href) }))] : []),
+    ...(problems.length ? [{ section: "New problems", count: problems.length }, ...problems.map((q) => ({ text: q.title, href: abs(problemHref(q)) }))] : []),
+    ...(contests.length ? [{ section: "Contests" }, ...contests.map((c) => ({ text: `${c.title} (${c.startsAt.toISOString().slice(0, 10)})`, href: `${SITE_URL}/contests/${c.id}` }))] : []),
+    { button: "Open BitFlow", href: `${SITE_URL}/dashboard` },
   ] };
 }
+
+const TAG: Record<EmailKind, string> = { digest: "Weekly digest", notify: "Daily summary", streak: "Streak" };
 
 const WHY: Record<EmailKind, string> = {
   digest: "You get this weekly digest because you turned it on in your BitFlow settings.",
@@ -121,7 +130,7 @@ export async function GET(request: Request) {
     if (!msg) { await claimSend(r.id, r.emailPrefs, job, today); skipped++; continue; }
     if (!(await reserveSend(true))) { capped = true; break; }
     if (!(await claimSend(r.id, r.emailPrefs, job, today))) { skipped++; continue; }
-    const { html, text } = render(msg.heading, msg.lines, { why: WHY[job], unsubscribe: unsubscribeUrl(r.id, job) });
+    const { html, text } = render(msg.heading, msg.lines, { why: WHY[job], unsubscribe: unsubscribeUrl(r.id, job) }, { tag: TAG[job], preheader: msg.preheader });
     const res = await sendEmail({ to: r.email!, subject: msg.subject, html, text, oneClick: oneClickUrl(r.id, job) });
     if (res.sent) sent++; else failed++;
   }

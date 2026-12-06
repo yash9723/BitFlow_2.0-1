@@ -85,24 +85,112 @@ export const emailEnabled = () => !!(process.env.BREVO_API_KEY && parseFrom(proc
 export const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-/** One line of a message: text, or a link. Text is escaped here, so callers pass user content as is. */
-export type Line = string | { text: string; href: string };
+/**
+ * One block of a message. Text is escaped here, so callers pass user content as is.
+ *   string            a paragraph
+ *   {text, href}      a link row
+ *   {section, count?} a small label over the rows that follow
+ *   {button, href}    the main action
+ *   {stat, label, cells?} a big number; cells draw a row of days ("on" | "off" | "due")
+ *   {note}            small print (a paste-in link, a caveat)
+ */
+export type Line =
+  | string
+  | { text: string; href: string }
+  | { section: string; count?: number }
+  | { button: string; href: string }
+  | { stat: number; label: string; cells?: ("on" | "off" | "due")[] }
+  | { note: string };
 
-/** A plain message in the site's style: heading, lines, a footer saying why you got it, and the unsubscribe link. */
-export function render(heading: string, lines: Line[], footer: { why: string; unsubscribe: string | null }) {
-  const html = `<!doctype html><html><body style="margin:0;background:#0b0f0c;color:#d7e3d9;font:15px/1.6 -apple-system,Segoe UI,sans-serif">`
-    + `<div style="max-width:560px;margin:0 auto;padding:28px 22px">`
-    + `<div style="font:600 13px monospace;color:#3cff8f;letter-spacing:.08em">${escapeHtml(SITE_NAME.toUpperCase())}</div>`
-    + `<h1 style="font-size:20px;color:#fff;margin:14px 0 16px">${escapeHtml(heading)}</h1>`
-    + lines.map((l) => typeof l === "string"
-      ? `<p style="margin:0 0 10px">${escapeHtml(l)}</p>`
-      : `<p style="margin:0 0 10px"><a href="${escapeHtml(l.href)}" style="color:#3cff8f">${escapeHtml(l.text)}</a></p>`).join("")
-    + `<hr style="border:0;border-top:1px solid #1f2a22;margin:24px 0 12px">`
-    + `<p style="font-size:12px;color:#7d8c80;margin:0">${escapeHtml(footer.why)}`
-    + (footer.unsubscribe ? ` <a href="${escapeHtml(footer.unsubscribe)}" style="color:#7d8c80">Unsubscribe</a>` : "")
-    + `</p></div></body></html>`;
-  const text = [heading, "", ...lines.map((l) => (typeof l === "string" ? l : `${l.text}: ${l.href}`)), "", "--",
-    footer.why, ...(footer.unsubscribe ? [`Unsubscribe: ${footer.unsubscribe}`] : [])].join("\n");
+/** Header tag (what kind of message this is) and the inbox preview line. */
+export interface Meta { tag?: string; preheader?: string }
+
+// Site tokens (app/globals.css), written out because mail clients don't read CSS variables.
+const C = { void: "#07080a", pit: "#0d0e11", shaft: "#13141a", rim: "#22232d", muted: "#2e3040", dim: "#80839d",
+  ghost: "#9598ac", pale: "#b0b3cc", bright: "#e8eaf6", phos: "#00e87a", faint: "#003d22", warn: "#ffb84d" };
+const MONO = "'Departure Mono','SFMono-Regular',Menlo,Consolas,'Liberation Mono',monospace";
+const SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+const e = escapeHtml;
+
+function block(l: Line): string {
+  if (typeof l === "string") return `<p style="margin:0 0 16px;font:15px/1.65 ${SANS};color:${C.pale}">${e(l)}</p>`;
+  if ("section" in l) {
+    return `<p style="margin:26px 0 4px;font:12px/1.4 ${MONO};letter-spacing:.12em;text-transform:uppercase;color:${C.ghost}">`
+      + `${e(l.section)}${l.count ? `<span style="color:${C.dim}">&nbsp;&nbsp;${l.count}</span>` : ""}</p>`;
+  }
+  if ("button" in l) {
+    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 18px"><tr>`
+      + `<td bgcolor="${C.phos}" style="background:${C.phos};border-radius:4px">`
+      + `<a href="${e(l.href)}" style="display:inline-block;padding:13px 22px;font:14px/1 ${MONO};letter-spacing:.02em;color:${C.void};text-decoration:none">${e(l.button)}</a>`
+      + `</td></tr></table>`;
+  }
+  if ("stat" in l) {
+    const cells = (l.cells ?? []).map((c) => `<td width="22" height="10" style="width:22px;height:10px;padding:0;border-radius:2px;`
+      + (c === "on" ? `background:${C.phos}` : c === "due" ? `border:1px solid ${C.warn}` : `background:${C.muted}`)
+      + `;font-size:0;line-height:0">&nbsp;</td><td width="4" style="width:4px;font-size:0">&nbsp;</td>`).join("");
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 20px;border:1px solid ${C.rim};border-radius:6px" bgcolor="${C.shaft}"><tr>`
+      + `<td style="padding:18px 20px">`
+      + `<div style="font:40px/1 ${MONO};color:${C.phos}">${l.stat}</div>`
+      + `<div style="margin-top:8px;font:13px/1.4 ${SANS};color:${C.ghost}">${e(l.label)}</div>`
+      + (cells ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:14px"><tr>${cells}</tr></table>` : "")
+      + `</td></tr></table>`;
+  }
+  if ("note" in l) return `<p style="margin:0 0 14px;font:12px/1.6 ${SANS};color:${C.dim};word-break:break-all">${e(l.note)}</p>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>`
+    + `<td style="padding:11px 0;border-bottom:1px solid ${C.rim}">`
+    + `<a href="${e(l.href)}" style="font:15px/1.5 ${SANS};color:${C.bright};text-decoration:none">${e(l.text)}</a></td>`
+    + `<td align="right" style="padding:11px 0 11px 12px;border-bottom:1px solid ${C.rim};white-space:nowrap">`
+    + `<a href="${e(l.href)}" style="font:12px/1.5 ${MONO};color:${C.phos};text-decoration:none">open</a></td></tr></table>`;
+}
+
+function textLine(l: Line): string {
+  if (typeof l === "string") return l;
+  if ("section" in l) return `\n## ${l.section.toUpperCase()}`;
+  if ("button" in l) return `${l.button}: ${l.href}`;
+  if ("stat" in l) return `${l.stat} ${l.label}`;
+  if ("note" in l) return l.note;
+  return `- ${l.text}: ${l.href}`;
+}
+
+/** A message in the site's terminal style: header bar, heading, blocks, and a footer saying why you got it. */
+export function render(heading: string, lines: Line[], footer: { why: string; unsubscribe: string | null }, meta: Meta = {}) {
+  const host = SITE_URL.replace(/^https?:\/\//, "");
+  const tag = meta.tag ?? "message";
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">`
+    + `<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark">`
+    + `<title>${e(heading)}</title><style>`
+    + `@font-face{font-family:'Departure Mono';src:url(${SITE_URL}/email/DepartureMono-Regular.woff2) format('woff2')}`
+    + `@media (max-width:620px){.px{padding-left:20px!important;padding-right:20px!important}.h1{font-size:24px!important}}`
+    + `</style></head>`
+    + `<body style="margin:0;padding:0;background:${C.void}" bgcolor="${C.void}">`
+    + (meta.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${C.void}">${e(meta.preheader)}${"&#847;&zwnj;&nbsp;".repeat(40)}</div>` : "")
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.void}" style="background:${C.void}"><tr><td align="center" style="padding:32px 12px">`
+    + `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">`
+    // card
+    + `<tr><td bgcolor="${C.pit}" style="background:${C.pit};border:1px solid ${C.rim};border-top:3px solid ${C.phos};border-radius:8px">`
+    // header bar
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>`
+    + `<td class="px" style="padding:18px 32px;border-bottom:1px solid ${C.rim}">`
+    + `<a href="${SITE_URL}" style="text-decoration:none"><img src="${SITE_URL}/bitflow_logo_64.png" width="22" height="22" alt="" style="vertical-align:middle;border:0">`
+    + `<span style="vertical-align:middle;margin-left:10px;font:15px/1 ${MONO};letter-spacing:.04em;color:${C.bright}">${e(SITE_NAME)}</span></a></td>`
+    + `<td class="px" align="right" style="padding:18px 32px;border-bottom:1px solid ${C.rim};font:12px/1 ${MONO};letter-spacing:.1em;text-transform:uppercase;color:${C.dim}">${e(tag)}</td>`
+    + `</tr></table>`
+    // body
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="px" style="padding:30px 32px 26px">`
+    + `<h1 class="h1" style="margin:0 0 20px;font:28px/1.25 ${MONO};font-weight:400;color:${C.bright}">${e(heading)}`
+    + `<span style="display:inline-block;width:12px;height:22px;margin-left:8px;vertical-align:-2px;background:${C.phos}">&nbsp;</span></h1>`
+    + lines.map(block).join("")
+    + `</td></tr></table>`
+    + `</td></tr>`
+    // footer
+    + `<tr><td class="px" style="padding:22px 32px 8px;font:12px/1.7 ${SANS};color:${C.dim}">`
+    + `${e(footer.why)}<br>`
+    + (footer.unsubscribe ? `<a href="${e(footer.unsubscribe)}" style="color:${C.ghost};text-decoration:underline">Unsubscribe</a>&nbsp;&nbsp;&middot;&nbsp;&nbsp;` : "")
+    + `<a href="${SITE_URL}/profile#settings" style="color:${C.ghost};text-decoration:underline">Email settings</a>&nbsp;&nbsp;&middot;&nbsp;&nbsp;`
+    + `<a href="${SITE_URL}" style="color:${C.ghost};text-decoration:none;font-family:${MONO}">${e(host)}</a>`
+    + `</td></tr></table></td></tr></table></body></html>`;
+  const text = [heading, "", ...lines.map(textLine), "", "--", footer.why,
+    ...(footer.unsubscribe ? [`Unsubscribe: ${footer.unsubscribe}`] : []), SITE_URL].join("\n");
   return { html, text };
 }
 
