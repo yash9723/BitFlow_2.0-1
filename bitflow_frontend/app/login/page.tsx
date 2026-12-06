@@ -161,7 +161,8 @@ export default function LoginPage() {
     (active ? "bg-phosphor/10 text-phosphor border border-phosphor/30" : "text-ghost hover:text-pale border border-transparent");
 
   return (
-    <div className="relative min-h-screen bg-void overflow-hidden font-ui text-bright">
+    // Always dark: the sign-in art (Bitzy, the board, the chips) is drawn for it, and a signed-out reader has no theme yet.
+    <div data-theme="dark" className="relative min-h-screen bg-void overflow-hidden font-ui text-bright">
       <style>{AUTOFILL}</style>
       <LoginBackground />
 

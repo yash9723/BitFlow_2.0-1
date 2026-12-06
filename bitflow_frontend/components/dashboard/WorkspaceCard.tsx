@@ -14,8 +14,8 @@ import { WORKSPACES, WORKSPACE_GROUPS, workspaceProgress, workspaceStatus, type 
 
 /** Each group's accent: text colour class, the raw colour for the card's CSS, and the PixelBar tone. */
 const ACCENT: Record<WorkspaceGroup, { text: string; color: string; tone: "phosphor" | "info" | "violet" }> = {
-  learn: { text: "text-purple-300", color: "#c084fc", tone: "violet" },
-  build: { text: "text-phosphor", color: "#00e87a", tone: "phosphor" },
+  learn: { text: "text-purple-300 [[data-theme=light]_&]:text-purple-700", color: "#c084fc", tone: "violet" },
+  build: { text: "text-phosphor", color: "rgb(var(--bf-phosphor))", tone: "phosphor" },   // the site accent
   prove: { text: "text-info", color: "#4db8ff", tone: "info" },   // amber means XP and streak only
 };
 
@@ -49,7 +49,8 @@ function WorkspaceCard({ w, data }: { w: Workspace; data: WorkspaceData }) {
         <span className="truncate" aria-hidden>~{w.href}</span>
       </div>
       <div className={`flex flex-1 flex-col ${w.featured ? "lg:flex-row" : ""}`}>
-      <div className={`${a.text} bg-void/70 border-rim/70 ${w.featured ? "h-24 lg:h-auto lg:w-[46%] border-b lg:border-b-0 lg:border-r" : "h-[84px] border-b"} px-3 py-2.5`}>
+      {/* The vignette is a small dark screen in either site theme: its pixel art is drawn for one. */}
+      <div data-theme="dark" className={`ws-screen ${a.text.split(" ")[0]} bg-void/70 border-rim/70 ${w.featured ? "h-24 lg:h-auto lg:w-[46%] border-b lg:border-b-0 lg:border-r" : "h-[84px] border-b"} px-3 py-2.5`}>
         <Vignette id={w.id} progress={progress} />
       </div>
       <div className="flex flex-1 flex-col gap-1 p-4">

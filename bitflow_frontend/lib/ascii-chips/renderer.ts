@@ -12,8 +12,13 @@ import { INK_BODY, INK_DARK, INK_GLASS, INK_GLOW, INK_LIT, INK_SCALE, INK_SHIMME
 import { clamp, hash3 } from "./math";
 
 const ALPHA_LEVELS = 6;
-/** The page behind the canvas (BitFlow's `void`): far chips fade toward it. */
+/** The page behind the canvas (BitFlow's `void`, dark theme): far chips fade toward it. */
 const BACKGROUND: RGB = [7, 8, 10];
+/** The site theme's `void` where the canvas sits (app/globals.css), or the dark one. */
+function pageBackground(el: Element): RGB {
+  const v = getComputedStyle(el).getPropertyValue("--bf-void").trim().split(/\s+/).map(Number);
+  return v.length === 3 && v.every((n) => Number.isFinite(n)) ? (v as RGB) : BACKGROUND;
+}
 const TRAIL_ALPHA = 0.85;
 
 // Sparse glyphs on bright skin, dense glyphs in shadow.
@@ -183,7 +188,10 @@ export class AsciiRenderer {
   private cellColor = new Uint32Array(0);
   private cellGlyph = new Uint16Array(0);
 
+  private background: RGB;
+
   constructor(private canvas: HTMLCanvasElement, public tuning: Tuning, trail: RGB) {
+    this.background = pageBackground(canvas);
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("2D canvas unavailable");
     this.ctx = ctx;
@@ -198,7 +206,7 @@ export class AsciiRenderer {
 
   /** Blend a colour toward the page behind by f (0 → colour, 1 → background), packed 0xRRGGBB. */
   private fade(r: number, g: number, b: number, f: number) {
-    const [br, bg, bb] = BACKGROUND;
+    const [br, bg, bb] = this.background;
     return pack(r + (br - r) * f, g + (bg - g) * f, b + (bb - b) * f);
   }
 

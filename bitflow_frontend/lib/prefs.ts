@@ -1,5 +1,5 @@
 /**
- * lib/prefs.ts — editor and Sandbox preferences (User.prefs, JSON). Pure: the defaults, the allowed values and
+ * lib/prefs.ts — editor, Sandbox, site theme and dashboard layout preferences (User.prefs, JSON). Pure: the defaults, the allowed values and
  * parsePrefs, which keeps only valid fields and fills the rest from the defaults, so a stored blob from an older
  * version (or a tampered one) can never break the editor. Kept in localStorage too, for signed-out visitors and
  * a first paint without waiting for the server (hooks/usePrefs.ts). Self-check: scripts/prefs.check.ts.
@@ -12,6 +12,32 @@ export const CURSORS = ["line", "block", "underline"] as const;
 export const TAB_SIZES = [2, 4, 8] as const;
 export const WAVE_COLORS = ["phosphor", "amber", "cyan", "magenta"] as const;
 export const FONT_SIZE = { min: 11, max: 20 } as const;
+/** The whole site's look (app/globals.css). "system" follows the device's light or dark setting. */
+export const SITE_THEMES = ["dark", "light", "system"] as const;
+export const SITE_ACCENTS = ["phosphor", "amber", "cyan", "magenta"] as const;
+/** The dashboard's sections, in their default order. "steps" (a new account's first steps) can only be hidden. */
+export const DASH_SECTIONS = ["today", "workspaces", "studio", "activity", "following", "invite", "steps"] as const;
+export type DashSection = (typeof DASH_SECTIONS)[number];
+const DEFAULT_DASH = DASH_SECTIONS.join(",");
+
+/**
+ * The dashboard layout is a string ("today,-studio,workspaces,…": the order, "-" for hidden) so it compares with
+ * === like every other pref. Unknown ids and repeats are dropped and sections added later are appended, shown.
+ */
+export function normalizeDash(v: unknown): string {
+  const seen = new Set<string>(), out: string[] = [];
+  for (const t of typeof v === "string" ? v.split(",") : []) {
+    const id = t.trim().replace(/^-/, "");
+    if (!(DASH_SECTIONS as readonly string[]).includes(id) || seen.has(id)) continue;
+    seen.add(id);
+    out.push(t.trim().startsWith("-") ? `-${id}` : id);
+  }
+  for (const id of DASH_SECTIONS) if (!seen.has(id)) out.push(id);
+  return out.join(",");
+}
+/** The layout as a list: every section once, in order, and whether it is hidden. */
+export const dashLayout = (dash: string) => normalizeDash(dash).split(",").map((t) => ({ id: t.replace(/^-/, "") as DashSection, hidden: t.startsWith("-") }));
+export const dashString = (layout: { id: DashSection; hidden: boolean }[]) => normalizeDash(layout.map((s) => (s.hidden ? `-${s.id}` : s.id)).join(","));
 
 export interface Prefs {
   theme: (typeof THEMES)[number];
@@ -26,12 +52,17 @@ export interface Prefs {
   waveColor: (typeof WAVE_COLORS)[number];
   /** The Sandbox's AI panel starts open. */
   aiOpen: boolean;
+  siteTheme: (typeof SITE_THEMES)[number];
+  siteAccent: (typeof SITE_ACCENTS)[number];
+  /** The dashboard's section order and hidden sections (normalizeDash). */
+  dash: string;
 }
 
 /** Today's look: what everyone had before preferences existed. */
 export const DEFAULT_PREFS: Prefs = {
   theme: "phosphor-dark", fontSize: 13, font: "jetbrains", ligatures: true, tabSize: 4, wordWrap: false,
   minimap: false, lineNumbers: "on", cursor: "line", waveColor: "phosphor", aiOpen: false,
+  siteTheme: "dark", siteAccent: "phosphor", dash: DEFAULT_DASH,
 };
 
 export const WAVE_HEX: Record<Prefs["waveColor"], string> = { phosphor: "#00e87a", amber: "#ffb84d", cyan: "#4dd8ff", magenta: "#ff6bd6" };
@@ -58,6 +89,9 @@ export function parsePrefs(input: unknown): Prefs {
     cursor: oneOf(CURSORS, o.cursor, d.cursor),
     waveColor: oneOf(WAVE_COLORS, o.waveColor, d.waveColor),
     aiOpen: bool(o.aiOpen, d.aiOpen),
+    siteTheme: oneOf(SITE_THEMES, o.siteTheme, d.siteTheme),
+    siteAccent: oneOf(SITE_ACCENTS, o.siteAccent, d.siteAccent),
+    dash: normalizeDash(o.dash),
   };
 }
 

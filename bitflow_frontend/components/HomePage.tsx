@@ -165,7 +165,8 @@ function Bench() {
   const [picked, setPicked] = useState(0);
   const example = EXAMPLES[picked];
   return (
-    <div className="rounded-lg border border-rim bg-pit overflow-hidden">
+    // Dark in either site theme: the code and waveform colours are drawn for a dark panel.
+    <div data-theme="dark" className="rounded-lg border border-rim bg-pit text-bright overflow-hidden">
       <div className="flex gap-1 border-b border-rim bg-shaft px-2 pt-2 overflow-x-auto">
         {EXAMPLES.map((e, i) => (
           <button

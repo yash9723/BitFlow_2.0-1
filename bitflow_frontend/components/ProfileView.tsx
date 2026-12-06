@@ -14,6 +14,7 @@ import Link from "next/link";
 import AccountSecurity from "@/components/AccountSecurity";
 import AccountData from "@/components/AccountData";
 import EditorSettings from "@/components/EditorSettings";
+import AppearanceSettings from "@/components/AppearanceSettings";
 import EmailSettings from "@/components/EmailSettings";
 import ShareButtons from "@/components/ShareButtons";
 import { useAuth } from "@/hooks/useAuth";
@@ -443,6 +444,7 @@ export default function ProfileView({ data, own, reportable, hiddenNotice, follo
             <AccountSecurity />
           </div>
           <div className="space-y-6">
+            <AppearanceSettings />
             <div className="border border-rim rounded-xl p-5 bg-pit">
               <h2 className="text-[11px] uppercase tracking-wider text-ghost mb-3">Editor and Sandbox</h2>
               <EditorSettings />
@@ -546,7 +548,7 @@ export default function ProfileView({ data, own, reportable, hiddenNotice, follo
           <div className="border border-rim rounded-xl p-6 bg-pit grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-6 items-center">
             <div className="relative w-32 h-32 shrink-0 mx-auto sm:mx-0">
               <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
-                <circle cx="60" cy="60" r="52" fill="none" stroke="#22232d" strokeWidth="10" />
+                <circle cx="60" cy="60" r="52" fill="none" className="stroke-rim" strokeWidth="10" />
                 {(() => {
                   const circumference = 2 * Math.PI * 52;
                   let offsetAcc = 0;

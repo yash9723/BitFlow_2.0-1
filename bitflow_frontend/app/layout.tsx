@@ -28,6 +28,7 @@ import { OPERATOR, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL, jsonLd }
 import LessonSync from "@/components/LessonSync";
 import SiteChrome from "@/components/SiteChrome";
 import FeedbackWidget from "@/components/feedback/FeedbackWidget";
+import ThemeSync from "@/components/ThemeSync";
 import "./globals.css";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -81,6 +82,13 @@ const SITE_SCHEMA = {
   ],
 };
 
+/**
+ * Runs in <head> before anything is drawn: the stored site theme and accent (lib/prefs.ts, kept in localStorage by
+ * hooks/usePrefs.ts), allow-listed, onto <html>, so a light page never flashes dark. components/ThemeSync.tsx
+ * keeps them current afterwards. Without it (or with junk stored) the page is the original dark + phosphor.
+ */
+const THEME_SCRIPT = `try{var p=JSON.parse(localStorage.getItem("bitflow_prefs")||"{}"),t=p.siteTheme,a=p.siteAccent,d=document.documentElement;if(t==="system")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";d.dataset.theme=t==="light"?"light":"dark";d.dataset.accent=a==="amber"||a==="cyan"||a==="magenta"?a:"phosphor"}catch(e){}`;
+
 export const viewport: Viewport = {
   width:        "device-width",
   initialScale: 1,
@@ -98,10 +106,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`h-full ${inter.variable} ${mono.variable} ${pixel.variable} ${term.variable}`}>
+    // suppressHydrationWarning: THEME_SCRIPT sets data-theme and data-accent before React hydrates.
+    <html lang="en" className={`h-full ${inter.variable} ${mono.variable} ${pixel.variable} ${term.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="h-full overflow-y-auto bg-void text-bright font-mono antialiased">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(SITE_SCHEMA) }} />
         <AuthProvider>
+          <ThemeSync />
           <CelebrationProvider><LockedMode>{children}</LockedMode></CelebrationProvider>
           <SiteChrome>
             <PageViewTracker />

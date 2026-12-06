@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { DEFAULT_PREFS, diffPrefs, parsePrefs } from "../lib/prefs";
+import { DASH_SECTIONS, DEFAULT_PREFS, dashLayout, dashString, diffPrefs, normalizeDash, parsePrefs } from "../lib/prefs";
 
 assert.deepEqual(parsePrefs(null), DEFAULT_PREFS);
 assert.deepEqual(parsePrefs("not json"), DEFAULT_PREFS);
@@ -15,4 +15,20 @@ assert.equal(parsePrefs({ fontSize: 12.5 }).fontSize, 13, "non-integer -> defaul
 assert.deepEqual(diffPrefs(DEFAULT_PREFS), {});
 assert.deepEqual(diffPrefs({ ...DEFAULT_PREFS, theme: "light" }), { theme: "light" });
 assert.deepEqual(parsePrefs(diffPrefs(p)), p, "diff round-trips");
+// Site theme and accent: allow-listed, dark + phosphor by default (nobody's look changes on deploy).
+assert.equal(DEFAULT_PREFS.siteTheme, "dark");
+assert.equal(parsePrefs({ siteTheme: "light", siteAccent: "cyan" }).siteAccent, "cyan");
+assert.equal(parsePrefs({ siteTheme: "neon" }).siteTheme, "dark");
+assert.equal(parsePrefs({ siteAccent: "red" }).siteAccent, "phosphor");
+// Dashboard layout: a string, so diffPrefs sees an unchanged layout as unchanged.
+assert.equal(normalizeDash(undefined), DASH_SECTIONS.join(","));
+assert.deepEqual(diffPrefs(parsePrefs({ dash: DASH_SECTIONS.join(",") })), {});
+assert.equal(normalizeDash("invite,-studio,bogus,invite,-today"), "invite,-studio,-today,workspaces,activity,following,steps", "unknown and repeated ids dropped, missing ones appended");
+assert.equal(normalizeDash(42), DASH_SECTIONS.join(","));
+const lay = dashLayout("following,-steps");
+assert.equal(lay.length, DASH_SECTIONS.length);
+assert.deepEqual(lay[0], { id: "following", hidden: false });
+assert.ok(lay.find((s) => s.id === "steps")!.hidden);
+assert.equal(dashString(lay), normalizeDash("following,-steps"), "layout round-trips");
+assert.deepEqual(diffPrefs(parsePrefs({ dash: "following,-steps" })), { dash: normalizeDash("following,-steps") });
 console.log("prefs.check: ok");

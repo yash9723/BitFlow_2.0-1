@@ -1,6 +1,6 @@
 "use client";
 /**
- * hooks/usePrefs.ts — the editor and Sandbox preferences (lib/prefs.ts), shared by every editor on the page.
+ * hooks/usePrefs.ts — the reader's preferences (lib/prefs.ts), shared by every editor on the page and the site theme.
  * Read from localStorage at once (no flash), then from the server once per page load when signed in; a change
  * is saved locally at once and to the server (PUT /api/prefs) half a second after the last one.
  */
@@ -25,6 +25,8 @@ function set(p: Prefs) {
   try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* private mode: this tab only */ }
   listeners.forEach((l) => l());
 }
+/** The current prefs outside React (components/ThemeSync.tsx). */
+export const readPrefs = () => read();
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
 export function usePrefs(): [Prefs, (patch: Partial<Prefs>) => void] {

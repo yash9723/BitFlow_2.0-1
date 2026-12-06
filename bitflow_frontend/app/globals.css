@@ -62,6 +62,11 @@
     --bf-danger: 255 79 79;  --bf-warn: 255 184 77;   --bf-info: 77 184 255;
     --bf-phosphor: var(--acc-d); --bf-phosphor-dim: var(--acc-d-dim); --bf-phosphor-glow: var(--acc-d-glow); --bf-phosphor-faint: var(--acc-d-faint);
   }
+  /* An accent's swatch (components/AppearanceSettings.tsx) carries its own data-accent, so it shows that accent as it
+     looks in the current theme. */
+  .accent-swatch { background: rgb(var(--acc-d)); }
+  [data-theme="light"] .accent-swatch { background: rgb(var(--acc-l)); }
+
   [data-theme="light"] {
     color-scheme: light;
     --bf-void: 251 251 253;  --bf-pit: 244 245 248;   --bf-shaft: 238 240 244; --bf-surface: 230 232 238;
@@ -158,6 +163,11 @@
     color: inherit;
   }
 }
+
+/* On a light page the drifting chips (components/AsciiChips.tsx) are dark ink, so they step back further. */
+[data-theme="light"] canvas.ascii-chips { opacity: 0.28; }
+/* A workspace card's vignette stays a dark screen; on a light card its see-through dark would turn grey. */
+[data-theme="light"] .ws-screen { background-color: rgb(13 14 17); }
 
 /* ─────────────────────────────────────────────────────────────────────────── */
 /* Something new appearing in an Academy animation */

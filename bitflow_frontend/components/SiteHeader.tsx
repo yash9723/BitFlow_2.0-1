@@ -21,6 +21,7 @@ import { PaletteButton } from "@/components/CommandPalette";
 import AnnouncementBell from "@/components/AnnouncementBell";
 import NotificationBell from "@/components/NotificationBell";
 import Avatar from "@/components/Avatar";
+import { ThemePicker } from "@/components/AppearanceSettings";
 
 export const OPEN_NAV = "bitflow:nav";
 const openNav = () => window.dispatchEvent(new Event(OPEN_NAV));
@@ -99,10 +100,11 @@ function AccountMenu() {
         <span className="hidden sm:inline max-w-[9rem] truncate">{user.username}</span>
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 mt-2 w-44 rounded-lg border border-rim bg-pit shadow-2xl py-1 text-[12px] z-50">
+        <div role="menu" className="absolute right-0 mt-2 w-52 rounded-lg border border-rim bg-pit shadow-2xl py-1 text-[12px] z-50">
           {accountLinks(user.role).map((l) => (
             <Link key={l.href} role="menuitem" href={l.href} onClick={() => setOpen(false)} className="block px-3 py-1.5 text-pale hover:bg-shaft hover:text-bright">{l.label}</Link>
           ))}
+          <div className="px-3 pt-2 pb-2.5 mt-1 border-t border-rim"><ThemePicker inMenu /></div>
           <button role="menuitem" onClick={() => { setOpen(false); logout(); }} className="block w-full text-left px-3 py-1.5 text-ghost hover:bg-shaft hover:text-bright border-t border-rim mt-1">Sign out</button>
         </div>
       )}
