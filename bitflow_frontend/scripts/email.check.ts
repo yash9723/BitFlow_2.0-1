@@ -53,10 +53,13 @@ assert.ok(text.includes("a&b: https://x/?a=1&b=\"2\"") && text.includes("Unsubsc
 assert.ok(!E.render("h", [], { why: "w", unsubscribe: null }).html.includes("Unsubscribe"));
 
 {
-  const r = E.render("h", [{ section: "<s>", count: 2 }, { button: "<b>", href: "https://x/?a=\"1\"" }, { note: "<n>" },
-    { stat: 3, label: "<l>", cells: ["on", "off", "due"] }], { why: "w", unsubscribe: null }, { tag: "<t>", preheader: "<p>" });
-  assert.ok(["<s>", "<b>", "<n>", "<l>", "<t>", "<p>"].every((x) => !r.html.includes(x)) && r.html.includes("&lt;s&gt;") && r.html.includes("&quot;1&quot;"));
-  assert.ok(r.text.includes("## <S>") && r.text.includes('<b>: https://x/?a="1"') && r.text.includes("3 <l>"));
+  const r = E.render("h", [{ section: "<s> Two words", count: 2 }, { button: "<b>", href: "https://x/?a=\"1\"" }, { note: "<n>" },
+    { stat: 3, label: "<l>", cells: ["on", "off", "due"] }], { why: "w", unsubscribe: null },
+    { tag: "<t>", preheader: "<p>", hero: { src: "https://x/a?k=1&d=\"", alt: "<alt> \"q\"" } });
+  assert.ok(["<s>", "<b>", "<n>", "<l>", "<t>", "<p>", "<alt>"].every((x) => !r.html.includes(x)));
+  assert.ok(r.html.includes("&lt;n&gt;") && r.html.includes("&quot;1&quot;") && r.html.includes("s_two_words") && r.html.includes("&lt;alt&gt; &quot;q&quot;"));
+  assert.ok((r.html.match(/<img /g) ?? []).length === (r.html.match(/<img [^>]*alt="/g) ?? []).length, "every image has alt text");
+  assert.ok(r.text.includes("## <S> TWO WORDS") && r.text.includes('<b>: https://x/?a="1"') && r.text.includes("3 <l>") && r.text.includes('[<alt> "q"]'));
 }
 
 // ── From header ──

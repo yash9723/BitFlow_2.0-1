@@ -79,7 +79,8 @@
     "check-lab": "tsx scripts/lab.check.ts",
     "check-hardware": "tsx scripts/hardware.check.ts",
     "db:export": "tsx scripts/db-transfer.ts export",
-    "db:import": "tsx scripts/db-transfer.ts import"
+    "db:import": "tsx scripts/db-transfer.ts import",
+    "email:assets": "tsx scripts/email-assets.ts"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.6.0",
@@ -91,6 +92,7 @@
     "autoprefixer": "^10.4.19",
     "axios": "^1.7.2",
     "elkjs": "^0.11.0",
+    "gifenc": "^1.0.3",
     "html-to-image": "^1.11.11",
     "jsonwebtoken": "^9.0.2",
     "jszip": "^3.10.1",

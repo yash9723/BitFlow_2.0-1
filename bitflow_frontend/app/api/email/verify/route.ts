@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { tokenHash } from "@/lib/email";
 import { countEvent } from "@/lib/events";
 import { audit } from "@/lib/privacy-server";
+import { sendWelcome } from "@/lib/email-server";
 
 export const dynamic = "force-dynamic";
 
@@ -31,5 +32,6 @@ export async function POST(request: Request) {
   if (result.taken) return go(request, "taken");
   await audit(result.id, "email.verified", result.id);
   await countEvent("email-verified");
+  await sendWelcome(result.id).catch((e) => console.warn("email: welcome failed", e instanceof Error ? e.message : e));
   return go(request, "verified");
 }

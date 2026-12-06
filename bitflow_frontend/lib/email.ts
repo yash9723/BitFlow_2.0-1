@@ -9,6 +9,7 @@
  */
 import crypto from "crypto";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
+import type { ArtData, SceneKind } from "@/lib/email-art/scenes";
 
 export const TOKEN_TTL_MS = 24 * 3600_000;
 export const DAILY_CAP = 290;            // Brevo's free plan: 300 a day, shared by every kind of message
@@ -20,15 +21,17 @@ export const EMAIL_KINDS: EmailKind[] = ["digest", "notify", "streak"];
 export const isEmailKind = (k: unknown): k is EmailKind => typeof k === "string" && (EMAIL_KINDS as string[]).includes(k);
 
 /** The switches (weekly digest on by default, the rest opt-in) and the UTC day each kind was last sent. */
-export interface EmailPrefs { digest: boolean; notify: boolean; streak: boolean; sent: Partial<Record<EmailKind, string>> }
+/** `sent` also records the one-time welcome message ("welcome"), so a later change of address doesn't repeat it. */
+export type SentKind = EmailKind | "welcome";
+export interface EmailPrefs { digest: boolean; notify: boolean; streak: boolean; sent: Partial<Record<SentKind, string>> }
 export const DEFAULT_EMAIL_PREFS: EmailPrefs = { digest: true, notify: false, streak: false, sent: {} };
 
 export function parseEmailPrefs(json: string | null | undefined): EmailPrefs {
   let v: Record<string, unknown> = {};
   try { const p = JSON.parse(json ?? "{}"); if (p && typeof p === "object") v = p; } catch { /* defaults */ }
-  const sent: Partial<Record<EmailKind, string>> = {};
+  const sent: Partial<Record<SentKind, string>> = {};
   const s = (v.sent && typeof v.sent === "object" ? v.sent : {}) as Record<string, unknown>;
-  for (const k of EMAIL_KINDS) if (typeof s[k] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s[k] as string)) sent[k] = s[k] as string;
+  for (const k of [...EMAIL_KINDS, "welcome" as const]) if (typeof s[k] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s[k] as string)) sent[k] = s[k] as string;
   const flag = (k: EmailKind) => (typeof v[k] === "boolean" ? (v[k] as boolean) : DEFAULT_EMAIL_PREFS[k]);
   return { digest: flag("digest"), notify: flag("notify"), streak: flag("streak"), sent };
 }
@@ -73,6 +76,24 @@ export const unsubscribeUrl = (userId: string, kind: EmailKind | "all") => `${SI
 /** The one-click target (POST, no page): mail clients call it from the List-Unsubscribe-Post header. */
 export const oneClickUrl = (userId: string, kind: EmailKind | "all") => `${SITE_URL}/api/email/unsubscribe?${unsubQuery(userId, kind)}`;
 
+/**
+ * Header art (app/api/email/art): the picture's data rides in the URL, signed, so the route draws it without
+ * a database read and nobody else can use the route to draw pictures. No user id or name goes in: the mail
+ * provider's image proxy sees the URL.
+ */
+export function artSig(kind: string, d: string, key = secret()): string {
+  return crypto.createHmac("sha256", key).update(`art:${kind}:${d}`).digest("base64url").slice(0, 22);
+}
+export function artOk(kind: string, d: string, sig: string, key = secret()): boolean {
+  if (key.length < 16) return false;
+  const want = Buffer.from(artSig(kind, d, key)), got = Buffer.from(sig);
+  return want.length === got.length && crypto.timingSafeEqual(want, got);
+}
+export function artUrl(kind: SceneKind, data: ArtData = {}): string {
+  const d = Buffer.from(JSON.stringify(data)).toString("base64url");
+  return `${SITE_URL}/api/email/art?k=${kind}&d=${d}&s=${artSig(kind, d)}`;
+}
+
 export function parseFrom(from: string | undefined): { name: string; email: string } | null {
   if (!from) return null;
   const m = from.match(/^\s*(.*?)\s*<([^<>\s]+@[^<>\s]+)>\s*$/);
@@ -102,41 +123,40 @@ export type Line =
   | { stat: number; label: string; cells?: ("on" | "off" | "due")[] }
   | { note: string };
 
-/** Header tag (what kind of message this is) and the inbox preview line. */
-export interface Meta { tag?: string; preheader?: string }
+/** What kind of message this is, the inbox preview line, and the animated header (artUrl) with its description. */
+export interface Meta { tag?: string; preheader?: string; hero?: { src: string; alt: string } }
 
 // Site tokens (app/globals.css), written out because mail clients don't read CSS variables.
 const C = { void: "#07080a", pit: "#0d0e11", shaft: "#13141a", rim: "#22232d", muted: "#2e3040", dim: "#80839d",
-  ghost: "#9598ac", pale: "#b0b3cc", bright: "#e8eaf6", phos: "#00e87a", faint: "#003d22", warn: "#ffb84d" };
+  ghost: "#9598ac", pale: "#b0b3cc", bright: "#e8eaf6", phos: "#00e87a", phosDim: "#00b05c", warn: "#ffb84d" };
 const MONO = "'Departure Mono','SFMono-Regular',Menlo,Consolas,'Liberation Mono',monospace";
 const SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const e = escapeHtml;
+/** "From people you follow" → "from_people_you_follow": section labels read as net names on the die. */
+const netName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 
 function block(l: Line): string {
   if (typeof l === "string") return `<p style="margin:0 0 16px;font:15px/1.65 ${SANS};color:${C.pale}">${e(l)}</p>`;
   if ("section" in l) {
-    return `<p style="margin:26px 0 4px;font:12px/1.4 ${MONO};letter-spacing:.12em;text-transform:uppercase;color:${C.ghost}">`
-      + `${e(l.section)}${l.count ? `<span style="color:${C.dim}">&nbsp;&nbsp;${l.count}</span>` : ""}</p>`;
+    return `<p style="margin:28px 0 6px;font:13px/1.4 ${MONO};color:${C.phosDim}">${e(netName(l.section))}`
+      + `${l.count ? `<span style="color:${C.dim}">[${l.count}]</span>` : ""}</p>`;
   }
   if ("button" in l) {
-    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 18px"><tr>`
-      + `<td bgcolor="${C.phos}" style="background:${C.phos};border-radius:4px">`
-      + `<a href="${e(l.href)}" style="display:inline-block;padding:13px 22px;font:14px/1 ${MONO};letter-spacing:.02em;color:${C.void};text-decoration:none">${e(l.button)}</a>`
+    return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 20px"><tr>`
+      + `<td bgcolor="${C.phos}" style="background:${C.phos};border:2px solid ${C.phosDim};border-radius:3px">`
+      + `<a href="${e(l.href)}" style="display:inline-block;padding:13px 24px;font:14px/1 ${MONO};letter-spacing:.02em;color:${C.void};text-decoration:none">${e(l.button)}</a>`
       + `</td></tr></table>`;
   }
   if ("stat" in l) {
-    const cells = (l.cells ?? []).map((c) => `<td width="22" height="10" style="width:22px;height:10px;padding:0;border-radius:2px;`
+    const cells = (l.cells ?? []).map((c) => `<td width="18" height="10" style="width:18px;height:10px;padding:0;`
       + (c === "on" ? `background:${C.phos}` : c === "due" ? `border:1px solid ${C.warn}` : `background:${C.muted}`)
       + `;font-size:0;line-height:0">&nbsp;</td><td width="4" style="width:4px;font-size:0">&nbsp;</td>`).join("");
-    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 20px;border:1px solid ${C.rim};border-radius:6px" bgcolor="${C.shaft}"><tr>`
-      + `<td style="padding:18px 20px">`
-      + `<div style="font:40px/1 ${MONO};color:${C.phos}">${l.stat}</div>`
-      + `<div style="margin-top:8px;font:13px/1.4 ${SANS};color:${C.ghost}">${e(l.label)}</div>`
-      + (cells ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:14px"><tr>${cells}</tr></table>` : "")
-      + `</td></tr></table>`;
+    return `<p style="margin:0 0 16px;font:15px/1.65 ${SANS};color:${C.pale}"><span style="font-family:${MONO};color:${C.phos}">${l.stat}</span> ${e(l.label)}</p>`
+      + (cells ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:-6px 0 18px"><tr>${cells}</tr></table>` : "");
   }
   if ("note" in l) return `<p style="margin:0 0 14px;font:12px/1.6 ${SANS};color:${C.dim};word-break:break-all">${e(l.note)}</p>`;
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>`
+    + `<td width="14" style="width:14px;padding:13px 0;border-bottom:1px solid ${C.rim}"><div style="width:6px;height:6px;background:${C.phosDim};font-size:0;line-height:0">&nbsp;</div></td>`
     + `<td style="padding:11px 0;border-bottom:1px solid ${C.rim}">`
     + `<a href="${e(l.href)}" style="font:15px/1.5 ${SANS};color:${C.bright};text-decoration:none">${e(l.text)}</a></td>`
     + `<td align="right" style="padding:11px 0 11px 12px;border-bottom:1px solid ${C.rim};white-space:nowrap">`
@@ -152,44 +172,50 @@ function textLine(l: Line): string {
   return `- ${l.text}: ${l.href}`;
 }
 
-/** A message in the site's terminal style: header bar, heading, blocks, and a footer saying why you got it. */
+/**
+ * A message drawn as a die: the animated header is the top of the chip, the text sits in its core between the
+ * pad columns, and the seal ring closes it at the bottom. Text is real HTML (readable with images off, by screen
+ * readers, in translation); every picture has a description. On phones the pad columns drop away.
+ */
 export function render(heading: string, lines: Line[], footer: { why: string; unsubscribe: string | null }, meta: Meta = {}) {
   const host = SITE_URL.replace(/^https?:\/\//, "");
-  const tag = meta.tag ?? "message";
+  const img = (src: string, w: number, h: number, alt: string) =>
+    `<img src="${e(src)}" width="${w}" height="${h}" alt="${e(alt)}" style="display:block;width:100%;max-width:${w}px;height:auto;border:0;outline:none;color:${C.ghost};font:13px ${SANS}">`;
+  const A = `${SITE_URL}/email`;
+  const edge = (side: "l" | "r") => `<td class="edge" width="24" background="${A}/edge-${side}.gif" bgcolor="${C.void}" style="width:24px;background:${C.void} url(${A}/edge-${side}.gif) repeat-y;font-size:0;line-height:0">&nbsp;</td>`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">`
     + `<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark">`
     + `<title>${e(heading)}</title><style>`
-    + `@font-face{font-family:'Departure Mono';src:url(${SITE_URL}/email/DepartureMono-Regular.woff2) format('woff2')}`
-    + `@media (max-width:620px){.px{padding-left:20px!important;padding-right:20px!important}.h1{font-size:24px!important}}`
+    + `@font-face{font-family:'Departure Mono';src:url(${A}/DepartureMono-Regular.woff2) format('woff2')}`
+    + `@media (max-width:620px){.edge{display:none!important}.core{padding:24px 20px 26px!important;border-left:1px solid ${C.rim}!important;border-right:1px solid ${C.rim}!important}.h1{font-size:24px!important}.px{padding-left:16px!important;padding-right:16px!important}}`
     + `</style></head>`
     + `<body style="margin:0;padding:0;background:${C.void}" bgcolor="${C.void}">`
     + (meta.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:${C.void}">${e(meta.preheader)}${"&#847;&zwnj;&nbsp;".repeat(40)}</div>` : "")
-    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.void}" style="background:${C.void}"><tr><td align="center" style="padding:32px 12px">`
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.void}" style="background:${C.void}"><tr><td align="center" style="padding:28px 8px 40px">`
     + `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">`
-    // card
-    + `<tr><td bgcolor="${C.pit}" style="background:${C.pit};border:1px solid ${C.rim};border-top:3px solid ${C.phos};border-radius:8px">`
-    // header bar
-    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>`
-    + `<td class="px" style="padding:18px 32px;border-bottom:1px solid ${C.rim}">`
-    + `<a href="${SITE_URL}" style="text-decoration:none"><img src="${SITE_URL}/bitflow_logo_64.png" width="22" height="22" alt="" style="vertical-align:middle;border:0">`
-    + `<span style="vertical-align:middle;margin-left:10px;font:15px/1 ${MONO};letter-spacing:.04em;color:${C.bright}">${e(SITE_NAME)}</span></a></td>`
-    + `<td class="px" align="right" style="padding:18px 32px;border-bottom:1px solid ${C.rim};font:12px/1 ${MONO};letter-spacing:.1em;text-transform:uppercase;color:${C.dim}">${e(tag)}</td>`
-    + `</tr></table>`
-    // body
-    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="px" style="padding:30px 32px 26px">`
+    // label above the chip: logo, name, message kind
+    + `<tr><td colspan="3" class="px" style="padding:0 4px 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>`
+    + `<td><a href="${SITE_URL}" style="text-decoration:none"><img src="${SITE_URL}/bitflow_logo_64.png" width="20" height="20" alt="" style="vertical-align:middle;border:0">`
+    + `<span style="vertical-align:middle;margin-left:9px;font:15px/1 ${MONO};color:${C.bright}">${e(SITE_NAME)}</span></a></td>`
+    + `<td align="right" style="font:12px/1 ${MONO};letter-spacing:.1em;text-transform:uppercase;color:${C.dim}">${e(meta.tag ?? "message")}</td>`
+    + `</tr></table></td></tr>`
+    // the die: header art, core with pad columns, seal ring
+    + `<tr><td colspan="3" bgcolor="${C.void}">${meta.hero ? img(meta.hero.src, 600, 240, meta.hero.alt) : img(`${A}/top.gif`, 600, 24, "")}</td></tr>`
+    + `<tr>${edge("l")}`
+    + `<td class="core" background="${A}/cells.gif" bgcolor="${C.pit}" style="background:${C.pit} url(${A}/cells.gif);padding:30px 30px 32px">`
     + `<h1 class="h1" style="margin:0 0 20px;font:28px/1.25 ${MONO};font-weight:400;color:${C.bright}">${e(heading)}`
     + `<span style="display:inline-block;width:12px;height:22px;margin-left:8px;vertical-align:-2px;background:${C.phos}">&nbsp;</span></h1>`
     + lines.map(block).join("")
-    + `</td></tr></table>`
-    + `</td></tr>`
-    // footer
-    + `<tr><td class="px" style="padding:22px 32px 8px;font:12px/1.7 ${SANS};color:${C.dim}">`
+    + `</td>${edge("r")}</tr>`
+    + `<tr><td colspan="3" bgcolor="${C.void}">${img(`${A}/bottom.gif`, 600, 24, "")}</td></tr>`
+    // footer, outside the chip
+    + `<tr><td colspan="3" class="px" style="padding:22px 4px 0;font:12px/1.7 ${SANS};color:${C.dim}">`
     + `${e(footer.why)}<br>`
     + (footer.unsubscribe ? `<a href="${e(footer.unsubscribe)}" style="color:${C.ghost};text-decoration:underline">Unsubscribe</a>&nbsp;&nbsp;&middot;&nbsp;&nbsp;` : "")
     + `<a href="${SITE_URL}/profile#settings" style="color:${C.ghost};text-decoration:underline">Email settings</a>&nbsp;&nbsp;&middot;&nbsp;&nbsp;`
     + `<a href="${SITE_URL}" style="color:${C.ghost};text-decoration:none;font-family:${MONO}">${e(host)}</a>`
     + `</td></tr></table></td></tr></table></body></html>`;
-  const text = [heading, "", ...lines.map(textLine), "", "--", footer.why,
+  const text = [heading, "", ...(meta.hero ? [`[${meta.hero.alt}]`, ""] : []), ...lines.map(textLine), "", "--", footer.why,
     ...(footer.unsubscribe ? [`Unsubscribe: ${footer.unsubscribe}`] : []), SITE_URL].join("\n");
   return { html, text };
 }

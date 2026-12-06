@@ -14,12 +14,13 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { PRIVACY_SELECT } from "@/lib/privacy";
 import { currentStreak, todayKey } from "@/lib/daily";
+import { decodeAvatar, defaultAvatar, encodeAvatar } from "@/lib/avatar";
 import { followingFeed } from "@/lib/social-server";
 import { activityText, notifyText, plural } from "@/lib/social";
 import { ownerShown } from "@/lib/repo";
 import { problemHref } from "@/lib/problem-href";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
-import { digestDay, emailEnabled, isEmailKind, oneClickUrl, parseEmailPrefs, render, sendEmail, unsubscribeUrl, type EmailKind, type Line } from "@/lib/email";
+import { artUrl, digestDay, emailEnabled, isEmailKind, oneClickUrl, parseEmailPrefs, render, sendEmail, unsubscribeUrl, type EmailKind, type Line } from "@/lib/email";
 import { claimSend, mayEmail, reserveSend } from "@/lib/email-server";
 
 export const dynamic = "force-dynamic";
@@ -31,8 +32,19 @@ const DAY_MS = 86_400_000;
 const same = (a: string, b: string) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const abs = (href: string) => (href.startsWith("http") ? href : `${SITE_URL}${href}`);
 
-type Recipient = { id: string; email: string | null; emailPrefs: string | null; createdAt: Date; xp: { lastDailyBonus: string | null; dailyStreak: number; streakFreezes: number } | null };
-type Message = { subject: string; heading: string; lines: Line[]; preheader: string } | null;
+type Recipient = { id: string; username: string; avatar: string | null; email: string | null; emailPrefs: string | null; createdAt: Date; xp: { lastDailyBonus: string | null; dailyStreak: number; streakFreezes: number } | null };
+type Message = { subject: string; heading: string; lines: Line[]; preheader: string; hero: { src: string; alt: string } } | null;
+
+const avatarOf = (r: Recipient) => encodeAvatar(decodeAvatar(r.avatar) ?? defaultAvatar(r.username));
+/** The last 7 days for the streak picture: today "due", the streak's days before it lit (up to 6). */
+const streakCells = (n: number): ("on" | "off" | "due")[] =>
+  [...Array<"off">(6 - Math.min(n, 6)).fill("off"), ...Array<"on">(Math.min(n, 6)).fill("on"), "due"];
+/** ISO week number as the die marking shows it, e.g. "WK49". */
+function weekLabel(day: string): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+  return `WK${Math.ceil(((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / DAY_MS + 1) / 7)}`;
+}
 
 /** Whether `kind` is due for this user today (switch on, not already sent in its period). */
 function due(kind: EmailKind, r: Recipient, today: string, weekday: number): boolean {
@@ -53,8 +65,8 @@ async function compose(kind: EmailKind, r: Recipient, today: string): Promise<Me
   if (kind === "streak") {
     const n = r.xp!.dailyStreak;
     return { subject: `Your ${n}-day streak ends tonight (UTC)`, heading: `Keep your ${n}-day streak`,
-      preheader: "Today's challenge is still open. Solve it before 00:00 UTC.", lines: [
-      { stat: n, label: "day streak, today still to do", cells: [...Array<"off" | "on">(7 - Math.min(n, 6) - 1).fill("off"), ...Array<"on">(Math.min(n, 6)).fill("on"), "due"] },
+      preheader: "Today's challenge is still open. Solve it before 00:00 UTC.",
+      hero: { src: artUrl("streak", { n, d: streakCells(n) }), alt: `Your ${n}-day streak on a chip, with today's cell still waiting` }, lines: [
       `Today's daily challenge isn't solved yet. Your streak ends at 00:00 UTC (05:30 in India) unless you solve it.`,
       { button: "Open today's challenge", href: `${SITE_URL}/dashboard` },
     ] };
@@ -68,7 +80,8 @@ async function compose(kind: EmailKind, r: Recipient, today: string): Promise<Me
       select: { id: true, username: true, publicProfile: true, bannedAt: true, ...PRIVACY_SELECT } });
     const name = new Map(actors.filter(ownerShown).map((a) => [a.id, a.username]));
     return { subject: `${plural(rows.length, "new notification")} on ${SITE_NAME}`, heading: "What happened to your work",
-      preheader: notifyText(rows[0].kind, rows[0].actorId ? name.get(rows[0].actorId) ?? null : null, rows[0].title), lines: [
+      preheader: notifyText(rows[0].kind, rows[0].actorId ? name.get(rows[0].actorId) ?? null : null, rows[0].title),
+      hero: { src: artUrl("notify", { n: rows.length, e: rows.map((x) => x.kind).slice(0, 6) }), alt: `${plural(rows.length, "new notification")} latched on a chip` }, lines: [
       { section: "Since your last summary", count: rows.length },
       ...rows.map((n) => ({ text: notifyText(n.kind, n.actorId ? name.get(n.actorId) ?? null : null, n.title), href: `${SITE_URL}/notifications` })),
       { button: "See all notifications", href: `${SITE_URL}/notifications` },
@@ -88,8 +101,10 @@ async function compose(kind: EmailKind, r: Recipient, today: string): Promise<Me
   const streak = r.xp ? currentStreak(r.xp, today) : 0;
   const parts = [recent.length && plural(recent.length, "update"), problems.length && plural(problems.length, "new problem"),
     contests.length && plural(contests.length, "contest")].filter(Boolean).join(", ");
-  return { subject: `Your week on ${SITE_NAME}`, heading: "Your week on BitFlow", preheader: `This week: ${parts}.`, lines: [
-    ...(streak ? [{ stat: streak, label: "day streak" }] : []),
+  const art = { a: avatarOf(r), n: streak, u: recent.length, p: problems.length, c: contests.length, w: weekLabel(today) };
+  return { subject: `Your week on ${SITE_NAME}`, heading: "Your week on BitFlow", preheader: `This week: ${parts}.`,
+    hero: { src: artUrl("digest", art), alt: `This week on BitFlow: ${streak ? `a ${streak}-day streak, ` : ""}${parts}` }, lines: [
+    ...(streak ? [`You're on a ${streak}-day streak. Keep it going.`] : []),
     ...(recent.length ? [{ section: "From people you follow", count: recent.length }, ...recent.map((i) => ({ text: `${i.actor.username} ${activityText(i.kind, i.title)}`, href: abs(i.href) }))] : []),
     ...(problems.length ? [{ section: "New problems", count: problems.length }, ...problems.map((q) => ({ text: q.title, href: abs(problemHref(q)) }))] : []),
     ...(contests.length ? [{ section: "Contests" }, ...contests.map((c) => ({ text: `${c.title} (${c.startsAt.toISOString().slice(0, 10)})`, href: `${SITE_URL}/contests/${c.id}` }))] : []),
@@ -116,7 +131,7 @@ export async function GET(request: Request) {
   const today = todayKey(), weekday = new Date().getUTCDay();
   const people = await prisma.user.findMany({
     where: { emailVerifiedAt: { not: null }, email: { not: null }, bannedAt: null },
-    select: { id: true, email: true, emailPrefs: true, createdAt: true, bannedAt: true, ...PRIVACY_SELECT,
+    select: { id: true, username: true, avatar: true, email: true, emailPrefs: true, createdAt: true, bannedAt: true, ...PRIVACY_SELECT,
               xp: { select: { lastDailyBonus: true, dailyStreak: true, streakFreezes: true } } },
   });
   const queue = people.filter((r) => mayEmail(r) && due(job, r, today, weekday));
@@ -130,7 +145,7 @@ export async function GET(request: Request) {
     if (!msg) { await claimSend(r.id, r.emailPrefs, job, today); skipped++; continue; }
     if (!(await reserveSend(true))) { capped = true; break; }
     if (!(await claimSend(r.id, r.emailPrefs, job, today))) { skipped++; continue; }
-    const { html, text } = render(msg.heading, msg.lines, { why: WHY[job], unsubscribe: unsubscribeUrl(r.id, job) }, { tag: TAG[job], preheader: msg.preheader });
+    const { html, text } = render(msg.heading, msg.lines, { why: WHY[job], unsubscribe: unsubscribeUrl(r.id, job) }, { tag: TAG[job], preheader: msg.preheader, hero: msg.hero });
     const res = await sendEmail({ to: r.email!, subject: msg.subject, html, text, oneClick: oneClickUrl(r.id, job) });
     if (res.sent) sent++; else failed++;
   }
