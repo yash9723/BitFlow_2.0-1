@@ -277,13 +277,13 @@ test("email: off until Brevo is set up, and unsubscribe links must be signed", a
   expect([401, 503]).toContain((await api(page, "GET", "/api/cron/email?job=digest")).status);
 });
 
-test("share cards: a solve that isn't on a public profile is not found, and link previews render", async ({ page }) => {
-  await page.goto(`/u/nobody_${stamp}/solved/no-such-problem`);
+test("share cards: an unsigned or unknown solve is not found, and link previews render", async ({ page }) => {
+  await page.goto(`/u/nobody_${stamp}/solved/no-such-problem/0123456789abcdef0123`);
   await expect(page).toHaveTitle(/Not found/);
   // The previews render (plain cards when there's nothing to show): these never run on a Windows dev machine.
   const kinds = await page.evaluate(async (urls) => Promise.all(urls.map(async (u) => {
     const r = await fetch(u);
     return `${r.status} ${r.headers.get("content-type")}`;
-  })), [`/u/nobody_${stamp}/solved/no-such-problem/opengraph-image`, `/contests/no-such-contest/opengraph-image`, `/u/nobody_${stamp}/opengraph-image`]);
+  })), [`/u/nobody_${stamp}/solved/no-such-problem/0123456789abcdef0123/opengraph-image`, `/contests/no-such-contest/opengraph-image`, `/u/nobody_${stamp}/opengraph-image`]);
   expect(kinds).toEqual(Array(3).fill("200 image/png"));
 });

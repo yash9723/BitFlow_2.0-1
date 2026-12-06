@@ -1,5 +1,5 @@
 /**
- * app/u/[username]/solved/[slug]/opengraph-image.tsx — the link preview for a shared solve: avatar, name, problem,
+ * app/u/[username]/solved/[slug]/[key]/opengraph-image.tsx — the link preview for a shared solve: avatar, name, problem,
  * tries. Same rule as the page (lib/share-cards.ts); anyone else gets a plain card.
  */
 import { ImageResponse } from "next/og";
@@ -10,8 +10,8 @@ export const alt = "Solved on BitFlow";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-export default async function SolvedImage({ params }: { params: { username: string; slug: string } }) {
-  const c = await solvedCard(params.username, params.slug);
+export default async function SolvedImage({ params }: { params: { username: string; slug: string; key: string } }) {
+  const c = await solvedCard(params.username, params.slug, params.key);
   const a = decodeAvatar(c?.avatar) ?? defaultAvatar(c?.username ?? "bitflow");
   const px = 18;
   return new ImageResponse(
@@ -26,7 +26,7 @@ export default async function SolvedImage({ params }: { params: { username: stri
           <div style={{ display: "flex", fontSize: 28, letterSpacing: 6, color: "#00e87a" }}>{c ? "SOLVED" : "BITFLOW"}</div>
           <div style={{ display: "flex", fontSize: 64, fontWeight: 800, marginTop: 12 }}>{c?.title ?? "Verilog problems, graded"}</div>
           {c && <div style={{ display: "flex", fontSize: 34, marginTop: 24, color: "#c9cbd6" }}>
-            {c.username} · {c.difficulty} · {c.tries === 1 ? "first try" : `${c.tries} tries`}
+            {c.username} · {c.difficulty}{c.tries === null ? "" : c.tries === 1 ? " · first try" : ` · ${c.tries} tries`}
           </div>}
         </div>
       </div>

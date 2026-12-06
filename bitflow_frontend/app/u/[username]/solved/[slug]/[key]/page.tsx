@@ -1,5 +1,5 @@
 /**
- * app/u/[username]/solved/[slug]/page.tsx — "Solved X in N tries": the page a solve is shared as (lib/share-cards.ts).
+ * app/u/[username]/solved/[slug]/[key]/page.tsx — "Solved X in N tries": the page a solve is shared as (lib/share-cards.ts).
  * Never indexed: it's a share card, not content.
  */
 import type { Metadata } from "next";
@@ -8,26 +8,26 @@ import { notFound } from "next/navigation";
 import Avatar from "@/components/Avatar";
 import ShareButtons from "@/components/ShareButtons";
 import { SITE_NAME } from "@/lib/site";
-import { solvedCard, solvedPath } from "@/lib/share-cards";
+import { solvedCard } from "@/lib/share-cards";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: { username: string; slug: string } };
+type Props = { params: { username: string; slug: string; key: string } };
 
-const triesText = (n: number) => (n === 1 ? "on the first try" : `in ${n} tries`);
+const triesText = (n: number | null) => (n === null ? "" : n === 1 ? " on the first try" : ` in ${n} tries`);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const c = await solvedCard(params.username, params.slug);
+  const c = await solvedCard(params.username, params.slug, params.key);
   if (!c) return { title: "Not found", robots: { index: false } };
   return {
     title: `${c.username} solved ${c.title}`,
-    description: `${c.username} solved "${c.title}" (${c.difficulty}) ${triesText(c.tries)} on ${SITE_NAME}.`,
+    description: `${c.username} solved "${c.title}" (${c.difficulty})${triesText(c.tries)} on ${SITE_NAME}.`,
     robots: { index: false },
   };
 }
 
 export default async function SolvedPage({ params }: Props) {
-  const c = await solvedCard(params.username, params.slug);
+  const c = await solvedCard(params.username, params.slug, params.key);
   if (!c) notFound();
   return (
     <main className="min-h-screen bg-void text-bright flex flex-col items-center justify-center px-4 py-10 font-mono">
@@ -38,11 +38,11 @@ export default async function SolvedPage({ params }: Props) {
         </Link>
         <div className="text-[11px] tracking-[0.3em] text-phosphor">SOLVED</div>
         <h1 className="text-2xl font-bold">{c.title}</h1>
-        <p className="text-ghost text-sm">{c.difficulty} · {triesText(c.tries)} · graded against hidden tests</p>
+        <p className="text-ghost text-sm">{c.difficulty}{c.tries !== null && <> ·{triesText(c.tries)}</>} · graded against hidden tests</p>
       </article>
       <div className="w-full max-w-lg mt-6 space-y-4">
-        <ShareButtons className="justify-center" path={solvedPath(c.username, params.slug)}
-                      text={`I solved "${c.title}" ${triesText(c.tries)} on ${SITE_NAME}`} />
+        <ShareButtons className="justify-center" path={`/u/${c.username}/solved/${params.slug}/${params.key}`}
+                      text={`${c.username} solved "${c.title}"${triesText(c.tries)} on ${SITE_NAME}`} />
         <p className="text-center text-[12px]">
           <Link href={c.href} className="text-phosphor hover:underline">Try this problem</Link>
         </p>

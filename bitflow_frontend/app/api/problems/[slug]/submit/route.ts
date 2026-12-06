@@ -229,8 +229,8 @@ export async function POST(
     : null;
 
   // A shareable "Solved X in N tries" card, when this solve would show on a public profile. Never during a locked test.
-  const share = user && grade.accepted && !attempt && (await solvedCard(user.username, question.slug).catch(() => null))
-    ? solvedPath(user.username, question.slug) : null;
+  const path = user && grade.accepted && !attempt ? solvedPath(user, question.slug) : null;
+  const share = path && (await solvedCard(user!.username, question.slug, path.split("/").pop()!).catch(() => null)) ? path : null;
 
   return NextResponse.json({
     submission: {
