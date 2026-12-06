@@ -48,6 +48,8 @@ interface AIAssistantPanelProps {
   problemSlug?:    string;
   /** A question to send once the panel is open (e.g. "Explain my failure"); a new id sends again. */
   ask?:            { id: number; prompt: string } | null;
+  /** px from the top of the window: the Sandbox passes its toolbar height so the panel doesn't cover the toolbar's buttons. */
+  top?:            number;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -261,6 +263,7 @@ export default function AIAssistantPanel({
   setTestbenchCode,
   problemSlug,
   ask,
+  top = 0,
 }: AIAssistantPanelProps) {
   const {
     messages,
@@ -333,9 +336,9 @@ export default function AIAssistantPanel({
       className="flex flex-col bg-pit border-l border-rim overflow-hidden"
       style={{
         position:  "fixed",
-        top:       0,
+        top,
         right:     0,
-        height:    "100vh",
+        height:    `calc(100vh - ${top}px)`,
         width:     320,
         zIndex:    40,
         boxShadow: "-4px 0 24px rgba(0,0,0,0.5)",

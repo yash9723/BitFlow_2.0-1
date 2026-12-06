@@ -1126,6 +1126,7 @@ function SandboxContent() {
                    }} />
 
       <AIAssistantPanel
+        top={48} /* h-toolbar: the gear, Share and ASIC stay clickable with the panel open */
         isOpen={isAIOpen}
         onClose={() => { aiTouched.current = true; setIsAIOpen(false); }}
         designCode={designCode}
