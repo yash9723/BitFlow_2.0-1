@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { DASH_SECTIONS, DEFAULT_PREFS, dashLayout, dashString, diffPrefs, normalizeDash, parsePrefs } from "../lib/prefs";
+import { DASH_SECTIONS, DEFAULT_PREFS, dashLayout, dashString, diffPrefs, normalizeDash, parsePrefs, resolveTheme } from "../lib/prefs";
 
 assert.deepEqual(parsePrefs(null), DEFAULT_PREFS);
 assert.deepEqual(parsePrefs("not json"), DEFAULT_PREFS);
@@ -19,6 +19,11 @@ assert.deepEqual(parsePrefs(diffPrefs(p)), p, "diff round-trips");
 assert.equal(DEFAULT_PREFS.siteTheme, "dark");
 assert.equal(parsePrefs({ siteTheme: "light", siteAccent: "cyan" }).siteAccent, "cyan");
 assert.equal(parsePrefs({ siteTheme: "neon" }).siteTheme, "dark");
+assert.equal(parsePrefs({ siteTheme: "blueprint" }).siteTheme, "blueprint");
+assert.deepEqual(resolveTheme("blueprint", true), { tone: "dark", skin: "blueprint" });
+assert.deepEqual(resolveTheme("paper", false), { tone: "light", skin: "paper" });
+assert.deepEqual(resolveTheme("system", true), { tone: "light", skin: null });
+assert.deepEqual(resolveTheme("dark", true), { tone: "dark", skin: null });
 assert.equal(parsePrefs({ siteAccent: "red" }).siteAccent, "phosphor");
 // Dashboard layout: a string, so diffPrefs sees an unchanged layout as unchanged.
 assert.equal(normalizeDash(undefined), DASH_SECTIONS.join(","));

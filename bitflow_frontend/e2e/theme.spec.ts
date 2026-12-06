@@ -65,10 +65,15 @@ test("site theme from the account menu, and a dashboard layout, survive a reload
   expect(saved.dash.split(",")[0]).toBe("following");
   expect(saved.dash).toContain("-studio");
 
-  // Signing out leaves the next person on this browser the default look.
+  // A named theme sets data-skin on top of its tone.
   await page.locator('button[aria-haspopup="menu"]').click();
+  await page.getByRole("menuitemradio", { name: "Blueprint", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.dataset.skin])).toEqual(["dark", "blueprint"]);
+
+  // Signing out leaves the next person on this browser the default look.
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await page.waitForTimeout(1_000);
   await page.goto("/problems", { waitUntil: "networkidle" });
   expect(await htmlTheme(page)).toEqual(["dark", "phosphor"]);
+  expect(await page.evaluate(() => document.documentElement.dataset.skin)).toBeUndefined();
 });

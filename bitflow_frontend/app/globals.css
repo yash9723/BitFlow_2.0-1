@@ -76,6 +76,95 @@
     --bf-phosphor: var(--acc-l); --bf-phosphor-dim: var(--acc-l-dim); --bf-phosphor-glow: var(--acc-l-glow); --bf-phosphor-faint: var(--acc-l-faint);
   }
 
+  /* ── Named themes (lib/prefs.ts SITE_SKINS) ───────────────────────────────
+     data-skin sits on <html> beside data-theme (the tone the skin builds on), so every light or dark art rule still
+     applies. Each block overrides only --bf-* and comes after the tone blocks, which it ties with on specificity.
+     A pinned data-theme="dark" panel re-declares every token, so it keeps the original look inside any skin.
+     Skins that bring their own accent set --bf-phosphor*; the rest use the reader's accent. */
+
+  /* Paper: plain white, untinted greys, the reader's accent. */
+  [data-skin="paper"] {
+    --bf-void: 255 255 255;  --bf-pit: 250 250 250;   --bf-shaft: 244 244 245; --bf-surface: 237 237 239;
+    --bf-rim: 222 222 226;   --bf-muted: 196 196 202;
+    --bf-dim: 92 92 100;     --bf-ghost: 72 72 80;    --bf-pale: 44 44 50;     --bf-bright: 12 12 14;
+    --bf-danger: 190 30 30;  --bf-warn: 138 87 0;     --bf-info: 10 96 165;
+  }
+  /* Datasheet: a printed manual, warm paper and blue pen. */
+  [data-skin="datasheet"] {
+    --bf-void: 248 244 233;  --bf-pit: 242 237 224;   --bf-shaft: 235 229 214; --bf-surface: 227 220 203;
+    --bf-rim: 208 199 178;   --bf-muted: 186 176 153;
+    --bf-dim: 96 84 66;      --bf-ghost: 80 69 53;    --bf-pale: 54 46 35;     --bf-bright: 28 23 17;
+    --bf-danger: 172 28 28;  --bf-warn: 128 78 0;     --bf-info: 0 98 104;
+    --bf-phosphor: 28 68 156; --bf-phosphor-dim: 22 54 128; --bf-phosphor-glow: 24 60 140; --bf-phosphor-faint: 221 228 243;
+  }
+  /* Blueprint: an engineering drawing, navy sheet and ice-blue lines. */
+  [data-skin="blueprint"] {
+    --bf-void: 10 27 52;     --bf-pit: 13 33 62;      --bf-shaft: 17 40 73;    --bf-surface: 22 48 86;
+    --bf-rim: 38 70 117;     --bf-muted: 55 90 142;
+    --bf-dim: 146 170 206;   --bf-ghost: 166 188 218; --bf-pale: 196 213 236;  --bf-bright: 238 245 255;
+    --bf-danger: 255 120 120; --bf-warn: 255 200 100; --bf-info: 176 190 255;
+    --bf-phosphor: 130 214 252; --bf-phosphor-dim: 88 180 228; --bf-phosphor-glow: 176 232 255; --bf-phosphor-faint: 16 56 88;
+  }
+  /* Amber CRT: a warm monochrome terminal. */
+  [data-skin="crt"] {
+    --bf-void: 13 9 4;       --bf-pit: 19 14 7;       --bf-shaft: 26 19 10;    --bf-surface: 34 25 13;
+    --bf-rim: 52 38 19;      --bf-muted: 74 55 27;
+    --bf-dim: 176 140 90;    --bf-ghost: 194 156 102; --bf-pale: 224 186 124;  --bf-bright: 255 224 170;
+    --bf-danger: 255 100 90; --bf-warn: 255 140 70;   --bf-info: 130 200 255;
+    --bf-phosphor: 255 178 0; --bf-phosphor-dim: 214 142 0; --bf-phosphor-glow: 255 202 84; --bf-phosphor-faint: 60 40 0;
+  }
+  /* Midnight: after the Dracula palette (MIT), violet night and pink. */
+  [data-skin="midnight"] {
+    --bf-void: 30 31 41;     --bf-pit: 36 37 49;      --bf-shaft: 40 42 54;    --bf-surface: 50 53 68;
+    --bf-rim: 68 71 90;      --bf-muted: 98 114 164;
+    --bf-dim: 154 160 198;   --bf-ghost: 172 178 210; --bf-pale: 204 207 230;  --bf-bright: 248 248 242;
+    --bf-danger: 255 124 124; --bf-warn: 241 250 140;  --bf-info: 139 233 253;
+    --bf-phosphor: 255 121 198; --bf-phosphor-dim: 232 96 176; --bf-phosphor-glow: 255 160 216; --bf-phosphor-faint: 72 32 62;
+  }
+  /* Nord: after the Nord palette (MIT), polar slate and frost. */
+  [data-skin="nord"] {
+    --bf-void: 46 52 64;     --bf-pit: 51 57 71;      --bf-shaft: 59 66 82;    --bf-surface: 64 72 89;
+    --bf-rim: 76 86 106;     --bf-muted: 97 110 136;
+    --bf-dim: 178 188 205;   --bf-ghost: 194 202 216; --bf-pale: 216 222 233;  --bf-bright: 236 239 244;
+    --bf-danger: 246 168 174; --bf-warn: 235 203 139; --bf-info: 164 196 226;
+    --bf-phosphor: 150 206 222; --bf-phosphor-dim: 128 190 208; --bf-phosphor-glow: 178 222 234; --bf-phosphor-faint: 58 78 94;
+  }
+  /* High contrast: black, white and signal yellow. */
+  [data-skin="contrast"] {
+    --bf-void: 0 0 0;        --bf-pit: 8 8 8;         --bf-shaft: 16 16 16;    --bf-surface: 26 26 26;
+    --bf-rim: 120 120 120;   --bf-muted: 150 150 150;
+    --bf-dim: 206 206 206;   --bf-ghost: 222 222 222; --bf-pale: 240 240 240;  --bf-bright: 255 255 255;
+    --bf-danger: 255 120 120; --bf-warn: 255 176 70;  --bf-info: 120 205 255;
+    --bf-phosphor: 255 230 0; --bf-phosphor-dim: 230 204 0; --bf-phosphor-glow: 255 242 110; --bf-phosphor-faint: 64 58 0;
+  }
+
+  /* Skin textures: a background layer behind the page, never over text, and still. .skin-tex carries the same on a
+     theme preview tile (components/AppearanceSettings.tsx). */
+  [data-skin="blueprint"] body, .skin-tex[data-skin="blueprint"] {
+    background-image:
+      linear-gradient(rgb(var(--bf-rim) / .5) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--bf-rim) / .5) 1px, transparent 1px),
+      linear-gradient(rgb(var(--bf-rim) / .2) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--bf-rim) / .2) 1px, transparent 1px);
+    background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  }
+  .skin-tex[data-skin="blueprint"] { background-size: 40px 40px, 40px 40px, 8px 8px, 8px 8px; }
+  [data-skin="crt"] body, .skin-tex[data-skin="crt"] {
+    background-image:
+      radial-gradient(ellipse 90% 70% at 50% 35%, rgb(var(--bf-phosphor) / .07), transparent 70%),
+      repeating-linear-gradient(0deg, rgb(0 0 0 / .25) 0 1px, transparent 1px 3px);
+  }
+  /* Most pages paint a full-height bg-void wrapper; in a textured skin it lets the texture through. */
+  [data-skin="blueprint"] .min-h-screen.bg-void, [data-skin="crt"] .min-h-screen.bg-void,
+  [data-skin="midnight"] .min-h-screen.bg-void, [data-skin="nord"] .min-h-screen.bg-void { background-color: transparent; }
+  [data-skin="crt"] h1, [data-skin="crt"] h2 { text-shadow: 0 0 18px rgb(var(--bf-phosphor) / .3); }
+  [data-skin="midnight"] body, .skin-tex[data-skin="midnight"] {
+    background-image:
+      radial-gradient(ellipse 70% 45% at 15% -5%, rgb(var(--bf-phosphor) / .1), transparent 70%),
+      radial-gradient(ellipse 60% 50% at 100% 105%, rgb(189 147 249 / .1), transparent 70%);
+  }
+  [data-skin="nord"] body, .skin-tex[data-skin="nord"] {
+    background-image: radial-gradient(ellipse 80% 50% at 50% -10%, rgb(var(--bf-phosphor) / .08), transparent 70%);
+  }
+
   :root {
     --font-ui:      var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-display: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;

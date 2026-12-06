@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { SITE_SKINS, type SiteSkin } from "../lib/prefs";
 
 const css = readFileSync("app/globals.css", "utf8");
 /** The custom properties declared in the block whose selector list is exactly `sel`. */
@@ -30,10 +31,10 @@ const accents = {
 };
 const themes = { dark: block(':root, [data-theme="dark"]'), light: block('[data-theme="light"]') };
 
-/** Every --bf-* colour of one theme × accent as [r, g, b]. */
-function palette(theme: keyof typeof themes, accent: keyof typeof accents): Record<string, number[]> {
+/** Every --bf-* colour of one theme × accent as [r, g, b]; a skin's block laid over its tone's. */
+function palette(theme: keyof typeof themes, accent: keyof typeof accents, skin?: SiteSkin): Record<string, number[]> {
   const out: Record<string, number[]> = {};
-  for (const [k, raw] of Object.entries(themes[theme])) {
+  for (const [k, raw] of Object.entries({ ...themes[theme], ...(skin ? block(`[data-skin="${skin}"]`) : {}) })) {
     if (!k.startsWith("bf-")) continue;
     const ref = /^var\(--([\w-]+)\)$/.exec(raw);
     const value = ref ? accents[accent][ref[1]] : raw;
@@ -60,9 +61,17 @@ const ratio = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].so
 const TEXT = ["dim", "ghost", "pale", "bright", "phosphor", "danger", "warn", "info"];
 const BG = ["void", "pit", "shaft", "surface"];
 const fails: string[] = [];
-for (const theme of ["dark", "light"] as const) {
-  for (const accent of Object.keys(accents) as (keyof typeof accents)[]) {
-    const p = palette(theme, accent);
+const looks: { name: string; theme: keyof typeof themes; skin?: SiteSkin }[] = [
+  { name: "dark", theme: "dark" }, { name: "light", theme: "light" },
+  ...(Object.keys(SITE_SKINS) as SiteSkin[]).map((skin) => ({ name: skin, theme: SITE_SKINS[skin].tone, skin })),
+];
+for (const { name: theme, theme: tone, skin } of looks) {
+  // A skin with its own accent defines all four accent shades; the rest must define none.
+  const own = skin ? Object.keys(block(`[data-skin="${skin}"]`)).filter((k) => k.startsWith("bf-phosphor")).length : 0;
+  assert.ok(own === 0 || own === 4, `${theme}: all four accent shades or none`);
+  assert.equal(own === 4, skin ? SITE_SKINS[skin].accent : false, `${theme}: SITE_SKINS accent flag matches its block`);
+  for (const accent of (own ? ["phosphor"] : Object.keys(accents)) as (keyof typeof accents)[]) {
+    const p = palette(tone, accent, skin);
     for (const t of TEXT) for (const b of BG) {
       const r = ratio(p[t], p[b]);
       if (r < 4.5) fails.push(`${theme}/${accent}: ${t} on ${b} ${r.toFixed(2)}`);

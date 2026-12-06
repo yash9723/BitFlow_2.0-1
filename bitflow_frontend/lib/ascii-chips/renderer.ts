@@ -21,6 +21,29 @@ function pageBackground(el: Element): RGB {
 }
 const TRAIL_ALPHA = 0.85;
 
+const hueOf = ([r, g, b]: RGB) => {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if (!d) return 0;
+  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return h * 60;
+};
+/**
+ * The chips are drawn in phosphor green. When the site's accent (--bf-phosphor) is another colour, this is the CSS
+ * hue-rotate matrix that turns the green into it; null when it is green already.
+ */
+function accentTint(el: Element): number[] | null {
+  const v = getComputedStyle(el).getPropertyValue("--bf-phosphor").trim().split(/\s+/).map(Number) as RGB;
+  if (v.length !== 3 || !v.every((n) => Number.isFinite(n))) return null;
+  const deg = hueOf(v) - hueOf([0, 232, 122]);
+  if (Math.abs(deg) < 4) return null;
+  const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  return [
+    0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928,
+    0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.14, 0.072 - c * 0.072 - s * 0.283,
+    0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072,
+  ];
+}
+
 // Sparse glyphs on bright skin, dense glyphs in shadow.
 const SCALE_RAMP = ".:;+=*%#";
 const DARK_GLYPHS = "#%@";
@@ -189,9 +212,13 @@ export class AsciiRenderer {
   private cellGlyph = new Uint16Array(0);
 
   private background: RGB;
+  private tint: number[] | null;
 
   constructor(private canvas: HTMLCanvasElement, public tuning: Tuning, trail: RGB) {
     this.background = pageBackground(canvas);
+    this.tint = accentTint(canvas);
+    const t = this.tint;
+    if (t) trail = trail.map((_, k) => clamp(Math.round(t[k * 3] * trail[0] + t[k * 3 + 1] * trail[1] + t[k * 3 + 2] * trail[2]), 0, 255)) as RGB;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("2D canvas unavailable");
     this.ctx = ctx;
@@ -206,6 +233,13 @@ export class AsciiRenderer {
 
   /** Blend a colour toward the page behind by f (0 → colour, 1 → background), packed 0xRRGGBB. */
   private fade(r: number, g: number, b: number, f: number) {
+    const t = this.tint;
+    if (t) {
+      const r0 = r, g0 = g;
+      r = t[0] * r0 + t[1] * g0 + t[2] * b;
+      g = t[3] * r0 + t[4] * g0 + t[5] * b;
+      b = t[6] * r0 + t[7] * g0 + t[8] * b;
+    }
     const [br, bg, bb] = this.background;
     return pack(r + (br - r) * f, g + (bg - g) * f, b + (bb - b) * f);
   }

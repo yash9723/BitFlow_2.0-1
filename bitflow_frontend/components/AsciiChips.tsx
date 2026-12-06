@@ -22,14 +22,14 @@ interface Props {
 
 export default function AsciiChips({ className = "", density = 1, direction = 24, detail = chips.defaults.detail, size = chips.defaults.size }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
-  // Far chips fade into the page colour, so a site theme change (components/ThemeSync.tsx) redraws them.
+  // Far chips fade into the page colour and take the accent's hue, so a site theme change (components/ThemeSync.tsx) redraws them.
   const [theme, setTheme] = useState<string | null>(null);
   useEffect(() => {
     const d = document.documentElement;
-    const on = () => setTheme(d.dataset.theme ?? "dark");
+    const on = () => setTheme(`${d.dataset.theme}|${d.dataset.skin}|${d.dataset.accent}`);
     on();
     const mo = new MutationObserver(on);
-    mo.observe(d, { attributes: true, attributeFilter: ["data-theme"] });
+    mo.observe(d, { attributes: true, attributeFilter: ["data-theme", "data-skin", "data-accent"] });
     return () => mo.disconnect();
   }, []);
 

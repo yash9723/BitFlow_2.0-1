@@ -29,6 +29,7 @@ import LessonSync from "@/components/LessonSync";
 import SiteChrome from "@/components/SiteChrome";
 import FeedbackWidget from "@/components/feedback/FeedbackWidget";
 import ThemeSync from "@/components/ThemeSync";
+import { SITE_SKINS } from "@/lib/prefs";
 import "./globals.css";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -87,7 +88,9 @@ const SITE_SCHEMA = {
  * hooks/usePrefs.ts), allow-listed, onto <html>, so a light page never flashes dark. components/ThemeSync.tsx
  * keeps them current afterwards. Without it (or with junk stored) the page is the original dark + phosphor.
  */
-const THEME_SCRIPT = `try{var p=JSON.parse(localStorage.getItem("bitflow_prefs")||"{}"),t=p.siteTheme,a=p.siteAccent,d=document.documentElement;if(t==="system")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";d.dataset.theme=t==="light"?"light":"dark";d.dataset.accent=a==="amber"||a==="cyan"||a==="magenta"?a:"phosphor"}catch(e){}`;
+// lib/prefs.ts resolveTheme, inlined: data-theme (tone), data-skin (named theme) and data-accent before the first paint.
+const SKIN_TONES = JSON.stringify(Object.fromEntries(Object.entries(SITE_SKINS).map(([k, v]) => [k, v.tone])));
+const THEME_SCRIPT = `try{var S=${SKIN_TONES},p=JSON.parse(localStorage.getItem("bitflow_prefs")||"{}"),t=p.siteTheme,a=p.siteAccent,d=document.documentElement;if(S.hasOwnProperty(t)){d.dataset.skin=t;t=S[t]}else if(t==="system")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";d.dataset.theme=t==="light"?"light":"dark";d.dataset.accent=a==="amber"||a==="cyan"||a==="magenta"?a:"phosphor"}catch(e){}`;
 
 export const viewport: Viewport = {
   width:        "device-width",

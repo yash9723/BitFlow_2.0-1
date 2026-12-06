@@ -12,8 +12,28 @@ export const CURSORS = ["line", "block", "underline"] as const;
 export const TAB_SIZES = [2, 4, 8] as const;
 export const WAVE_COLORS = ["phosphor", "amber", "cyan", "magenta"] as const;
 export const FONT_SIZE = { min: 11, max: 20 } as const;
-/** The whole site's look (app/globals.css). "system" follows the device's light or dark setting. */
-export const SITE_THEMES = ["dark", "light", "system"] as const;
+/**
+ * Named themes (app/globals.css [data-skin] blocks). tone: which base palette and art rules they build on (data-theme
+ * on <html>); accent: true when the theme brings its own accent, so the accent picker doesn't apply.
+ */
+export const SITE_SKINS = {
+  paper: { tone: "light", accent: false },
+  datasheet: { tone: "light", accent: true },
+  blueprint: { tone: "dark", accent: true },
+  crt: { tone: "dark", accent: true },
+  midnight: { tone: "dark", accent: true },
+  nord: { tone: "dark", accent: true },
+  contrast: { tone: "dark", accent: true },
+} as const;
+export type SiteSkin = keyof typeof SITE_SKINS;
+/** The whole site's look. "system" follows the device's light or dark setting; the rest of the list are SITE_SKINS. */
+export const SITE_THEMES = ["dark", "light", "system", ...(Object.keys(SITE_SKINS) as SiteSkin[])] as const;
+
+/** What goes on <html>: data-theme (light or dark) and data-skin (a named theme, or none). */
+export function resolveTheme(theme: string, prefersLight: boolean): { tone: "light" | "dark"; skin: SiteSkin | null } {
+  if (theme in SITE_SKINS) return { tone: SITE_SKINS[theme as SiteSkin].tone, skin: theme as SiteSkin };
+  return { tone: theme === "light" || (theme === "system" && prefersLight) ? "light" : "dark", skin: null };
+}
 export const SITE_ACCENTS = ["phosphor", "amber", "cyan", "magenta"] as const;
 /** The dashboard's sections, in their default order. "steps" (a new account's first steps) can only be hidden. */
 export const DASH_SECTIONS = ["today", "workspaces", "studio", "activity", "following", "invite", "steps"] as const;
