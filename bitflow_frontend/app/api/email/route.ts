@@ -36,7 +36,10 @@ export async function PUT(request: Request) {
   if (!me) return signInRequired();
   if (!mayEmail(me)) return NextResponse.json({ error: "Email is for learners 18 and over." }, { status: 403 });
   if (!emailEnabled()) return NextResponse.json({ error: "Email isn't set up on this site yet." }, { status: 503 });
-  const email = normalizeEmail((await request.json().catch(() => ({})))?.email);
+  const body = (await request.json().catch(() => ({}))) ?? {};
+  // { resend: true } sends the link again to the address already saved (the form shows it masked).
+  const saved = body.resend ? (await prisma.user.findUnique({ where: { id: me.id }, select: { email: true } }))?.email : null;
+  const email = normalizeEmail(saved ?? body.email);
   if (!email) return NextResponse.json({ error: "That doesn't look like an email address." }, { status: 400 });
   const hash = emailHash(email);
 

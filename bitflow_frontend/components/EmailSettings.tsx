@@ -35,7 +35,7 @@ export default function EmailSettings() {
     return { ok: r.ok, d };
   };
   const save = async () => {
-    const { ok, d } = await call("PUT", { email: input });
+    const { ok, d } = await call("PUT", input ? { email: input } : { resend: true });
     if (!ok) return setMsg(d.error ?? "Couldn't save that address.");
     setMsg(d.verified ? "That address is already confirmed."
       : d.sent === false ? "Saved, but the email couldn't be sent just now. Try Resend in a few minutes."
@@ -63,9 +63,9 @@ export default function EmailSettings() {
       )}
       <form onSubmit={(e) => { e.preventDefault(); save(); }} className="flex gap-2">
         <label className="sr-only" htmlFor="email-address">Email address</label>
-        <input id="email-address" type="email" required value={input} onChange={(e) => setInput(e.target.value)} placeholder={s.email ? "New address" : "you@example.com"}
+        <input id="email-address" type="email" required={!s.pending} value={input} onChange={(e) => setInput(e.target.value)} placeholder={s.email ? "New address" : "you@example.com"}
                className="flex-1 min-w-0 bg-void border border-rim rounded-md px-3 py-1.5 text-[13px] text-bright placeholder:text-ghost focus:border-phosphor/60 outline-none" />
-        <button disabled={busy || !input} className="px-3 py-1.5 rounded-md border border-phosphor/50 text-[12px] text-phosphor hover:bg-phosphor/10 disabled:opacity-50">
+        <button disabled={busy || (!input && !s.pending)} className="px-3 py-1.5 rounded-md border border-phosphor/50 text-[12px] text-phosphor hover:bg-phosphor/10 disabled:opacity-50">
           {s.pending ? "Resend" : "Send link"}
         </button>
       </form>
