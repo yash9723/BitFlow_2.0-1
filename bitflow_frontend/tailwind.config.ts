@@ -1,5 +1,8 @@
 import type { Config } from "tailwindcss";
 
+/** A theme colour (app/globals.css) that still takes Tailwind's opacity modifier: bg-void/80. */
+const v = (name: string) => `rgb(var(--bf-${name}) / <alpha-value>)`;
+
 const config: Config = {
   content: [
     "./app/**/*.{ts,tsx}",
@@ -10,33 +13,35 @@ const config: Config = {
   theme: {
     extend: {
       // ── Color palette — industrial phosphor terminal ─────────────────────
+      // Each colour is a CSS variable set by the site theme (app/globals.css): dark + phosphor is the original
+      // look (void #07080a … bright #e8eaf6, phosphor #00e87a); light and the other accents swap the values.
       colors: {
-        // Backgrounds (darkest → lightest)
-        void:    "#07080a",   // page bg
-        pit:     "#0d0e11",   // panel bg
-        shaft:   "#13141a",   // editor bg
-        surface: "#1a1b22",   // raised elements (toolbar, tab bar)
-        rim:     "#22232d",   // borders
-        muted:   "#2e3040",   // disabled / inactive borders
+        // Backgrounds (darkest → lightest in dark; the reverse in light)
+        void:    v("void"),      // page bg
+        pit:     v("pit"),       // panel bg
+        shaft:   v("shaft"),     // editor bg
+        surface: v("surface"),   // raised elements (toolbar, tab bar)
+        rim:     v("rim"),       // borders
+        muted:   v("muted"),     // disabled / inactive borders
 
-        // Text
-        dim:     "#80839d",   // placeholder, tertiary text (≥4.5:1 on every bg up to surface)
-        ghost:   "#9598ac",   // secondary labels (≥6:1)
-        pale:    "#b0b3cc",   // body text
-        bright:  "#e8eaf6",   // primary text / headings
+        // Text (dim is ≥4.5:1 on every bg up to surface, in both themes)
+        dim:     v("dim"),       // placeholder, tertiary text
+        ghost:   v("ghost"),     // secondary labels
+        pale:    v("pale"),      // body text
+        bright:  v("bright"),    // primary text / headings
 
-        // Phosphor green accent
+        // The accent (phosphor green unless the reader picks amber, cyan or magenta)
         phosphor: {
-          DEFAULT: "#00e87a",
-          dim:     "#00b05c",
-          glow:    "#00ff88",
-          faint:   "#003d22",
+          DEFAULT: v("phosphor"),
+          dim:     v("phosphor-dim"),
+          glow:    v("phosphor-glow"),
+          faint:   v("phosphor-faint"),
         },
 
         // Status colours
-        danger:  "#ff4f4f",
-        warn:    "#ffb84d",
-        info:    "#4db8ff",
+        danger:  v("danger"),
+        warn:    v("warn"),
+        info:    v("info"),
       },
 
       // ── Typography ───────────────────────────────────────────────────────
@@ -93,8 +98,8 @@ const config: Config = {
         },
         // Glow throb for status dot
         glow: {
-          "0%, 100%": { boxShadow: "0 0 4px 1px #00e87a66" },
-          "50%":      { boxShadow: "0 0 10px 3px #00e87acc" },
+          "0%, 100%": { boxShadow: "0 0 4px 1px rgb(var(--bf-phosphor) / 0.4)" },
+          "50%":      { boxShadow: "0 0 10px 3px rgb(var(--bf-phosphor) / 0.8)" },
         },
         // Floating up and down for the 3D chip
         float: {
@@ -142,8 +147,8 @@ const config: Config = {
         },
         // Glowing text — signup/login toggle link
         text_glow: {
-          "0%, 100%": { textShadow: "0 0 4px rgba(0,232,122,0.4)" },
-          "50%":      { textShadow: "0 0 12px rgba(0,232,122,0.95)" },
+          "0%, 100%": { textShadow: "0 0 4px rgb(var(--bf-phosphor) / 0.4)" },
+          "50%":      { textShadow: "0 0 12px rgb(var(--bf-phosphor) / 0.95)" },
         },
         // Head shake reaction on incorrect login
         shake_x: {

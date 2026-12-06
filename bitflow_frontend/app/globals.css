@@ -30,6 +30,47 @@
   /* Code is shown as typed: the mono font's ligatures would draw Verilog's "<=" (nonblocking assignment) as a "less than or equal" sign and "==" as a bar. */
   pre, code, kbd, samp, .no-ligatures { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
 
+  /* ── Site theme (lib/prefs.ts siteTheme, siteAccent) ──────────────────────
+     Every Tailwind colour is rgb(var(--bf-*)) (tailwind.config.ts), so one set of class names draws both themes.
+     The values are "R G B" channels. Bare :root holds today's dark + phosphor look, so a page whose
+     theme script didn't run still has every colour. data-theme / data-accent go on <html> (the inline script
+     in app/layout.tsx and components/ThemeSync.tsx). Any element can carry them, so data-theme="dark"
+     keeps a part dark that draws its own colours (editor, waveforms, figures).
+     Each accent has a dark (--acc-d*) and a light (--acc-l*) version, and the theme picks one.
+     scripts/theme.check.ts keeps dark equal to the original hex and every text colour at 4.5:1 or more. */
+  :root, [data-accent="phosphor"] {
+    --acc-d: 0 232 122;   --acc-d-dim: 0 176 92;   --acc-d-glow: 0 255 136;   --acc-d-faint: 0 61 34;
+    --acc-l: 0 117 58;    --acc-l-dim: 0 92 45;    --acc-l-glow: 0 99 49;     --acc-l-faint: 214 243 226;
+  }
+  [data-accent="amber"] {
+    --acc-d: 255 184 77;  --acc-d-dim: 214 146 40; --acc-d-glow: 255 205 128; --acc-d-faint: 61 42 0;
+    --acc-l: 138 87 0;    --acc-l-dim: 112 70 0;   --acc-l-glow: 120 76 0;    --acc-l-faint: 250 236 205;
+  }
+  [data-accent="cyan"] {
+    --acc-d: 77 216 255;  --acc-d-dim: 30 168 207; --acc-d-glow: 128 230 255; --acc-d-faint: 0 51 64;
+    --acc-l: 0 106 140;   --acc-l-dim: 0 84 112;   --acc-l-glow: 0 92 122;    --acc-l-faint: 210 238 247;
+  }
+  [data-accent="magenta"] {
+    --acc-d: 255 107 214; --acc-d-dim: 209 63 174; --acc-d-glow: 255 153 227; --acc-d-faint: 61 0 48;
+    --acc-l: 168 32 128;  --acc-l-dim: 136 22 102; --acc-l-glow: 148 26 112;  --acc-l-faint: 248 220 239;
+  }
+  :root, [data-theme="dark"] {
+    color-scheme: dark;
+    --bf-void: 7 8 10;       --bf-pit: 13 14 17;      --bf-shaft: 19 20 26;    --bf-surface: 26 27 34;
+    --bf-rim: 34 35 45;      --bf-muted: 46 48 64;
+    --bf-dim: 128 131 157;   --bf-ghost: 149 152 172; --bf-pale: 176 179 204;  --bf-bright: 232 234 246;
+    --bf-danger: 255 79 79;  --bf-warn: 255 184 77;   --bf-info: 77 184 255;
+    --bf-phosphor: var(--acc-d); --bf-phosphor-dim: var(--acc-d-dim); --bf-phosphor-glow: var(--acc-d-glow); --bf-phosphor-faint: var(--acc-d-faint);
+  }
+  [data-theme="light"] {
+    color-scheme: light;
+    --bf-void: 251 251 253;  --bf-pit: 244 245 248;   --bf-shaft: 238 240 244; --bf-surface: 230 232 238;
+    --bf-rim: 213 216 225;   --bf-muted: 194 198 210;
+    --bf-dim: 86 90 110;     --bf-ghost: 72 76 95;    --bf-pale: 45 48 64;     --bf-bright: 17 19 26;
+    --bf-danger: 192 38 38;  --bf-warn: 138 87 0;     --bf-info: 10 98 168;
+    --bf-phosphor: var(--acc-l); --bf-phosphor-dim: var(--acc-l-dim); --bf-phosphor-glow: var(--acc-l-glow); --bf-phosphor-faint: var(--acc-l-faint);
+  }
+
   :root {
     --font-ui:      var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-display: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -46,8 +87,8 @@
   html, body {
     height: 100%;
     overflow: hidden;     /* The app is a fixed-height IDE — no page scroll */
-    background-color: #07080a;
-    color: #e8eaf6;
+    background-color: rgb(var(--bf-void));
+    color: rgb(var(--bf-bright));
     font-family: var(--font-ui);
     font-weight: 400;
     -webkit-font-smoothing: antialiased;
@@ -93,16 +134,16 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #22232d;
+    background: rgb(var(--bf-rim));
     border-radius: 3px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #2e3040;
+    background: rgb(var(--bf-muted));
   }
 
   /* ── Focus ring — phosphor colour for keyboard nav ───────────────────── */
   :focus-visible {
-    outline: 1.5px solid #00e87a;
+    outline: 1.5px solid rgb(var(--bf-phosphor));
     outline-offset: 2px;
   }
 
@@ -113,7 +154,7 @@
 
   /* ── Selection colour ────────────────────────────────────────────────── */
   ::selection {
-    background: rgba(0, 232, 122, 0.2);
+    background: rgb(var(--bf-phosphor) / 0.2);
     color: inherit;
   }
 }
@@ -134,7 +175,7 @@
 .path-settle { animation: path-settle 200ms cubic-bezier(0.23, 1, 0.32, 1) 120ms both; }
 @keyframes path-settle { from { opacity: 0; transform: scale(0.96); } }
 /* A lesson finished since the last visit: one ring goes out from its node. */
-.path-pulse::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid #00e87a; opacity: 0; animation: path-pulse 300ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.path-pulse::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid rgb(var(--bf-phosphor)); opacity: 0; animation: path-pulse 300ms cubic-bezier(0.23, 1, 0.32, 1) both; }
 @keyframes path-pulse { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.6); } }
 /* The selected lesson's details. */
 .path-detail-in { animation: path-detail-in 180ms cubic-bezier(0.23, 1, 0.32, 1) both; }
