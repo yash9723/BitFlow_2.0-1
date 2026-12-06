@@ -14,28 +14,16 @@ import { requestUser } from "@/lib/api-tokens";
 import { checkFiles, parseManifest } from "@/lib/checks";
 import { recordRun } from "@/lib/checks-server";
 import { badgesFrom, compareSemver, publishProblem, topModule } from "@/lib/ip";
-import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
 import { recordActivity } from "@/lib/social-server";
+import { searchIp } from "@/lib/search-server";
+import { cleanQuery } from "@/lib/search";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-const parse = <T,>(s: string | null, d: T): T => { try { return s ? JSON.parse(s) : d; } catch { return d; } };
-
 export async function GET(request: Request) {
-  const q = (new URL(request.url).searchParams.get("q") ?? "").trim().toLowerCase().slice(0, 60);
-  const pkgs = await prisma.ipPackage.findMany({
-    where: { owner: { bannedAt: null }, ...(q ? { OR: [{ name: { contains: q } }, { description: { contains: q } }] } : {}) },
-    orderBy: { updatedAt: "desc" }, take: 100,
-    select: { name: true, description: true, license: true, updatedAt: true, owner: { select: { id: true, username: true, ...PRIVACY_SELECT } },
-              versions: { where: { yankedAt: null }, select: { version: true, badges: true, createdAt: true } } },
-  });
-  const blocks = pkgs.flatMap((p) => {
-    const latest = [...p.versions].sort((a, b) => compareSemver(b.version, a.version))[0];
-    return latest ? [{ name: p.name, description: p.description, license: p.license, owner: publicName(p.owner), updatedAt: p.updatedAt,
-                       version: latest.version, badges: parse(latest.badges, []) }] : [];
-  });
-  return NextResponse.json({ blocks }, { headers: { "Cache-Control": "public, max-age=60" } });
+  const { items } = await searchIp({ q: cleanQuery(new URL(request.url).searchParams.get("q")), offset: 0 });
+  return NextResponse.json({ blocks: items.slice(0, 100) }, { headers: { "Cache-Control": "public, max-age=60" } });
 }
 
 export async function POST(request: Request) {

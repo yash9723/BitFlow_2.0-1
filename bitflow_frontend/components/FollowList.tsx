@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Avatar from "@/components/Avatar";
+import UserLink from "@/components/UserLink";
 import SiteHeader from "@/components/SiteHeader";
 import { prisma } from "@/lib/prisma";
 import { PRIVACY_SELECT, isMinor } from "@/lib/privacy";
@@ -40,10 +41,10 @@ export default async function FollowList({ username, which }: { username: string
           <ul className="rounded-lg border border-rim bg-pit divide-y divide-rim/50">
             {shown.map((p) => (
               <li key={p.id}>
-                <Link href={`/u/${p.username}`} className="flex items-center gap-3 px-4 py-2.5 text-[13px] hover:bg-shaft">
+                <UserLink username={p.username} className="flex items-center gap-3 px-4 py-2.5 text-[13px] hover:bg-shaft">
                   <Avatar value={p.avatar} seed={p.username} size={24} />
                   <span>{p.username}</span>
-                </Link>
+                </UserLink>
               </li>
             ))}
           </ul>

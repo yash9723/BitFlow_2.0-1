@@ -4,10 +4,11 @@
  */
 import type { Metadata } from "next";
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
 import SiteHeader from "@/components/SiteHeader";
 import IpBadges from "@/components/IpBadges";
-import { compareSemver, type Badge } from "@/lib/ip";
+import { type Badge } from "@/lib/ip";
+import { searchIp } from "@/lib/search-server";
+import { cleanQuery } from "@/lib/search";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -15,19 +16,10 @@ export const metadata: Metadata = {
   description: "Reusable Verilog blocks (FIFOs, synchronisers and more), each version checked on BitFlow: testbenches, lint, clock-domain crossings and synthesis.",
 };
 
-const parse = <T,>(s: string | null, d: T): T => { try { return s ? JSON.parse(s) : d; } catch { return d; } };
-
 export default async function IpLibraryPage({ searchParams }: { searchParams: { q?: string } }) {
-  const q = (searchParams.q ?? "").trim().toLowerCase().slice(0, 60);
-  const pkgs = await prisma.ipPackage.findMany({
-    where: { owner: { bannedAt: null }, ...(q ? { OR: [{ name: { contains: q } }, { description: { contains: q } }] } : {}) },
-    orderBy: { updatedAt: "desc" }, take: 100,
-    select: { name: true, description: true, license: true, versions: { where: { yankedAt: null }, select: { version: true, badges: true } } },
-  });
-  const blocks = pkgs.flatMap((p) => {
-    const latest = [...p.versions].sort((a, b) => compareSemver(b.version, a.version))[0];
-    return latest ? [{ ...p, latest: latest.version, badges: parse<Badge[]>(latest.badges, []) }] : [];
-  });
+  const q = cleanQuery(searchParams.q);
+  const blocks = (await searchIp({ q, offset: 0 })).items.slice(0, 100)
+    .map((b) => ({ ...b, latest: b.version, badges: b.badges as Badge[] }));
 
   return (
     <div className="min-h-screen bg-void text-bright">

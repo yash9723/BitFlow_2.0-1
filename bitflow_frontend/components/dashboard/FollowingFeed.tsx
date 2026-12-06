@@ -1,6 +1,7 @@
 "use client";
 /** Dashboard panel: what the people you follow published, newest first (GET /api/feed, lib/social-server.ts). */
 import Link from "next/link";
+import UserLink from "@/components/UserLink";
 import { useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
 import { activityText } from "@/lib/social";
@@ -33,7 +34,7 @@ export default function FollowingFeed() {
           <li key={a.id} className="flex items-center gap-2 px-3 py-2 text-[12px]">
             <Avatar value={a.actor.avatar} seed={a.actor.username} size={18} />
             <span className="flex-1 min-w-0 truncate text-pale">
-              <Link href={`/u/${a.actor.username}`} className="text-bright hover:text-phosphor">{a.actor.username}</Link>{" "}
+              <UserLink username={a.actor.username} className="text-bright hover:text-phosphor" />{" "}
               <Link href={a.href} className="hover:text-phosphor">{activityText(a.kind, a.title)}</Link>
             </span>
             <time className="font-mono text-[10px] text-dim shrink-0" dateTime={a.createdAt}>{new Date(a.createdAt).toLocaleDateString()}</time>

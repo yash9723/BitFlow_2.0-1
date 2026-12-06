@@ -4,7 +4,9 @@
  * problem or an Academy topic by typing a few letters (lib/palette.ts ranks them), or open
  * the keyboard-shortcuts sheet. Mounted once in app/layout.tsx. Problems come from the
  * public list at /api/problems and Academy topics from a lazily loaded chunk, both on first
- * open. Other components open it with window.dispatchEvent(new Event(OPEN_PALETTE)).
+ * open. People and projects come from GET /api/search?tab=quick, 200 ms after typing stops (only
+ * public profiles), plus a "search everywhere" row that opens /search.
+ * Other components open it with window.dispatchEvent(new Event(OPEN_PALETTE)).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,7 +25,8 @@ const PAGES: PaletteItem[] = [
   ["/lab", "Board Lab: 3D FPGA lessons", "board led button fpga hardware"], ["/flash", "Flash a real board", "program usb fpga"],
   ["/classes", "Classes"], ["/contests", "Contests"], ["/leaderboard", "Leaderboard"], ["/profile", "Profile and settings", "account"],
   ["/announcements", "Announcements: what's new", "updates news release changelog apex"], ["/interview", "Interview prep", "mock interview practice"],
-  ["/about", "About BitFlow", "founders"],
+  ["/search?tab=people", "People: find learners", "community users directory follow"], ["/explore", "Explore projects", "repos shared designs community"],
+  ["/ip", "Verified IP library", "blocks fifo reuse"], ["/about", "About BitFlow", "founders"],
 ].map(([href, title, keywords]) => ({ id: `page:${href}`, title, group: "Page", href, keywords }));
 
 const STUDIO: PaletteItem[] = STUDIO_TOOLS.map((t) => ({ id: `studio:${t.href}`, title: t.title, group: "Studio", href: t.href, keywords: t.blurb, hint: t.icon }));
@@ -53,6 +56,7 @@ export default function CommandPalette() {
   const [active, setActive] = useState(0);
   const [loaded, setLoaded] = useState<PaletteItem[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
+  const [remote, setRemote] = useState<PaletteItem[]>([]);
   const fetched = useRef(false);
   const list = useRef<HTMLUListElement>(null);
   const before = useRef<Element | null>(null);
@@ -97,13 +101,36 @@ export default function CommandPalette() {
     }).catch(() => {});
   }, [open]);
 
+  // People and projects: asked of the server once typing pauses
+  useEffect(() => {
+    const q = query.trim();
+    setRemote([]);
+    if (!open || q.length < 2) return;
+    const ctl = new AbortController();
+    const t = setTimeout(() => {
+      fetch(`/api/search?tab=quick&q=${encodeURIComponent(q)}`, { signal: ctl.signal }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+        if (!d) return;
+        const people: PaletteItem[] = (d.people ?? []).map((u: { username: string; bio: string | null }) =>
+          ({ id: `user:${u.username}`, title: u.username, group: "People", href: `/u/${encodeURIComponent(u.username)}`, keywords: u.bio ?? "", hint: "@" }));
+        const projects: PaletteItem[] = (d.projects ?? []).map((p: { title: string; href: string; stars: number }) =>
+          ({ id: `project:${p.href}`, title: p.title, group: "Project", href: p.href, hint: p.stars ? `★ ${p.stars}` : undefined }));
+        setRemote([...people, ...projects]);
+      }).catch(() => {});
+    }, 200);
+    return () => { clearTimeout(t); ctl.abort(); };
+  }, [query, open]);
+
   const all = useMemo(() => [...PAGES, ...STUDIO, ...ACTIONS, ...loaded], [loaded]);
   const results = useMemo(() => {
-    if (query.trim()) return rank(all, query, 40);
+    const q = query.trim();
+    if (q) {
+      const everywhere: PaletteItem = { id: `search:${q}`, title: `Search people and projects for “${q}”`, group: "Search", href: `/search?q=${encodeURIComponent(q)}`, hint: "⌕" };
+      return [...rank(all, query, 30), ...remote, everywhere];
+    }
     const byId = new Map(all.map((i) => [i.id, i]));
     const recents = recent.map((id) => byId.get(id)).filter((i): i is PaletteItem => !!i).map((i) => ({ ...i, group: `Recent · ${i.group}` }));
     return [...recents, ...[...PAGES, ...STUDIO, ...ACTIONS].filter((i) => !recent.includes(i.id))];
-  }, [all, query, recent]);
+  }, [all, query, recent, remote]);
   const problemCount = loaded.filter((x) => x.id.startsWith("problem:")).length;
 
   useEffect(() => { setActive(0); }, [query]);
@@ -111,7 +138,7 @@ export default function CommandPalette() {
 
   const choose = (item: PaletteItem | undefined) => {
     if (!item) return;
-    remember(item.id);
+    if (!item.id.startsWith("search:")) remember(item.id);
     if (item.id === SHORTCUTS_ID) { setSheet(true); return; }
     close();
     if (item.href) router.push(item.href);
@@ -149,7 +176,7 @@ export default function CommandPalette() {
           </div>
         ) : (
           <>
-            <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Go to a page, tool, problem or lesson…"
+            <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Go to a page, tool, problem, lesson or person…"
                    role="combobox" aria-expanded="true" aria-controls="palette-list" aria-label="Search"
                    aria-activedescendant={results[active] ? `palette-${active}` : undefined}
                    className="w-full bg-transparent border-b border-rim/70 px-4 py-3 text-[14px] text-bright placeholder:text-dim outline-none" />
@@ -180,7 +207,7 @@ export default function CommandPalette() {
 /** A search button that opens the palette (for nav bars). */
 export function PaletteButton({ className = "" }: { className?: string }) {
   return (
-    <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE))} title="Search pages, tools and problems (Ctrl+K)"
+    <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE))} title="Search pages, tools, problems and people (Ctrl+K)"
             className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border border-rim/60 font-mono text-[11px] text-dim hover:text-bright hover:border-rim ${className}`}>
       <span aria-hidden>⌕</span><span className="hidden md:inline">Search</span>
       <kbd className="hidden md:inline text-[9px] px-1 rounded border border-rim/60 text-dim">Ctrl K</kbd>

@@ -37,10 +37,11 @@ export const NAV_LINKS: { href: string; label: string; wide?: boolean }[] = [
   { href: "/interview", label: "Interview", wide: true },
   { href: "/contests", label: "Contests", wide: true },
   { href: "/leaderboard", label: "Leaderboard", wide: true },
+  { href: "/search", label: "People", wide: true },
+  { href: "/explore", label: "Explore", wide: true },
 ];
 const MORE_LINKS: { href: string; label: string }[] = [
   { href: "/announcements", label: "Announcements" },
-  { href: "/explore", label: "Explore shared designs" },
   { href: "/flash", label: "Flash a board" },
   { href: "/academy/roadmap", label: "VLSI roadmap" },
   { href: "/articles", label: "Articles" },
