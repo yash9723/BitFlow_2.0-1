@@ -60,9 +60,13 @@ export default function PrivacyPage() {
           pixel avatar and your scores. Students under 18 appear as &quot;Student&quot; with a short code and a default avatar
           instead; the avatar they draw is shown only to them.</li>
         <li><strong>Public profile (off by default, never for under-18s):</strong> if you switch it on, anyone can see your stats,
-          badges and certificates at its link, together with the bio, links and pinned work you choose to add and the designs
-          you publish as repos (their code, README, description and topics). Search engines may list the page and your repos
-          unless you switch that off in your profile settings. Switching the profile off hides all of it.</li>
+          badges and certificates at its link, together with the bio, links, pinned work, banner, status and README you choose
+          to add and the designs you publish as repos (their code, README, description and topics). Search engines may list the
+          page and your repos unless you switch that off in your privacy settings. Switching the profile off hides all of it.</li>
+        <li><strong>Profile photo (adults only, optional):</strong> if you upload one, we keep only the 256&times;256 crop you make
+          in your browser, with the camera&apos;s location data removed. Others see it on your profile and beside your name only
+          while your profile is public. Students under 18 can&apos;t upload one. Anyone can report a photo, and an admin can
+          remove it. Remove it yourself at any time in Settings &rarr; Profile; it is deleted at once.</li>
         <li><strong>Comments</strong> you post on solved problems, visible to other solvers.</li>
         <li><strong>Stars and follows:</strong> the repos and IP blocks you star and the people you follow. Star and follower
           counts are public. Lists of followers and following name only people whose own profile is public; students under 18
