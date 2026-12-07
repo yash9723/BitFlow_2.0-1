@@ -53,7 +53,7 @@ export const breadcrumbs = (trail: [string, string][]) => ({
 });
 
 /** Paths no crawler should fetch (app/robots.ts). */
-export const PRIVATE_PATHS = ["/api/", "/admin", "/dashboard", "/profile", "/classes", "/s/", "/reset-password", "/guardian/"];
+export const PRIVATE_PATHS = ["/api/", "/admin", "/dashboard", "/profile", "/settings", "/classes", "/s/", "/reset-password", "/guardian/"];
 
 /** Crawlers that fetch pages for AI search and assistants (app/robots.ts names them so the policy is explicit). */
 export const AI_CRAWLERS = [

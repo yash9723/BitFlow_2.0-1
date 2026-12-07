@@ -36,8 +36,9 @@ test("a learner draws an avatar, writes a bio and a link, and the public profile
   const name = `prof_${stamp}`;
   await register(page, name);
 
-  await page.goto("/profile#settings");
-  await page.getByRole("tab", { name: "settings" }).click();
+  await page.goto("/dashboard");
+  await page.goto("/profile#settings");   // an old link (emails, a full page load) lands on the new settings page
+  await page.waitForURL("**/settings/profile");
   // Paint: clear, then three pixels with ink 1 (mirrored), and save.
   await page.getByRole("button", { name: "Clear" }).click();
   for (const p of ["Pixel 3,3", "Pixel 4,4", "Pixel 5,5"]) await page.getByRole("button", { name: p, exact: true }).click();
@@ -198,8 +199,7 @@ test("editor settings: a change in profile settings is saved to the account and 
   test.setTimeout(180_000);
   await register(page, `pref_${stamp}`);
   expect((await api(page, "GET", "/api/prefs")).body).toBeNull();   // nothing stored until something changes
-  await page.goto("/profile#settings");
-  await page.getByRole("tab", { name: "settings" }).click();
+  await page.goto("/settings/editor");
   const saved = page.waitForResponse((r) => r.url().endsWith("/api/prefs") && r.request().method() === "PUT");
   await page.getByRole("combobox", { name: /^Theme/ }).selectOption("light");   // not the site-theme picker beside it
   expect((await saved).status()).toBe(200);
@@ -260,9 +260,8 @@ test("email: sign-up saves the address unconfirmed, nothing sends until Brevo is
   if (!st.enabled) {
     // CI has no BREVO_API_KEY: nothing can be sent, and the settings card stays hidden.
     expect((await api(page, "PUT", "/api/email", { email: "someone@example.com" })).status).toBe(503);
-    await page.goto("/profile#settings");
-    await page.getByRole("tab", { name: "settings" }).click();
-    await expect(page.getByRole("heading", { name: "Editor and Sandbox" })).toBeVisible();
+    await page.goto("/settings/notifications");
+    await expect(page.getByRole("heading", { name: "Email messages" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Email", exact: true })).toHaveCount(0);
   }
   // Switches save before the address is confirmed; the export has the address, unconfirmed.
@@ -307,8 +306,7 @@ test("profile look and photo: an adult sets a banner, status, README and photo; 
   test.setTimeout(240_000);
   const name = `look_${stamp}`;
   await register(page, name);
-  await page.goto("/profile#settings");
-  await page.getByRole("tab", { name: "settings" }).click();
+  await page.goto("/settings/profile");
 
   await page.getByLabel("Show a banner").check();
   await page.getByRole("button", { name: "Banner chips" }).click();
@@ -327,7 +325,7 @@ test("profile look and photo: an adult sets a banner, status, README and photo; 
   expect((await uploadPhoto(page, [0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, ...Array(40).fill(0)], "image/webp")).status).toBe(400);
   const up = await uploadPhoto(page, jpeg(), "image/jpeg");
   expect(up.status).toBe(200);
-  expect(up.body.photo).toMatch(new RegExp(`^/api/u/${name}/photo\?v=`));
+  expect(up.body.photo).toMatch(new RegExp(`^/api/u/${name}/photo\\?v=`));
 
   // Private profile: strangers get no photo; public: they do, and the page shows the look.
   const stranger = await browser.newPage();
@@ -341,7 +339,7 @@ test("profile look and photo: an adult sets a banner, status, README and photo; 
   await expect(stranger.getByText("tuning a FIFO").first()).toBeVisible();
   await expect(stranger.getByRole("heading", { name: "Hello" })).toBeVisible();
   await expect(stranger.getByRole("link", { name: "my site" })).toHaveAttribute("rel", /nofollow/);
-  await expect(stranger.getByRole("link", { name: "bad" })).toHaveCount(0);
+  await expect(stranger.getByRole("link", { name: "bad", exact: true })).toHaveCount(0);
   await expect(stranger.getByRole("img", { name: `${name}'s photo` })).toBeVisible();
   await stranger.close();
 

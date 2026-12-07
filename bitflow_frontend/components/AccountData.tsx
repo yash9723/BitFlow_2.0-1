@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import HoldButton from "@/components/HoldButton";
 import Link from "next/link";
+import { SettingBlock, SettingsGroup, buttonClass } from "@/components/settings/ui";
 import { downloadBlob } from "@/lib/api";
 import { GuardianPanel } from "@/components/ConsentGate";
 import PixelLoader from "@/components/pixel/PixelLoader";
@@ -42,7 +43,7 @@ function PrivacyRights() {
   };
 
   return (
-    <div className="space-y-3 border-t border-rim pt-4 text-[11px] text-ghost leading-relaxed">
+    <div className="space-y-3 text-[12px] text-ghost leading-relaxed">
       <GuardianPanel />
       <div className="font-semibold text-pale">Your consent</div>
       {rec ? (
@@ -66,7 +67,7 @@ function PrivacyRights() {
         <p>Someone who may use your data rights for you if you die or can&apos;t act yourself. Leave both empty to remove.</p>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Their name" aria-label="Nominee name" maxLength={120} className={field} />
         <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Email or phone" aria-label="Nominee contact" maxLength={120} className={field} />
-        <button className={`${button} border-rim text-pale hover:text-bright`}>Save nominee</button>
+        <button className={`${buttonClass} border-rim text-pale hover:text-bright`}>Save nominee</button>
         {msg && <p role="status" className="text-dim">{msg}</p>}
       </form>
 
@@ -119,22 +120,24 @@ export default function AccountData() {
   };
 
   return (
-    <div className="border border-rim rounded-xl p-5 bg-pit space-y-4">
-      <div className="text-[11px] font-bold uppercase tracking-wider text-bright">Your data</div>
-      <div className="space-y-2">
-        <p className="text-[11px] text-ghost leading-relaxed">
-          Download everything BitFlow keeps about you as a JSON file: your progress, submissions, projects and their history,
-          share links, certificates and comments.
-        </p>
-        <button onClick={download} disabled={busy} className={`${button} border-info/40 text-info hover:bg-info/10`}>Download my data</button>
-        {msg && <p className="text-[11px] text-dim" role="status">{msg}</p>}
-      </div>
+    <div className="space-y-6">
+      <SettingsGroup id="export" title="Download your data"
+                     description="Everything BitFlow keeps about you, as a JSON file: progress, submissions, projects and their history, share links, certificates and comments.">
+        <SettingBlock className="flex items-center gap-3">
+          <button onClick={download} disabled={busy} className={`${buttonClass} border-info/40 text-info hover:bg-info/10`}>Download my data</button>
+          {msg && <p className="text-[11.5px] text-dim" role="status">{msg}</p>}
+        </SettingBlock>
+      </SettingsGroup>
 
-      <PrivacyRights />
+      <SettingsGroup id="rights" title="Consent and nominee" description="Your consent record, a nominee for your data rights, and how to raise a question or complaint.">
+        <SettingBlock><PrivacyRights /></SettingBlock>
+      </SettingsGroup>
 
-      <div className="space-y-2 border-t border-rim pt-4">
+      <SettingsGroup id="delete" title="Delete account" tone="danger"
+                     description="Deletes your account and everything in it, for good. This can't be undone.">
+        <SettingBlock>
         {!deleting ? (
-          <button onClick={() => setDeleting(true)} className={`${button} border-danger/30 text-danger hover:bg-danger/10`}>Delete my account…</button>
+          <button onClick={() => setDeleting(true)} className={`${buttonClass} border-danger/40 text-danger hover:bg-danger/10`}>Delete my account…</button>
         ) : (
           <form ref={formRef} onSubmit={remove} className="space-y-2">
             <p className="text-[11px] text-danger leading-relaxed">
@@ -153,7 +156,8 @@ export default function AccountData() {
             {delMsg && <p className="text-[11px] text-danger" role="alert">{delMsg}</p>}
           </form>
         )}
-      </div>
+        </SettingBlock>
+      </SettingsGroup>
     </div>
   );
 }

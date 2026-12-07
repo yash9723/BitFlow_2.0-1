@@ -1,10 +1,12 @@
 "use client";
 /**
- * components/EmailSettings.tsx — profile settings card for email (GET/PUT/PATCH/DELETE /api/email, lib/email.ts):
+ * components/EmailSettings.tsx — /settings/notifications: email (GET/PUT/PATCH/DELETE /api/email, lib/email.ts):
  * the address, its confirmation, and the weekly digest / daily summary / streak reminder switches. Hidden until
  * email is set up on the site, and for under-18s (email is adults only).
  */
 import { useEffect, useState } from "react";
+import { SettingBlock, SettingRow, SettingsGroup, buttonClass, fieldClass } from "@/components/settings/ui";
+import LogicToggle from "@/components/signal/LogicToggle";
 
 type State = { enabled: boolean; allowed: boolean; email: string | null; verified: boolean; pending: boolean;
                prefs: { digest: boolean; notify: boolean; streak: boolean } };
@@ -25,7 +27,14 @@ export default function EmailSettings() {
   useEffect(() => {
     fetch("/api/email").then((r) => (r.ok ? r.json() : null)).then(setS).catch(() => {});
   }, []);
-  if (!s?.enabled || !s.allowed) return null;
+  if (!s) return null;
+  if (!s.enabled || !s.allowed) return (
+    <SettingsGroup id="email" title="Email messages">
+      <SettingBlock>
+        <p className="text-[12px] text-ghost">{!s.enabled ? "Email isn't switched on for BitFlow right now, so nothing is sent." : "Email messages aren't available for this account."}</p>
+      </SettingBlock>
+    </SettingsGroup>
+  );
 
   const call = async (method: string, body?: object) => {
     setBusy(true);
@@ -53,41 +62,31 @@ export default function EmailSettings() {
   };
 
   return (
-    <div className="border border-rim rounded-xl p-5 bg-pit space-y-4">
-      <h2 className="text-[11px] uppercase tracking-wider text-ghost">Email</h2>
-      {s.email && (
-        <p className="text-[13px] text-dim">
-          <span className="text-bright font-mono">{s.email}</span>{" "}
-          {s.verified ? <span className="text-phosphor">confirmed</span> : <span className="text-warn">waiting for you to confirm</span>}
-        </p>
+    <SettingsGroup id="email" title="Email"
+                   description="Used only for the messages you choose below. Every email has an unsubscribe link.">
+      <SettingRow label="Address" hint={s.email ? <><span className="font-mono text-pale">{s.email}</span>{" "}{s.verified ? <span className="text-phosphor">confirmed</span> : <span className="text-warn">waiting for you to confirm</span>}</> : "No address yet."}>
+        {s.email && <button onClick={remove} disabled={busy} className="text-[12px] text-ghost hover:text-danger underline">Remove my address</button>}
+      </SettingRow>
+      <SettingBlock>
+        <form onSubmit={(e) => { e.preventDefault(); save(); }} className="flex gap-2">
+          <label className="sr-only" htmlFor="email-address">Email address</label>
+          <input id="email-address" type="email" required={!s.pending} value={input} onChange={(e) => setInput(e.target.value)} placeholder={s.email ? "New address" : "you@example.com"}
+                 className={`${fieldClass} flex-1 min-w-0`} />
+          <button disabled={busy || (!input && !s.pending)} className={`${buttonClass} border-phosphor/50 text-phosphor hover:bg-phosphor/10`}>
+            {s.pending ? "Resend" : "Send link"}
+          </button>
+        </form>
+        {msg && <p role="status" className="mt-2 text-[12px] text-dim">{msg}</p>}
+      </SettingBlock>
+      {s.verified ? SWITCHES.map(([k, label, hint]) => (
+        <SettingRow key={k} label={label} hint={hint}>
+          <LogicToggle on={s.prefs[k]} label={label} disabled={busy} onChange={() => toggle(k, !s.prefs[k])} />
+        </SettingRow>
+      )) : (
+        <SettingBlock>
+          <p className="text-[11.5px] text-ghost">Once you confirm, you get the weekly digest; the daily summary and streak reminder stay off until you switch them on.</p>
+        </SettingBlock>
       )}
-      <form onSubmit={(e) => { e.preventDefault(); save(); }} className="flex gap-2">
-        <label className="sr-only" htmlFor="email-address">Email address</label>
-        <input id="email-address" type="email" required={!s.pending} value={input} onChange={(e) => setInput(e.target.value)} placeholder={s.email ? "New address" : "you@example.com"}
-               className="flex-1 min-w-0 bg-void border border-rim rounded-md px-3 py-1.5 text-[13px] text-bright placeholder:text-ghost focus:border-phosphor/60 outline-none" />
-        <button disabled={busy || (!input && !s.pending)} className="px-3 py-1.5 rounded-md border border-phosphor/50 text-[12px] text-phosphor hover:bg-phosphor/10 disabled:opacity-50">
-          {s.pending ? "Resend" : "Send link"}
-        </button>
-      </form>
-      {msg && <p role="status" className="text-[12px] text-dim">{msg}</p>}
-      {s.verified && (
-        <fieldset className="space-y-2">
-          <legend className="sr-only">What to send</legend>
-          {SWITCHES.map(([k, label, hint]) => (
-            <label key={k} className="flex items-start gap-2 text-[13px] text-dim cursor-pointer">
-              <input type="checkbox" className="mt-1 accent-phosphor" checked={s.prefs[k]} disabled={busy} onChange={(e) => toggle(k, e.target.checked)} />
-              <span><span className="text-bright">{label}</span><br /><span className="text-[12px] text-ghost">{hint}</span></span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-      {s.email && (
-        <button onClick={remove} disabled={busy} className="text-[12px] text-ghost hover:text-danger underline">Remove my address</button>
-      )}
-      <p className="text-[11px] text-ghost">
-        Once you confirm, you get the weekly digest; the daily summary and streak reminder stay off until you switch them on.
-        Used only for these messages, and every email has an unsubscribe link.
-      </p>
-    </div>
+    </SettingsGroup>
   );
 }

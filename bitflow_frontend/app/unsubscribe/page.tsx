@@ -18,13 +18,13 @@ export default function UnsubscribePage({ searchParams }: { searchParams: Record
   if (done) return (
     <main className={box}>
       <h1 className="text-bright text-lg font-semibold">Unsubscribed</h1>
-      <p>You won&apos;t get {WHAT[done] ?? "that email"} any more. You can turn it back on in your <Link className="text-phosphor underline" href="/profile#settings">settings</Link>.</p>
+      <p>You won&apos;t get {WHAT[done] ?? "that email"} any more. You can turn it back on in your <Link className="text-phosphor underline" href="/settings/notifications">settings</Link>.</p>
     </main>
   );
   if (!unsubscribeOk(u, k, s)) return (
     <main className={box}>
       <h1 className="text-bright text-lg font-semibold">This link isn&apos;t valid</h1>
-      <p>You can change what you get by email in your <Link className="text-phosphor underline" href="/profile#settings">settings</Link>.</p>
+      <p>You can change what you get by email in your <Link className="text-phosphor underline" href="/settings/notifications">settings</Link>.</p>
     </main>
   );
   const q = new URLSearchParams({ u, k, s }).toString();

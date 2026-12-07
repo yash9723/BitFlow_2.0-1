@@ -23,7 +23,7 @@ const PAGES: PaletteItem[] = [
   ["/", "Home"], ["/dashboard", "Dashboard"], ["/sandbox", "Sandbox IDE", "editor simulate run code"], ["/learn", "Learn: practice problems"],
   ["/arena", "Arena: challenge problems"], ["/academy", "Academy: lessons"], ["/academy/roadmap", "VLSI roadmap"], ["/studio", "Design Studio"],
   ["/lab", "Board Lab: 3D FPGA lessons", "board led button fpga hardware"], ["/flash", "Flash a real board", "program usb fpga"],
-  ["/classes", "Classes"], ["/contests", "Contests"], ["/leaderboard", "Leaderboard"], ["/profile", "Profile and settings", "account"],
+  ["/classes", "Classes"], ["/contests", "Contests"], ["/leaderboard", "Leaderboard"], ["/profile", "Your profile", "account me"],
   ["/announcements", "Announcements: what's new", "updates news release changelog apex"], ["/interview", "Interview prep", "mock interview practice"],
   ["/search?tab=people", "People: find learners", "community users directory follow"], ["/explore", "Explore projects", "repos shared designs community"],
   ["/ip", "Verified IP library", "blocks fifo reuse"], ["/about", "About BitFlow", "founders"],

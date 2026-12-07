@@ -212,7 +212,7 @@ export function render(heading: string, lines: Line[], footer: { why: string; un
     + `<tr><td colspan="3" class="px" style="padding:22px 4px 0;font:12px/1.7 ${SANS};color:${C.dim}">`
     + `${e(footer.why)}<br>`
     + (footer.unsubscribe ? `<a href="${e(footer.unsubscribe)}" style="color:${C.ghost};text-decoration:underline">Unsubscribe</a>&nbsp;&nbsp;&middot;&nbsp;&nbsp;` : "")
-    + `<a href="${SITE_URL}/profile#settings" style="color:${C.ghost};text-decoration:underline">Email settings</a>&nbsp;&nbsp;&middot;&nbsp;&nbsp;`
+    + `<a href="${SITE_URL}/settings/notifications" style="color:${C.ghost};text-decoration:underline">Email settings</a>&nbsp;&nbsp;&middot;&nbsp;&nbsp;`
     + `<a href="${SITE_URL}" style="color:${C.ghost};text-decoration:none;font-family:${MONO}">${e(host)}</a>`
     + `</td></tr></table></td></tr></table></body></html>`;
   const text = [heading, "", ...(meta.hero ? [`[${meta.hero.alt}]`, ""] : []), ...lines.map(textLine), "", "--", footer.why,

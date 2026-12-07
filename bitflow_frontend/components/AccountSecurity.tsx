@@ -1,12 +1,13 @@
 "use client";
 /**
- * components/AccountSecurity.tsx — profile card: connected Google/GitHub accounts, change
+ * components/AccountSecurity.tsx — /settings/account: connected Google/GitHub accounts, change
  * password, and a one-time recovery code for resetting a forgotten password at /reset-password.
  * Accounts made by Google/GitHub sign-in have no password, so they only see the first part.
  */
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { SettingBlock, SettingRow, SettingsGroup, buttonClass, fieldClass } from "@/components/settings/ui";
 
 const PROVIDER_LABEL: Record<string, string> = { google: "Google", github: "GitHub" };
 /** ?error= codes from /api/auth/oauth/<provider>/callback when connecting. */
@@ -32,7 +33,7 @@ function ConnectedAccounts() {
     const linked = q.get("linked"), error = q.get("error");
     if (linked) setMsg({ ok: true, text: `${PROVIDER_LABEL[linked] ?? linked} connected. You can sign in with it now.` });
     else if (error) setMsg({ ok: false, text: LINK_ERRORS[error] ?? "That didn't work. Please try again." });
-    if (linked || error) window.history.replaceState(null, "", window.location.pathname + "#security");
+    if (linked || error) window.history.replaceState(null, "", window.location.pathname + "#connected");
   }, []);
 
   const connected = user?.oauth ?? [];
@@ -51,36 +52,30 @@ function ConnectedAccounts() {
   };
 
   return (
-    <div className="space-y-2">
-      <div className="text-[11px] text-ghost">Connected accounts</div>
-      <ul className="space-y-1.5">
-        {shown.map((p) => (
-          <li key={p} className="flex items-center justify-between gap-2 text-[12px]">
-            <span className="text-pale">{PROVIDER_LABEL[p] ?? p}</span>
-            {connected.includes(p) ? (
-              <button type="button" disabled={busy || onlyWay(p)} onClick={() => disconnect(p)}
-                      title={onlyWay(p) ? "It's your only way to sign in" : undefined}
-                      className="px-2.5 py-1 rounded border border-rim text-[11px] text-ghost hover:text-danger hover:border-danger/50 disabled:opacity-40 disabled:hover:text-ghost disabled:hover:border-rim">
-                Disconnect
-              </button>
-            ) : providers.includes(p) ? (
-              <a href={`/api/auth/oauth/${p}?link=1`}
-                 className="px-2.5 py-1 rounded border border-phosphor/40 text-[11px] text-phosphor hover:bg-phosphor/10">
-                Connect
-              </a>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-      {!user.hasPassword && (
-        <p className="text-[10px] text-dim">You sign in with {connected.map((p) => PROVIDER_LABEL[p] ?? p).join(" or ")}; this account has no password.</p>
+    <SettingsGroup id="connected" title="Connected accounts" description="Sign in with Google or GitHub as well as, or instead of, a password.">
+      {shown.map((p) => (
+        <SettingRow key={p} label={PROVIDER_LABEL[p] ?? p} hint={connected.includes(p) ? (onlyWay(p) ? "Connected. It is your only way to sign in." : "Connected") : "Not connected"}>
+          {connected.includes(p) ? (
+            <button type="button" disabled={busy || onlyWay(p)} onClick={() => disconnect(p)}
+                    title={onlyWay(p) ? "It's your only way to sign in" : undefined}
+                    className={`${buttonClass} border-rim text-ghost hover:text-danger hover:border-danger/50 disabled:hover:text-ghost disabled:hover:border-rim`}>
+              Disconnect
+            </button>
+          ) : providers.includes(p) ? (
+            <a href={`/api/auth/oauth/${p}?link=1`} className={`${buttonClass} border-phosphor/40 text-phosphor hover:bg-phosphor/10`}>Connect</a>
+          ) : null}
+        </SettingRow>
+      ))}
+      {(!user.hasPassword || msg) && (
+        <SettingBlock className="space-y-1">
+          {!user.hasPassword && <p className="text-[11.5px] text-dim">You sign in with {connected.map((p) => PROVIDER_LABEL[p] ?? p).join(" or ")}; this account has no password.</p>}
+          {msg && <p role="status" className={`text-[11.5px] ${msg.ok ? "text-phosphor" : "text-danger"}`}>{msg.text}</p>}
+        </SettingBlock>
       )}
-      {msg && <p role="status" className={`text-[10px] ${msg.ok ? "text-phosphor" : "text-danger"}`}>{msg.text}</p>}
-    </div>
+    </SettingsGroup>
   );
 }
 
-const field = "w-full bg-void border border-rim rounded px-2 py-1.5 text-[12px] text-pale focus:outline-none focus:border-phosphor/50";
 const button = "w-full py-1.5 rounded-lg border text-[11px] font-semibold uppercase tracking-wider transition-colors disabled:opacity-50";
 
 async function post(url: string, body: unknown) {
@@ -133,38 +128,44 @@ export default function AccountSecurity() {
   };
 
   return (
-    <div id="security" className="border border-rim rounded-xl p-5 bg-pit space-y-5">
-      <div className="text-[11px] font-bold uppercase tracking-wider text-bright">Account security</div>
-
+    <div id="security" className="space-y-6">
       <ConnectedAccounts />
 
       {user?.hasPassword !== false && (<>
-      <form onSubmit={changePassword} className="space-y-2">
-        <div className="text-[11px] text-ghost">Change password</div>
-        <input type="password" autoComplete="current-password" placeholder="Current password" aria-label="Current password"
-               className={field} value={current} onChange={(e) => setCurrent(e.target.value)} required />
-        <input type="password" autoComplete="new-password" placeholder="New password (8+ characters)" aria-label="New password"
-               className={field} value={next} onChange={(e) => setNext(e.target.value)} minLength={8} required />
-        <input type="password" autoComplete="new-password" placeholder="Repeat new password" aria-label="Repeat new password"
-               className={field} value={confirm} onChange={(e) => setConfirm(e.target.value)} minLength={8} required />
-        <button type="submit" disabled={busy} className={`${button} border-rim text-pale hover:text-bright`}>Change password</button>
-        {pwMsg && <p role="status" className={`text-[10px] ${pwMsg.ok ? "text-phosphor" : "text-danger"}`}>{pwMsg.text}</p>}
-      </form>
+      <SettingsGroup id="password" title="Password" description="Changing it signs you out on your other devices.">
+        <SettingBlock>
+          <form onSubmit={changePassword} className="space-y-3">
+            <div className="grid sm:grid-cols-3 gap-2">
+              <input type="password" autoComplete="current-password" placeholder="Current password" aria-label="Current password"
+                     className={fieldClass} value={current} onChange={(e) => setCurrent(e.target.value)} required />
+              <input type="password" autoComplete="new-password" placeholder="New (8+ characters)" aria-label="New password"
+                     className={fieldClass} value={next} onChange={(e) => setNext(e.target.value)} minLength={8} required />
+              <input type="password" autoComplete="new-password" placeholder="Repeat new password" aria-label="Repeat new password"
+                     className={fieldClass} value={confirm} onChange={(e) => setConfirm(e.target.value)} minLength={8} required />
+            </div>
+            <div className="flex items-center gap-3">
+              <button type="submit" disabled={busy} className={`${buttonClass} border-rim text-pale hover:text-bright hover:border-ghost`}>Change password</button>
+              {pwMsg && <p role="status" className={`text-[11.5px] ${pwMsg.ok ? "text-phosphor" : "text-danger"}`}>{pwMsg.text}</p>}
+            </div>
+          </form>
+        </SettingBlock>
+      </SettingsGroup>
 
-      <form onSubmit={generate} className="space-y-2">
-        <div className="text-[11px] text-ghost">Recovery code</div>
-        <p className={`text-[10px] ${hasCode === false ? "text-warn" : "text-dim"}`}>
-          {hasCode === false
-            ? "You have no recovery code. Without one, a forgotten password can't be reset."
-            : "Your recovery code resets a forgotten password once. Making a new one replaces the old one."}
-        </p>
-        <input type="password" autoComplete="current-password" placeholder="Confirm your password" aria-label="Confirm your password"
-               className={field} value={codePw} onChange={(e) => setCodePw(e.target.value)} required />
-        <button type="submit" disabled={busy} className={`${button} border-phosphor/40 text-phosphor hover:bg-phosphor/10`}>
-          {hasCode ? "Make a new recovery code" : "Make a recovery code"}
-        </button>
-        {codeMsg && <p role="status" className="text-[10px] text-danger">{codeMsg}</p>}
-      </form>
+      <SettingsGroup id="recovery" title="Recovery code"
+                     description={hasCode === false
+                       ? <span className="text-warn">You have no recovery code. Without one, a forgotten password can&apos;t be reset.</span>
+                       : "It resets a forgotten password once. Making a new one replaces the old one."}>
+        <SettingBlock>
+          <form onSubmit={generate} className="flex flex-col sm:flex-row gap-2">
+            <input type="password" autoComplete="current-password" placeholder="Confirm your password" aria-label="Confirm your password"
+                   className={`${fieldClass} sm:max-w-xs`} value={codePw} onChange={(e) => setCodePw(e.target.value)} required />
+            <button type="submit" disabled={busy} className={`${buttonClass} border-phosphor/40 text-phosphor hover:bg-phosphor/10`}>
+              {hasCode ? "Make a new recovery code" : "Make a recovery code"}
+            </button>
+          </form>
+          {codeMsg && <p role="status" className="mt-2 text-[11.5px] text-danger">{codeMsg}</p>}
+        </SettingBlock>
+      </SettingsGroup>
       </>)}
 
       {code && (

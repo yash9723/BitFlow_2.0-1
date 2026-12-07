@@ -537,3 +537,13 @@
 .av-f2 { opacity: 0; }
 @keyframes av_swap { 0% { opacity: 0; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) { .av-f2 { animation: av_swap 1.2s step-end infinite; } }
+
+/* /settings: "Find a setting" and #anchor links light the setting for a moment (components/settings/ui.tsx flashTarget). */
+.settings-target[data-flash] { animation: settings-flash 1.6s cubic-bezier(0.23, 1, 0.32, 1); }
+@keyframes settings-flash {
+  0%, 35% { box-shadow: inset 0 0 0 2px rgb(var(--bf-phosphor) / 0.75); background-color: rgb(var(--bf-phosphor) / 0.06); }
+  100% { box-shadow: inset 0 0 0 2px rgb(var(--bf-phosphor) / 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-target[data-flash] { animation: none; box-shadow: inset 0 0 0 2px rgb(var(--bf-phosphor) / 0.75); }
+}

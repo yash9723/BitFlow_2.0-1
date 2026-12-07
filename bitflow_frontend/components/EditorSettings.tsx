@@ -1,7 +1,7 @@
 "use client";
 /**
  * components/EditorSettings.tsx — the editor and Sandbox preferences (lib/prefs.ts, hooks/usePrefs.ts). Used in
- * the Sandbox (the gear in the toolbar, with layout presets) and in profile settings. Every change applies at once.
+ * the Sandbox (the gear in the toolbar, with layout presets) and in /settings/editor. Every change applies at once.
  */
 import { CURSORS, DEFAULT_PREFS, FONTS, FONT_SIZE, LINE_NUMBERS, TAB_SIZES, THEMES, WAVE_COLORS, WAVE_HEX, type Prefs } from "@/lib/prefs";
 import { usePrefs } from "@/hooks/usePrefs";
@@ -26,7 +26,8 @@ function Toggle({ on, onChange, name }: { on: boolean; onChange: (v: boolean) =>
   );
 }
 
-export default function EditorSettings({ layouts }: { layouts?: LayoutPreset[] }) {
+/** `anchors` gives the two parts ids for links from /settings (not in the Sandbox drawer, where ids could clash). */
+export default function EditorSettings({ layouts, anchors }: { layouts?: LayoutPreset[]; anchors?: boolean }) {
   const [p, set] = usePrefs();
   const pick = <K extends keyof Prefs>(k: K, list: readonly Prefs[K][], names: (v: Prefs[K]) => string, title: string) => (
     <label className={row}>
@@ -62,7 +63,7 @@ export default function EditorSettings({ layouts }: { layouts?: LayoutPreset[] }
         {pick("lineNumbers", LINE_NUMBERS, (v) => LINES_LABEL[v], "Line numbers")}
         {pick("cursor", CURSORS, cap, "Cursor")}
       </section>
-      <section>
+      <section id={anchors ? "sandbox" : undefined} className="settings-target scroll-mt-24">
         <h3 className="text-[10px] uppercase tracking-wider text-ghost mb-1">Sandbox</h3>
         <div className={row}>
           <span className={label}>Waveform colour</span>

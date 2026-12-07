@@ -8,6 +8,7 @@
  */
 import { SITE_ACCENTS, SITE_SKINS, SITE_THEMES, resolveTheme, type Prefs } from "@/lib/prefs";
 import { usePrefs } from "@/hooks/usePrefs";
+import { SettingBlock, SettingRow, SettingsGroup } from "@/components/settings/ui";
 
 type Theme = Prefs["siteTheme"];
 const THEME_INFO: Record<Theme, { label: string; note: string }> = {
@@ -57,7 +58,7 @@ function AccentPicker({ inMenu }: { inMenu: boolean }) {
                 onClick={() => set({ siteAccent: a })} data-accent={a}
                 className={`accent-swatch w-6 h-6 rounded-full border-2 disabled:opacity-25 disabled:cursor-not-allowed ${p.siteAccent === a && !fixed ? "border-bright" : "border-transparent"}`} />
       ))}
-      {fixed && !inMenu && <span className="text-[11px] text-dim">{THEME_INFO[p.siteTheme].label} brings its own accent.</span>}
+      {fixed && !inMenu && <span className="text-[11px] text-dim">{THEME_INFO[p.siteTheme].label} brings its own.</span>}
     </div>
   );
 }
@@ -85,21 +86,27 @@ export function ThemePicker({ inMenu = false }: { inMenu?: boolean }) {
 export default function AppearanceSettings() {
   const [p, set] = usePrefs();
   return (
-    <div className="border border-rim rounded-xl p-5 bg-pit">
-      <h2 className="text-[11px] uppercase tracking-wider text-ghost mb-3">Appearance</h2>
-      <div role="radiogroup" aria-label="Site theme" className="grid grid-cols-2 gap-3">
-        {SITE_THEMES.map((t) => (
-          <button key={t} type="button" role="radio" aria-checked={p.siteTheme === t} onClick={() => set({ siteTheme: t })}
-                  className={`flex flex-col justify-start text-left rounded-lg p-1.5 transition-colors ${p.siteTheme === t ? "bg-shaft ring-2 ring-phosphor" : "ring-1 ring-rim hover:bg-shaft/60"}`}>
-            <span className="block h-16 rounded-md overflow-hidden ring-1 ring-rim/60"><Preview theme={t} big /></span>
-            <span className="block mt-1.5 px-0.5 text-[12px] font-semibold text-bright">{THEME_INFO[t].label}</span>
-            <span className="block px-0.5 text-[11px] leading-snug text-dim">{THEME_INFO[t].note}</span>
-          </button>
-        ))}
-      </div>
-      <h3 className="mt-5 mb-2 text-[11px] uppercase tracking-wider text-ghost">Accent</h3>
-      <AccentPicker inMenu={false} />
-      <p className="mt-3 text-[11px] text-dim">The whole site, on every device you sign in on. The code editor keeps its own theme (below).</p>
+    <div className="space-y-6">
+      <SettingsGroup id="theme" title="Theme" description="The whole site, on every device you sign in on. The code editor keeps its own theme (Settings → Editor).">
+        <SettingBlock>
+          <div role="radiogroup" aria-label="Site theme" className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {SITE_THEMES.map((t) => (
+              <button key={t} type="button" role="radio" aria-checked={p.siteTheme === t} onClick={() => set({ siteTheme: t })}
+                      className={`group flex flex-col justify-start text-left rounded-lg p-1.5 transition-colors ${p.siteTheme === t ? "bg-shaft ring-2 ring-phosphor" : "ring-1 ring-rim hover:bg-shaft/60"}`}>
+                <span className="block h-20 rounded-md overflow-hidden ring-1 ring-rim/60"><Preview theme={t} big /></span>
+                <span className="flex items-center justify-between gap-2 mt-2 px-0.5">
+                  <span className="text-[12.5px] font-semibold text-bright">{THEME_INFO[t].label}</span>
+                  {p.siteTheme === t && <span className="font-term text-[10px] uppercase text-phosphor">On</span>}
+                </span>
+                <span className="block px-0.5 pb-0.5 text-[11px] leading-snug text-dim">{THEME_INFO[t].note}</span>
+              </button>
+            ))}
+          </div>
+        </SettingBlock>
+        <SettingRow label="Accent" hint="Links, buttons and highlights. Some themes bring their own.">
+          <AccentPicker inMenu={false} />
+        </SettingRow>
+      </SettingsGroup>
     </div>
   );
 }

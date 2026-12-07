@@ -61,7 +61,7 @@ export default async function PublicProfilePage({ params }: Props) {
           <h1 className="text-bright text-lg">Your profile is private</h1>
           <p className="text-ghost text-sm">
             Only you can see this message. To share this link, turn on &quot;Public profile&quot; in your{" "}
-            <Link href="/profile" className="text-info hover:underline">profile settings</Link>.
+            <Link href="/settings/privacy" className="text-info hover:underline">privacy settings</Link>.
           </p>
         </div>
       </main>

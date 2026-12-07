@@ -21,7 +21,7 @@ export default function ConfirmEmailPage({ searchParams }: { searchParams: Recor
     <main className={box}>
       <h1 className="text-bright text-lg font-semibold">{done[0]}</h1>
       <p>{done[1]}</p>
-      <Link className="text-phosphor underline" href="/profile#settings">Email settings</Link>
+      <Link className="text-phosphor underline" href="/settings/notifications">Email settings</Link>
     </main>
   );
   const token = searchParams.token ?? "";

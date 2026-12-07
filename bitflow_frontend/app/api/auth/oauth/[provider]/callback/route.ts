@@ -24,7 +24,7 @@ export async function GET(request: Request, { params }: { params: { provider: st
     res.cookies.set(FLOW_COOKIE, "", { maxAge: 0, path: "/api/auth/oauth" });   // single use
     return res;
   };
-  const back = flow?.link ? "/profile" : "/login";
+  const back = flow?.link ? "/settings/account" : "/login";
   const fail = (code: string) => go(`${back}?error=${code}`);
 
   if (url.searchParams.get("error")) return fail("cancelled");   // the person said no at the provider
@@ -39,11 +39,11 @@ export async function GET(request: Request, { params }: { params: { provider: st
     if (flow.link) {
       const me = await getSessionUser();
       if (!me) return go("/login?error=signin");
-      if (existing) return existing.user.id === me.id ? go(`/profile?linked=${flow.provider}`) : fail("taken");
+      if (existing) return existing.user.id === me.id ? go(`/settings/account?linked=${flow.provider}`) : fail("taken");
       if (await prisma.oAuthAccount.findFirst({ where: { userId: me.id, provider: flow.provider } })) return fail("already");
       await prisma.oAuthAccount.create({ data: { provider: flow.provider, providerAccountId: identity.id, userId: me.id } });
       await audit(me.id, "oauth.connected", me.id, flow.provider);
-      return go(`/profile?linked=${flow.provider}`);
+      return go(`/settings/account?linked=${flow.provider}`);
     }
 
     let user = existing?.user;

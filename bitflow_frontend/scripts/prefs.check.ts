@@ -37,3 +37,15 @@ assert.ok(lay.find((s) => s.id === "steps")!.hidden);
 assert.equal(dashString(lay), normalizeDash("following,-steps"), "layout round-trips");
 assert.deepEqual(diffPrefs(parsePrefs({ dash: "following,-steps" })), { dash: normalizeDash("following,-steps") });
 console.log("prefs.check: ok");
+
+// /settings: every index entry names a real section, every section is findable, and the search finds by keyword.
+{
+  const { SETTINGS_INDEX, SETTINGS_SECTIONS, findSettings, isSettingsSection } = require("../lib/settings-index") as typeof import("../lib/settings-index");
+  for (const e of SETTINGS_INDEX) assert.ok(isSettingsSection(e.section), `${e.label}: unknown section ${e.section}`);
+  for (const s of SETTINGS_SECTIONS) assert.ok(SETTINGS_INDEX.some((e) => e.section === s.id), `section ${s.id} has no index entry`);
+  assert.equal(findSettings("password")[0]?.label, "Change password");
+  assert.equal(findSettings("dark mode")[0]?.section, "appearance");
+  assert.deepEqual(findSettings("   "), []);
+  assert.ok(!isSettingsSection("constructor"));
+  console.log("prefs.check settings index: ok");
+}

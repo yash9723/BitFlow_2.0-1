@@ -471,8 +471,8 @@ function DashboardContent() {
         <GuardianPanel />
         <AnnouncementStrip />
         {needsRecoveryCode && user?.hasPassword !== false && (   /* Google/GitHub-only accounts have no password to recover */
-          <Link href="/profile#security" className="block rounded-xl border border-warn/40 bg-warn/5 px-4 py-3 text-[12px] text-warn hover:bg-warn/10 transition-colors">
-            Save a recovery code so you can reset your password if you forget it. Profile → Account security →
+          <Link href="/settings/account#recovery" className="block rounded-xl border border-warn/40 bg-warn/5 px-4 py-3 text-[12px] text-warn hover:bg-warn/10 transition-colors">
+            Save a recovery code so you can reset your password if you forget it. Settings → Account and security →
           </Link>
         )}
 
