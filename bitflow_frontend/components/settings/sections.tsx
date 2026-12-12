@@ -57,9 +57,12 @@ function ProfileForm({ data, minor }: { data: ProfileData; minor: boolean }) {
   const togglePin = (ref: string) => setForm((f) => ({ ...f, pinned: f.pinned.includes(ref) ? f.pinned.filter((r) => r !== ref) : f.pinned.length < MAX_PINNED ? [...f.pinned, ref] : f.pinned }));
   const save = async () => {
     setSaving(true); setStatus(null);
-    const res = await fetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bio: form.bio, links: form.links, pinned: form.pinned }) });
-    const json = await res.json().catch(() => ({}));
-    setSaving(false);
+    let res: Response, json: { error?: string };
+    try {
+      res = await fetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bio: form.bio, links: form.links, pinned: form.pinned }) });
+      json = await res.json().catch(() => ({}));
+    } catch { setStatus("Couldn't reach BitFlow. Check your connection and try again."); return; }
+    finally { setSaving(false); }
     if (!res.ok) { setStatus(json.error ?? "Couldn't save."); return; }
     setBase(form); setStatus("Saved");
     update((d) => ({ ...d, identity: { ...d.identity, bio: form.bio.trim() || null, links: cleanLinks,
@@ -239,16 +242,18 @@ function PrivacyForm({ data }: { data: ProfileData }) {
   const [indexable, setIndexable] = useState(data.indexable);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const url = typeof window !== "undefined" ? `${window.location.origin}/u/${encodeURIComponent(data.user.username)}` : `/u/${data.user.username}`;
 
   const toggle = async (body: { publicProfile: boolean } | { indexable: boolean }) => {
-    setBusy(true);
-    const res = await fetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    if (res.ok) {
+    setBusy(true); setError(null);
+    try {
+      const res = await fetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!res.ok) { setError((await res.json().catch(() => ({}))).error ?? "Couldn't save that change."); return; }
       if ("publicProfile" in body) { setOn(body.publicProfile); update((d) => ({ ...d, publicProfile: body.publicProfile })); }
       else { setIndexable(body.indexable); update((d) => ({ ...d, indexable: body.indexable })); }
-    }
-    setBusy(false);
+    } catch { setError("Couldn't reach BitFlow. Check your connection and try again."); }
+    finally { setBusy(false); }
   };
 
   return (
@@ -271,6 +276,7 @@ function PrivacyForm({ data }: { data: ProfileData }) {
             </div>
           </SettingRow>
         )}
+        {error && <SettingBlock><p role="alert" className="text-[12px] text-danger">{error}</p></SettingBlock>}
       </SettingsGroup>
 
       <SettingsGroup id="who" title="Who sees what" description="Your profile page shows these. You can always see all of it, and Settings is only ever yours.">

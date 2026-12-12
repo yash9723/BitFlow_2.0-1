@@ -38,10 +38,11 @@ export default function EmailSettings() {
 
   const call = async (method: string, body?: object) => {
     setBusy(true);
-    const r = await fetch("/api/email", { method, headers: { "content-type": "application/json" }, body: body && JSON.stringify(body) });
-    const d = await r.json().catch(() => ({}));
-    setBusy(false);
-    return { ok: r.ok, d };
+    try {
+      const r = await fetch("/api/email", { method, headers: { "content-type": "application/json" }, body: body && JSON.stringify(body) });
+      return { ok: r.ok, d: await r.json().catch(() => ({})) };
+    } catch { return { ok: false, d: { error: "Couldn't reach BitFlow. Check your connection and try again." } }; }
+    finally { setBusy(false); }
   };
   const save = async () => {
     const { ok, d } = await call("PUT", input ? { email: input } : { resend: true });
@@ -55,10 +56,11 @@ export default function EmailSettings() {
   };
   const toggle = async (k: keyof State["prefs"], on: boolean) => {
     const { ok, d } = await call("PATCH", { [k]: on });
-    if (ok) setS(d);
+    if (ok) { setS(d); setMsg(null); } else setMsg(d.error ?? "Couldn't save that change.");
   };
   const remove = async () => {
-    if ((await call("DELETE")).ok) setS({ ...s, email: null, verified: false, pending: false });
+    const { ok, d } = await call("DELETE");
+    if (ok) setS({ ...s, email: null, verified: false, pending: false }); else setMsg(d.error ?? "Couldn't remove the address.");
   };
 
   return (

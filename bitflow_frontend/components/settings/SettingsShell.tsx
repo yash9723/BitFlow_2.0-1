@@ -70,10 +70,11 @@ export default function SettingsShell({ children }: { children: React.ReactNode 
   const { user, logout } = useAuth();
   const [data, setData] = useState<ProfileData | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const update = useCallback((f: (d: ProfileData) => ProfileData) => setData((d) => (d ? f(d) : d)), []);
 
   useEffect(() => {
-    fetch("/api/profile").then((r) => r.json()).then((j) => { if (j?.user) setData(j); }).catch(() => {});
+    fetch("/api/profile").then((r) => r.json()).then((j) => { if (j?.user) setData(j); else setFailed(true); }).catch(() => setFailed(true));
   }, []);
   // A link straight to /settings/<section>#anchor lights that setting.
   useEffect(() => { const id = location.hash.slice(1); if (id) flashSoon(id); }, [pathname]);
@@ -125,7 +126,14 @@ export default function SettingsShell({ children }: { children: React.ReactNode 
                 </button>
               </div>
             </aside>
-            <div className="min-w-0">{children}</div>
+            <div className="min-w-0">
+              {failed && !data && (
+                <p role="alert" className="mb-6 rounded-lg border border-danger/40 bg-danger/5 px-4 py-3 text-[12.5px] text-danger">
+                  Couldn&apos;t load your profile settings. <button type="button" onClick={() => location.reload()} className="underline">Reload the page</button>
+                </p>
+              )}
+              {children}
+            </div>
           </div>
         </div>
       </div>
