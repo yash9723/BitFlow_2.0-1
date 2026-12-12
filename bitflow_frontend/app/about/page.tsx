@@ -34,14 +34,6 @@ export default function AboutPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-10">
             <div className="flex flex-col items-center p-6 border border-rim rounded-2xl bg-pit hover:border-phosphor/30 transition-colors shadow-sm">
               <div className="w-36 h-36 rounded-full overflow-hidden border-[3px] border-phosphor/30 mb-6 shadow-[0_0_15px_rgba(0,232,122,0.1)]">
-                <Image src="/Arun Kasi Dommeti.jpeg" alt="Portrait of Arun Kasi Dommeti, co-founder of BitFlow" width={144} height={144} sizes="144px" className="w-full h-full object-cover" />
-              </div>
-              <h3 className="font-serif text-lg font-bold text-bright mb-1 text-center">Arun Kasi Dommeti</h3>
-              <p className="text-xs text-phosphor uppercase tracking-[0.2em] mt-1 font-semibold">Founder</p>
-            </div>
-            
-            <div className="flex flex-col items-center p-6 border border-rim rounded-2xl bg-pit hover:border-phosphor/30 transition-colors shadow-sm">
-              <div className="w-36 h-36 rounded-full overflow-hidden border-[3px] border-phosphor/30 mb-6 shadow-[0_0_15px_rgba(0,232,122,0.1)]">
                 <Image src="/Abhilash Joyeal Uppalaguptha.jpeg" alt="Portrait of Abhilash Joyeal Uppalaguptha, co-founder of BitFlow" width={144} height={144} sizes="144px" className="w-full h-full object-cover" />
               </div>
               <h3 className="font-serif text-lg font-bold text-bright mb-1 text-center">Abhilash Joyeal Uppalaguptha</h3>
@@ -53,6 +45,14 @@ export default function AboutPage() {
                 <Image src="/Yash Roop Pynni.jpeg" alt="Portrait of Yash Roop Pynni, co-founder of BitFlow" width={144} height={144} sizes="144px" className="w-full h-full object-cover" />
               </div>
               <h3 className="font-serif text-lg font-bold text-bright mb-1 text-center">Yash Roop Pynni</h3>
+              <p className="text-xs text-phosphor uppercase tracking-[0.2em] mt-1 font-semibold">Founder</p>
+            </div>
+
+            <div className="flex flex-col items-center p-6 border border-rim rounded-2xl bg-pit hover:border-phosphor/30 transition-colors shadow-sm">
+              <div className="w-36 h-36 rounded-full overflow-hidden border-[3px] border-phosphor/30 mb-6 shadow-[0_0_15px_rgba(0,232,122,0.1)]">
+                <Image src="/Nyamatulla Khan.webp" alt="Portrait of Nyamatulla Khan, co-founder of BitFlow" width={144} height={144} sizes="144px" className="w-full h-full object-cover scale-[1.6] origin-[50%_20%]" />
+              </div>
+              <h3 className="font-serif text-lg font-bold text-bright mb-1 text-center">Nyamatulla Khan</h3>
               <p className="text-xs text-phosphor uppercase tracking-[0.2em] mt-1 font-semibold">Founder</p>
             </div>
           </div>
