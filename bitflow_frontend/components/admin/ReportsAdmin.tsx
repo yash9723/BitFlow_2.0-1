@@ -25,7 +25,7 @@ export default function ReportsAdmin() {
   };
 
   return (
-    <div className="space-y-3 font-mono text-[10px]">
+    <div className="space-y-3 font-mono text-[12px]">
       <p className="text-dim">Open reports on repos, shared designs and public profiles. {data?.hideAt ?? 3} hide an item from everyone but its owner until you keep or remove it.</p>
       {error && <Failed message={error} retry={load} />}
       {!data && !error && <Loading what="reports" />}
@@ -67,7 +67,7 @@ export function RepoCommentsAdmin() {
     if (r.ok) load(); else setError((await r.json().catch(() => ({}))).error ?? "Failed.");
   };
   return (
-    <div className="space-y-3 font-mono text-[10px]">
+    <div className="space-y-3 font-mono text-[12px]">
       {error && <Failed message={error} retry={load} />}
       {!rows && !error && <Loading what="comments" />}
       {rows?.length === 0 && <p className="text-dim">No reported repo comments.</p>}

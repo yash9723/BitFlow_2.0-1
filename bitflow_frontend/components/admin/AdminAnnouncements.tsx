@@ -65,7 +65,7 @@ export default function AdminAnnouncements() {
             <li key={p.id} className="py-3 flex flex-wrap items-center gap-3">
               <div className="min-w-0 flex-1">
                 <div className={`text-[13px] ${p.archived ? "text-dim line-through" : "text-bright"}`}>{p.pinned ? "📌 " : ""}{p.title}</div>
-                <div className="text-[10px] text-dim">{ANNOUNCEMENT_KINDS[p.kind as AnnouncementKind] ?? p.kind} · {ago(p.publishedAt)}{p.archived ? " · archived" : ""}</div>
+                <div className="text-[12px] text-dim">{ANNOUNCEMENT_KINDS[p.kind as AnnouncementKind] ?? p.kind} · {ago(p.publishedAt)}{p.archived ? " · archived" : ""}</div>
               </div>
               <button className={btn} onClick={() => setForm({ id: p.id, title: p.title, body: p.body, kind: p.kind, pinned: p.pinned })}>Edit</button>
               <button className={btn} disabled={saving} onClick={() => send("PATCH", { id: p.id, pinned: !p.pinned })}>{p.pinned ? "Unpin" : "Pin"}</button>

@@ -73,12 +73,12 @@ export default function AdminProblems() {
       </div>
 
       <Card title="Problem registry" subtitle={`${shown.length} of ${rows.length} shown`}
-            action={<button onClick={() => setShowForm((v) => !v)} className="text-[10px] px-3 py-1 rounded border border-info/50 text-info hover:bg-info/10">
+            action={<button onClick={() => setShowForm((v) => !v)} className="text-[12px] px-3 py-1 rounded border border-info/50 text-info hover:bg-info/10">
               {showForm ? "Close form" : "+ New problem"}</button>}>
         {showForm && <div className="mb-6 pb-6 border-b border-rim/40"><NewProblemForm onCreated={load} /></div>}
         {editing && <div className="mb-6 pb-6 border-b border-rim/40"><ProblemEditor slug={editing} onSaved={load} onClose={() => setEditing(null)} /></div>}
 
-        <div className="flex flex-wrap items-center gap-2 mb-3 text-[10px]">
+        <div className="flex flex-wrap items-center gap-2 mb-3 text-[12px]">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, slug or category"
                  className="bg-pit border border-rim/60 rounded px-2 py-1 text-[11px] text-bright w-56 focus:outline-none focus:border-info/60" aria-label="Search problems" />
           <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label="Level"
@@ -93,8 +93,8 @@ export default function AdminProblems() {
         </div>
 
         <div className="overflow-x-auto max-h-[60vh] overflow-y-auto">
-          <table className="w-full text-[10px]">
-            <thead className="sticky top-0 bg-surface text-dim uppercase text-[9px]">
+          <table className="w-full text-[12px]">
+            <thead className="sticky top-0 bg-surface text-dim uppercase text-[11px]">
               <tr className="text-left">
                 <th className="py-2 pr-2">Problem</th><th className="pr-2">Level</th><th className="pr-2">Type</th>
                 <th className="pr-2 text-right">Submits</th><th className="pr-2 text-right">Accept</th>
@@ -109,9 +109,9 @@ export default function AdminProblems() {
                   <tr key={r.id} className="border-t border-rim/20 hover:bg-pit/40">
                     <td className="py-1.5 pr-2">
                       <Link href={problemHref(r)} className="text-pale hover:text-info">{r.title}</Link>
-                      {r.archived && <span className="ml-2 text-[8px] text-warn border border-warn/40 px-1 rounded uppercase">Archived</span>}
-                      {r.adminEditedAt && <span className="ml-2 text-[8px] text-info border border-info/30 px-1 rounded uppercase">Edited</span>}
-                      <div className="text-[9px] text-dim">{r.slug} · {r.category} · {r.xpReward} XP</div>
+                      {r.archived && <span className="ml-2 text-[10px] text-warn border border-warn/40 px-1 rounded uppercase">Archived</span>}
+                      {r.adminEditedAt && <span className="ml-2 text-[10px] text-info border border-info/30 px-1 rounded uppercase">Edited</span>}
+                      <div className="text-[11px] text-dim">{r.slug} · {r.category} · {r.xpReward} XP</div>
                     </td>
                     <td className="pr-2 text-ghost whitespace-nowrap">{r.learningLevel.replace("Verilog ", "")}</td>
                     <td className="pr-2 text-ghost">{r.problemType}</td>

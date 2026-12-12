@@ -10,7 +10,7 @@ import { Failed, Loading, ago, getJson } from "./ui";
 interface Row { id: string; body: string; hidden: boolean; reports: number; createdAt: string; username: string; problem: string; href: string }
 type Filter = "reported" | "hidden" | "recent";
 
-function Comments() {
+export function ProblemComments() {
   const [filter, setFilter] = useState<Filter>("reported");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +26,7 @@ function Comments() {
   };
 
   return (
-    <div className="space-y-3 font-mono text-[10px]">
+    <div className="space-y-3 font-mono text-[12px]">
       <div className="flex gap-1" role="radiogroup" aria-label="Which comments">
         {(["reported", "hidden", "recent"] as Filter[]).map((f) => (
           <button key={f} role="radio" aria-checked={filter === f} onClick={() => setFilter(f)}
@@ -74,7 +74,7 @@ function Editorial() {
   };
 
   return (
-    <div className="space-y-2 font-mono text-[10px]">
+    <div className="space-y-2 font-mono text-[12px]">
       <div className="flex gap-2">
         <input value={slug} onChange={(e) => setSlug(e.target.value)} onKeyDown={(e) => e.key === "Enter" && load()} placeholder="problem slug, e.g. and-gate"
                aria-label="Problem slug" className="bg-pit border border-rim/60 rounded px-2 py-1 text-[11px] text-bright w-64" />
@@ -97,8 +97,8 @@ function Editorial() {
 export default function ModerationAdmin() {
   return (
     <div className="grid lg:grid-cols-2 gap-6">
-      <div><h3 className="font-mono text-[9px] text-dim uppercase tracking-widest mb-2">Comments</h3><Comments /></div>
-      <div><h3 className="font-mono text-[9px] text-dim uppercase tracking-widest mb-2">Editorial</h3><Editorial /></div>
+      <div><h3 className="font-mono text-[11px] text-dim uppercase tracking-widest mb-2">Comments</h3><ProblemComments /></div>
+      <div><h3 className="font-mono text-[11px] text-dim uppercase tracking-widest mb-2">Editorial</h3><Editorial /></div>
     </div>
   );
 }

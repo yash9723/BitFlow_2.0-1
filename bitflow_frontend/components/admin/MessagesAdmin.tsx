@@ -34,7 +34,7 @@ export default function MessagesAdmin() {
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12px]">
               {m.kind === "grievance" && (
                 // DPDP Rules: grievances answered within 90 days of receipt.
-                <span className="px-1.5 rounded border border-warn/50 text-warn text-[10px] uppercase">
+                <span className="px-1.5 rounded border border-warn/50 text-warn text-[12px] uppercase">
                   Data request · due {new Date(new Date(m.createdAt).getTime() + GRIEVANCE_DAYS * 86_400_000).toLocaleDateString()}
                 </span>
               )}

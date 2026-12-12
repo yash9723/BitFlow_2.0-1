@@ -19,7 +19,7 @@ function Database() {
 
   return (
     <Card title="Database" subtitle={h ? `${h.provider === "postgres" ? "PostgreSQL" : h.provider === "sqlite" ? "SQLite file" : "Unknown"} · ${h.databaseUrl ?? "DATABASE_URL not set"}` : undefined}
-          action={<button onClick={load} className="text-[10px] text-info hover:underline">Refresh</button>}>
+          action={<button onClick={load} className="text-[12px] text-info hover:underline">Refresh</button>}>
       {error && <Failed message={error} retry={load} />}
       {!h && !error && <Loading what="database health" />}
       {h && (
@@ -31,13 +31,13 @@ function Database() {
             <Stat label="Progress rows" value={h.counts.progress} />
             <Stat label="Problems" value={h.counts.questions} />
           </div>
-          <p className="text-[10px] text-dim">
+          <p className="text-[12px] text-dim">
             Latest sign-up: <span className="text-ghost">{h.latestUser ? `${h.latestUser.username}, ${ago(h.latestUser.createdAt)}` : "none"}</span>
             {" · "}Latest submission: <span className="text-ghost">{h.latestSubmission ? `${ago(h.latestSubmission.createdAt)} (${h.latestSubmission.accepted ? "accepted" : "not accepted"})` : "none"}</span>
             {" · "}Server instance {h.bootId}, started {ago(h.bootedAt)}
           </p>
           {h.provider === "sqlite" && (
-            <p className="text-[10px] text-warn">SQLite keeps data only if its file is on a persistent volume (Docker volume or mounted disk).</p>
+            <p className="text-[12px] text-warn">SQLite keeps data only if its file is on a persistent volume (Docker volume or mounted disk).</p>
           )}
         </div>
       )}
@@ -77,46 +77,11 @@ function SiteNoticeAdmin() {
 }
 
 /** Who did what: consents, exports, deletions and admin changes (kept a year). */
-function AuditTrail() {
-  const [rows, setRows] = useState<{ id: string; createdAt: string; action: string; actor: string; targetId: string | null; detail: string | null }[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    getJson<{ entries: NonNullable<typeof rows> }>("/api/admin/audit").then((d) => setRows(d.entries), (e) => setError(e.message));
-  }, []);
-  return (
-    <Card title="Audit trail" subtitle="The latest 200 entries; kept for a year, then deleted">
-      {error && <Failed message={error} />}
-      {!rows && !error && <Loading what="the audit trail" />}
-      {rows && (
-        <div className="overflow-x-auto max-h-72 overflow-y-auto">
-          <table className="w-full text-[10px]">
-            <thead className="sticky top-0 bg-surface text-dim uppercase text-[9px] text-left">
-              <tr><th className="py-1 pr-2">When</th><th className="pr-2">Action</th><th className="pr-2">By</th><th className="pr-2">Details</th></tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-t border-rim/20">
-                  <td className="py-1 pr-2 text-dim whitespace-nowrap">{ago(r.createdAt)}</td>
-                  <td className="pr-2 text-pale whitespace-nowrap">{r.action}</td>
-                  <td className="pr-2 text-ghost whitespace-nowrap">{r.actor}</td>
-                  <td className="pr-2 text-dim">{r.detail}</td>
-                </tr>
-              ))}
-              {rows.length === 0 && <tr><td colSpan={4} className="py-3 text-center text-dim">Nothing yet.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Card>
-  );
-}
-
 export default function AdminSystem() {
   return (
     <div className="space-y-6">
       <Database />
       <SiteNoticeAdmin />
-      <AuditTrail />
       <Panel><ErrorLogAdmin /></Panel>
     </div>
   );

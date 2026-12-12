@@ -2,7 +2,8 @@
 /** components/admin/AdminOverview.tsx — the console's first tab: health of the site at a glance. */
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Card, Failed, Loading, Stat, getJson, pct } from "./ui";
+import { Card, Failed, Loading, Stat, StatStrip, getJson, pct } from "./ui";
+import ActivityFeed from "./ActivityFeed";
 
 interface Day { day: string; runs: number; submits: number; accepted: number; signups: number }
 interface ProblemStat { slug: string; title: string; href: string; submits: number; accepted: number; rate: number }
@@ -14,6 +15,7 @@ interface Overview {
   mostAttempted: ProblemStat[];
   hardest:       ProblemStat[];
   errors7d:    number;
+  moderation:  { openReports: number; suspended: number; reportedComments: number };
 }
 
 /** Runs + submits per day as stacked bars, accepted submits as the brighter part. */
@@ -39,7 +41,7 @@ function ActivityChart({ days }: { days: Day[] }) {
           );
         })}
       </svg>
-      <div className="flex flex-wrap gap-4 text-[9px] text-dim">
+      <div className="flex flex-wrap gap-4 text-[11px] text-dim">
         <span><span className="inline-block w-2 h-2 mr-1 rounded-sm" style={{ background: "#4db8ff", opacity: 0.3 }} />runs</span>
         <span><span className="inline-block w-2 h-2 mr-1 rounded-sm" style={{ background: "#4db8ff", opacity: 0.6 }} />submits</span>
         <span><span className="inline-block w-2 h-2 mr-1 rounded-sm" style={{ background: "#00e87a" }} />accepted</span>
@@ -50,9 +52,9 @@ function ActivityChart({ days }: { days: Day[] }) {
 }
 
 function ProblemList({ rows, empty }: { rows: ProblemStat[]; empty: string }) {
-  if (!rows.length) return <p className="text-[10px] text-dim">{empty}</p>;
+  if (!rows.length) return <p className="text-[12px] text-dim">{empty}</p>;
   return (
-    <table className="w-full text-[10px]">
+    <table className="w-full text-[12px]">
       <tbody>
         {rows.map((r) => (
           <tr key={r.slug} className="border-b border-rim/20 last:border-0">
@@ -93,14 +95,31 @@ export default function AdminOverview() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-        <Stat label="Users" value={data.users.total} hint={`+${data.users.new7d} this week`} />
-        <Stat label="Active (7 d)" value={data.users.active7d} hint="ran or submitted code" tone="phosphor" />
-        <Stat label="Runs + submits (7 d)" value={data.submissions.last7d} hint={`${data.submissions.total} all time`} tone="info" />
+      <StatStrip>
+        <Stat label="Users" value={data.users.total.toLocaleString()} hint={`+${data.users.new7d} this week`} />
+        <Stat label="Active (7 d)" value={data.users.active7d.toLocaleString()} hint="ran or submitted code" tone="phosphor" />
+        <Stat label="Runs + submits (7 d)" value={data.submissions.last7d.toLocaleString()} hint={`${data.submissions.total.toLocaleString()} all time`} tone="info" />
         <Stat label="Accept rate (7 d)" value={pct(data.submissions.acceptRate7d)} hint="of graded submits" tone="phosphor" />
         <Stat label="Errors (7 d)" value={data.errors7d} hint="server + browser" tone={data.errors7d ? "warn" : "phosphor"} />
         <SimulatorStatus />
-      </div>
+      </StatStrip>
+
+      <section aria-label="Moderation queue" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {([
+          ["Open reports", data.moderation.openReports, "/admin/reports", "items people reported, not yet reviewed"],
+          ["Reported comments", data.moderation.reportedComments, "/admin/reports", "still visible, with at least one report"],
+          ["Suspended accounts", data.moderation.suspended, "/admin/users", "can't sign in right now"],
+        ] as const).map(([label, n, href, hint]) => (
+          <Link key={label} href={href}
+                className={`group flex items-center justify-between gap-4 rounded-xl border px-4 py-3 transition-colors ${n ? "border-warn/40 bg-warn/5 hover:border-warn/70" : "border-rim bg-pit/40 hover:border-ghost"}`}>
+            <span className="min-w-0">
+              <span className="block text-[13px] text-bright">{label}</span>
+              <span className="block text-[11.5px] text-dim">{hint}</span>
+            </span>
+            <span className={`font-mono text-[26px] tabular-nums ${n ? "text-warn" : "text-dim"}`}>{n}</span>
+          </Link>
+        ))}
+      </section>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <Card title="Activity, last 14 days" subtitle="Hover a bar for the numbers" className="xl:col-span-2">
@@ -108,9 +127,9 @@ export default function AdminOverview() {
         </Card>
         <Card title="Needs attention" subtitle={`${data.problems.withReference} of ${data.problems.total} problems have a reference solution`}>
           {attention === 0 ? (
-            <p className="text-[10px] text-phosphor">Every problem is fully set up.</p>
+            <p className="text-[12px] text-phosphor">Every problem is fully set up.</p>
           ) : (
-            <div className="space-y-3 text-[10px]">
+            <div className="space-y-3 text-[12px]">
               {data.problems.needsMutants.length > 0 && (
                 <div>
                   <div className="text-danger font-bold">Can&apos;t be solved yet ({data.problems.needsMutants.length})</div>
@@ -129,6 +148,10 @@ export default function AdminOverview() {
           )}
         </Card>
       </div>
+
+      <Card title="Latest activity" subtitle="Everyone, newest first" action={<Link href="/admin/activity" className="text-[12px] text-info hover:underline">Open the live feed →</Link>}>
+        <ActivityFeed compact limit={10} />
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card title="Hardest problems (30 d)" subtitle="Lowest accept rate, at least 5 submits">

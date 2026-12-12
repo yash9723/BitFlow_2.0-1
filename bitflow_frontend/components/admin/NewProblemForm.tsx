@@ -11,7 +11,7 @@ const code  = `${input} font-mono py-2 resize-y`;
 function Field({ label, hint, children, className = "" }: { label: string; hint?: string; children: ReactNode; className?: string }) {
   return (
     <label className={`block ${className}`}>
-      <span className="flex justify-between text-[9px] text-dim uppercase mb-1">{label}{hint && <span className="normal-case text-dim/60">{hint}</span>}</span>
+      <span className="flex justify-between text-[11px] text-dim uppercase mb-1">{label}{hint && <span className="normal-case text-dim/60">{hint}</span>}</span>
       {children}
     </label>
   );
@@ -82,7 +82,7 @@ export default function NewProblemForm({ onCreated }: { onCreated?: () => void }
         <Field label="Module id" className="col-span-2"><input required className={input} value={f.moduleId} onChange={set("moduleId")} /></Field>
         <Field label="Order"><input type="number" required className={input} value={f.orderIndex} onChange={set("orderIndex")} /></Field>
         <Field label="XP"><input type="number" required className={input} value={f.xpReward} onChange={set("xpReward")} /></Field>
-        <label className="flex items-center gap-2 text-[10px] text-dim pb-2">
+        <label className="flex items-center gap-2 text-[12px] text-dim pb-2">
           <input type="checkbox" checked={f.waveformRequired} onChange={set("waveformRequired")} /> Waveform required
         </label>
       </div>
@@ -94,7 +94,7 @@ export default function NewProblemForm({ onCreated }: { onCreated?: () => void }
         <Field label="Hidden testbench" hint={'prints "ALL TESTS PASSED"'}><textarea rows={8} className={code} value={f.hiddenTestbench} onChange={set("hiddenTestbench")} /></Field>
       </div>
       {status && (
-        <p className={`p-3 rounded border text-[10px] ${status.ok ? "border-phosphor/30 bg-phosphor/10 text-phosphor" : "border-danger/30 bg-danger/10 text-danger"}`}>{status.text}</p>
+        <p className={`p-3 rounded border text-[12px] ${status.ok ? "border-phosphor/30 bg-phosphor/10 text-phosphor" : "border-danger/30 bg-danger/10 text-danger"}`}>{status.text}</p>
       )}
       <button type="submit" disabled={submitting}
         className="w-full py-2.5 rounded text-[11px] font-semibold uppercase tracking-wider border border-info/60 bg-info/10 text-info hover:bg-info/20 disabled:opacity-40">

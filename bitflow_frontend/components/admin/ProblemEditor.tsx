@@ -14,7 +14,7 @@ interface Editable {
 
 const input = "w-full bg-pit border border-rim/60 rounded px-2 py-1.5 text-[11px] text-bright focus:outline-none focus:border-info/60";
 const code = `${input} font-mono resize-y`;
-const label = "block text-[9px] text-dim uppercase space-y-1";
+const label = "block text-[11px] text-dim uppercase space-y-1";
 
 const tagsText = (json: string) => { try { return (JSON.parse(json) as string[]).join(", "); } catch { return ""; } };
 const pretty = (json: string) => { try { return JSON.stringify(JSON.parse(json), null, 2); } catch { return json; } };
@@ -79,9 +79,9 @@ export default function ProblemEditor({ slug, onSaved, onClose }: { slug: string
     <form onSubmit={save} className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="text-[12px] font-bold text-bright">Edit {slug}</h3>
-        {p.archived && <span className="text-[9px] px-1.5 rounded border border-warn/50 text-warn uppercase">Archived</span>}
-        {!p.hasReference && <span className="text-[10px] text-warn">No reference solution: only the text and tags can be changed.</span>}
-        <button type="button" onClick={onClose} className="ml-auto text-[10px] text-dim hover:text-bright">Close</button>
+        {p.archived && <span className="text-[11px] px-1.5 rounded border border-warn/50 text-warn uppercase">Archived</span>}
+        {!p.hasReference && <span className="text-[12px] text-warn">No reference solution: only the text and tags can be changed.</span>}
+        <button type="button" onClick={onClose} className="ml-auto text-[12px] text-dim hover:text-bright">Close</button>
       </div>
       <div className="grid md:grid-cols-2 gap-3">
         <label className={label}><span>Title</span><input className={input} value={p.title} onChange={(e) => set("title", e.target.value)} required maxLength={200} /></label>
@@ -101,7 +101,7 @@ export default function ProblemEditor({ slug, onSaved, onClose }: { slug: string
           <label className={label}><span>Hidden test cases (JSON)</span><textarea rows={8} className={code} value={p.hiddenTestcases} onChange={(e) => set("hiddenTestcases", e.target.value)} /></label>
         </div>
       </fieldset>
-      {msg && <p role="status" className={`p-2 rounded border text-[10px] ${msg.ok ? "border-phosphor/30 bg-phosphor/10 text-phosphor" : "border-danger/30 bg-danger/10 text-danger"}`}>{msg.text}</p>}
+      {msg && <p role="status" className={`p-2 rounded border text-[12px] ${msg.ok ? "border-phosphor/30 bg-phosphor/10 text-phosphor" : "border-danger/30 bg-danger/10 text-danger"}`}>{msg.text}</p>}
       <div className="flex gap-2">
         <button type="submit" disabled={busy} className="px-4 py-1.5 rounded border border-info/60 text-info text-[11px] font-semibold hover:bg-info/10 disabled:opacity-40">{busy ? "Working…" : "Save changes"}</button>
         <button type="button" onClick={archive} disabled={busy} className={`px-4 py-1.5 rounded border text-[11px] disabled:opacity-40 ${p.archived ? "border-phosphor/50 text-phosphor" : "border-danger/50 text-danger"}`}>{p.archived ? "Restore" : "Archive"}</button>

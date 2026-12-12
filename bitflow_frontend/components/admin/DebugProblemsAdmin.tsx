@@ -37,7 +37,7 @@ export default function DebugProblemsAdmin({ onChanged }: { onChanged?: () => vo
   const missing = rows.filter((r) => !r.hasDebug);
 
   return (
-    <div className="space-y-3 font-mono text-[10px]">
+    <div className="space-y-3 font-mono text-[12px]">
       <p className="text-dim max-w-2xl">
         Each one starts from a problem&apos;s reference solution with one line changed so that it fails that problem&apos;s
         hidden tests, and opens only after the learner solves the original. They appear in the Arena under &quot;Fix the bug&quot;.

@@ -74,7 +74,7 @@ export default function FeedbackAdmin() {
           {shown.map((f) => (
             <li key={f.id} className={`rounded-lg border border-rim/60 p-3 space-y-1.5 ${f.handled ? "opacity-60" : ""}`}>
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12px]">
-                <span className="px-1.5 rounded border border-rim text-ghost text-[10px] uppercase">{KIND_LABEL[f.kind] ?? f.kind}</span>
+                <span className="px-1.5 rounded border border-rim text-ghost text-[12px] uppercase">{KIND_LABEL[f.kind] ?? f.kind}</span>
                 {f.rating != null && <span className="text-phosphor">{"★".repeat(f.rating)}{"☆".repeat(5 - f.rating)}</span>}
                 {f.helpful === false && <span className="text-danger">👎</span>}
                 {categoryLabel(f.kind, f.category) && <span className="text-bright font-semibold">{categoryLabel(f.kind, f.category)}</span>}

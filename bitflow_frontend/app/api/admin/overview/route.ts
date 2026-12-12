@@ -29,6 +29,12 @@ export async function GET() {
   const week = new Date(now - 7 * DAY);
   const month = new Date(now - 30 * DAY);
 
+  // Moderation queue: distinct reported items still open, and accounts suspended right now.
+  const [openReports, suspended, hiddenComments] = await Promise.all([
+    prisma.contentReport.groupBy({ by: ["kind", "ref"], where: { dismissedAt: null } }).then((g) => g.length),
+    prisma.user.count({ where: { bannedAt: { not: null } } }),
+    prisma.comment.count({ where: { reports: { gt: 0 }, hidden: false } }),
+  ]);
   const [users, newUsers, submissions, recent, signups, activeUsers, questions, withRef, withMutants, errors7d, attempts, accepted] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { createdAt: { gte: week } } }),
@@ -81,5 +87,6 @@ export async function GET() {
     mostAttempted: [...health].sort((a, b) => b.submits - a.submits).slice(0, 6),
     hardest:       health.filter((h) => h.submits >= 5).sort((a, b) => a.rate - b.rate).slice(0, 6),
     errors7d,
+    moderation: { openReports, suspended, reportedComments: hiddenComments },
   });
 }

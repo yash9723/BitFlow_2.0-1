@@ -56,7 +56,7 @@ export async function GET(request: Request) {
         skip: page * PAGE,
         take: PAGE,
         select: {
-          id: true, username: true, role: true, createdAt: true, publicProfile: true, bannedAt: true, bannedUntil: true,
+          id: true, username: true, role: true, createdAt: true, publicProfile: true, bannedAt: true, bannedUntil: true, avatar: true,
           birthYear: true, birthMonth: true,
           xp: { select: { totalXp: true } },
           _count: { select: { submissions: true, certificates: true } },
