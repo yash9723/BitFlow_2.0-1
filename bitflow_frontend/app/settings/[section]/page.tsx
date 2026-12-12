@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import SettingsSectionView from "@/components/settings/sections";
 import { SETTINGS_SECTIONS, isSettingsSection } from "@/lib/settings-index";
 
+/** Only the known sections exist: anything else is a real 404 (status included), not a page that fails after it starts. */
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return SETTINGS_SECTIONS.map((s) => ({ section: s.id }));
 }
