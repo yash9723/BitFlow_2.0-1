@@ -26,6 +26,7 @@ import { inter, mono, pixel, term } from "@/lib/fonts";
 import CelebrationProvider from "@/components/pixel/CelebrationProvider";
 import { OPERATOR, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL, jsonLd } from "@/lib/site";
 import LessonSync from "@/components/LessonSync";
+import { SAME_AS } from "@/lib/socials";
 import SiteChrome from "@/components/SiteChrome";
 import FeedbackWidget from "@/components/feedback/FeedbackWidget";
 import ThemeSync from "@/components/ThemeSync";
@@ -74,10 +75,7 @@ const SITE_SCHEMA = {
       logo: `${SITE_URL}/bitflow_logo_2.png`,
       description: SITE_DESCRIPTION,
       parentOrganization: { "@type": "Organization", name: OPERATOR },
-      sameAs: [
-        "https://www.linkedin.com/company/bitflow-vlsi-community/",
-        "https://www.instagram.com/bitflow__official",
-      ],
+      sameAs: SAME_AS,
     },
     { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: SITE_URL, name: SITE_NAME, description: SITE_TAGLINE, publisher: { "@id": `${SITE_URL}/#organization` } },
   ],

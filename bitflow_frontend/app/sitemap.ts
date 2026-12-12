@@ -19,7 +19,7 @@ import { ownerShown, repoPath } from "@/lib/repo";
 import { hiddenRefs } from "@/lib/repo-server";
 
 const SITEMAP_PAGES: [path: string, priority: number][] = [
-  ["/", 1], ["/announcements", 0.7], ["/about", 0.8], ["/studio", 0.8], ["/lab", 0.9], ["/lab/credits", 0.3],
+  ["/", 1], ["/announcements", 0.7], ["/about", 0.8], ["/socials", 0.5], ["/studio", 0.8], ["/lab", 0.9], ["/lab/credits", 0.3],
   ...LESSONS.map((l): [string, number] => [`/lab/${l.slug}`, 0.7]),
   ["/academy", 0.9], ["/academy/roadmap", 0.6],
   ...ACADEMY_TOPIC_META.map((t): [string, number] => [`/academy/${t.slug}`, 0.8]),

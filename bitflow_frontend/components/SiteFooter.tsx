@@ -5,11 +5,12 @@
 import Link from "next/link";
 import { STUDIO_TOOLS } from "@/lib/studio/tools";
 import { CookieSettingsButton } from "@/components/Analytics";
+import SocialLinks from "@/components/SocialLinks";
 
 const GROUPS: { title: string; links: [href: string, label: string][] }[] = [
   { title: "Studio", links: [["/studio", "All tools"], ...STUDIO_TOOLS.map((t): [string, string] => [t.href, t.title])] },
   { title: "Learn", links: [["/learn", "Learning path"], ["/arena", "Arena"], ["/academy", "Academy"], ["/articles", "Articles"], ["/sandbox", "Sandbox IDE"], ["/flash", "Flash a board"], ["/leaderboard", "Leaderboard"]] },
-  { title: "BitFlow", links: [["/about", "About"], ["/contact", "Contact"], ["/privacy", "Privacy"], ["/terms", "Terms"]] },
+  { title: "BitFlow", links: [["/about", "About"], ["/socials", "Socials"], ["/contact", "Contact"], ["/privacy", "Privacy"], ["/terms", "Terms"]] },
 ];
 
 /** The link grid on its own (for footers with their own branding). */
@@ -35,6 +36,10 @@ export default function SiteFooter() {
     <footer className="border-t border-rim/50 mt-12">
       <div className="max-w-6xl mx-auto px-6 py-10 flex flex-col gap-8">
         <SiteLinks />
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-dim">Follow BitFlow</span>
+          <SocialLinks />
+        </div>
         <div className="flex flex-wrap gap-4 text-[11px] text-dim font-mono">
           <span>© {new Date().getFullYear()} BitFlow · Learn Verilog by building hardware</span>
           <CookieSettingsButton className="hover:text-bright underline" />

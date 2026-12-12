@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { getSessionUser } from "@/lib/auth-utils";
 import SiteHeader from "@/components/SiteHeader";
+import SiteFooter from "@/components/SiteFooter";
 import ProjectCard from "@/components/ProjectCard";
 import { PROJECT_SORTS, searchProjects, type ProjectSort } from "@/lib/search-server";
 import { SEARCH_PAGE, asOffset, cleanQuery } from "@/lib/search";
@@ -37,26 +38,26 @@ export default async function ExplorePage({ searchParams }: { searchParams: { so
     if (p.from) u.set("from", String(p.from));
     return `/explore${u.toString() ? `?${u}` : ""}`;
   };
-  const tab = (on: boolean) => `px-3 py-1 rounded-md text-[11px] font-mono ${on ? "bg-phosphor/15 text-phosphor" : "text-dim hover:text-pale"}`;
+  const tab = (on: boolean) => `px-2.5 py-1 rounded-md text-[12px] transition-colors ${on ? "bg-void text-bright ring-1 ring-rim" : "text-ghost hover:text-bright"}`;
 
   return (
     <div className="min-h-screen bg-void text-bright">
       <SiteHeader />
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-16 space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="text-[10px] uppercase tracking-[0.18em] text-phosphor">Community</div>
-            <h1 className="font-serif text-3xl">Explore shared designs</h1>
-            <p className="text-[12px] text-dim mt-1">Open one to read it, run it, or fork it into your own projects. Share yours from the Sandbox, then publish it as a repo.</p>
+            <p className="font-term text-[11px] uppercase tracking-[0.2em] text-dim">Community</p>
+            <h1 className="mt-2 font-serif text-[36px] sm:text-[44px] leading-[1.08]">Explore shared designs</h1>
+            <p className="text-[14px] text-ghost mt-2 max-w-[60ch]">Open one to read it, run it, or fork it into your own projects. Share yours from the Sandbox, then publish it as a repo.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <form action="/explore" className="flex items-center gap-1">
               {sort !== "forks" && <input type="hidden" name="sort" value={sort} />}
               {topic && <input type="hidden" name="topic" value={topic} />}
               <input name="q" defaultValue={q} placeholder="Search designs" aria-label="Search designs"
-                     className="w-44 rounded-md border border-rim bg-pit px-2 py-1 text-[11px] font-mono text-bright" />
+                     className="w-52 rounded-md border border-rim bg-pit px-3 py-1.5 text-[13px] text-bright placeholder:text-dim focus:border-phosphor/60 outline-none" />
             </form>
-            <nav className="flex gap-1" aria-label="Sort">
+            <nav className="inline-flex flex-wrap gap-0.5 rounded-lg border border-rim bg-pit/40 p-0.5" aria-label="Sort">
               <Link href={link({ sort: "forks" })} className={tab(sort === "forks")}>Most forked</Link>
               <Link href={link({ sort: "stars" })} className={tab(sort === "stars")}>Most starred</Link>
               <Link href={link({ sort: "trending" })} className={tab(sort === "trending")}>Trending</Link>
@@ -72,7 +73,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: { so
           </p>
         )}
         {designs.length === 0 ? (
-          <p className="text-[13px] text-dim">{topic || q ? "Nothing matches." : <>Nothing listed yet. Share a design from the Sandbox, then tick &quot;Listed on Explore&quot; on its page.</>}</p>
+          <div className="rounded-xl border border-dashed border-rim px-6 py-10 text-center text-[14px] text-pale">{topic || q ? "Nothing matches." : <>Nothing listed yet. Share a design from the Sandbox, then tick &quot;Listed on Explore&quot; on its page.</>}</div>
         ) : (
           <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {designs.map((d) => <ProjectCard key={d.id} d={d} viewerId={me?.id} topicHref={(t) => link({ topic: t })} />)}
@@ -85,6 +86,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: { so
           </nav>
         )}
       </main>
+      <SiteFooter />
     </div>
   );
 }

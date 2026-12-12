@@ -7,6 +7,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
+import SiteFooter from "@/components/SiteFooter";
 import UserFace from "@/components/UserFace";
 import UserLink from "@/components/UserLink";
 import FollowButton from "@/components/FollowButton";
@@ -51,7 +52,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
     if (p.from) u.set("from", p.from);
     return `/search${u.toString() ? `?${u}` : ""}`;
   };
-  const chip = (on: boolean) => `px-3 py-1 rounded-md text-[11px] font-mono ${on ? "bg-phosphor/15 text-phosphor" : "text-dim hover:text-pale"}`;
+  const chip = (on: boolean) => `px-2.5 py-1 rounded-md text-[12px] transition-colors ${on ? "bg-void text-bright ring-1 ring-rim" : "text-ghost hover:text-bright"}`;
 
   let body: React.ReactNode;
   let next: number | null = null;
@@ -63,7 +64,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
     body = (
       <>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <nav className="flex gap-1" aria-label="Sort people">
+          <nav className="inline-flex flex-wrap gap-0.5 rounded-lg border border-rim bg-pit/40 p-0.5" aria-label="Sort people">
             {(Object.keys(PEOPLE_SORT_LABEL) as PeopleSort[]).map((s) => <Link key={s} href={href({ sort: s })} className={chip(sort === s)}>{PEOPLE_SORT_LABEL[s]}</Link>)}
           </nav>
           {topics.length > 0 && (
@@ -77,24 +78,28 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
           )}
         </div>
         {r.items.length === 0 ? (
-          <p className="text-[13px] text-dim">{q || topic ? "Nobody matches. Only public profiles can be found." : "No public profiles yet."}</p>
+          <div className="rounded-xl border border-dashed border-rim px-6 py-10 text-center space-y-2">
+            <p className="text-[14px] text-pale">{q || topic ? "Nobody matches. Only public profiles can be found." : "No public profiles yet."}</p>
+            <p className="text-[13px] text-ghost">Try <Link href="/explore" className="text-phosphor hover:underline">exploring shared designs</Link> and follow the people who made them.</p>
+          </div>
         ) : (
           <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {r.items.map((u) => (
-              <li key={u.username} className="flex flex-col rounded-lg border border-rim bg-shaft p-4 hover:border-phosphor/40 transition-colors">
+              <li key={u.username} className="flex flex-col rounded-xl border border-rim bg-pit/40 p-4 hover:border-phosphor/40 transition-colors">
                 <div className="flex items-center gap-3">
-                  <UserFace photo={u.photo} avatar={u.avatar} seed={u.username} size={44} />
+                  <UserFace photo={u.photo} avatar={u.avatar} seed={u.username} size={52} />
                   <div className="min-w-0">
-                    <UserLink username={u.username} className="block font-semibold truncate hover:text-phosphor" />
-                    <div className="text-[10.5px] font-mono text-dim">
-                      {u.followers} {u.followers === 1 ? "follower" : "followers"} · {u.xp.toLocaleString("en-US")} XP
-                    </div>
+                    <UserLink username={u.username} className="block text-[15px] font-semibold truncate hover:text-phosphor" />
+                    <dl className="mt-1 flex gap-4 font-mono text-[11.5px]">
+                      <div><dt className="sr-only">Followers</dt><dd><span className="text-bright tabular-nums">{u.followers}</span> <span className="text-dim">{u.followers === 1 ? "follower" : "followers"}</span></dd></div>
+                      <div><dt className="sr-only">XP</dt><dd><span className="text-bright tabular-nums">{u.xp.toLocaleString("en-US")}</span> <span className="text-dim">XP</span></dd></div>
+                    </dl>
                   </div>
                 </div>
                 {u.status && <p className="mt-2 text-[11.5px] text-phosphor/90 truncate">{u.status}</p>}
                 {u.bio && <p className="mt-2 text-[12px] text-pale line-clamp-2 break-words">{u.bio}</p>}
                 {u.repos.length > 0 && (
-                  <ul className="mt-2 space-y-0.5 text-[11px] font-mono">
+                  <ul className="mt-3 space-y-1 border-t border-rim/70 pt-2 text-[12px] font-mono">
                     {u.repos.map((rp) => (
                       <li key={rp.slug} className="flex justify-between gap-2">
                         <Link href={repoPath(u.username, rp.slug)} className="truncate text-ghost hover:text-phosphor">{rp.slug}</Link>
@@ -116,7 +121,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
     next = r.next; total = r.total;
     body = (
       <>
-        <nav className="flex gap-1" aria-label="Sort projects">
+        <nav className="inline-flex flex-wrap gap-0.5 rounded-lg border border-rim bg-pit/40 p-0.5" aria-label="Sort projects">
           {(Object.keys(PROJECT_SORT_LABEL) as ProjectSort[]).map((s) => <Link key={s} href={href({ sort: s })} className={chip(sort === s)}>{PROJECT_SORT_LABEL[s]}</Link>)}
         </nav>
         {r.topic && <p className="text-[12px] text-dim">Topic <span className="text-phosphor font-mono">{r.topic}</span> · <Link href={href({ topic: undefined })} className="text-phosphor hover:underline">clear</Link></p>}
@@ -133,7 +138,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
     body = r.items.length === 0 ? <p className="text-[13px] text-dim">Nothing matches.</p> : (
       <ul className="grid gap-3 sm:grid-cols-2">
         {r.items.map((b) => (
-          <li key={b.name} className="border border-rim rounded-lg bg-shaft p-4 space-y-2">
+          <li key={b.name} className="rounded-xl border border-rim bg-pit/40 p-4 space-y-2">
             <div className="flex items-baseline justify-between gap-2">
               <Link href={`/ip/${b.name}`} className="font-mono text-[15px] text-info hover:underline">{b.name}</Link>
               <span className="font-mono text-[11px] text-dim">{b.version} · {b.license}</span>
@@ -149,10 +154,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
   return (
     <div className="min-h-screen bg-void text-bright">
       <SiteHeader />
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-5">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-16 space-y-6">
         <div>
-          <div className="text-[10px] uppercase tracking-[0.18em] text-phosphor">Community</div>
-          <h1 className="font-serif text-3xl">{q ? <>Results for <span className="text-phosphor">{q}</span></> : tab === "people" ? "People building hardware" : "Search"}</h1>
+          <p className="font-term text-[11px] uppercase tracking-[0.2em] text-dim">Community</p>
+          <h1 className="mt-2 font-serif text-[36px] sm:text-[44px] leading-[1.08]">{q ? <>Results for <span className="text-phosphor">{q}</span></> : tab === "people" ? "People building hardware" : "Search"}</h1>
         </div>
         <form action="/search" role="search" className="flex gap-2 max-w-2xl">
           {tab !== "people" && <input type="hidden" name="tab" value={tab} />}
@@ -163,7 +168,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
         <nav className="flex gap-1 border-b border-rim" aria-label="Search in">
           {TABS.map(([t, label]) => (
             <Link key={t} href={href({ tab: t })} aria-current={tab === t ? "page" : undefined}
-                  className={`px-3 py-2 -mb-px border-b-2 text-[12px] font-mono ${tab === t ? "border-phosphor text-bright" : "border-transparent text-dim hover:text-pale"}`}>{label}</Link>
+                  className={`px-3 py-2 -mb-px border-b-2 text-[13px] ${tab === t ? "border-phosphor text-bright" : "border-transparent text-dim hover:text-pale"}`}>{label}</Link>
           ))}
           <span className="ml-auto self-center text-[11px] font-mono text-dim">{total === 0 ? "" : total >= 500 ? "500+" : total} {total === 1 ? "result" : total ? "results" : ""}</span>
         </nav>
@@ -175,6 +180,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Param
           </nav>
         )}
       </main>
+      <SiteFooter />
     </div>
   );
 }
