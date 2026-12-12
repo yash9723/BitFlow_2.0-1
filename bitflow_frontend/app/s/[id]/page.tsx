@@ -9,7 +9,7 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
 import SharedDesignView, { SHARE_SELECT, shareHref } from "@/components/SharedDesignView";
-import { visibility } from "@/lib/repo-server";
+import { hiddenNotice, visibility } from "@/lib/repo-server";
 
 export const dynamic = "force-dynamic";
 
@@ -29,5 +29,5 @@ export default async function SharedDesignPage({ params }: { params: { id: strin
   if (v === "hidden") notFound();
   const href = shareHref(s);
   if (v === "shown" && href !== `/s/${s.id}`) redirect(href);
-  return <SharedDesignView s={s} me={me} notice={v === "own" ? "Hidden from others: reported, or its owner is banned. An admin will review it." : undefined} />;
+  return <SharedDesignView s={s} me={me} notice={v === "own" ? await hiddenNotice(s.id) : undefined} />;
 }

@@ -5,6 +5,7 @@
  * reviews it (lib/repo-server.ts), and kept out of search when the owner turned that off (User.indexable).
  */
 
+import { isStaff } from "@/lib/admin-rules";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -36,7 +37,7 @@ const reported = cache(async (id: string) => (await openReports("user", id)) >= 
 async function publicUserId(username: string, viewer?: { id: string; role: string } | null): Promise<string | null> {
   const user = await findUser(username);
   if (!user?.publicProfile || user.bannedAt || isMinor(user)) return null;
-  return !(await reported(user.id)) || viewer?.role === "ADMIN" || viewer?.id === user.id ? user.id : null;
+  return !(await reported(user.id)) || isStaff(viewer?.role) || viewer?.id === user.id ? user.id : null;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

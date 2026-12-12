@@ -58,7 +58,7 @@ function accountLinks(role?: string) {
     { href: "/profile", label: "Profile" },
     { href: "/settings", label: "Settings" },
     { href: "/classes", label: "Classes" },
-    ...(role === "ADMIN" ? [{ href: "/admin", label: "Admin" }] : []),
+    ...(role === "ADMIN" || role === "MODERATOR" ? [{ href: "/admin", label: "Admin" }] : []),
   ];
 }
 

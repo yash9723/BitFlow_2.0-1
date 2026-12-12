@@ -64,7 +64,7 @@ export interface TrackProgress {
 export async function trackProgress(userId: string): Promise<TrackProgress[]> {
   const [rows, certs] = await Promise.all([
     Promise.all(TRACKS.map(async (t) => ({ t, ...(await trackCounts(t, userId)) }))),
-    prisma.certificate.findMany({ where: { userId }, select: { id: true, track: true } }),
+    prisma.certificate.findMany({ where: { userId, revokedAt: null }, select: { id: true, track: true } }),   // revoked ones aren't shown
   ]);
   return rows
     .filter((r) => r.total > 0)
@@ -79,13 +79,13 @@ export async function trackProgress(userId: string): Promise<TrackProgress[]> {
 export async function certificateById(id: string) {
   const cert = await prisma.certificate.findUnique({
     where: { id },
-    select: { id: true, track: true, issuedAt: true, user: { select: { id: true, username: true, ...PRIVACY_SELECT } } },
+    select: { id: true, track: true, issuedAt: true, revokedAt: true, user: { select: { id: true, username: true, ...PRIVACY_SELECT } } },
   });
   const track = cert && trackById(cert.track);
   if (!cert || !track) return null;
   const problems = track.lessons ? lessonSlugs(track.lessons).length : await prisma.question.count({ where: { ...track.where, archived: false } });
   // The page is public: an under-18 learner's certificate doesn't show their username.
-  return { id: cert.id, issuedAt: cert.issuedAt, username: publicName(cert.user), track, problems };
+  return { id: cert.id, issuedAt: cert.issuedAt, revokedAt: cert.revokedAt, username: publicName(cert.user), track, problems };
 }
 
 /** Short, unguessable id for the public certificate URL. */

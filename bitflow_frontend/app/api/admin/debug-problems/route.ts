@@ -4,6 +4,7 @@
  * POST: { slug } creates or refreshes the one for that problem. One per request
  *       (a few simulations each), so the admin page walks the list.
  */
+import { auditAdmin } from "@/lib/privacy-server";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { adminDenied } from "@/lib/auth-utils";
@@ -34,7 +35,9 @@ export async function POST(request: Request) {
   const slug = (await request.json().catch(() => ({})))?.slug;
   if (typeof slug !== "string" || !slug) return NextResponse.json({ error: "slug is required." }, { status: 400 });
   try {
-    return NextResponse.json(await createDebugProblem(slug));
+    const made = await createDebugProblem(slug);
+    await auditAdmin("admin.problem.debug-variant", null, slug);
+    return NextResponse.json(made);
   } catch (err) {
     await reportError("[admin/debug-problems POST]", err);
     return NextResponse.json({ ok: false, error: "The simulator couldn't be reached. Try again." }, { status: 502 });

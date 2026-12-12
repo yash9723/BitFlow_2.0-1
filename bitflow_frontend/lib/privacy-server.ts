@@ -20,9 +20,25 @@ export async function audit(actorId: string | null, action: string, targetId?: s
   } catch { /* database down: the request goes on */ }
 }
 
-/** Record an admin's action against the signed-in admin. */
+/** Record a staff action against the signed-in staff member. */
 export async function auditAdmin(action: string, targetId?: string | null, detail?: string): Promise<void> {
   await audit((await getSessionUser())?.id ?? null, action, targetId, detail);
+}
+
+/** Lift suspensions whose time is up (one account, or all): their content and stars count again. */
+export async function liftExpiredBans(userId?: string): Promise<number> {
+  const due = await prisma.user.findMany({
+    where: { ...(userId ? { id: userId } : {}), bannedAt: { not: null }, bannedUntil: { lte: new Date() } },
+    select: { id: true },
+  });
+  for (const { id } of due) {
+    await prisma.$transaction([
+      prisma.user.update({ where: { id }, data: { bannedAt: null, bannedUntil: null, banReason: null, bannedById: null } }),
+      ...(await starBumps(id, 1)),
+    ]);
+    await audit(null, "admin.user.unban.auto", id, "suspension ended");
+  }
+  return due.length;
 }
 
 /** A fresh parent link for a minor's account; the previous link stops working. */

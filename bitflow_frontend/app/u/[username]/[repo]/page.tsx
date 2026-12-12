@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
 import SharedDesignView, { SHARE_SELECT } from "@/components/SharedDesignView";
 import { isRepo, ownerShown, slugProblem } from "@/lib/repo";
-import { visibility, type Viewer } from "@/lib/repo-server";
+import { hiddenNotice, visibility, type Viewer } from "@/lib/repo-server";
 
 export const dynamic = "force-dynamic";
 
@@ -50,5 +50,5 @@ export default async function RepoPage({ params }: Props) {
   const me = await getSessionUser();
   const r = await load(params, me);
   if (!r) notFound();
-  return <SharedDesignView s={r.s} me={me} notice={r.v === "own" ? "Hidden from others: reported, or its owner is banned. An admin will review it." : undefined} />;
+  return <SharedDesignView s={r.s} me={me} notice={r.v === "own" ? await hiddenNotice(r.s.id) : undefined} />;
 }

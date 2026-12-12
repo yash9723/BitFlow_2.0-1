@@ -55,7 +55,7 @@ async function communityPaths(): Promise<[string, number][]> {
       prisma.user.findMany({
         where: { publicProfile: true, indexable: true, bannedAt: null }, take: 5000, orderBy: { createdAt: "asc" },
         select: { id: true, username: true, publicProfile: true, bannedAt: true, ...PRIVACY_SELECT,
-                  sharedDesigns: { where: { public: true, slug: { not: null }, publishedAt: { not: null } }, select: { id: true, slug: true } } },
+                  sharedDesigns: { where: { public: true, removedAt: null, slug: { not: null }, publishedAt: { not: null } }, select: { id: true, slug: true } } },
       }),
       hiddenRefs("user"), hiddenRefs("design"),
     ]);

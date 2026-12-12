@@ -4,14 +4,14 @@
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { adminDenied } from "@/lib/auth-utils";
+import { staffGate } from "@/lib/auth-utils";
 import { auditAdmin } from "@/lib/privacy-server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const denied = await adminDenied();
-  if (denied) return denied;
+  const gate = await staffGate("comments");
+  if (gate.denied) return gate.denied;
   const rows = await prisma.repoComment.findMany({
     where: { OR: [{ reports: { gt: 0 } }, { hidden: true }] }, take: 100, orderBy: [{ reports: "desc" }, { createdAt: "desc" }],
     select: { id: true, body: true, hidden: true, reports: true, createdAt: true, user: { select: { username: true } }, shareId: true },
@@ -20,8 +20,8 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const denied = await adminDenied();
-  if (denied) return denied;
+  const gate = await staffGate("comments");
+  if (gate.denied) return gate.denied;
   const { id, hidden } = (await request.json().catch(() => ({}))) ?? {};
   if (typeof id !== "string" || typeof hidden !== "boolean") return NextResponse.json({ error: "id and hidden are required." }, { status: 400 });
   if (!(await prisma.repoComment.findUnique({ where: { id }, select: { id: true } }))) return NextResponse.json({ error: "Comment not found." }, { status: 404 });

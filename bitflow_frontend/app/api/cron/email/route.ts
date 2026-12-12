@@ -9,6 +9,7 @@
  *   streak  daily, opt-in: your daily-challenge streak ends at 00:00 UTC unless you solve today
  * Who gets mail is checked at send time: adult, not banned, address confirmed, switch on, not sent today.
  */
+import { liftExpiredBans } from "@/lib/privacy-server";
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -124,6 +125,7 @@ export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || secret.length < 16) return NextResponse.json({ error: "CRON_SECRET isn't set." }, { status: 503 });
   if (!same(request.headers.get("authorization") ?? "", `Bearer ${secret}`)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  await liftExpiredBans().catch(() => 0);   // the daily run also ends suspensions whose time is up
   const job = new URL(request.url).searchParams.get("job");
   if (!isEmailKind(job)) return NextResponse.json({ error: "job = digest | notify | streak" }, { status: 400 });
   if (!emailEnabled()) return NextResponse.json({ job, off: true, sent: 0, remaining: 0 });

@@ -30,6 +30,7 @@ export function notifyText(kind: string, actor: string | null, title: string | n
     case "star":    return `${who} starred ${title ?? "your work"}`;
     case "fork":    return `${who} forked ${title ?? "your design"}`;
     case "comment": return `${who} commented on ${title ?? "your repo"}`;
+    case "admin":   return `From BitFlow staff: ${title ?? "a message"}`;   // never names the staff member
     default:        return `${who} did something`;
   }
 }

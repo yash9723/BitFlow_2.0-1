@@ -5,15 +5,15 @@
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { adminDenied } from "@/lib/auth-utils";
+import { staffGate } from "@/lib/auth-utils";
 import { problemHref } from "@/lib/problem-href";
 import { auditAdmin } from "@/lib/privacy-server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const denied = await adminDenied();
-  if (denied) return denied;
+  const gate = await staffGate("comments");
+  if (gate.denied) return gate.denied;
   const filter = new URL(request.url).searchParams.get("filter") ?? "reported";
   const where = filter === "hidden" ? { hidden: true } : filter === "recent" ? {} : { reports: { gt: 0 } };
   const rows = await prisma.comment.findMany({
@@ -28,8 +28,8 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const denied = await adminDenied();
-  if (denied) return denied;
+  const gate = await staffGate("comments");
+  if (gate.denied) return gate.denied;
   const { id, hidden } = (await request.json().catch(() => ({}))) ?? {};
   if (typeof id !== "string" || typeof hidden !== "boolean") return NextResponse.json({ error: "id and hidden are required." }, { status: 400 });
   const found = await prisma.comment.findUnique({ where: { id }, select: { id: true } });

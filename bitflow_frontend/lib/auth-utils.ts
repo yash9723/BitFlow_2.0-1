@@ -1,3 +1,4 @@
+import { can, isStaff, type Perm } from "@/lib/admin-rules";
 import crypto from "crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -97,12 +98,22 @@ export async function destroySession(): Promise<void> {
   cookies().set(SESSION_COOKIE, "", { httpOnly: true, maxAge: 0, path: "/" });
 }
 
-/** For admin API routes: a 401/403 response to return, or null when the caller is an admin. */
-export async function adminDenied(): Promise<NextResponse | null> {
+export type SessionUser = NonNullable<Awaited<ReturnType<typeof getSessionUser>>>;
+
+/**
+ * For staff API routes: the signed-in staff member who may do `perm` (lib/admin-rules.ts PERMS), or the
+ * 401/403 response to return. One session lookup; pass `.user` on to audit().
+ */
+export async function staffGate(perm: Perm): Promise<{ user: SessionUser; denied?: never } | { denied: NextResponse; user?: never }> {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
-  if (user.role !== "ADMIN") return NextResponse.json({ error: "Admin access required." }, { status: 403 });
-  return null;
+  if (!user) return { denied: NextResponse.json({ error: "Not authenticated." }, { status: 401 }) };
+  if (!can(user.role, perm)) return { denied: NextResponse.json({ error: isStaff(user.role) ? "Your role can't do that." : "Admin access required." }, { status: 403 }) };
+  return { user };
+}
+
+/** For admin-only API routes: a 401/403 response to return, or null when the caller is an admin. */
+export async function adminDenied(): Promise<NextResponse | null> {
+  return (await staffGate("system")).denied ?? null;
 }
 
 export async function getSessionUser() {

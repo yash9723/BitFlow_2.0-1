@@ -99,9 +99,9 @@ export async function profileStats(userId: string): Promise<ProfileData | null> 
       trackProgress(userId),
       userSkills(userId),
       prisma.credential.findMany({ where: { userId, shown: true, revokedAt: null }, orderBy: { issuedAt: "desc" }, select: { id: true, kind: true, jwt: true } }),
-      prisma.sharedDesign.findMany({ where: { ownerId: userId, public: true }, orderBy: { updatedAt: "desc" }, take: 30,
+      prisma.sharedDesign.findMany({ where: { removedAt: null, ownerId: userId, public: true }, orderBy: { updatedAt: "desc" }, take: 30,
                                      select: { id: true, title: true, forks: true, kind: true, public: true, slug: true, publishedAt: true, description: true, stars: true } }),
-      prisma.ipPackage.findMany({ where: { ownerId: userId }, orderBy: { updatedAt: "desc" }, take: 30, select: { name: true, description: true } }),
+      prisma.ipPackage.findMany({ where: { removedAt: null, ownerId: userId }, orderBy: { updatedAt: "desc" }, take: 30, select: { name: true, description: true } }),
       hiddenRefs("design"),
     ]);
 

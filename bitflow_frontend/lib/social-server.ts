@@ -85,7 +85,7 @@ export async function followingFeed(userId: string, before: Date | null): Promis
   const shareIds = page.filter((a) => a.kind.startsWith("repo")).map((a) => a.ref);
   const credIds = page.filter((a) => a.kind === "credential").map((a) => a.ref);
   const [shares, creds, hiddenDesigns] = await Promise.all([
-    prisma.sharedDesign.findMany({ where: { id: { in: shareIds } }, select: { id: true, public: true, slug: true, publishedAt: true } }),
+    prisma.sharedDesign.findMany({ where: { id: { in: shareIds }, removedAt: null }, select: { id: true, public: true, slug: true, publishedAt: true } }),
     prisma.credential.findMany({ where: { id: { in: credIds }, shown: true, revokedAt: null }, select: { id: true } }),
     hiddenRefs("design"),
   ]);

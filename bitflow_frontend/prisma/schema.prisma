@@ -16,10 +16,14 @@ model User {
   id               String         @id @default(uuid())
   username         String         @unique
   password         String
-  role             String         @default("STUDENT") // "STUDENT" | "ADMIN"
+  role             String         @default("STUDENT") // "STUDENT" | "MODERATOR" | "ADMIN" (lib/admin-rules.ts PERMS)
   recoveryCodeHash String? // one-time password-reset code (scrypt, like passwords); null = none
   publicProfile    Boolean        @default(false) // opt-in: /u/<username> shows stats, badges, certificates
   bannedAt         DateTime? // set by an admin: signed out and can't sign in (lib/auth-utils.ts)
+  bannedUntil      DateTime? // a suspension ends then (liftExpiredBans); null with bannedAt = permanent
+  banReason        String? // shown to them at sign-in; 300 characters
+  bannedById       String? // the staff member who banned them (no relation: survives either account)
+  adminNote        String? // staff-only note on the account; 2000 characters
   usernamePending  Boolean        @default(false) // made by Google/GitHub sign-in: picks a username at the first prompt
   // On /u/<username> (lib/identity.ts). Avatar: a 12x12 pixel drawing as a short string (lib/avatar.ts), null = default.
   bio              String? // 160 characters
@@ -72,6 +76,7 @@ model User {
   announcementsSeenAt DateTime? // last opened /announcements: everything newer shows on the bell
   lessonProgress      LessonProgress[]
   xpEvents            XpEvent[]
+  visits              UserVisit[]
   liveSnapshots       LiveSnapshot[]
   mockInterviews      MockInterview[]
   credentials         Credential[]
@@ -427,6 +432,8 @@ model SharedDesign {
   topics        String? // JSON: up to 5 lowercase topics
   stars         Int       @default(0)
   publishedAt   DateTime?
+  removedAt     DateTime? // taken down by staff: not found for anyone but the owner and staff
+  removedReason String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @default(now()) @updatedAt // the owner can update the code; the link stays the same
 
@@ -732,6 +739,8 @@ model Certificate {
   userId   String
   track    String // lib/tracks.ts TRACKS[].id
   issuedAt DateTime @default(now())
+  revokedAt     DateTime? // revoked by an admin: /verify shows it as revoked
+  revokedReason String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -820,7 +829,7 @@ model Activity {
 model Notification {
   id        String    @id @default(cuid())
   userId    String
-  kind      String // "follow" | "star" | "fork" | "comment"
+  kind      String // "follow" | "star" | "fork" | "comment" | "admin" (a message from staff in title)
   actorId   String? // no relation: deleted with either account (lib/privacy-server.ts)
   title     String?
   href      String?
@@ -980,6 +989,8 @@ model IpPackage {
   description String
   license     String // SPDX id (lib/ip.ts LICENSES)
   stars       Int      @default(0) // Star rows of kind "ip" (lib/social.ts)
+  removedAt     DateTime? // taken down by staff: not found for anyone but the owner and staff
+  removedReason String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -1039,4 +1050,19 @@ model UserPhoto {
   removedAt DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Pages a signed-in adult visited (path without query, time), for staff looking into abuse and support.
+// Written by app/api/analytics with the same gates (no DNT/GPC, no under-18s, no /admin); pruned after
+// VISIT_RETENTION_DAYS (lib/error-log.ts); in the user's export; goes with the account.
+model UserVisit {
+  id     String   @id @default(cuid())
+  userId String
+  path   String
+  at     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, at])
+  @@index([at])
 }

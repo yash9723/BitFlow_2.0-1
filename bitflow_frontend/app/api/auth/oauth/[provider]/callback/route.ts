@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { createSession, getSessionUser } from "@/lib/auth-utils";
 import { reportError } from "@/lib/error-log";
-import { audit } from "@/lib/privacy-server";
+import { audit, liftExpiredBans } from "@/lib/privacy-server";
 import { takeReferrer } from "@/lib/invites";
 import { countEvent } from "@/lib/events";
 import { safeNext } from "@/lib/site";
@@ -47,7 +47,7 @@ export async function GET(request: Request, { params }: { params: { provider: st
     }
 
     let user = existing?.user;
-    if (user?.bannedAt) return fail("banned");
+    if (user?.bannedAt && !(await liftExpiredBans(user.id))) return fail("banned");
     if (!user) {
       const username = await uniqueUsername(identity.suggestion,
         async (name) => !!(await prisma.user.findUnique({ where: { username: name }, select: { id: true } })));

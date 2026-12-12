@@ -21,6 +21,7 @@ export async function POST(request: Request) {
   if (!track) return NextResponse.json({ error: "Unknown track." }, { status: 400 });
 
   const existing = await prisma.certificate.findUnique({ where: { userId_track: { userId: user.id, track: track.id } } });
+  if (existing?.revokedAt) return NextResponse.json({ error: "This certificate was revoked by BitFlow staff. Use the contact form to ask about it." }, { status: 403 });
   if (existing) return NextResponse.json({ id: existing.id, url: `/c/${existing.id}` });
 
   const { total, solved } = await trackCounts(track, user.id);

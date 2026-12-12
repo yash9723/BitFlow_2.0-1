@@ -16,6 +16,7 @@
 export const CONSENT_VERSION = "2026-12-06.2";
 export const GRIEVANCE_DAYS = 90;      // DPDP Rules: answer grievances within 90 days
 export const LOG_RETENTION_DAYS = 365; // DPDP Rules: keep processing logs at least a year
+export const VISIT_RETENTION_DAYS = 90; // UserVisit: pages a signed-in adult visited (staff abuse and support checks)
 export const GUARDIAN_LINK_DAYS = 7;
 export const ADULT_AGE = 18;
 

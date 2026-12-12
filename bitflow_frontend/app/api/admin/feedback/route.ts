@@ -6,6 +6,7 @@
  * PATCH /api/admin/feedback {id, handled} — mark one handled (or open again)
  */
 
+import { auditAdmin } from "@/lib/privacy-server";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { adminDenied } from "@/lib/auth-utils";
@@ -46,5 +47,6 @@ export async function PATCH(request: Request) {
   // resolvedAt starts the one-year retention clock (lib/error-log.ts prunes it).
   const updated = await prisma.feedback.updateMany({ where: { id: body.id }, data: { handled: body.handled, resolvedAt: body.handled ? new Date() : null } });
   if (!updated.count) return NextResponse.json({ error: "No such feedback." }, { status: 404 });
+  await auditAdmin(`admin.feedback.${body.handled ? "handled" : "reopened"}`, null, body.id);
   return NextResponse.json({ ok: true });
 }

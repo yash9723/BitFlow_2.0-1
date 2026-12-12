@@ -75,7 +75,7 @@ export async function searchPeople(o: { q: string; sort: PeopleSort; topic?: str
   const shownIds = items.map((p) => p.id);
   const [repoRows, hiddenDesigns, mine] = await Promise.all([
     shownIds.length ? prisma.sharedDesign.findMany({
-      where: { ownerId: { in: shownIds }, public: true, slug: { not: null }, publishedAt: { not: null } },
+      where: { removedAt: null, ownerId: { in: shownIds }, public: true, slug: { not: null }, publishedAt: { not: null } },
       orderBy: [{ stars: "desc" }, { updatedAt: "desc" }], take: 300,
       select: { id: true, ownerId: true, slug: true, title: true, stars: true },
     }) : [],
@@ -123,7 +123,7 @@ export async function searchProjects(o: { q: string; sort: ProjectSort; topic?: 
   const [rows, hiddenDesigns, hiddenUsers] = await Promise.all([
     prisma.sharedDesign.findMany({
       // topics is a JSON list: match the quoted topic so "alu" doesn't match "alu-8bit"
-      where: { public: true, owner: { bannedAt: null }, ...(topic ? { topics: { contains: `"${topic}"` } } : {}), ...(idFilter ? { id: { in: idFilter } } : {}) },
+      where: { removedAt: null, public: true, owner: { bannedAt: null }, ...(topic ? { topics: { contains: `"${topic}"` } } : {}), ...(idFilter ? { id: { in: idFilter } } : {}) },
       orderBy: o.sort === "new" ? [{ updatedAt: "desc" }] : o.sort === "stars" ? [{ stars: "desc" }, { updatedAt: "desc" }] : [{ forks: "desc" }, { updatedAt: "desc" }],
       take: CANDIDATES,
       select: { id: true, title: true, kind: true, designLang: true, tbLang: true, forks: true, stars: true, updatedAt: true,
@@ -148,7 +148,7 @@ export async function searchIp(o: { q: string; offset: number; size?: number }) 
     ? (await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "IpPackage" WHERE LOWER("name") LIKE ${likePattern(o.q)} OR LOWER("description") LIKE ${likePattern(o.q)} LIMIT ${CANDIDATES}`).map((r) => r.id)
     : null;
   const pkgs = await prisma.ipPackage.findMany({
-    where: { owner: { bannedAt: null }, ...(ids ? { id: { in: ids } } : {}) },
+    where: { removedAt: null, owner: { bannedAt: null }, ...(ids ? { id: { in: ids } } : {}) },
     orderBy: { updatedAt: "desc" }, take: CANDIDATES,
     select: { name: true, description: true, license: true, updatedAt: true, owner: { select: { id: true, username: true, ...PRIVACY_SELECT } },
               versions: { where: { yankedAt: null }, select: { version: true, badges: true } } },
@@ -168,7 +168,7 @@ export async function userCard(username: string) {
   if (!u || !listable(u, await hiddenRefs("user"))) return null;
   const [followers, repos, xp] = await Promise.all([
     prisma.follow.count({ where: { followeeId: u.id, follower: { bannedAt: null } } }),
-    prisma.sharedDesign.count({ where: { ownerId: u.id, public: true, slug: { not: null }, publishedAt: { not: null } } }),
+    prisma.sharedDesign.count({ where: { removedAt: null, ownerId: u.id, public: true, slug: { not: null }, publishedAt: { not: null } } }),
     prisma.userXp.findUnique({ where: { userId: u.id }, select: { totalXp: true } }),
   ]);
   const look = parseLook(u.look);
@@ -178,7 +178,7 @@ export async function userCard(username: string) {
 /** The most used topics among published repos, for the directory's filter chips. */
 export async function popularTopics(limit = 12): Promise<string[]> {
   const rows = await prisma.sharedDesign.findMany({
-    where: { public: true, slug: { not: null }, publishedAt: { not: null }, topics: { not: null }, owner: { bannedAt: null } },
+    where: { removedAt: null, public: true, slug: { not: null }, publishedAt: { not: null }, topics: { not: null }, owner: { bannedAt: null } },
     orderBy: { stars: "desc" }, take: CANDIDATES, select: { topics: true },
   });
   const count = new Map<string, number>();

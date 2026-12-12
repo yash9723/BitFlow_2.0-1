@@ -10,7 +10,7 @@
  */
 
 import { prisma } from "@/lib/prisma";
-import { LOG_RETENTION_DAYS } from "@/lib/privacy";
+import { LOG_RETENTION_DAYS, VISIT_RETENTION_DAYS } from "@/lib/privacy";
 
 const KEEP_MS = LOG_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
@@ -45,6 +45,7 @@ export async function reportError(
         prisma.auditLog.deleteMany({ where: { createdAt: { lt: cutoff } } }),
         prisma.contactMessage.deleteMany({ where: { resolvedAt: { lt: cutoff } } }),
         prisma.feedback.deleteMany({ where: { resolvedAt: { lt: cutoff } } }),
+        prisma.userVisit.deleteMany({ where: { at: { lt: new Date(Date.now() - VISIT_RETENTION_DAYS * 86_400_000) } } }),
       ]);
     }
   } catch {

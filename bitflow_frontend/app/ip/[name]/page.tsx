@@ -2,6 +2,7 @@
  * app/ip/[name]/page.tsx — one block in the verified IP library (lib/ip.ts): its badges, interface, README, files
  * and versions, how to add it with the CLI, and "Add to a project". Public. ?v=x.y.z shows another version.
  */
+import { isStaff } from "@/lib/admin-rules";
 import type { Metadata } from "next";
 import Link from "next/link";
 import UserLink from "@/components/UserLink";
@@ -25,25 +26,26 @@ const parse = <T,>(s: string | null, d: T): T => { try { return s ? JSON.parse(s
 async function load(name: string) {
   return prisma.ipPackage.findUnique({
     where: { name },
-    select: { name: true, description: true, license: true, stars: true, owner: { select: { id: true, username: true, publicProfile: true, bannedAt: true, ...PRIVACY_SELECT } },
+    select: { name: true, description: true, license: true, stars: true, removedAt: true, removedReason: true, owner: { select: { id: true, username: true, publicProfile: true, bannedAt: true, ...PRIVACY_SELECT } },
               versions: { select: { version: true, createdAt: true, yankedAt: true, readme: true, top: true, badges: true, files: true, manifest: true } } },
   });
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await load(params.name);
-  return p && !p.owner.bannedAt ? { title: `${p.name}: verified IP`, description: p.description } : { title: "Block not found", robots: { index: false } };
+  return p && !p.owner.bannedAt && !p.removedAt ? { title: `${p.name}: verified IP`, description: p.description } : { title: "Block not found", robots: { index: false } };
 }
 
 export default async function IpBlockPage({ params, searchParams }: Props) {
   const p = await load(params.name);
-  if (!p || p.owner.bannedAt) notFound();
+  const me = await getSessionUser();
+  // A ban or a staff takedown hides a block; its owner and staff still see a taken-down one, with the reason.
+  if (!p || p.owner.bannedAt || (p.removedAt && !isStaff(me?.role) && me?.id !== p.owner.id)) notFound();
   const versions = [...p.versions].sort((a, b) => compareSemver(b.version, a.version));
   const v = searchParams.v ? versions.find((x) => x.version === searchParams.v) : versions.find((x) => !x.yankedAt) ?? versions[0];
   if (!v) notFound();
   const top = parse<ModuleInfo | null>(v.top, null);
   const files = parse<Record<string, string>>(v.files, {});
-  const me = await getSessionUser();
   const starred = me ? !!(await prisma.star.findUnique({ where: { userId_kind_ref: { userId: me.id, kind: "ip", ref: p.name } }, select: { userId: true } })) : false;
   const sources = new Set(parse<{ sources: string[] }>(v.manifest, { sources: [] }).sources);
 
@@ -54,6 +56,7 @@ export default async function IpBlockPage({ params, searchParams }: Props) {
         <Link href="/ip" className="text-[11px] text-dim hover:text-ghost">← IP library</Link>
         <div className="space-y-2">
           <h1 className="font-mono text-3xl">{p.name} <span className="text-[16px] text-ghost">{v.version}</span></h1>
+          {p.removedAt && <p role="status" className="text-[12px] text-danger">Removed by moderators{p.removedReason ? `: ${p.removedReason}` : ""}. Only you and staff can see it.</p>}
           {v.yankedAt && <p className="text-[12px] text-danger">This version was withdrawn by its author.</p>}
           <p className="text-[13px] text-pale">{p.description}</p>
           <p className="text-[12px] text-ghost">

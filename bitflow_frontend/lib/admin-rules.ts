@@ -65,20 +65,83 @@ export function problemEdit(body: unknown): ProblemEdit | { error: string } {
   return { data, gradingChanged: GRADING_FIELDS.some((k) => k in data) };
 }
 
-export type UserAction = "promote" | "demote" | "ban" | "unban" | "delete";
+/* ── Staff roles ─────────────────────────────────────────────────────────────── */
 
-/** Why an admin can't do this to this account, or null. The site must always keep an admin. */
+export const ROLES = ["STUDENT", "MODERATOR", "ADMIN"] as const;
+export type Role = (typeof ROLES)[number];
+
+/** What each staff role may do. ADMIN may do everything. */
+export const PERMS = [
+  "reports", "comments", "content.hide", "activity.read", "users.read", "users.message", "users.note",
+  "users.ban", "users.role", "users.delete", "users.profile", "xp", "certificates", "content.edit", "notice", "export", "system",
+] as const;
+export type Perm = (typeof PERMS)[number];
+
+const MODERATOR: readonly Perm[] = ["reports", "comments", "content.hide", "activity.read", "users.read", "users.message", "users.note"];
+
+export const isStaff = (role: string | null | undefined) => role === "ADMIN" || role === "MODERATOR";
+
+export function can(role: string | null | undefined, perm: Perm): boolean {
+  if (role === "ADMIN") return true;
+  if (role === "MODERATOR") return MODERATOR.includes(perm);
+  return false;
+}
+
+/* ── Account actions ─────────────────────────────────────────────────────────── */
+
+export const USER_ACTIONS = {
+  promote: "users.role", demote: "users.role", role: "users.role",
+  ban: "users.ban", unban: "users.ban", delete: "users.delete",
+  "reset-profile": "users.profile", "remove-photo": "users.profile",
+  message: "users.message", note: "users.note", xp: "xp",
+} as const satisfies Record<string, Perm>;
+export type UserAction = keyof typeof USER_ACTIONS;
+
+/** Suspension lengths an admin can pick; null = until unbanned. */
+export const BAN_DAYS = [1, 7, 30, null] as const;
+
+/**
+ * Why this staff member can't do this to this account, or null. The site must always keep an admin, and only
+ * an admin acts on another staff account. `role` is the new role for "role"/"promote"/"demote".
+ */
 export function userActionProblem(
   action: string,
-  actorId: string,
+  actor: { id: string; role: string },
   target: { id: string; role: string; minor: boolean },
   adminCount: number,
+  newRole?: string,
 ): string | null {
-  if (!["promote", "demote", "ban", "unban", "delete", "reset-profile", "remove-photo"].includes(action)) return "Unknown action.";
-  if (target.id === actorId) return "You can't change your own account here.";
-  if (action === "promote" && target.minor) return "Admin accounts need an adult.";
-  if (action === "promote" && target.role === "ADMIN") return "Already an admin.";
-  if (action === "demote" && target.role !== "ADMIN") return "Not an admin.";
-  if (target.role === "ADMIN" && ["demote", "ban", "delete"].includes(action) && adminCount <= 1) return "That is the last admin.";
+  if (!(action in USER_ACTIONS)) return "Unknown action.";
+  if (!can(actor.role, USER_ACTIONS[action as UserAction])) return "Your role can't do that.";
+  if (target.id === actor.id) return "You can't change your own account here.";
+  if (isStaff(target.role) && actor.role !== "ADMIN" && !["message", "note"].includes(action)) return "Only an admin can act on a staff account.";
+  const role = action === "promote" ? "ADMIN" : action === "demote" ? "STUDENT" : newRole;
+  if (["promote", "demote", "role"].includes(action)) {
+    if (!role || !(ROLES as readonly string[]).includes(role)) return "Unknown role.";
+    if (role === target.role) return `Already ${role === "STUDENT" ? "a student" : role === "ADMIN" ? "an admin" : "a moderator"}.`;
+    if (role !== "STUDENT" && target.minor) return "Staff accounts need an adult.";
+  }
+  const losesAdmin = target.role === "ADMIN" && (["ban", "delete"].includes(action) || (role !== undefined && role !== "ADMIN" && ["promote", "demote", "role"].includes(action)));
+  if (losesAdmin && adminCount <= 1) return "That is the last admin.";
+  return null;
+}
+
+/** When a suspension of `days` (null = permanent) starting `now` ends. */
+export const banEnds = (days: number | null, now = new Date()) => (days === null ? null : new Date(now.getTime() + days * 86_400_000));
+
+/** Whether a ban is still in force: set, and permanent or not yet over. */
+export const banActive = (u: { bannedAt: Date | null; bannedUntil?: Date | null }, now = new Date()) =>
+  !!u.bannedAt && (!u.bannedUntil || u.bannedUntil > now);
+
+/** What a suspended person reads when they try to sign in. */
+export function banMessage(u: { bannedUntil?: Date | null; banReason?: string | null }): string {
+  const until = u.bannedUntil ? `suspended until ${u.bannedUntil.toISOString().slice(0, 10)}` : "suspended";
+  return `This account is ${until}${u.banReason ? `: ${u.banReason}` : "."}${u.banReason && !/[.!?]$/.test(u.banReason) ? "." : ""}`;
+}
+
+/** A reason staff must give for a ban, takedown or XP change: 3-300 characters. */
+export function reasonProblem(reason: unknown): string | null {
+  if (typeof reason !== "string" || reason.trim().length < 3) return "Give a reason (at least 3 characters).";
+  if (reason.length > 300) return "Keep the reason under 300 characters.";
   return null;
 }

@@ -143,7 +143,7 @@ export default function Toolbar({
             { href: "/studio", label: "Studio", wide: true },
             { href: "/classes", label: "Classes", wide: true },
             { href: "/contests", label: "Contests", wide: true },
-            ...(user?.role === "ADMIN" ? [{ href: "/admin", label: "Admin", wide: true }] : []),
+            ...(user?.role === "ADMIN" || user?.role === "MODERATOR" ? [{ href: "/admin", label: "Admin", wide: true }] : []),
           ].map(({ href, label, wide }) => {
             const active = pathname.startsWith(href);
             return (

@@ -1,8 +1,10 @@
 /**
  * POST /api/analytics — one page view from components/PageViewTracker.tsx
  * (a sendBeacon with {path, referrer}). Cookieless and anonymous: it only bumps
- * the PageView counter for (UTC day, path, referring host). Nothing about the
- * visitor is stored. Always answers 204 so the beacon never errors.
+ * the PageView counter for (UTC day, path, referring host). For a signed-in adult it also
+ * records the visit (UserVisit: path without query, time; kept VISIT_RETENTION_DAYS) for
+ * staff looking into abuse and support. Same gates: no DNT/GPC, no under-18s, no /admin.
+ * Always answers 204 so the beacon never errors.
  */
 
 import { prisma } from "@/lib/prisma";
@@ -39,7 +41,8 @@ export async function POST(request: Request) {
   const h = request.headers;
   if (h.get("dnt") === "1" || h.get("sec-gpc") === "1" || BOT_UA.test(h.get("user-agent") ?? "")) return none();
   // No tracking of children (DPDP s.9(3)), not even this anonymous counter.
-  if (isMinor(await getSessionUser().catch(() => null))) return none();
+  const me = await getSessionUser().catch(() => null);
+  if (isMinor(me)) return none();
   if (!(await rateLimit(request, { limit: 120, anonymousLimit: 2000, windowMs: 60_000, prefix: "pageview" })).success) return none();
 
   let body: { path?: unknown; referrer?: unknown };
@@ -50,6 +53,10 @@ export async function POST(request: Request) {
   }
   const path = normalizePath(body?.path);
   if (!path) return none();
+  if (me) {
+    const visited = String(body.path).split(/[?#]/)[0].slice(0, 200);
+    await prisma.userVisit.create({ data: { userId: me.id, path: visited } }).catch(() => {});
+  }
 
   const key = { day: new Date().toISOString().slice(0, 10), path, referrer: referrerHost(body.referrer, h.get("host")) };
   try {

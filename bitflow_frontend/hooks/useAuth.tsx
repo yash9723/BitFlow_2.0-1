@@ -6,7 +6,7 @@ import { useRouter, usePathname } from "next/navigation";
 interface UserProfile {
   id: string;
   username: string;
-  role: "STUDENT" | "ADMIN";
+  role: "STUDENT" | "MODERATOR" | "ADMIN";
   createdAt: string;
   // Privacy flags from /api/auth/me (lib/privacy.ts)
   minor?: boolean;

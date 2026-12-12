@@ -6,7 +6,7 @@
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { adminDenied } from "@/lib/auth-utils";
+import { staffGate } from "@/lib/auth-utils";
 import { problemHref } from "@/lib/problem-href";
 
 export const dynamic = "force-dynamic";
@@ -20,8 +20,8 @@ const MAX_ROWS = 50_000;
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 
 export async function GET() {
-  const denied = await adminDenied();
-  if (denied) return denied;
+  const gate = await staffGate("users.read");
+  if (gate.denied) return gate.denied;
 
   const now = Date.now();
   const since = new Date(now - (DAYS - 1) * DAY);

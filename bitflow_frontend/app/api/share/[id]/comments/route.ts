@@ -3,6 +3,7 @@
  * GET: anyone who can see the repo; hidden comments and banned authors are left out.
  * POST { body }: signed-in adults; the repo's owner is told.
  */
+import { isStaff } from "@/lib/admin-rules";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
@@ -28,7 +29,7 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   return NextResponse.json({
     comments: rows.map((c) => ({
       id: c.id, body: c.body, createdAt: c.createdAt, username: publicName(c.user, me?.id), avatar: encodeAvatar(avatarFor(c.user, me?.id)),
-      mine: c.userId === me?.id, canDelete: !!me && (c.userId === me.id || repo.owner.id === me.id || me.role === "ADMIN"), reported: c.reportedBy.length > 0,
+      mine: c.userId === me?.id, canDelete: !!me && (c.userId === me.id || repo.owner.id === me.id || isStaff(me.role)), reported: c.reportedBy.length > 0,
     })),
   }, { headers: { "Cache-Control": "no-store" } });
 }

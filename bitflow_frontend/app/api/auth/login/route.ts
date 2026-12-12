@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { createSession, hashPassword, verifyPassword } from "@/lib/auth-utils";
 import { rateLimit } from "@/lib/rate-limit";
 import { reportError } from "@/lib/error-log";
+import { banMessage } from "@/lib/admin-rules";
+import { liftExpiredBans } from "@/lib/privacy-server";
 
 export const dynamic = "force-dynamic";
 
@@ -61,8 +63,8 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (user.bannedAt) {
-      return NextResponse.json({ error: "This account has been suspended. Use the contact form if you think that's a mistake." }, { status: 403 });
+    if (user.bannedAt && !(await liftExpiredBans(user.id))) {
+      return NextResponse.json({ error: `${banMessage(user)} Use the contact form if you think that's a mistake.` }, { status: 403 });
     }
     if (needsRehash) {
       await prisma.user.update({

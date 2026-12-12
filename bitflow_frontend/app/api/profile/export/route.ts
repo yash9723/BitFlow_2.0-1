@@ -28,9 +28,9 @@ export async function GET(request: Request) {
   if (!success) return NextResponse.json({ error: "You can download your data 3 times an hour. Please try again later." }, { status: 429 });
 
   const id = me.id;
-  const [user, xp, progress, submissions, projects, shares, certificates, comments, memberships, owned, guardians, events, lessons, mocks, oauth, xpLog, live, credentials, tokens, checkRuns, ipPackages, stormRuns, reports, stars, following, followers, activity, notifications, repoComments, repoCommentReports] = await Promise.all([
+  const [user, xp, progress, submissions, projects, shares, certificates, comments, memberships, owned, guardians, events, lessons, mocks, oauth, xpLog, live, credentials, tokens, checkRuns, ipPackages, stormRuns, reports, stars, following, followers, activity, notifications, repoComments, repoCommentReports, visits] = await Promise.all([
     prisma.user.findUnique({ where: { id }, select: {
-      username: true, role: true, publicProfile: true, indexable: true, bio: true, links: true, avatar: true, pinned: true, look: true, prefs: true, createdAt: true, announcementsSeenAt: true,
+      username: true, role: true, bannedAt: true, bannedUntil: true, banReason: true, publicProfile: true, indexable: true, bio: true, links: true, avatar: true, pinned: true, look: true, prefs: true, createdAt: true, announcementsSeenAt: true,
       email: true, emailVerifiedAt: true, emailPrefs: true, referredById: true,
       birthYear: true, birthMonth: true, consentVersion: true, consentAt: true, guardianStatus: true, guardianAllowAi: true, nomineeName: true, nomineeContact: true } }),
     prisma.userXp.findUnique({ where: { userId: id }, select: { totalXp: true, dailyStreak: true, streakFreezes: true, lastDailyBonus: true, updatedAt: true } }),
@@ -44,8 +44,8 @@ export async function GET(request: Request) {
       select: { name: true, designCode: true, testbenchCode: true, files: true, designLanguage: true, testbenchLanguage: true, pins: true, createdAt: true, updatedAt: true,
                 versions: { orderBy: { createdAt: "asc" }, select: { createdAt: true, message: true, designCode: true, testbenchCode: true, files: true, designLanguage: true, testbenchLanguage: true, pins: true } } } }),
     prisma.sharedDesign.findMany({ where: { ownerId: id }, select: { id: true, title: true, designCode: true, testbenchCode: true, files: true, createdAt: true,
-                                                                public: true, slug: true, description: true, topics: true, stars: true, publishedAt: true } }),
-    prisma.certificate.findMany({ where: { userId: id }, select: { id: true, track: true, issuedAt: true } }),
+                                                                public: true, slug: true, description: true, topics: true, stars: true, publishedAt: true, removedAt: true, removedReason: true } }),
+    prisma.certificate.findMany({ where: { userId: id }, select: { id: true, track: true, issuedAt: true, revokedAt: true, revokedReason: true } }),
     prisma.comment.findMany({ where: { userId: id }, select: { body: true, hidden: true, createdAt: true, question: { select: { slug: true } } } }),
     prisma.classMember.findMany({ where: { userId: id }, select: { role: true, joinedAt: true, classroom: { select: { name: true } } } }),
     prisma.classroom.findMany({ where: { ownerId: id }, select: { name: true, joinCode: true, createdAt: true } }),
@@ -59,7 +59,7 @@ export async function GET(request: Request) {
     prisma.credential.findMany({ where: { userId: id }, orderBy: { issuedAt: "asc" }, select: { id: true, kind: true, ref: true, jwt: true, shown: true, issuedAt: true, revokedAt: true } }),
     // Tokens: name, prefix and dates only; the hash is a credential, not data about you.
     prisma.apiToken.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { name: true, prefix: true, scopes: true, createdAt: true, lastUsedAt: true, revokedAt: true } }),
-    prisma.checkRun.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { id: true, source: true, status: true, manifest: true, report: true, inputsSha: true, createdAt: true, finishedAt: true } }),    prisma.ipPackage.findMany({ where: { ownerId: id }, orderBy: { createdAt: "asc" }, select: { name: true, description: true, license: true, createdAt: true, versions: { select: { version: true, sha256: true, createdAt: true, yankedAt: true } } } }),
+    prisma.checkRun.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { id: true, source: true, status: true, manifest: true, report: true, inputsSha: true, createdAt: true, finishedAt: true } }),    prisma.ipPackage.findMany({ where: { ownerId: id }, orderBy: { createdAt: "asc" }, select: { name: true, description: true, license: true, createdAt: true, removedAt: true, removedReason: true, versions: { select: { version: true, sha256: true, createdAt: true, yankedAt: true } } } }),
     prisma.stormRun.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { id: true, title: true, spec: true, points: true, status: true, createdAt: true, finishedAt: true } }),
     // Reports you filed. Reports about your work are not yours to read: they would name who reported it.
     prisma.contentReport.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { kind: true, ref: true, reason: true, createdAt: true } }),
@@ -72,6 +72,8 @@ export async function GET(request: Request) {
     prisma.notification.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { kind: true, title: true, href: true, readAt: true, createdAt: true } }),
     prisma.repoComment.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { shareId: true, body: true, hidden: true, createdAt: true } }),
     prisma.repoCommentReport.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { commentId: true, createdAt: true } }),
+    // Pages you visited while signed in (kept VISIT_RETENTION_DAYS).
+    prisma.userVisit.findMany({ where: { userId: id }, orderBy: { at: "asc" }, select: { path: true, at: true } }),
   ]);
   if (!user) return NextResponse.json({ error: "Account not found." }, { status: 404 });
   await audit(id, "data.exported", id);
@@ -119,6 +121,7 @@ export async function GET(request: Request) {
     notifications,
     repoComments: repoComments.map(({ shareId, ...c }) => ({ ...c, on: `/s/${shareId}` })),
     repoCommentReportsFiled: repoCommentReports,
+    pagesVisited: visits,
     certificates: certificates.map((c) => ({ ...c, url: `/c/${c.id}` })),
     comments: comments.map(({ question, ...c }) => ({ problem: question.slug, ...c })),
     mockInterviews: mocks.map((m) => ({ ...m, problems: parse(m.problems), timeline: parse(m.timeline) })),

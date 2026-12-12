@@ -35,8 +35,8 @@ export async function POST(request: Request) {
       target = { ownerId: s.owner.id, title: `${s.owner.username}/${s.slug}`, href: repoPath(s.owner.username, s.slug!) };
     }
   } else {
-    const p = await prisma.ipPackage.findUnique({ where: { name: body.ref }, select: { name: true, owner: OWNER } });
-    if (p && !p.owner.bannedAt) target = { ownerId: p.owner.id, title: p.name, href: `/ip/${p.name}` };
+    const p = await prisma.ipPackage.findUnique({ where: { name: body.ref }, select: { name: true, removedAt: true, owner: OWNER } });
+    if (p && !p.owner.bannedAt && !p.removedAt) target = { ownerId: p.owner.id, title: p.name, href: `/ip/${p.name}` };
   }
   if (!target) return NextResponse.json({ error: "Not found." }, { status: 404 });
 

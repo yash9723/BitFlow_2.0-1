@@ -37,6 +37,11 @@ export default async function CertificatePage({ params }: Props) {
     <main className="min-h-screen bg-void text-bright flex flex-col items-center px-4 py-10 print:bg-white print:p-0">
       <style>{`@media print { @page { size: landscape; margin: 0; } .no-print { display: none !important; } body { background: #fff !important; } }`}</style>
 
+      {c.revokedAt && (
+        <p role="alert" className="mb-4 w-full max-w-3xl rounded-lg border border-danger/50 bg-danger/10 px-4 py-3 text-center text-[13px] text-danger">
+          Revoked by {SITE_NAME} on {fmt(c.revokedAt)}. This certificate is no longer valid.
+        </p>
+      )}
       <article aria-label="Certificate"
                className="w-full max-w-3xl aspect-[1.414] bg-[#fbfaf6] text-[#16181d] rounded-xl shadow-2xl print:shadow-none print:rounded-none print:max-w-none print:w-screen print:h-screen p-3 sm:p-5">
         <div className="h-full border-2 border-[#00a85a] rounded-lg p-6 sm:p-10 flex flex-col items-center justify-between text-center">
@@ -79,8 +84,8 @@ export default async function CertificatePage({ params }: Props) {
         <p className="text-[12px] text-ghost text-center">
           Verify this certificate at <span className="font-mono text-pale break-all">{url.replace(/^https?:\/\//, "")}</span>
         </p>
-        <CertificateActions url={url} id={c.id} trackName={c.track.name} issued={c.issuedAt.toISOString()} />
-        <ShareButtons className="justify-center" path={`/c/${c.id}`} text={`${c.username} completed the ${c.track.name} track on ${SITE_NAME}`} />
+        {!c.revokedAt && <CertificateActions url={url} id={c.id} trackName={c.track.name} issued={c.issuedAt.toISOString()} />}
+        {!c.revokedAt && <ShareButtons className="justify-center" path={`/c/${c.id}`} text={`${c.username} completed the ${c.track.name} track on ${SITE_NAME}`} />}
         <p className="text-center text-[12px]">
           <Link href="/" className="text-phosphor hover:underline">Learn Verilog on {SITE_NAME}</Link>
         </p>
