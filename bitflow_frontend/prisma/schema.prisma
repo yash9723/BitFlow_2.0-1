@@ -67,7 +67,7 @@ model User {
   xp                  UserXp?
   submissions         Submission[]
   sessions            Session[]
-  ownedClasses        Classroom[]      @relation("OwnedClasses")
+  ownedClasses        Classroom[]        @relation("OwnedClasses")
   classMemberships    ClassMember[]
   sharedDesigns       SharedDesign[]
   projects            Project[]
@@ -86,8 +86,8 @@ model User {
   stormRuns           StormRun[]
   contentReports      ContentReport[]
   stars               Star[]
-  following           Follow[]         @relation("Following")
-  followers           Follow[]         @relation("Followers")
+  following           Follow[]           @relation("Following")
+  followers           Follow[]           @relation("Followers")
   activities          Activity[]
   notifications       Notification[]
   repoComments        RepoComment[]
@@ -96,6 +96,7 @@ model User {
   leagueMemberships   LeagueMembership[]
   league              UserLeague?
   pushSubscriptions   PushSubscription[]
+  heistSolves         HeistSolve[]
 
   @@index([guardianTokenHash])
   @@index([emailHash])
@@ -740,10 +741,10 @@ model ErrorLog {
 // ============================================================================
 
 model Certificate {
-  id       String   @id // short random id used in the public URL
-  userId   String
-  track    String // lib/tracks.ts TRACKS[].id
-  issuedAt DateTime @default(now())
+  id            String    @id // short random id used in the public URL
+  userId        String
+  track         String // lib/tracks.ts TRACKS[].id
+  issuedAt      DateTime  @default(now())
   revokedAt     DateTime? // revoked by an admin: /verify shows it as revoked
   revokedReason String?
 
@@ -988,16 +989,16 @@ model CheckRun {
 
 /// A hardware IP block in the library (lib/ip.ts): a name its owner holds, and its published versions.
 model IpPackage {
-  id          String   @id @default(uuid())
-  name        String   @unique // lowercase, e.g. "sync-fifo"
-  ownerId     String
-  description String
-  license     String // SPDX id (lib/ip.ts LICENSES)
-  stars       Int      @default(0) // Star rows of kind "ip" (lib/social.ts)
+  id            String    @id @default(uuid())
+  name          String    @unique // lowercase, e.g. "sync-fifo"
+  ownerId       String
+  description   String
+  license       String // SPDX id (lib/ip.ts LICENSES)
+  stars         Int       @default(0) // Star rows of kind "ip" (lib/social.ts)
   removedAt     DateTime? // taken down by staff: not found for anyone but the owner and staff
   removedReason String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   owner    User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   versions IpVersion[]
@@ -1146,4 +1147,22 @@ model PushSubscription {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// Silicon Heist (lib/heist): a learner's progress on one challenge, made on their first hint or answer.
+/// points is the prize minus the hints taken, set when solvedAt is. Answers are never stored.
+model HeistSolve {
+  id          String    @id @default(cuid())
+  userId      String
+  challengeId String
+  hintsUsed   Int       @default(0)
+  attempts    Int       @default(0)
+  points      Int       @default(0)
+  solvedAt    DateTime?
+  createdAt   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, challengeId])
+  @@index([challengeId, solvedAt])
 }
