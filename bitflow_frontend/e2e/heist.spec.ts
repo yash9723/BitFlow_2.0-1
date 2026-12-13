@@ -49,7 +49,7 @@ test("heist: answers stay server-side, trigger / patch / detect graded by the fo
   await page.goto("/heist/debug-port", { waitUntil: "networkidle" });
   await page.getByLabel("Trigger sequence, one line per clock cycle").fill("1 7f\n1 10\n1 ef\n1 35\n1 a5\n1 80\n1 ca");
   await page.getByRole("button", { name: "Submit for grading" }).click();
-  await expect(page.getByRole("status")).toHaveText("Solved. +80 points.", { timeout: 60_000 });
+  await expect(page.getByRole("status").filter({ hasText: "Solved" })).toHaveText("Solved. +80 points.", { timeout: 60_000 });
   await expect(page.getByRole("heading", { name: "Writeup" })).toBeVisible();
   expect((await post(page, "debug-port", { answer: "1 7f\n1 10\n1 ef\n1 35\n1 a5\n1 80\n1 ca" })).body).toMatchObject({ solved: true, firstSolve: false, points: 80 });
 
