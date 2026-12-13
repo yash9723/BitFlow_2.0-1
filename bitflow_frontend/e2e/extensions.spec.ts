@@ -140,8 +140,8 @@ test("browser extension: Open in BitFlow on a GitHub file lands in the Sandbox a
     const gh = await context.newPage();
     await gh.goto("https://github.com/acme/cores/blob/main/rtl/blinky.v");
     const [opened] = await Promise.all([context.waitForEvent("page"), gh.getByRole("button", { name: "Open in BitFlow" }).click()]);
-    await opened.waitForURL(/\/import#bitflow-import=/);
     await expect(opened.getByText("blinky.v", { exact: true })).toBeVisible();
+    expect(new URL(opened.url()).hash).toBe("");   // the file left the address bar once read
     await expect(opened.getByText("github.com", { exact: true })).toBeVisible();
     await expect(opened.getByLabel("The file")).toContainText("always @(posedge clk)");
     expect(await opened.evaluate(() => localStorage.getItem("bitflow_design_v"))).toBeNull();   // nothing written before the yes

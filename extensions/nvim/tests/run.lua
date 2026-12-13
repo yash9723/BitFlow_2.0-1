@@ -1,6 +1,6 @@
 -- tests/run.lua: self-check for the Neovim plugin, against tests/fake-bitflow.mjs instead of the real CLI.
 -- Run: nvim --headless -u NONE -l extensions/nvim/tests/run.lua   (needs node on PATH)
-local here = vim.fs.dirname(vim.fs.normalize(debug.getinfo(1, "S").source:sub(2)))
+local here = vim.fs.dirname(vim.fs.normalize(vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p")))   -- absolute: the test cds away
 vim.opt.rtp:prepend(vim.fs.dirname(here))
 local bitflow = require("bitflow")
 bitflow.setup({ cmd = { "node", here .. "/fake-bitflow.mjs" } })
@@ -33,12 +33,14 @@ local p = bitflow.problem(vim.api.nvim_buf_get_name(0))
 check(p and p.slug == "the-first-wire" and p.type == "design", "problem folder recognised")
 
 -- Simulate: errors into quickfix, the waveform in a floating terminal.
-local wins = #vim.api.nvim_list_wins()
 vim.cmd("BitflowSim")
 check(vim.wait(10000, function() return #vim.fn.getqflist() == 2 end, 50), "simulation messages in quickfix")
 check(vim.fn.getqflist()[1].lnum == 3, "quickfix points at design.v line 3")
-check(vim.wait(10000, function() return #vim.api.nvim_list_wins() > wins end, 50), "waveform window opened")
+local function floating() for _, w in ipairs(vim.api.nvim_list_wins()) do if vim.api.nvim_win_get_config(w).relative ~= "" then return w end end end
+check(vim.wait(10000, function() return floating() ~= nil end, 50), "waveform opened in a floating window")
 vim.cmd("stopinsert")
+local float = floating()   -- the stand-in viewer may already have exited and closed it
+if float then pcall(vim.api.nvim_win_close, float, true) end
 vim.cmd.edit(vim.fn.fnameescape(p.design))
 
 vim.cmd("BitflowSubmit")

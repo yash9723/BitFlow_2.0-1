@@ -37,7 +37,11 @@ export function readImport(hash: string): Incoming | string {
 export default function ImportToSandbox() {
   const router = useRouter();
   const [file, setFile] = useState<Incoming | string | null>(null);
-  useEffect(() => setFile(readImport(window.location.hash)), []);
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (hash) history.replaceState(null, "", "/import");   // the file (maybe from a private repo) doesn't stay in history
+    setFile((read) => read ?? readImport(hash));   // a second run (StrictMode) finds the hash gone: keep the first read
+  }, []);
 
   function open(f: Incoming) {
     const vhdl = /\.vhdl?$/i.test(f.name);
