@@ -60,6 +60,7 @@ function securityHeaders(frameAncestors) {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  distDir: process.env.NEXT_DIST_DIR || ".next",   // a second build beside a running dev server
   // No source maps in production: the shipped JS stays minified (scripts/check-bundle-leaks.ts).
   productionBrowserSourceMaps: false,
   poweredByHeader: false,

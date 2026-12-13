@@ -18,7 +18,7 @@ export async function GET() {
   if (!user) return NextResponse.json(FALLBACK);
   const now = new Date();
   const [league, xp, contest, latest] = await Promise.all([
-    prisma.notification.findFirst({ where: { userId: user.id, kind: "league", readAt: null, createdAt: { gte: new Date(now.getTime() - 3 * 86_400_000) } }, orderBy: { createdAt: "desc" } }),
+    prisma.notification.findFirst({ where: { userId: user.id, kind: "league", readAt: null, createdAt: { gte: new Date(now.getTime() - 6 * 3_600_000) } }, orderBy: { createdAt: "desc" } }),
     prisma.userXp.findUnique({ where: { userId: user.id }, select: { lastDailyBonus: true, dailyStreak: true, streakFreezes: true } }),
     prisma.contest.findFirst({ where: { startsAt: { gte: now, lt: new Date(now.getTime() + 86_400_000) } }, orderBy: { startsAt: "asc" } }),
     prisma.notification.findFirst({ where: { userId: user.id, readAt: null }, orderBy: { createdAt: "desc" } }),

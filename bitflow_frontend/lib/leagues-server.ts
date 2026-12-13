@@ -1,7 +1,7 @@
 /**
  * lib/leagues-server.ts — weekly leagues against the database (rules in lib/leagues.ts).
  *   standings(userId)  your cohort this week, joining one if you've earned XP and haven't left leagues
- *   closePastWeeks()   settle every cohort from an ended week; idempotent (each row is claimed once)
+ *   closePastWeeks()   settle cohorts from ended weeks (yours on a page view, all from the cron); each row is claimed once
  *   setOptOut(id, on)  leave or rejoin leagues; leaving removes you from this week's board
  * League XP is the week's XpEvent total, so nothing new is tracked. Others in your cohort see your username only when
  * your profile is public, you're 18+ and not banned; otherwise "a learner" (decided here, never sent to the browser).
@@ -51,10 +51,11 @@ async function settleCohort(cohortId: string): Promise<string[]> {
   return moved;
 }
 
-/** Settle cohorts from ended weeks, oldest first (a learner's next week starts from the tier this one gives). */
-export async function closePastWeeks(now = new Date()): Promise<{ cohorts: number; moved: number }> {
+/** Settle cohorts from ended weeks, oldest first (a learner's next week starts from the tier this one gives).
+ *  With userId, only that learner's own cohorts (the lazy close on a page view); without, every one (the cron). */
+export async function closePastWeeks(now = new Date(), userId?: string): Promise<{ cohorts: number; moved: number }> {
   const open = await prisma.leagueMembership.findMany({
-    where: { week: { lt: weekStart(now) }, finalRank: null }, distinct: ["cohortId"],
+    where: { week: { lt: weekStart(now) }, finalRank: null, ...(userId ? { userId } : {}) }, distinct: ["cohortId"],
     orderBy: { week: "asc" }, select: { cohortId: true }, take: 100,
   });
   const moved: string[] = [];
@@ -99,7 +100,7 @@ export interface Standings {
 }
 
 export async function standings(userId: string, now = new Date()): Promise<Standings> {
-  await closePastWeeks(now);
+  await closePastWeeks(now, userId);
   const week = weekStart(now);
   const me = await join(userId, week);
   const league = await prisma.userLeague.findUnique({ where: { userId } });

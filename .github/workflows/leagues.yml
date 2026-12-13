@@ -1,0 +1,24 @@
+# Monday 00:05 UTC: settle last week's leagues (bitflow_frontend/app/api/cron/engage?job=leagues) so results and
+# promotions arrive when the week turns. The daily Email workflow runs the same job again (it changes nothing twice).
+name: Leagues
+
+on:
+  schedule:
+    - cron: "5 0 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  close:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Settle last week
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE: https://bitflowvlsi.com
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "::error::CRON_SECRET isn't set."; exit 1; fi
+          body=$(curl -fsS --max-time 70 -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron/engage?job=leagues") || { echo "::error::the site didn't answer."; exit 1; }
+          echo "leagues: $body" | tee -a "$GITHUB_STEP_SUMMARY"

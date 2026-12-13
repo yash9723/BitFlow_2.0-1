@@ -116,9 +116,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     try {
+      // This device's notifications belong to this account: switch them off before the session goes.
+      const sub = await navigator.serviceWorker?.getRegistration().then((r) => r?.pushManager.getSubscription()).catch(() => null);
+      if (sub) {
+        await fetch("/api/push", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+        await sub.unsubscribe().catch(() => {});
+      }
       await fetch("/api/auth/logout", { method: "POST" });
-      // Pages kept for offline reading (public/sw.js) show the signed-in header: drop them with the session.
-      if ("caches" in window) await caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).catch(() => {});
       setUser(null);
       router.push("/login");
     } catch (err) {

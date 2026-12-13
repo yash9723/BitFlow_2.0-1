@@ -17,6 +17,7 @@ export default defineConfig({
     baseURL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:3100",
     trace: "retain-on-failure",
     viewport: { width: 1366, height: 860 },
+    serviceWorkers: "block",   // public/sw.js registers in production builds, which CI serves
     ...(process.env.E2E_CHANNEL ? { channel: process.env.E2E_CHANNEL } : {}),
   },
 });

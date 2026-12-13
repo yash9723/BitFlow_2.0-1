@@ -39,7 +39,7 @@ export async function statsFor(userId: string): Promise<AchievementStats> {
     credentials, certificates, league, promotions,
   ] = await Promise.all([
     prisma.userProgress.findMany({ where: { userId, solved: true }, select: { question: { select: { difficulty: true, category: true, learningLevel: true } } } }),
-    prisma.submission.findMany({ where: { userId, accepted: true, attemptNumber: 1 }, distinct: ["problemId"], select: { problemId: true } }),
+    prisma.submission.findMany({ where: { userId, accepted: true, attemptNumber: 1, submissionType: "SUBMIT" }, distinct: ["problemId"], select: { problemId: true } }),
     prisma.submission.count({ where: { userId } }),
     prisma.submission.count({ where: { userId, counterexample: { not: null } } }),
     prisma.submission.findMany({ where: { userId, accepted: true }, distinct: ["language"], select: { language: true } }),
