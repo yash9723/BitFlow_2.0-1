@@ -4,7 +4,7 @@
   "description": "Run a Verilog/SystemVerilog project's checks on BitFlow: lint, testbenches, clock-domain crossings, synthesis, Sky130 timing and equivalence.",
   "type": "module",
   "bin": { "bitflow": "bitflow.mjs" },
-  "files": ["bitflow.mjs", "format.mjs"],
+  "files": ["bitflow.mjs", "format.mjs", "api.mjs", "wave.mjs"],
   "engines": { "node": ">=18" },
   "license": "MIT",
   "private": true

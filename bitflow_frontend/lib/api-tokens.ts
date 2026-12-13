@@ -3,7 +3,7 @@
  * (`Authorization: Bearer bf_…`). Only the token's SHA-256 is stored; the token is shown once when it's made
  * (app/tokens). A token works only on routes that ask for it here (check runs, IP, and the editor extensions' learn /
  * simulate / submit / formal routes), never for the website's own
- * session, and stops working when revoked or when its owner is banned. Self-check: scripts/api-tokens.check.ts.
+ * session, and stops working when revoked or when its owner is banned. Self-check: scripts/checks.check.ts.
  */
 import crypto from "crypto";
 import { prisma } from "@/lib/prisma";

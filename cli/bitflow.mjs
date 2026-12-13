@@ -19,6 +19,17 @@
  *   bitflow add <name>[@<x.y.z>] [--dir ip]
  *                                 fetch a block's sources from the IP library into ip/<name>/
  *
+ * Learning (the editor extensions use these too; the token needs the learn, simulate, submit or formal scope):
+ *   bitflow problems              list the problems
+ *   bitflow open <slug>           make ./<slug>/ with design.v (starter), tb.v (public testbench) and README.md
+ *   bitflow sim [design.v] [--tb tb.v] [--wave]
+ *                                 simulate (in an opened problem folder the defaults are its files); --wave shows it
+ *   bitflow submit [design.v]     grade the opened problem's answer on the hidden tests (counts like the website)
+ *   bitflow formal <design.v> [--harness h.v] [--mode bmc|prove|cover] [--depth n]
+ *   bitflow today                 your streak, the daily challenge, flashcards due and your league
+ *   bitflow wave <file.vcd>       waveforms in the terminal (← → pan, + - zoom, [ ] cursor, q quit)
+ *   Add --json to problems, sim, submit, formal and today for machine-readable output (the Neovim plugin uses it).
+ *
  * The token comes from BITFLOW_TOKEN, else the file `bitflow login` wrote. Exit code: 0 pass, 1 fail, 2 couldn't run.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -26,6 +37,8 @@ import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { exitCode, filesOf, github, junit, markdown, text } from "./format.mjs";
+import { client } from "./api.mjs";
+import { view } from "./wave.mjs";
 
 const VERSION = "0.1.0";
 const tokenFile = () => join(process.env.APPDATA ?? process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "bitflow", "token");
@@ -147,12 +160,96 @@ async function check(args) {
   process.exit(exitCode(report));
 }
 
+// ── learning: problems, sim, submit, formal, today, wave (cli/api.mjs) ─────────────────────────────────────────────
+const MARK = ".bitflow-problem";
+const api = (args) => client({ origin: originOf(args), token: token(), userAgent: `bitflow-cli/${VERSION}` });
+const json = (args) => args.includes("--json");
+const out = (args, data, human) => (json(args) ? console.log(JSON.stringify(data)) : human());
+const readText = (p) => (existsSync(p) ? readFileSync(p, "utf8") : fail(`${p} doesn't exist.`));
+/** The problem this folder was opened for (`bitflow open`), looking up from the current folder. */
+function openedSlug() {
+  for (let d = resolve("."); ; d = dirname(d)) {
+    if (existsSync(join(d, MARK))) return { slug: readFileSync(join(d, MARK), "utf8").trim(), dir: d };
+    if (dirname(d) === d) return null;
+  }
+}
+const VALUE_FLAGS = new Set(["--tb", "--harness", "--mode", "--depth", "--url"]);
+/** The arguments that aren't flags or flag values. */
+const positional = (args) => args.filter((a, i) => !a.startsWith("--") && !VALUE_FLAGS.has(args[i - 1]));
+
+async function learn(cmd, args) {
+  const bf = api(args);
+  try {
+    if (cmd === "problems") {
+      const list = await bf.problems();
+      return out(args, list, () => list.forEach((p) => console.log(`${p.slug.padEnd(36)} ${String(p.difficulty).padEnd(7)} ${p.title}`)));
+    }
+    if (cmd === "open") {
+      const slug = positional(args)[0] ?? fail("which problem? `bitflow problems` lists them.");
+      const p = await bf.problem(slug);
+      const dir = resolve(slug);
+      if (existsSync(join(dir, "design.v"))) fail(`${dir} already has a design.v; not overwriting it.`);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, MARK), slug + "\n");
+      writeFileSync(join(dir, "design.v"), p.starterCode ?? "");
+      if (p.publicTestbench) writeFileSync(join(dir, "tb.v"), p.publicTestbench);
+      writeFileSync(join(dir, "README.md"), `# ${p.title}\n\n${p.statement ?? ""}\n`);
+      return console.error(`Opened ${p.title} in ${dir}. Edit design.v, then \`bitflow sim\` and \`bitflow submit\` there.`);
+    }
+    const here = openedSlug();
+    const [design = here ? join(here.dir, "design.v") : undefined] = positional(args);
+    if (cmd === "sim") {
+      if (!design) fail("which design? `bitflow sim design.v --tb tb.v`, or run it in a folder made by `bitflow open`.");
+      const tb = arg("--tb", args) ?? (here ? join(here.dir, "tb.v") : fail("which testbench? Add --tb tb.v."));
+      if (!existsSync(tb)) fail(here ? "this problem has no public testbench: write your own tb.v, or go straight to `bitflow submit`." : `${tb} doesn't exist.`);
+      const r = await bf.simulate(readText(design), readText(tb));
+      if (r.vcd) writeFileSync(resolve("wave.vcd"), r.vcd);
+      if (json(args)) return console.log(JSON.stringify({ ...r, vcd: undefined, waveFile: r.vcd ? resolve("wave.vcd") : null }));
+      process.stdout.write((r.stdout ?? "") + (r.stderr ? `\n${r.stderr}` : ""));
+      console.error(`\n${r.success ? "Finished" : `Didn't finish (${r.status})`}${r.vcd ? "; waveform in wave.vcd" : ""}.`);
+      if (r.vcd && args.includes("--wave")) await view(r.vcd);
+      return process.exit(r.success ? 0 : 1);
+    }
+    if (cmd === "submit") {
+      if (!here) fail("submit from a folder made by `bitflow open <slug>`.");
+      const r = await bf.submit(here.slug, readText(design), arg("--tb", args) ? readText(arg("--tb", args)) : undefined);
+      out(args, r, () => {
+        for (const t of r.testcaseResults ?? []) console.log(`${t.passed ? "pass" : "FAIL"}  ${t.description}${t.passed ? "" : `  expected ${t.expected}, got ${t.actual ?? "nothing"}`}`);
+        console.log(r.accepted ? `\nAccepted${r.xpEarned ? `, +${r.xpEarned} XP` : ""}.` : "\nNot accepted yet.");
+      });
+      return process.exit(r.accepted ? 0 : 1);
+    }
+    if (cmd === "formal") {
+      if (!design) fail("which design? `bitflow formal design.v [--harness h.v]`.");
+      const h = arg("--harness", args);
+      const r = await bf.formal(readText(design), h ? readText(h) : null, arg("--mode", args) ?? "bmc", Number(arg("--depth", args) ?? 20));
+      out(args, r, () => console.log(r.status === "error" ? r.error : `Formal (${arg("--mode", args) ?? "bmc"}): ${r.status}${r.failed ? ` at ${JSON.stringify(r.failed)}` : ""}`));
+      return process.exit(r.status === "passed" ? 0 : r.status === "error" ? 2 : 1);
+    }
+    if (cmd === "today") {
+      const t = await bf.today();
+      return out(args, t, () => {
+        const d = t.daily;
+        console.log(`Streak: ${d.streak ?? 0} day${d.streak === 1 ? "" : "s"}${d.freezes ? ` (${d.freezes} freeze${d.freezes === 1 ? "" : "s"})` : ""}`);
+        if (d.problem) console.log(`Daily: ${d.problem.title} (${d.problem.slug})${d.claimedToday ? ", done" : `, +${d.bonusXp} XP`}`);
+        if (t.dueCards != null) console.log(`Flashcards due: ${t.dueCards}`);
+        if (t.league?.playing) console.log(`League: ${t.league.tierName}, ${t.league.rank ? `#${t.league.rank}` : "joined"}`);
+      });
+    }
+  } catch (e) { fail(e.message); }
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === "login") await login();
 else if (cmd === "logout") { rmSync(tokenFile(), { force: true }); console.error("Token removed."); }
 else if (cmd === "check") await check(rest);
 else if (cmd === "publish") await publish(rest);
 else if (cmd === "add") await add(rest);
+else if (["problems", "open", "sim", "submit", "formal", "today"].includes(cmd)) await learn(cmd, rest);
+else if (cmd === "wave") {
+  const f = rest[0] ?? fail("which file? `bitflow wave wave.vcd`.");
+  try { await view(readText(f)); } catch (e) { fail(e.message); }
+}
 else if (cmd === "--version" || cmd === "-v") console.log(VERSION);
 else {
   const doc = readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(2);
