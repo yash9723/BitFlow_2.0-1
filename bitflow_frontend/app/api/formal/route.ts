@@ -13,7 +13,8 @@ import { NextResponse } from "next/server";
 import { designAsVerilog, formalOnBackend, type FormalMode } from "@/lib/backend";
 import { rateLimit } from "@/lib/rate-limit";
 import { heavyBudget } from "@/lib/heavy-limit";
-import { getSessionUser, signInRequired } from "@/lib/auth-utils";
+import { signInRequired } from "@/lib/auth-utils";
+import { requestUser } from "@/lib/api-tokens";
 import { reportError } from "@/lib/error-log";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ const MAX_SOURCE_CHARS = 512 * 1024;
 const MODES: FormalMode[] = ["bmc", "prove", "cover"];
 
 export async function POST(request: Request) {
-  const user = await getSessionUser();
+  const user = await requestUser(request, "formal");   // or an editor extension's token (lib/api-tokens.ts)
   if (!user) return signInRequired();
   const { success } = await rateLimit(request, {
     limit: 15, anonymousLimit: 60, windowMs: 60_000, prefix: "formal",

@@ -1,7 +1,8 @@
 /**
  * lib/api-tokens.ts — personal access tokens, so the `bitflow` CLI and CI can call BitFlow as a learner
  * (`Authorization: Bearer bf_…`). Only the token's SHA-256 is stored; the token is shown once when it's made
- * (app/tokens). A token works only on routes that ask for it here (check runs), never for the website's own
+ * (app/tokens). A token works only on routes that ask for it here (check runs, IP, and the editor extensions' learn /
+ * simulate / submit / formal routes), never for the website's own
  * session, and stops working when revoked or when its owner is banned. Self-check: scripts/api-tokens.check.ts.
  */
 import crypto from "crypto";
@@ -11,8 +12,8 @@ import { PRIVACY_SELECT } from "@/lib/privacy";
 
 export const TOKEN_PREFIX = "bf_";
 export const MAX_ACTIVE_TOKENS = 10;
-export type Scope = "checks" | "ip";   // run checks; publish IP (lib/ip.ts)
-export const SCOPES: Scope[] = ["checks", "ip"];
+import { type Scope } from "@/lib/token-scopes";
+export { SCOPES, SCOPE_LABEL, DEFAULT_SCOPES, parseScopes, type Scope } from "@/lib/token-scopes";
 
 export const newToken = () => TOKEN_PREFIX + crypto.randomBytes(32).toString("base64url");   // bf_ + 43 chars
 export const hashToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");

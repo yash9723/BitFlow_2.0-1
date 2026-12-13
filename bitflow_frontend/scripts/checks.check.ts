@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { checkFiles, combineSources, compareMetrics, locate, metricsOf, neededFiles, overall, parseManifest, safePath, type CheckReport, type Finding, type Step } from "../lib/checks";
 import { bearer, hashToken, looksLikeToken, newToken, tokenPrefix } from "../lib/api-tokens";
 import { badgeSvg } from "../lib/badge";
+import { parseScopes } from "../lib/token-scopes";
 import { COMMENT_MARKER, exitCode, filesOf, github, junit, markdown, text } from "../../cli/format.mjs";
 import { ourComment } from "../../action/comment.mjs";
 
@@ -148,5 +149,10 @@ assert.ok(badgeSvg("error").startsWith("<svg") && badgeSvg("error").includes("co
 assert.equal(ourComment([{ id: 1, body: "hi" }, { id: 2, body: `${COMMENT_MARKER}\n### BitFlow` }]), 2);
 assert.equal(ourComment([{ id: 1, body: `quoted ${COMMENT_MARKER}` }]), null);
 assert.equal(ourComment([]), null);
+
+// Scopes picked on the token form: unknown ones dropped, duplicates once, none means the old default.
+assert.equal(parseScopes(["learn", "submit", "root", "learn"]), "learn submit");
+assert.equal(parseScopes([]), "checks ip");
+assert.equal(parseScopes("submit"), "checks ip");
 
 console.log("checks: all checks passed");

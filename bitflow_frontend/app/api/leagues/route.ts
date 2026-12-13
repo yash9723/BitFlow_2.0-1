@@ -5,13 +5,14 @@
  */
 import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth-utils";
+import { requestUser } from "@/lib/api-tokens";
 import { reportError } from "@/lib/error-log";
 import { setOptOut, standings } from "@/lib/leagues-server";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const user = await getSessionUser();
+export async function GET(request: Request) {
+  const user = await requestUser(request, "learn");
   if (!user) return NextResponse.json({ error: "Sign in to see your league." }, { status: 401 });
   try {
     return NextResponse.json(await standings(user.id));

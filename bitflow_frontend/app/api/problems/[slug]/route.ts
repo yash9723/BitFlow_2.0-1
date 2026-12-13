@@ -10,18 +10,19 @@ import { NextResponse } from "next/server";
 import { prisma }       from "@/lib/prisma";
 import { reportError } from "@/lib/error-log";
 import { getSessionUser } from "@/lib/auth-utils";
+import { requestUser } from "@/lib/api-tokens";
 import { lockedBehind } from "@/lib/unlock";
 import { closedByMock } from "@/lib/interview-server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: { slug: string } }
 ) {
   try {
     const { slug } = params;
-    const me = await getSessionUser();
+    const me = await requestUser(request, "learn");
     const question = await prisma.question.findUnique({
       where: { slug },
     });

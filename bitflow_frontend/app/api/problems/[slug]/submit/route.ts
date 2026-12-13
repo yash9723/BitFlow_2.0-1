@@ -15,7 +15,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser } from "@/lib/auth-utils";
+import { requestUser } from "@/lib/api-tokens";
 import { lockedBehind } from "@/lib/unlock";
 import { rateLimit } from "@/lib/rate-limit";
 import {
@@ -42,7 +42,7 @@ export async function POST(
   request: Request,
   { params }: { params: { slug: string } }
 ) {
-  const user = await getSessionUser();
+  const user = await requestUser(request, "submit");   // or an editor extension's token (lib/api-tokens.ts)
   const { success } = await rateLimit(request, {
     limit: 10, anonymousLimit: 60, windowMs: 60_000, prefix: "submit",
     key: user ? `user:${user.id}` : undefined,

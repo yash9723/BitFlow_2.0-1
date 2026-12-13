@@ -9,6 +9,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
+import { requestUser } from "@/lib/api-tokens";
 import { rateLimit } from "@/lib/rate-limit";
 import { awardXp } from "@/lib/xp";
 import { todayKey } from "@/lib/daily";
@@ -23,7 +24,7 @@ const stateOf = (r: Row | undefined): CardState | null => r ? { ...r } : null;
 const shown = (r: Row | undefined) => r ? { due: r.due.toISOString(), reps: r.reps, lapses: r.lapses } : null;
 
 export async function GET(request: Request) {
-  const user = await getSessionUser();
+  const user = await requestUser(request, "learn");
   if (!user) return NextResponse.json({ error: "Sign in to review." }, { status: 401 });
   const topic = new URL(request.url).searchParams.get("topic");
   const now = new Date();

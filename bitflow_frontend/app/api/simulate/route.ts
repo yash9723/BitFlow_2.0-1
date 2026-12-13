@@ -13,13 +13,14 @@ import { NextResponse } from "next/server";
 import { jobClass, simulateOnBackend } from "@/lib/backend";
 import { rateLimit } from "@/lib/rate-limit";
 import { heavyBudget } from "@/lib/heavy-limit";
-import { getSessionUser, signInRequired } from "@/lib/auth-utils";
+import { signInRequired } from "@/lib/auth-utils";
+import { requestUser } from "@/lib/api-tokens";
 import { reportError } from "@/lib/error-log";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const user = await getSessionUser();
+  const user = await requestUser(request, "simulate");   // or an editor extension's token (lib/api-tokens.ts)
   if (!user) return signInRequired();
   const { success } = await rateLimit(request, {
     limit: 30, anonymousLimit: 120, windowMs: 60_000, prefix: "simulate",

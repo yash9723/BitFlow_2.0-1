@@ -6,8 +6,9 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import PixelLoader from "@/components/pixel/PixelLoader";
+import { SCOPES, SCOPE_LABEL, type Scope } from "@/lib/token-scopes";
 
-type Token = { id: string; name: string; prefix: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null };
+type Token = { id: string; name: string; prefix: string; scopes: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null };
 type Run = { id: string; source: string; status: string; createdAt: string };
 
 const json = async (r: Response) => { const b = await r.json().catch(() => ({})); if (!r.ok) throw new Error(b.error ?? `Request failed (${r.status}).`); return b; };
@@ -24,6 +25,7 @@ export default function TokensPage() {
   const [tokens, setTokens] = useState<Token[] | null>(null);
   const [runs, setRuns] = useState<Run[]>([]);
   const [name, setName] = useState("");
+  const [scopes, setScopes] = useState<Scope[]>(["checks", "ip"]);
   const [fresh, setFresh] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -38,7 +40,7 @@ export default function TokensPage() {
   async function make() {
     setBusy(true); setError(null);
     try {
-      const b = await json(await fetch("/api/tokens", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) }));
+      const b = await json(await fetch("/api/tokens", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, scopes }) }));
       setFresh(b.token); setName(""); load();
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   }
@@ -64,13 +66,24 @@ export default function TokensPage() {
         <div className="flex flex-wrap gap-2">
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Name, e.g. my-fifo repo" aria-label="Token name"
                  className="w-64 rounded border border-rim bg-void px-2 py-1 text-[13px] text-bright" />
-          <button onClick={make} disabled={busy || !name.trim()} className="px-3 py-1 rounded-lg border border-phosphor/50 text-phosphor text-[12px] hover:bg-phosphor/10 disabled:opacity-40">
+          <button onClick={make} disabled={busy || !name.trim() || !scopes.length} className="px-3 py-1 rounded-lg border border-phosphor/50 text-phosphor text-[12px] hover:bg-phosphor/10 disabled:opacity-40">
             Make a token
           </button>
         </div>
+        <fieldset className="flex flex-wrap gap-x-5 gap-y-1.5 text-[12px] text-ghost">
+          <legend className="sr-only">What the token may do</legend>
+          {SCOPES.map((s) => (
+            <label key={s} className="flex items-center gap-1.5">
+              <input type="checkbox" checked={scopes.includes(s)} className="accent-phosphor"
+                     onChange={(e) => setScopes((cur) => (e.target.checked ? [...cur, s] : cur.filter((x) => x !== s)))} />
+              {SCOPE_LABEL[s]}
+            </label>
+          ))}
+        </fieldset>
+        <p className="text-[12px] text-dim">For the VS Code, JetBrains, Neovim and browser extensions, tick learn, simulate, submit and formal.</p>
         {fresh && (
           <div className="border border-phosphor/40 rounded-lg p-3 space-y-2" role="status">
-            <p className="text-[12px] text-pale">Copy it now: it won&apos;t be shown again. Treat it like a password; it can run checks as you.</p>
+            <p className="text-[12px] text-pale">Copy it now: it won&apos;t be shown again. Treat it like a password: it can do what you ticked, as you.</p>
             <input readOnly value={fresh} onFocus={(e) => e.target.select()} aria-label="Your new token"
                    className="w-full font-mono text-[12px] bg-void border border-rim rounded px-2 py-1 text-bright" />
           </div>
@@ -81,6 +94,7 @@ export default function TokensPage() {
             <li key={t.id} className="flex flex-wrap items-center gap-3">
               <span className="text-pale">{t.name}</span>
               <span className="font-mono text-[11px] text-dim">{t.prefix}…</span>
+              <span className="text-[11px] text-dim">{t.scopes.split(" ").join(", ")}</span>
               <span className="text-[11px] text-dim">last used {when(t.lastUsedAt)}</span>
               {t.revokedAt ? <span className="text-[11px] text-danger">revoked</span>
                 : <button onClick={() => revoke(t)} className="text-[12px] text-ghost hover:text-danger">Revoke</button>}

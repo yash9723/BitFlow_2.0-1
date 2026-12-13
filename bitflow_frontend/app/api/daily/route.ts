@@ -5,20 +5,20 @@
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionUser } from "@/lib/auth-utils";
+import { requestUser } from "@/lib/api-tokens";
 import { DAILY_BONUS_XP, currentStreak, getDailyQuestion, todayKey } from "@/lib/daily";
 import { problemHref } from "@/lib/problem-href";
 import { reportError } from "@/lib/error-log";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const day = todayKey();
     const q = await getDailyQuestion(day);
     if (!q) return NextResponse.json({ date: day, problem: null });
 
-    const user = await getSessionUser();
+    const user = await requestUser(request, "learn");
     let claimedToday = false;
     let streak = 0;
     let freezes = 0;
