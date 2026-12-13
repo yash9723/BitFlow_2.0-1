@@ -1,0 +1,44 @@
+<idea-plugin>
+    <id>com.bitflowvlsi.jetbrains</id>
+    <name>BitFlow</name>
+    <vendor url="https://bitflowvlsi.com">BitFlow</vendor>
+    <description><![CDATA[
+        <p>Solve <a href="https://bitflowvlsi.com">BitFlow</a>'s Verilog problems in your IDE: open a problem, simulate it,
+        see the waveform, run formal checks (bounded model check, proof or cover) and submit for grading. Submissions count
+        like the website's: XP, streak and league.</p>
+        <p>Sign in with a personal access token from bitflowvlsi.com/tokens (Tools | BitFlow | Sign In with a Token).</p>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow id="BitFlow" anchor="bottom" icon="AllIcons.Toolwindows.ToolWindowRun"
+                    factoryClass="com.bitflowvlsi.jetbrains.BitflowToolWindowFactory"/>
+        <notificationGroup id="BitFlow" displayType="BALLOON"/>
+    </extensions>
+
+    <actions>
+        <group id="BitFlow.Menu" text="BitFlow" popup="true">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <action id="BitFlow.OpenProblem" class="com.bitflowvlsi.jetbrains.OpenProblemAction" text="Open a Problem…"
+                    description="Make a folder for a BitFlow problem in this project and open it"/>
+            <action id="BitFlow.Simulate" class="com.bitflowvlsi.jetbrains.SimulateAction" text="Simulate"
+                    description="Simulate this design with its testbench; messages and the waveform open in the BitFlow tool window"/>
+            <action id="BitFlow.Submit" class="com.bitflowvlsi.jetbrains.SubmitAction" text="Submit for Grading"
+                    description="Grade this problem on BitFlow's hidden tests"/>
+            <action id="BitFlow.Formal" class="com.bitflowvlsi.jetbrains.FormalAction" text="Run Formal Check…"
+                    description="Bounded model check, proof or cover search of this design"/>
+            <action id="BitFlow.Today" class="com.bitflowvlsi.jetbrains.TodayAction" text="Today"
+                    description="Your streak, the daily challenge, flashcards due and your league"/>
+            <separator/>
+            <action id="BitFlow.SignIn" class="com.bitflowvlsi.jetbrains.SignInAction" text="Sign In with a Token…"/>
+            <action id="BitFlow.SignOut" class="com.bitflowvlsi.jetbrains.SignOutAction" text="Sign Out"/>
+        </group>
+        <group id="BitFlow.Editor">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <separator/>
+            <reference ref="BitFlow.Simulate"/>
+            <reference ref="BitFlow.Submit"/>
+        </group>
+    </actions>
+</idea-plugin>

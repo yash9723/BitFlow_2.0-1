@@ -67,6 +67,31 @@ jobs:
           name: bitflow-browser
           path: extensions/browser/bitflow-browser.zip
 
+  jetbrains:
+    name: Editor extensions (JetBrains)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: extensions/vscode/package-lock.json
+      - name: The bundled waveform renderer (web/wave.js) matches the website's
+        run: cd extensions/vscode && npm ci && node ../jetbrains/wave/build.mjs --check
+      - name: Client tests against a stub BitFlow, headless-IDE tests, then the plugin zip
+        working-directory: extensions/jetbrains
+        run: ./gradlew test buildPlugin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bitflow-jetbrains
+          path: extensions/jetbrains/build/distributions/*.zip
+
   nvim:
     name: Editor extensions (Neovim)
     runs-on: ubuntu-latest
