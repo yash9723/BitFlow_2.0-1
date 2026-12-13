@@ -1,0 +1,157 @@
+{
+  "name": "bitflow",
+  "displayName": "BitFlow",
+  "description": "Solve BitFlow's Verilog problems in your editor: simulate, see the waveform, run formal checks and submit for grading.",
+  "version": "0.1.0",
+  "publisher": "bitflow",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yash9723/BitFlow_2.0-1"
+  },
+  "homepage": "https://bitflowvlsi.com",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Education",
+    "Testing"
+  ],
+  "keywords": [
+    "verilog",
+    "systemverilog",
+    "fpga",
+    "asic",
+    "waveform",
+    "formal"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "bitflow.signIn",
+        "title": "Sign in with a token",
+        "category": "BitFlow"
+      },
+      {
+        "command": "bitflow.signOut",
+        "title": "Sign out",
+        "category": "BitFlow"
+      },
+      {
+        "command": "bitflow.openProblem",
+        "title": "Open a problem",
+        "category": "BitFlow"
+      },
+      {
+        "command": "bitflow.refresh",
+        "title": "Refresh problems",
+        "category": "BitFlow",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "bitflow.simulate",
+        "title": "Simulate",
+        "category": "BitFlow",
+        "icon": "$(play)"
+      },
+      {
+        "command": "bitflow.submit",
+        "title": "Submit for grading",
+        "category": "BitFlow",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "bitflow.formal",
+        "title": "Run formal check",
+        "category": "BitFlow",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "bitflow.today",
+        "title": "Today: streak, daily challenge, flashcards, league",
+        "category": "BitFlow"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "bitflow",
+          "title": "BitFlow",
+          "icon": "media/bitflow.svg"
+        }
+      ]
+    },
+    "views": {
+      "bitflow": [
+        {
+          "id": "bitflow.problems",
+          "name": "Problems"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "bitflow.problems",
+        "contents": "Sign in with a personal access token to simulate, submit and keep your streak.\n[Sign in](command:bitflow.signIn)",
+        "when": "!bitflow.signedIn"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "bitflow.refresh",
+          "when": "view == bitflow.problems",
+          "group": "navigation"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "bitflow.simulate",
+          "when": "resourceExtname =~ /^\\.s?v$/",
+          "group": "navigation@1"
+        },
+        {
+          "command": "bitflow.submit",
+          "when": "resourceExtname =~ /^\\.s?v$/ && bitflow.inProblem",
+          "group": "navigation@2"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "BitFlow",
+      "properties": {
+        "bitflow.url": {
+          "type": "string",
+          "default": "https://bitflowvlsi.com",
+          "description": "The BitFlow site to talk to."
+        },
+        "bitflow.formalDepth": {
+          "type": "number",
+          "default": 20,
+          "minimum": 1,
+          "maximum": 40,
+          "description": "Steps a formal check explores."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node18 --external:vscode --outfile=dist/extension.js --minify",
+    "check": "tsc --noEmit",
+    "package": "npm run build && vsce package --no-dependencies",
+    "test": "npm run build && node test/run.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "~1.85.0",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^3.2.1",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.4.5"
+  }
+}

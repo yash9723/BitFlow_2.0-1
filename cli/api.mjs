@@ -25,6 +25,7 @@ export class BitflowError extends Error {
 /** Base64 to text without Buffer, so the same code runs in Node and in a browser. */
 const fromBase64 = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
 
+/** @param {{ origin?: string, token?: string, fetch?: typeof globalThis.fetch, userAgent?: string }} [options] */
 export function client({ origin = DEFAULT_ORIGIN, token, fetch: f = globalThis.fetch, userAgent = "bitflow-cli" } = {}) {
   const base = origin.replace(/\/+$/, "");
   async function call(method, path, body) {
@@ -60,6 +61,7 @@ export function client({ origin = DEFAULT_ORIGIN, token, fetch: f = globalThis.f
         { designCode: design, ...(testbench ? { testbenchCode: testbench } : {}) });
       return submission;
     },
+    /** @param {string} design @param {string | null} [harness] @param {string} [mode] bmc, prove or cover @param {number} [depth] */
     async formal(design, harness = null, mode = "bmc", depth = 20) {
       const r = await call("POST", "/api/formal", { designCode: design, harnessCode: harness, mode, depth });
       return { ...r, vcd: r.vcd_base64 ? fromBase64(r.vcd_base64) : null };
