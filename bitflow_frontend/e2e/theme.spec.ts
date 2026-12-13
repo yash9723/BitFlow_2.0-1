@@ -48,7 +48,7 @@ test("site theme from the account menu, and a dashboard layout, survive a reload
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "Edit layout", exact: true }).click();
   await page.getByRole("checkbox", { name: "Design Studio" }).uncheck();
-  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Move Following up" }).click();
+  for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Move Following up" }).click();   // past This week, Workspaces, Studio, Activity, Today
   await expect(page.getByRole("button", { name: "Move Following up" })).toBeDisabled();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await page.waitForTimeout(1_000);
