@@ -60,6 +60,18 @@ jobs:
           name: bitflow-vscode
           path: extensions/vscode/*.vsix
 
+  nvim:
+    name: Editor extensions (Neovim)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends neovim
+      - name: Plugin against a stand-in CLI (open, quickfix, waveform float, submit, formal, today)
+        run: nvim --headless -u NONE -l extensions/nvim/tests/run.lua
+
   # OpenSTA is packaged by Debian but not Ubuntu: the ASIC flow runs in the API image's base.
   asic:
     name: ASIC flow (Sky130 + OpenSTA)

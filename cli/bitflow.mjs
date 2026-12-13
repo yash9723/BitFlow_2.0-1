@@ -233,7 +233,7 @@ async function learn(cmd, args) {
     }
     if (cmd === "formal") {
       if (!design) fail("which design? `bitflow formal design.v [--harness h.v]`.");
-      const h = arg("--harness", args);
+      const h = arg("--harness", args) ?? (here?.type === "formal" && existsSync(here.tb) ? here.tb : undefined);
       const r = await bf.formal(readText(design), h ? readText(h) : null, arg("--mode", args) ?? "bmc", Number(arg("--depth", args) ?? 20));
       if (r.vcd) writeFileSync(resolve("counterexample.vcd"), r.vcd);
       if (json(args)) console.log(JSON.stringify({ ...r, vcd: undefined, vcd_base64: undefined, waveFile: r.vcd ? resolve("counterexample.vcd") : null }));
