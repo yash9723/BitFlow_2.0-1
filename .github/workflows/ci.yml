@@ -66,6 +66,8 @@ jobs:
       - run: npm run check-problems
       - name: Every scripts/*.check.ts
         run: npm run check
+      - name: Terminal waveform viewer (cli/wave.mjs)
+        run: node ../cli/wave.check.mjs
       - name: Silicon Heist proofs (every reference answer solves, do-nothing answers and cheats don't)
         run: |
           sudo apt-get install -y --no-install-recommends yosys z3
