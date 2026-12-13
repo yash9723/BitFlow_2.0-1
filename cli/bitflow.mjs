@@ -169,7 +169,10 @@ const readText = (p) => (existsSync(p) ? readFileSync(p, "utf8") : fail(`${p} do
 /** The problem this folder was opened for (`bitflow open`), looking up from the current folder. */
 function openedSlug() {
   for (let d = resolve("."); ; d = dirname(d)) {
-    if (existsSync(join(d, MARK))) return { slug: readFileSync(join(d, MARK), "utf8").trim(), dir: d };
+    if (existsSync(join(d, MARK))) {   // line 1 the slug, line 2 the problem type (design, testbench or formal)
+      const [slug, type = "design"] = readFileSync(join(d, MARK), "utf8").trim().split(/\r?\n/).map((l) => l.trim());
+      return { slug, type, dir: d, tb: join(d, type === "formal" ? "harness.v" : "tb.v") };
+    }
     if (dirname(d) === d) return null;
   }
 }
@@ -190,9 +193,12 @@ async function learn(cmd, args) {
       const dir = resolve(slug);
       if (existsSync(join(dir, "design.v"))) fail(`${dir} already has a design.v; not overwriting it.`);
       mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, MARK), slug + "\n");
+      // Testbench and formal problems give the design; you write tb.v (harness.v for formal), as on the website.
+      const type = p.problemType ?? "design";
+      writeFileSync(join(dir, MARK), `${slug}\n${type}\n`);
       writeFileSync(join(dir, "design.v"), p.starterCode ?? "");
-      if (p.publicTestbench) writeFileSync(join(dir, "tb.v"), p.publicTestbench);
+      const tb = type === "design" ? p.publicTestbench : p.testbenchSkeleton ?? p.publicTestbench;
+      if (tb) writeFileSync(join(dir, type === "formal" ? "harness.v" : "tb.v"), tb);
       writeFileSync(join(dir, "README.md"), `# ${p.title}\n\n${p.statement ?? ""}\n`);
       return console.error(`Opened ${p.title} in ${dir}. Edit design.v, then \`bitflow sim\` and \`bitflow submit\` there.`);
     }
@@ -200,7 +206,7 @@ async function learn(cmd, args) {
     const [design = here ? join(here.dir, "design.v") : undefined] = positional(args);
     if (cmd === "sim") {
       if (!design) fail("which design? `bitflow sim design.v --tb tb.v`, or run it in a folder made by `bitflow open`.");
-      const tb = arg("--tb", args) ?? (here ? join(here.dir, "tb.v") : fail("which testbench? Add --tb tb.v."));
+      const tb = arg("--tb", args) ?? (here ? here.tb : fail("which testbench? Add --tb tb.v."));
       if (!existsSync(tb)) fail(here ? "this problem has no public testbench: write your own tb.v, or go straight to `bitflow submit`." : `${tb} doesn't exist.`);
       const r = await bf.simulate(readText(design), readText(tb));
       if (r.vcd) writeFileSync(resolve("wave.vcd"), r.vcd);
@@ -212,10 +218,16 @@ async function learn(cmd, args) {
     }
     if (cmd === "submit") {
       if (!here) fail("submit from a folder made by `bitflow open <slug>`.");
-      const r = await bf.submit(here.slug, readText(design), arg("--tb", args) ? readText(arg("--tb", args)) : undefined);
+      // Testbench and formal problems grade the tb.v or harness.v you wrote; design problems only the design.
+      const tb = arg("--tb", args) ?? (here.type === "design" ? undefined : here.tb);
+      const r = await bf.submit(here.slug, readText(design), tb ? readText(tb) : undefined);
       out(args, r, () => {
-        for (const t of r.testcaseResults ?? []) console.log(`${t.passed ? "pass" : "FAIL"}  ${t.description}${t.passed ? "" : `  expected ${t.expected}, got ${t.actual ?? "nothing"}`}`);
-        console.log(r.accepted ? `\nAccepted${r.xpEarned ? `, +${r.xpEarned} XP` : ""}.` : "\nNot accepted yet.");
+        for (const v of r.verdicts ?? []) {
+          console.log(`${v.passed ? "pass" : "FAIL"}  ${v.description}`);
+          if (!v.passed && (v.error || v.expectedOutput)) console.log(`      ${v.error ?? `expected ${v.expectedOutput.trim()}, got ${v.actualOutput.trim() || "nothing"}`}`);
+        }
+        if (r.errorMessage) console.log(r.errorMessage);
+        console.log(r.accepted ? `\nAccepted (${r.passed}/${r.total})${r.xpEarned ? `, +${r.xpEarned} XP` : ""}.` : `\nNot accepted yet: ${r.passed}/${r.total} passed.`);
       });
       return process.exit(r.accepted ? 0 : 1);
     }
@@ -223,7 +235,13 @@ async function learn(cmd, args) {
       if (!design) fail("which design? `bitflow formal design.v [--harness h.v]`.");
       const h = arg("--harness", args);
       const r = await bf.formal(readText(design), h ? readText(h) : null, arg("--mode", args) ?? "bmc", Number(arg("--depth", args) ?? 20));
-      out(args, r, () => console.log(r.status === "error" ? r.error : `Formal (${arg("--mode", args) ?? "bmc"}): ${r.status}${r.failed ? ` at ${JSON.stringify(r.failed)}` : ""}`));
+      if (r.vcd) writeFileSync(resolve("counterexample.vcd"), r.vcd);
+      if (json(args)) console.log(JSON.stringify({ ...r, vcd: undefined, vcd_base64: undefined, waveFile: r.vcd ? resolve("counterexample.vcd") : null }));
+      else {
+        console.log(r.status === "error" ? r.error : `Formal (${r.mode ?? "bmc"}, depth ${r.depth ?? "?"}): ${r.status}`);
+        if (r.failed?.length) console.log(`Failed: ${JSON.stringify(r.failed)}`);
+        if (r.vcd) console.error("Counterexample trace in counterexample.vcd (`bitflow wave counterexample.vcd`).");
+      }
       return process.exit(r.status === "passed" ? 0 : r.status === "error" ? 2 : 1);
     }
     if (cmd === "today") {
@@ -233,7 +251,7 @@ async function learn(cmd, args) {
         console.log(`Streak: ${d.streak ?? 0} day${d.streak === 1 ? "" : "s"}${d.freezes ? ` (${d.freezes} freeze${d.freezes === 1 ? "" : "s"})` : ""}`);
         if (d.problem) console.log(`Daily: ${d.problem.title} (${d.problem.slug})${d.claimedToday ? ", done" : `, +${d.bonusXp} XP`}`);
         if (t.dueCards != null) console.log(`Flashcards due: ${t.dueCards}`);
-        if (t.league?.playing) console.log(`League: ${t.league.tierName}, ${t.league.rank ? `#${t.league.rank}` : "joined"}`);
+        if (t.league) console.log(`League: ${t.league.tierName}, #${t.league.rank} of ${t.league.of} with ${t.league.xp} XP this week`);
       });
     }
   } catch (e) { fail(e.message); }

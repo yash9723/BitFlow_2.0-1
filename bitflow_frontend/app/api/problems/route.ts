@@ -46,7 +46,7 @@ export async function GET(request: Request) {
       // The list only: statements, code and testbenches come from /api/problems/[slug].
       select: {
         id: true, slug: true, title: true, difficulty: true, category: true, tags: true,
-        learningLevel: true, orderIndex: true, moduleId: true, xpReward: true,
+        learningLevel: true, orderIndex: true, moduleId: true, xpReward: true, problemType: true,
       },
     });
 

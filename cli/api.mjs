@@ -8,9 +8,12 @@
  *   await bf.problems()                      [{ slug, title, difficulty, category, problemType }]
  *   await bf.problem(slug)                   { slug, title, statement, starterCode, publicTestbench, problemType, … }
  *   await bf.simulate(design, testbench)     { success, status, stdout, stderr, vcd: string | null }
- *   await bf.submit(slug, design, tb?)       { accepted, testcaseResults, simStdout, xpEarned, … }
- *   await bf.formal(design, harness, mode, depth)   { status: passed|failed|unproven|error, … }
- *   await bf.today()                         { daily, dueCards, league }
+ *   await bf.submit(slug, design, tb?)       { accepted, passed, total, verdicts: [{ description, passed, expectedOutput,
+ *                                            actualOutput, error }], xpEarned, errorMessage, counterexample, … }
+ *   await bf.formal(design, harness, mode, depth)   { status: passed|failed|error, failed, covers, error, log,
+ *                                                    vcd: counterexample trace | null }
+ *   await bf.today()                         { daily: { streak, freezes, claimedToday, bonusXp, problem }, dueCards,
+ *                                            league: { tierName, rank, of, xp, endsAt } | null }
  */
 
 export const DEFAULT_ORIGIN = "https://bitflowvlsi.com";
@@ -53,19 +56,26 @@ export function client({ origin = DEFAULT_ORIGIN, token, fetch: f = globalThis.f
       return { ...r, vcd: r.waveform?.vcd_base64 ? fromBase64(r.waveform.vcd_base64) : null };
     },
     async submit(slug, design, testbench) {
-      const { submission, counterexample } = await call("POST", `/api/problems/${encodeURIComponent(slug)}/submit`,
+      const { submission } = await call("POST", `/api/problems/${encodeURIComponent(slug)}/submit`,
         { designCode: design, ...(testbench ? { testbenchCode: testbench } : {}) });
-      return { ...submission, counterexample: counterexample ?? null };
+      return submission;
     },
-    formal: (design, harness = null, mode = "bmc", depth = 20) =>
-      call("POST", "/api/formal", { designCode: design, harnessCode: harness, mode, depth }),
+    async formal(design, harness = null, mode = "bmc", depth = 20) {
+      const r = await call("POST", "/api/formal", { designCode: design, harnessCode: harness, mode, depth });
+      return { ...r, vcd: r.vcd_base64 ? fromBase64(r.vcd_base64) : null };
+    },
     async today() {
       const [daily, review, league] = await Promise.all([
         call("GET", "/api/daily"),
         call("GET", "/api/review?count=1").catch(() => null),
         call("GET", "/api/leagues").catch(() => null),
       ]);
-      return { daily, dueCards: review?.dueCount ?? null, league };
+      const me = league?.playing ? league.rows.find((r) => r.you) : null;
+      return {
+        daily,
+        dueCards: review?.dueCount ?? null,
+        league: me ? { tierName: league.tierName, rank: me.rank, of: league.rows.length, xp: me.xp, endsAt: league.endsAt } : null,
+      };
     },
   };
 }
