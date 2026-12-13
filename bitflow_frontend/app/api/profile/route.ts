@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { destroySession, getSessionUser, verifyPassword } from "@/lib/auth-utils";
+import { checkAchievements } from "@/lib/achievements-server";
 import { rateLimit } from "@/lib/rate-limit";
 import { prisma } from "@/lib/prisma";
 import { profileStats } from "@/lib/profile";
@@ -12,9 +13,13 @@ import { lookEdit } from "@/lib/look";
 export const dynamic = "force-dynamic";
 
 // GET /api/profile — aggregated stats for the logged-in user's profile page (lib/profile.ts)
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const userId = (await getSessionUser())?.id;
+    // Your own profile (the dashboard loads it): store any achievement you've newly earned, at most every 5 minutes.
+    if (userId && (await rateLimit(request, { limit: 1, windowMs: 5 * 60_000, prefix: "ach", key: userId })).success) {
+      await checkAchievements(userId);
+    }
     const data = userId ? await profileStats(userId) : null;
     return NextResponse.json(data ?? { user: null });
   } catch (err) {

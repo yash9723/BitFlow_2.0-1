@@ -189,7 +189,7 @@ export default function TopicView({ topic, prev, next }: Props) {
             </Link>
           </div>
         )}
-        {tab === "flashcards" && !!user && <FlashcardDeck cards={topic.flashcards} />}
+        {tab === "flashcards" && !!user && <FlashcardDeck cards={topic.flashcards} topic={topic.slug} />}
         {tab === "videos" && <VideoList videos={topic.videos} />}
       </main>
 

@@ -36,7 +36,7 @@ export function resolveTheme(theme: string, prefersLight: boolean): { tone: "lig
 }
 export const SITE_ACCENTS = ["phosphor", "amber", "cyan", "magenta"] as const;
 /** The dashboard's sections, in their default order. "steps" (a new account's first steps) can only be hidden. */
-export const DASH_SECTIONS = ["today", "workspaces", "studio", "activity", "following", "invite", "steps"] as const;
+export const DASH_SECTIONS = ["today", "week", "workspaces", "studio", "activity", "following", "invite", "steps"] as const;
 export type DashSection = (typeof DASH_SECTIONS)[number];
 const DEFAULT_DASH = DASH_SECTIONS.join(",");
 

@@ -30,6 +30,7 @@ import { SAME_AS } from "@/lib/socials";
 import SiteChrome from "@/components/SiteChrome";
 import FeedbackWidget from "@/components/feedback/FeedbackWidget";
 import ThemeSync from "@/components/ThemeSync";
+import PwaRegister from "@/components/PwaRegister";
 import { SITE_SKINS } from "@/lib/prefs";
 import "./globals.css";
 
@@ -130,6 +131,7 @@ export default function RootLayout({
             <FeedbackWidget />
           </SiteChrome>
         </AuthProvider>
+        <PwaRegister />
       </body>
     </html>
   );

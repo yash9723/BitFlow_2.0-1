@@ -69,6 +69,8 @@ const nextConfig = {
       // Every page but /embed/*: never framed. (scripts/share.check.ts checks both rules.)
       { source: "/((?!embed/).*)", headers: securityHeaders("'none'") },
       { source: "/embed/:path*", headers: securityHeaders("*") },
+      // The service worker (public/sw.js): always checked, so an update reaches everyone on their next visit.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
       // Gowin chip databases (scripts/vendor-gowin.mjs): the path names the tool version, so they never change
       { source: "/fpga/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       // openFPGALoader (scripts/vendor-openfpgaloader.mjs), same: versioned path

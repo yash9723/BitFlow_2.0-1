@@ -17,6 +17,7 @@ import { isRepo, repoPath } from "@/lib/repo";
 import { hiddenRefs } from "@/lib/repo-server";
 import { followCounts } from "@/lib/social-server";
 import { INVITE_BADGE_AT } from "@/lib/invites";
+import { ACHIEVEMENTS } from "@/lib/achievements";
 import { parseLook, type Look } from "@/lib/look";
 import { photoUrl } from "@/lib/photo";
 
@@ -168,16 +169,18 @@ export async function profileStats(userId: string): Promise<ProfileData | null> 
   const beginnerSolved = solvedProgress.filter((p) => p.question.learningLevel === BEGINNER).length;
   // Invitees who solved a problem (each one an XpEvent "invite:<id>" for the inviter: lib/invites.ts). Counted, never named.
   const recruited = await prisma.xpEvent.count({ where: { userId: user.id, source: { startsWith: "invite:" } } });
-  const badges = [
-    { id: "first-solve", label: "First Solve",  description: "Solve your first problem",           earned: solved >= 1 },
-    { id: "solved-10",   label: "Ten Down",     description: "Solve 10 problems",                  earned: solved >= 10 },
-    { id: "solved-25",   label: "Quarter Century", description: "Solve 25 problems",               earned: solved >= 25 },
-    { id: "solved-50",   label: "Half Century", description: "Solve 50 problems",                  earned: solved >= 50 },
-    { id: "streak-7",    label: "Week Streak",  description: "Be active 7 days in a row",          earned: maxStreak >= 7 },
-    { id: "beginner",    label: "Foundations",  description: "Solve every Beginner problem",       earned: beginnerTotal > 0 && beginnerSolved >= beginnerTotal },
-    { id: "contest",     label: "Contender",    description: "Submit a solution during a contest", earned: contested },
-    { id: "recruiter",   label: "Recruiter",    description: `Invite ${INVITE_BADGE_AT} people who go on to solve a problem`, earned: recruited >= INVITE_BADGE_AT },
-  ];
+  // The original eight are still computed live, so no one loses one before their first achievement check; the rest
+  // come from UserAchievement (lib/achievements-server.ts checkAchievements). Hidden ones stay "???" until earned.
+  const live: Record<string, boolean> = {
+    "first-solve": solved >= 1, "solved-10": solved >= 10, "solved-25": solved >= 25, "solved-50": solved >= 50,
+    "streak-7": maxStreak >= 7, beginner: beginnerTotal > 0 && beginnerSolved >= beginnerTotal,
+    contest: contested, recruiter: recruited >= INVITE_BADGE_AT,
+  };
+  const stored = new Set((await prisma.userAchievement.findMany({ where: { userId: user.id }, select: { achievementId: true } })).map((a) => a.achievementId));
+  const badges = ACHIEVEMENTS.map((a) => {
+    const earned = stored.has(a.id) || live[a.id] === true;
+    return { id: a.id, label: a.title, description: a.hidden && !earned ? "???" : a.description, earned };
+  });
 
   const work: WorkItem[] = [
     ...ipPackages.map((p) => ({ ref: `ip:${p.name}`, kind: "ip" as const, title: p.name, href: `/ip/${p.name}`, detail: p.description })),

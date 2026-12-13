@@ -7,7 +7,7 @@
 import { DEFAULT_PREFS, dashLayout, dashString, type DashSection } from "@/lib/prefs";
 
 const NAME: Record<DashSection, string> = {
-  today: "Today", workspaces: "Workspaces", studio: "Design Studio", activity: "Activity and recent solves",
+  today: "Today", week: "This week (league and review)", workspaces: "Workspaces", studio: "Design Studio", activity: "Activity and recent solves",
   following: "Following", invite: "Invite", steps: "First steps",
 };
 

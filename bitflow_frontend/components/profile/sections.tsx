@@ -9,6 +9,7 @@ import Link from "next/link";
 import type { ProfileData } from "@/lib/profile";
 import PixelBar from "@/components/pixel/PixelBar";
 import PixelEmpty from "@/components/pixel/PixelEmpty";
+import { ACHIEVEMENT_BY_ID } from "@/lib/achievements";
 import { PixelIcon, badgeIcon } from "@/components/pixel/PixelIcon";
 import { useCelebrate } from "@/components/pixel/CelebrationProvider";
 import BitzyWatcher from "@/components/pixel/BitzyWatcher";
@@ -465,18 +466,24 @@ export function Credentials({ data, own }: { data: ProfileData; own: boolean }) 
 /* ── Badges ─────────────────────────────────────────────────────────────────── */
 
 export function Badges({ badges }: { badges: ProfileData["badges"] }) {
+  // Earned first, then the next few to aim for; the whole catalogue lives on /achievements.
+  const earned = badges.filter((b) => b.earned);
+  const shown = [...earned, ...badges.filter((b) => !b.earned && b.description !== "???").slice(0, earned.length ? 4 : 8)];
   return (
-    <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-      {badges.map((b) => (
-        <li key={b.id} title={b.description}
-            onMouseEnter={b.earned ? (e) => { if (matchMedia("(hover: hover) and (pointer: fine)").matches) signal.glint(e.currentTarget); } : undefined}
-            className={`rounded-xl border p-3.5 ${b.earned ? "border-phosphor/40 bg-phosphor/[0.06]" : "border-rim border-dashed"}`}>
-          <PixelIcon name={badgeIcon(b.id)} size={24} className={b.earned ? "" : "grayscale opacity-40"} />
-          <div className={`mt-2 text-[12px] font-semibold ${b.earned ? "text-phosphor" : "text-ghost"}`}>{b.label}</div>
-          <div className="text-[10.5px] text-dim leading-snug mt-0.5">{b.description}</div>
-          <span className="sr-only">{b.earned ? "Earned" : "Not earned yet"}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-3">
+      <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        {shown.map((b) => (
+          <li key={b.id} title={b.description}
+              onMouseEnter={b.earned ? (e) => { if (matchMedia("(hover: hover) and (pointer: fine)").matches) signal.glint(e.currentTarget); } : undefined}
+              className={`rounded-xl border p-3.5 ${b.earned ? "border-phosphor/40 bg-phosphor/[0.06]" : "border-rim border-dashed"}`}>
+            <PixelIcon name={ACHIEVEMENT_BY_ID.get(b.id)?.icon ?? badgeIcon(b.id)} size={24} className={b.earned ? "" : "grayscale opacity-40"} />
+            <div className={`mt-2 text-[12px] font-semibold ${b.earned ? "text-phosphor" : "text-ghost"}`}>{b.label}</div>
+            <div className="text-[10.5px] text-dim leading-snug mt-0.5">{b.description}</div>
+            <span className="sr-only">{b.earned ? "Earned" : "Not earned yet"}</span>
+          </li>
+        ))}
+      </ul>
+      <Link href="/achievements" className="inline-block text-[12px] text-info hover:underline">All {badges.length} achievements →</Link>
+    </div>
   );
 }

@@ -30,3 +30,13 @@ jobs:
               [ "$(echo "$body" | jq -r '.remaining > 0 and (.sent + .skipped) > 0')" = "true" ] || break
             done
           done
+      - name: Leagues and push notifications
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE: https://bitflowvlsi.com
+        run: |
+          # app/api/cron/engage: settle ended league weeks, then wake devices whose streak ends tonight (or a contest starts).
+          for job in leagues push; do
+            body=$(curl -fsS --max-time 70 -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron/engage?job=$job") || { echo "::error::$job: the site didn't answer."; exit 1; }
+            echo "$job: $body" | tee -a "$GITHUB_STEP_SUMMARY"
+          done

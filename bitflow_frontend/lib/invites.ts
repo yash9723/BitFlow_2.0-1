@@ -14,7 +14,7 @@ import { countEvent } from "@/lib/events";
 export const REF_COOKIE = "bf_ref";
 export const INVITE_XP = 100;
 export const MAX_CREDITED = 25;
-export const INVITE_BADGE_AT = 3;   // "Recruiter": three invitees who solved a problem
+export { INVITE_BADGE_AT } from "@/lib/achievements";   // "Recruiter": three invitees who solved a problem
 const USERNAME = /^[A-Za-z0-9_.-]{1,40}$/;
 
 /** The inviter named by `ref`, if they may invite: an adult who isn't banned. */

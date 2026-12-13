@@ -12,6 +12,7 @@ import LookEditor from "@/components/LookEditor";
 import AppearanceSettings from "@/components/AppearanceSettings";
 import EditorSettings from "@/components/EditorSettings";
 import EmailSettings from "@/components/EmailSettings";
+import { LeagueSetting, PushSetting } from "./EngageSettings";
 import AccountSecurity from "@/components/AccountSecurity";
 import AccountData from "@/components/AccountData";
 import LogicToggle from "@/components/signal/LogicToggle";
@@ -318,6 +319,7 @@ function PrivacySection() {
           </SettingBlock>
         </SettingsGroup>
       ) : <PrivacyForm data={data} />}
+      {data && <LeagueSetting />}
     </div>
   );
 }
@@ -332,7 +334,7 @@ export default function SettingsSectionView({ section }: { section: SettingsSect
       {section === "profile" && <ProfileSection />}
       {section === "appearance" && <AppearanceSection />}
       {section === "editor" && <EditorSection />}
-      {section === "notifications" && <Simple id="notifications"><EmailSettings /></Simple>}
+      {section === "notifications" && <Simple id="notifications"><EmailSettings /><PushSetting /></Simple>}
       {section === "privacy" && <PrivacySection />}
       {section === "account" && <Simple id="account"><AccountSecurity /></Simple>}
       {section === "data" && <Simple id="data"><AccountData /></Simple>}

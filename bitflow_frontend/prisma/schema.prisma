@@ -91,6 +91,11 @@ model User {
   activities          Activity[]
   notifications       Notification[]
   repoComments        RepoComment[]
+  cardReviews         CardReview[]
+  achievements        UserAchievement[]
+  leagueMemberships   LeagueMembership[]
+  league              UserLeague?
+  pushSubscriptions   PushSubscription[]
 
   @@index([guardianTokenHash])
   @@index([emailHash])
@@ -1065,4 +1070,80 @@ model UserVisit {
 
   @@index([userId, at])
   @@index([at])
+}
+
+// ── Engagement (lib/fsrs.ts, lib/achievements.ts, lib/leagues.ts, lib/push.ts) ──
+
+/// One Academy flashcard's FSRS-5 schedule for one learner (lib/fsrs.ts). cardId = AcademyFlashcard.id.
+model CardReview {
+  id         String   @id @default(cuid())
+  userId     String
+  cardId     String
+  due        DateTime
+  stability  Float
+  difficulty Float
+  reps       Int      @default(0)
+  lapses     Int      @default(0)
+  lastReview DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, cardId])
+  @@index([userId, due])
+}
+
+/// An achievement earned (catalogue in lib/achievements.ts, so ids are code, not rows).
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  earnedAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([achievementId])
+}
+
+/// A learner's place in one week's league cohort (lib/leagues.ts). week = Monday 00:00 UTC.
+model LeagueMembership {
+  id        String   @id @default(cuid())
+  userId    String
+  week      DateTime
+  tier      Int
+  cohortId  String
+  finalRank Int?
+  result    String? // "up" | "stay" | "down", set when the week is closed
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, week])
+  @@index([cohortId])
+  @@index([week, tier])
+}
+
+/// A learner's current league tier (0 = Copper … 9 = Graphene) and whether they play at all.
+model UserLeague {
+  userId    String   @id
+  tier      Int      @default(0)
+  bestTier  Int      @default(0)
+  optOut    Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// A device that agreed to push notifications (Web Push, no payload: the worker fetches /api/push/pending).
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

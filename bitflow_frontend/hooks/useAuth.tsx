@@ -117,6 +117,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
+      // Pages kept for offline reading (public/sw.js) show the signed-in header: drop them with the session.
+      if ("caches" in window) await caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).catch(() => {});
       setUser(null);
       router.push("/login");
     } catch (err) {

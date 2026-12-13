@@ -88,6 +88,11 @@ export default function PrivacyPage() {
           You can use {SITE_NAME} before confirming it. If you&apos;re under 18, nothing is sent to it until a parent agrees.
           We use it only for those emails and the confirmation link, never for anything else. Every email has an unsubscribe link,
           and you can change or remove the address in your settings.</li>
+        <li><strong>Device notifications (optional):</strong> if you switch on notifications on a device, we keep that
+          device&apos;s push address so we can send streak reminders, league results and contest starts. Switch them off in
+          settings or your browser at any time; the address is deleted. Never for under-18s without a parent&apos;s consent.</li>
+        <li><strong>Weekly leagues:</strong> your weekly XP and rank are shown to the 29 others in your league. Under-18s and
+          private profiles appear as &quot;a learner&quot;. You can leave leagues in settings.</li>
         <li><strong>Invites:</strong> if you sign up through someone&apos;s invite link, we note who invited you. They see only how many
           people joined with their link and how many solved a problem, never who.</li>
         <li><strong>Reports</strong> you make about a repo, shared design or profile: what you reported, your reason and when,

@@ -3,6 +3,7 @@
 import SocialLinks from "@/components/SocialLinks";
 import { useEffect, useRef, useState } from "react";
 import { unseenBadges } from "@/lib/pixel/rewards";
+import ThisWeek from "@/components/dashboard/ThisWeek";
 import { useCelebrate } from "@/components/pixel/CelebrationProvider";
 import Link from "next/link";
 import AuthGate from "@/components/AuthGate";
@@ -391,6 +392,12 @@ function DashboardContent() {
         <SectionTitle>Today</SectionTitle>
         <Today daily={daily} resume={{ academy, lab: lab ? { solved: lab.solved, total: lab.total } : null, sandboxModule }} tracks={stats?.tracks}
                onXp={(xp) => setStats((s) => (s ? { ...s, totalXp: s.totalXp + xp } : s))} />
+      </section>
+    ),
+    week: (
+      <section key="week">
+        <SectionTitle>This week</SectionTitle>
+        <ThisWeek />
       </section>
     ),
     workspaces: (

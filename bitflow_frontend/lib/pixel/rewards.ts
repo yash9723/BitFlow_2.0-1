@@ -20,7 +20,8 @@ export function rewardMoments(sub: { accepted: boolean; xpEarned: number; totalX
   return out;
 }
 
-const seenKey = (userId: string) => `bitflow_badges_seen:${userId}`;
+// v2: the full achievement catalogue (lib/achievements.ts); a new key so its first load records silently.
+const seenKey = (userId: string) => `bitflow_badges_seen:v2:${userId}`;
 
 /**
  * Badges earned but not yet shown in this browser, as moments; records them as shown. The first time a

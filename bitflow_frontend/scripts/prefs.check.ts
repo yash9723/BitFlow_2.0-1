@@ -28,7 +28,7 @@ assert.equal(parsePrefs({ siteAccent: "red" }).siteAccent, "phosphor");
 // Dashboard layout: a string, so diffPrefs sees an unchanged layout as unchanged.
 assert.equal(normalizeDash(undefined), DASH_SECTIONS.join(","));
 assert.deepEqual(diffPrefs(parsePrefs({ dash: DASH_SECTIONS.join(",") })), {});
-assert.equal(normalizeDash("invite,-studio,bogus,invite,-today"), "invite,-studio,-today,workspaces,activity,following,steps", "unknown and repeated ids dropped, missing ones appended");
+assert.equal(normalizeDash("invite,-studio,bogus,invite,-today"), "invite,-studio,-today,week,workspaces,activity,following,steps", "unknown and repeated ids dropped, missing ones appended");
 assert.equal(normalizeDash(42), DASH_SECTIONS.join(","));
 const lay = dashLayout("following,-steps");
 assert.equal(lay.length, DASH_SECTIONS.length);
