@@ -6,6 +6,7 @@
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { CHALLENGES, referenceAnswer } from "@/lib/heist/challenges";
 
 const ROOT = join(__dirname, "..", ".next", "static");
 
@@ -22,6 +23,14 @@ const PATTERNS: [string, RegExp][] = [
 const SECRETS = ["JWT_SECRET", "ADMIN_SECRET", "DATABASE_URL", "BACKEND_URL", "BACKEND_URLS", "CRON_SECRET", "ANTHROPIC_API_KEY"]
   .map((k) => [k, process.env[k] ?? ""] as const)
   .filter(([, v]) => v.length >= 8);
+
+// Silicon Heist (lib/heist/challenges.ts): every line of a reference answer, hint or writeup that isn't also in the
+// public brief or source must stay on the server.
+const HEIST = CHALLENGES.flatMap((c) => {
+  const pub = new Set(`${c.brief}\n${c.source}`.split("\n").map((l) => l.trim()));
+  const secret = [referenceAnswer(c), c.writeup, ...c.hints.map((h) => h.text), ...(c.kind === "detect" ? [c.clean] : [])];
+  return secret.flatMap((t) => t.split("\n")).map((l) => l.trim()).filter((l) => l.length >= 24 && !pub.has(l)).map((l) => [c.id, l] as const);
+});
 
 function* files(dir: string): Generator<string> {
   for (const name of readdirSync(dir)) {
@@ -40,6 +49,7 @@ for (const file of files(ROOT)) {
   scanned++;
   for (const [what, re] of PATTERNS) if (re.test(text)) problems.push(`${file}: ${what}`);
   for (const [name, value] of SECRETS) if (text.includes(value)) problems.push(`${file}: value of ${name}`);
+  for (const [id, line] of HEIST) if (text.includes(line)) problems.push(`${file}: Silicon Heist answer material (${id})`);
 }
 
 if (scanned === 0) {
@@ -50,4 +60,4 @@ if (problems.length) {
   console.error(problems.join("\n"));
   process.exit(1);
 }
-console.log(`check-leaks: ${scanned} client files clean (${SECRETS.length} secret values checked)`);
+console.log(`check-leaks: ${scanned} client files clean (${SECRETS.length} secret values, ${HEIST.length} Heist answer lines checked)`);

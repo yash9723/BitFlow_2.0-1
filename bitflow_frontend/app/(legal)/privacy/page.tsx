@@ -56,7 +56,7 @@ export default function PrivacyPage() {
           anyone with its link.</li>
         <li><strong>Classes:</strong> if you join a class, its teachers see your username and your progress on the class&apos;s
           assignments.</li>
-        <li><strong>Public boards:</strong> the leaderboard, contest standings and smallest-design boards show your username, your
+        <li><strong>Public boards:</strong> the leaderboard, contest standings, smallest-design boards and the Silicon Heist board show your username, your
           pixel avatar and your scores. Students under 18 appear as &quot;Student&quot; with a short code and a default avatar
           instead; the avatar they draw is shown only to them.</li>
         <li><strong>Public profile (off by default, never for under-18s):</strong> if you switch it on, anyone can see your stats,

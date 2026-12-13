@@ -66,6 +66,10 @@ jobs:
       - run: npm run check-problems
       - name: Every scripts/*.check.ts
         run: npm run check
+      - name: Silicon Heist proofs (every reference answer solves, do-nothing answers and cheats don't)
+        run: |
+          sudo apt-get install -y --no-install-recommends yosys z3
+          HEIST_FORMAL=1 npm run check -- heist.check
       - name: Board Lab lessons (every starter synthesizes and fails a goal) with YoWASP Yosys
         run: |
           npm install --no-save --prefix "$RUNNER_TEMP/yw" @yowasp/yosys@0.52.893
