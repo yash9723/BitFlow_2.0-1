@@ -4,11 +4,12 @@
  * included), submits an accepted answer that counts like the website, runs a formal check with a counterexample, and
  * reads today's streak and league. A token without those scopes gets 401 on the private routes. Fails, never skips.
  */
+import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { chromium, expect, test, type Page } from "@playwright/test";
 
 const stamp = Date.now().toString(36);
 const CLI = join(__dirname, "..", "..", "cli", "bitflow.mjs");
@@ -112,4 +113,67 @@ test("editor API: scoped token opens, simulates, submits, proves and reads today
     credentials: "omit", method: "POST", headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json" }, body: JSON.stringify({ designCode: d }),
   })).json(), [made.token, readFileSync(design, "utf8")] as const);
   expect(anon.submission?.xpEarned ?? 0).toBe(0);
+});
+
+/** Chrome's ID for an unpacked extension: SHA-256 of its path (UTF-16 with an upper-case drive on Windows), 0-f as a-p. */
+function extensionId(dir: string) {
+  const path = process.platform === "win32" ? Buffer.from(dir.replace(/^[a-z]:/, (d) => d.toUpperCase()), "utf16le") : dir;
+  return createHash("sha256").update(path).digest("hex").slice(0, 32).replace(/./g, (c) => String.fromCharCode(97 + parseInt(c, 16)));
+}
+
+test("browser extension: Open in BitFlow on a GitHub file lands in the Sandbox after a yes; the popup shows today", async ({ baseURL }) => {
+  const ext = realpathSync(mkdtempSync(join(tmpdir(), "bitflow-ext-")));
+  const built = spawnSync(process.execPath, [join(__dirname, "..", "..", "extensions", "browser", "build.mjs"), "--origin", baseURL!, "--out", ext], { encoding: "utf8" });
+  expect(built.status, built.stderr).toBe(0);
+  const context = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), "bitflow-profile-")), {
+    channel: "chromium", baseURL, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
+  });
+  try {
+    // GitHub, stubbed: a blob page and its raw file.
+    const BLINKY = "module blinky(input clk, output reg led);\n  always @(posedge clk) led <= ~led;\nendmodule\n";
+    await context.route("https://github.com/**", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/acme/cores/raw/main/rtl/blinky.v") return route.fulfill({ body: BLINKY, contentType: "text/plain", headers: { "Access-Control-Allow-Origin": "*" } });
+      if (path === "/acme/cores/blob/main/rtl/blinky.v") return route.fulfill({ body: "<!doctype html><title>blinky.v</title><h1>blinky.v</h1>", contentType: "text/html" });
+      return route.fulfill({ status: 404, body: "" });
+    });
+    const gh = await context.newPage();
+    await gh.goto("https://github.com/acme/cores/blob/main/rtl/blinky.v");
+    const [opened] = await Promise.all([context.waitForEvent("page"), gh.getByRole("button", { name: "Open in BitFlow" }).click()]);
+    await opened.waitForURL(/\/import#bitflow-import=/);
+    await expect(opened.getByText("blinky.v", { exact: true })).toBeVisible();
+    await expect(opened.getByText("github.com", { exact: true })).toBeVisible();
+    await expect(opened.getByLabel("The file")).toContainText("always @(posedge clk)");
+    expect(await opened.evaluate(() => localStorage.getItem("bitflow_design_v"))).toBeNull();   // nothing written before the yes
+    await opened.getByRole("button", { name: "Open in the Sandbox" }).click();
+    await opened.waitForURL((u) => !u.pathname.startsWith("/import"));
+    expect(await opened.evaluate(() => JSON.parse(localStorage.getItem("bitflow_design_v") ?? "null"))).toBe(BLINKY);
+
+    // A damaged link opens nothing.
+    await opened.goto("/import#bitflow-import=%%%");
+    await expect(opened.getByText(/no file in this link/)).toBeVisible();
+
+    // The popup: a wrong token is refused before any request; a learn token shows today.
+    const page = await context.newPage();
+    await register(page, `bx_${stamp}`);
+    await page.getByLabel("Token name").fill("browser");
+    await page.getByLabel(/Run check runs/).uncheck();
+    await page.getByLabel(/Publish IP packages/).uncheck();
+    await page.getByLabel(/Read your problems/).check();
+    await page.getByRole("button", { name: "Make a token" }).click();
+    const token = await page.getByLabel("Your new token").inputValue();
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId(ext)}/popup.html`);
+    await popup.getByLabel("Personal access token").fill("bf_nope");
+    await popup.getByRole("button", { name: "Sign in" }).click();
+    await expect(popup.getByRole("alert")).toContainText("isn't a BitFlow token");
+    await popup.getByLabel("Personal access token").fill(token);
+    await popup.getByRole("button", { name: "Sign in" }).click();
+    await expect(popup.getByText(/days? streak/)).toBeVisible();
+    await expect(popup.getByRole("link", { name: /^Flashcards due: \d+$/ })).toHaveAttribute("href", `${new URL(baseURL!).origin}/review`);
+    await popup.getByRole("button", { name: "Sign out" }).click();
+    await expect(popup.getByLabel("Personal access token")).toBeVisible();
+  } finally {
+    await context.close();
+  }
 });

@@ -38,7 +38,7 @@ jobs:
 
   # The editor extensions (extensions/*): each built, tested and packaged; the packages are kept as run artifacts.
   extensions:
-    name: Editor extensions (VS Code)
+    name: Editor extensions (VS Code, browser)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -59,6 +59,13 @@ jobs:
         with:
           name: bitflow-vscode
           path: extensions/vscode/*.vsix
+      - name: Browser extension (built for bitflowvlsi.com; its e2e runs in the Playwright job)
+        working-directory: extensions/browser
+        run: node build.mjs && cd dist && zip -qr ../bitflow-browser.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bitflow-browser
+          path: extensions/browser/bitflow-browser.zip
 
   nvim:
     name: Editor extensions (Neovim)
