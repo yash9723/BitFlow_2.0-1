@@ -7,6 +7,7 @@
  * All designs are synthetic and educational. Nothing here describes a real product.
  */
 import type { Challenge, PublicChallenge } from "@/lib/heist/types";
+import { MORE_CHALLENGES } from "@/lib/heist/challenges-more";
 
 export const SEASONS = [
   { id: 1, title: "Season 1: Ghosts in the netlist", startsAt: "2026-12-14T00:00:00Z", endsAt: "2027-03-14T00:00:00Z" },
@@ -269,6 +270,7 @@ always @* if (step > 8'd1) assert(!(mode && !was_mode) || was_trap);`,
 
 The property doesn't need to know any of that. It states the security rule: **\`mode\` only rises after a trap.** It holds on the clean design and fails on this one, and it would catch any other backdoor into supervisor mode too. Writing the rule instead of hunting the bug is what makes formal properties good at finding trojans you didn't know about.`,
   },
+  ...MORE_CHALLENGES,
 ];
 
 const BY_ID = new Map(CHALLENGES.map((c) => [c.id, c]));

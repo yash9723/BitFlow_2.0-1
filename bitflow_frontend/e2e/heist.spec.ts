@@ -2,7 +2,7 @@
  * e2e/heist.spec.ts — Silicon Heist on the real formal backend: the public API carries no answers, a wrong trigger is
  * refused and a right one solves (after a hint, so it's worth less), the writeup opens, a second solve pays nothing,
  * the board shows the solver, a patch that only removes the trojan solves while the untouched source doesn't, and a
- * detector must both hold on the clean design and catch the trojan. Fails, never skips, without the backend.
+ * detector must both hold on the clean design and catch the trojan, and the Heist achievements are stored. Fails, never skips, without the backend.
  */
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
@@ -73,6 +73,13 @@ always @* if (step > 8'd1) assert(!(mode && !was_mode) || was_trap);`;
 
   // The board: 80 + 150 + 200.
   await page.goto("/heist", { waitUntil: "networkidle" });
-  await expect(page.getByText("You: 430 points · 3 of 4 solved")).toBeVisible();
+  await expect(page.getByText("You: 430 points · 3 of 18 solved")).toBeVisible();
   await expect(page.getByRole("complementary").getByText(`heist_${stamp}`)).toBeVisible();
+
+  // Achievements are stored on the solve: one solve, two without a hint, not yet six.
+  await page.goto("/achievements", { waitUntil: "networkidle" });
+  const heist = page.getByRole("region", { name: "Heist" });
+  await expect(heist.getByRole("listitem").filter({ hasText: "Ghost Hunter" })).toContainText("earned");
+  await expect(heist.getByRole("listitem").filter({ hasText: "Unassisted" })).toContainText("earned");
+  await expect(heist.getByRole("listitem").filter({ hasText: "Red Team" })).not.toContainText("earned");
 });

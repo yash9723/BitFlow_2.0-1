@@ -150,7 +150,8 @@ ${RESET}
   end
 endmodule
 `;
-  // Witness: beside your two copies, two copies of the leaky original on the same guesses must be caught leaking.
+  // Witness: beside your two copies, two copies of the leaky original on the same guesses must be caught leaking,
+  // by its timing or by its `ok` before `done`.
   const witness = `${renamed(ch.source, ch.top, "heist_orig")}
 (* top *) module heist_top(input clk);
 ${RESET}
@@ -162,7 +163,12 @@ ${RESET}
   ${ch.top} b(.clk(clk), .rst(rst), .start(start), .guess(gb), .done(db), .ok(okb));
   heist_orig c(.clk(clk), .rst(rst), .start(start), .guess(ga), .done(la), .ok(lka));
   heist_orig d(.clk(clk), .rst(rst), .start(start), .guess(gb), .done(lb), .ok(lkb));
-  always @* if (step != 8'd0) assert(la == lb);
+  reg lfin = 1'b0;
+  always @(posedge clk) if (la) lfin <= 1'b1;
+  always @* if (step != 8'd0) begin
+    assert(la == lb);                        // the original leaks through when it answers,
+    if (!la && !lfin) assert(lka == lkb);    // or through what it shows before then
+  end
 endmodule
 `;
   return { jobs: [

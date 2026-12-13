@@ -12,6 +12,7 @@
 import { prisma } from "@/lib/prisma";
 import { formalOnBackend } from "@/lib/backend";
 import { awardXp } from "@/lib/xp";
+import { checkAchievements } from "@/lib/achievements-server";
 import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
 import { CHALLENGES, SEASONS, challengeById, publicView, starterFor } from "@/lib/heist/challenges";
 import { jobsFor, met, missMessage } from "@/lib/heist/grade";
@@ -130,6 +131,9 @@ export async function submit(userId: string, id: string, answer: string): Promis
   if (row.solvedAt) return { solved: true, points: row.points, firstSolve: false, writeup: ch.writeup };
   const points = ch.points - hintCost(ch, row.hintsUsed);
   const claimed = await prisma.heistSolve.updateMany({ where: { id: row.id, solvedAt: null }, data: { solvedAt: new Date(), points } });
-  if (claimed.count === 1) await awardXp(userId, points, `heist:${id}`);
+  if (claimed.count === 1) {
+    await awardXp(userId, points, `heist:${id}`);
+    await checkAchievements(userId);   // the Heist achievements; never throws
+  }
   return { solved: true, points, firstSolve: claimed.count === 1, writeup: ch.writeup };
 }

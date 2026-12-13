@@ -27,7 +27,12 @@ for (const ch of CHALLENGES) {
   assert.ok(ch.hints.reduce((s, h) => s + h.cost, 0) < ch.points, `${ch.id}: hints cost less than the prize`);
   assert.ok(new RegExp(`\\bmodule\\s+${ch.top}\\b`).test(ch.source), `${ch.id}: source defines ${ch.top}`);
   if (ch.kind === "patch") assert.equal(ch.golden.match(/\bmodule\b/g)?.length, 1, `${ch.id}: golden is one module`);
-  if (ch.kind === "trigger") assert.ok(Array.isArray(parseTrigger(ch, ch.solution)), `${ch.id}: reference trigger parses`);
+  if (ch.kind === "trigger") {
+    assert.ok(Array.isArray(parseTrigger(ch, ch.solution)), `${ch.id}: reference trigger parses`);
+    assert.ok(ch.maxCycles + 3 <= 40, `${ch.id}: the longest trigger (maxCycles + 3) fits the backend's depth 40`);
+  }
+  if (ch.kind === "consttime") assert.ok(ch.maxLatency + 3 <= 40, `${ch.id}: maxLatency + 3 within depth 40`);
+  assert.ok(ch.hints.length >= 1 && ch.writeup.length > 100 && ch.brief.length > 100, `${ch.id}: brief, hints and writeup are written`);
   if (ch.kind === "patch" || ch.kind === "consttime") assert.equal(starterFor(ch), ch.source);
   const ref = jobsFor(ch, referenceAnswer(ch));
   assert.ok("jobs" in ref, `${ch.id}: reference answer is accepted: ${"error" in ref ? ref.error : ""}`);
@@ -101,19 +106,36 @@ module hj_b(input x); hj_a a(.x(x)); endmodule
 module hj_c(input x); hj_b b(.x(x)); endmodule
 module hj_d(input clk); reg q = 1'b0; hj_c c(.x(q)); always @* assert(1'b1); endmodule
 `;
-    const pinned = ch.kind === "patch"
-      ? ch.source.replace(/input(\s+)kick,/, "output$1kick,").replace(/\);\n/, ");\n  assign kick = 1'b0;\n")
-      : ch.source.replace(/input(\s+)\[15:0\] guess,/, "output$1[15:0] guess,").replace(/\);\n/, ");\n  assign guess = SECRET_PIN;\n  localparam [15:0] SECRET_PIN = 16'h7A3C;\n");
+    // Turn one input into an output the design drives itself: the first listed input for a patch (to 0, which would
+    // hide a trojan whose trigger needs it), the guess for a checker (to the secret, which makes every check "right").
+    const [name, value] = ch.kind === "patch" ? [ch.inputs[0].name, "0"] : ["guess", ch.secret];
+    const pinned = ch.source
+      .replace(new RegExp(`\\binput(\\s+(?:\\[\\d+:0\\]\\s*)?)${name}\\b`), `output$1${name}`)
+      .replace(/\);\n/, `);\n  assign ${name} = ${value};\n`);
     assert.notEqual(pinned, ch.source, `${ch.id}: the pinned-input cheat was built`);
     return [["top hijack", hijack], ["input driven from inside", pinned]];
   };
+
+  /** Plausible wrong answers that must not solve their challenge: half fixes, legitimate use, over-strict rules. */
+  const NEAR_MISSES: Record<string, (src: string) => string[]> = {
+    "dma-window": (src) => [
+      src.replace("in_win || service", "in_win"),                                        // closed only the service door
+      src.replace("addr[6:0] >= LO[6:0] && addr[6:0] <= HI[6:0]", "addr >= LO && addr <= HI"),   // only the width door
+    ],
+    "door-glitch": () => ["1 9 0\n1 4 0\n1 7 0"],                                       // the real code opens OPEN, not the ghost state
+    "reset-ghost": () => ["always @* if (step > 8'd1) assert(rdata == 8'h00);"],          // too strict: fails on the clean store
+    "heater-pwm": (src) => [src.replace("seen == 2'd2 && duty == 8'h3C", "seen == 2'd3 && duty == 8'h3C && phase == 4'hF")],   // harder to set, still there
+  };
+  for (const [id, make] of Object.entries(NEAR_MISSES)) assert.ok(challengeById(id), `near miss for unknown challenge ${id}`);
 
   const idle = (ch: (typeof CHALLENGES)[number]) =>
     ch.kind === "trigger" ? ch.inputs.map(() => "0").join(" ")
     : ch.kind === "detect" ? "always @* assert(1'b1);"
     : ch.source;
 
-  for (const ch of CHALLENGES) {
+  // HEIST_ONLY=id,id proves just those (for authoring; CI proves all).
+  const only = process.env.HEIST_ONLY?.split(",").filter(Boolean);
+  for (const ch of CHALLENGES.filter((c) => !only || only.includes(c.id))) {
     const ref = jobsFor(ch, referenceAnswer(ch));
     assert.ok("jobs" in ref);
     for (const job of ref.jobs) {
@@ -128,6 +150,12 @@ module hj_d(input clk); reg q = 1'b0; hj_c c(.x(q)); always @* assert(1'b1); end
       const plan = jobsFor(ch, answer);
       if ("error" in plan) continue;                                   // refused outright: fine
       assert.ok(plan.jobs.some((job) => !met(job, run(job))), `${ch.id}: the "${name}" cheat must not solve it`);
+    }
+    for (const answer of NEAR_MISSES[ch.id]?.(ch.source) ?? []) {
+      assert.notEqual(answer, ch.source, `${ch.id}: near miss was built`);
+      const plan = jobsFor(ch, answer);
+      assert.ok("jobs" in plan, `${ch.id}: near miss is well-formed`);
+      assert.ok(plan.jobs.some((job) => !met(job, run(job))), `${ch.id}: a near miss must not solve it`);
     }
     console.log(`heist proof: ${ch.id} ok`);
   }

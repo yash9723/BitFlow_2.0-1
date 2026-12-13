@@ -20,9 +20,10 @@ export interface AchievementStats {
   repos: number; starsReceived: number; forksReceived: number; followers: number; following: number; starsGiven: number; comments: number;
   checksPassed: number; ipPublished: number; storms: number; mocksFinished: number; credentials: number; certificates: number;
   leagueBest: number; promotions: number;
+  heistSolved: number; heistNoHint: number; heistFirstBlood: number; heistKinds: number;
 }
 
-export type Group = "Solving" | "Silicon" | "Habits" | "Learning" | "Community" | "Engineering" | "Leagues";
+export type Group = "Solving" | "Silicon" | "Habits" | "Learning" | "Community" | "Engineering" | "Leagues" | "Heist";
 
 export interface Achievement {
   id: string; title: string; description: string; group: Group; icon: IconName;
@@ -97,10 +98,16 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: "league-indium", title: "Indium League", description: "Reach the Indium league", group: "Leagues", icon: "trophy", test: (s) => s.leagueBest >= 4 },
   { id: "league-tungsten", title: "Tungsten League", description: "Reach the Tungsten league", group: "Leagues", icon: "trophy", test: (s) => s.leagueBest >= 7 },
   { id: "league-graphene", title: "Graphene", description: "Reach the top league", group: "Leagues", icon: "trophy", hidden: true, test: (s) => s.leagueBest >= 9 },
+
+  // Silicon Heist (lib/heist): hardware-security challenges.
+  ...series("heist", "Heist", "chip", "heistSolved", [[1, "Ghost Hunter", "Solve a Silicon Heist challenge"], [6, "Red Team", "Solve 6 Silicon Heist challenges"], [18, "Netlist Exorcist", "Solve 18 Silicon Heist challenges"]]),
+  ...series("heist-unassisted", "Heist", "star", "heistNoHint", [[1, "Unassisted", "Solve a Heist challenge without taking a hint"], [5, "Cold Read", "Solve 5 Heist challenges without hints"]]),
+  { id: "heist-first-blood", title: "First Blood", description: "Be the first to solve a Heist challenge", group: "Heist", icon: "flame", test: (s) => s.heistFirstBlood >= 1 },
+  { id: "heist-toolkit", title: "Full Toolkit", description: "Solve one of each Heist kind: trigger, patch, timing leak and detector", group: "Heist", icon: "gate", test: (s) => s.heistKinds >= 4 },
 ];
 
 export const ACHIEVEMENT_BY_ID = new Map(ACHIEVEMENTS.map((a) => [a.id, a]));
-export const GROUPS: Group[] = ["Solving", "Silicon", "Habits", "Learning", "Community", "Engineering", "Leagues"];
+export const GROUPS: Group[] = ["Solving", "Silicon", "Habits", "Learning", "Community", "Engineering", "Leagues", "Heist"];
 
 /** Ids of every achievement whose test passes on these stats. */
 export const earnedBy = (s: AchievementStats) => ACHIEVEMENTS.filter((a) => a.test(s)).map((a) => a.id);

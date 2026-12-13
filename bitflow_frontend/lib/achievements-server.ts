@@ -10,6 +10,7 @@ import { currentStreak, todayKey } from "@/lib/daily";
 import { parseSlugs } from "@/lib/contests";
 import { ACADEMY_TOPICS } from "@/lib/academy-content";
 import { ACHIEVEMENT_BY_ID, earnedBy, type Achievement, type AchievementStats } from "@/lib/achievements";
+import { challengeById } from "@/lib/heist/challenges";
 
 const BAND: Record<string, string> = { beginner: "Easy", intermediate: "Medium", advanced: "Hard", Easy: "Easy", Medium: "Medium", Hard: "Hard" };
 const DAY = 86_400_000;
@@ -36,7 +37,7 @@ export async function statsFor(userId: string): Promise<AchievementStats> {
     solved, firstTry, submissions, counterexamples, langs, cleanLayouts, positiveSlack, speed, recentSubs, xp,
     beginnerTotal, contests, recruited, lessons, labs, onRealBoard, perfectQuizzes, cards, cardsMature,
     designs, followers, following, starsGiven, comments, repoComments, checksPassed, ipPublished, storms, mocks,
-    credentials, certificates, league, promotions,
+    credentials, certificates, league, promotions, heist,
   ] = await Promise.all([
     prisma.userProgress.findMany({ where: { userId, solved: true }, select: { question: { select: { difficulty: true, category: true, learningLevel: true } } } }),
     prisma.submission.findMany({ where: { userId, accepted: true, attemptNumber: 1, submissionType: "SUBMIT" }, distinct: ["problemId"], select: { problemId: true } }),
@@ -72,7 +73,15 @@ export async function statsFor(userId: string): Promise<AchievementStats> {
     prisma.certificate.count({ where: { userId, revokedAt: null } }),
     prisma.userLeague.findUnique({ where: { userId }, select: { bestTier: true } }),
     prisma.leagueMembership.count({ where: { userId, result: "up" } }),
+    prisma.heistSolve.findMany({ where: { userId, solvedAt: { not: null } }, select: { challengeId: true, hintsUsed: true, solvedAt: true } }),
   ]);
+  // First blood: the earliest ranked solve of a challenge is yours (same rule as lib/heist/server.ts, read not stored).
+  const firsts = heist.length ? await prisma.heistSolve.groupBy({
+    by: ["challengeId"],
+    where: { challengeId: { in: heist.map((h) => h.challengeId) }, solvedAt: { not: null }, user: { role: { not: "ADMIN" }, bannedAt: null } },
+    _min: { solvedAt: true },
+  }) : [];
+  const firstAt = new Map(firsts.map((f) => [f.challengeId, f._min.solvedAt?.getTime()]));
 
   const contested = contests.length > 0 && !!(await prisma.submission.findFirst({
     where: { userId, submissionType: "SUBMIT", OR: contests.map((c) => ({ createdAt: { gte: c.startsAt, lt: c.endsAt }, question: { slug: { in: parseSlugs(c.problemSlugs) } } })) },
@@ -105,6 +114,10 @@ export async function statsFor(userId: string): Promise<AchievementStats> {
     comments: comments + repoComments,
     checksPassed, ipPublished, storms, mocksFinished: mocks, credentials, certificates,
     leagueBest: league?.bestTier ?? 0, promotions,
+    heistSolved: heist.length,
+    heistNoHint: heist.filter((h) => h.hintsUsed === 0).length,
+    heistFirstBlood: heist.filter((h) => firstAt.get(h.challengeId) === h.solvedAt!.getTime()).length,
+    heistKinds: new Set(heist.map((h) => challengeById(h.challengeId)?.kind).filter(Boolean)).size,
   };
 }
 

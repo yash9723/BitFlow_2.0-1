@@ -12,7 +12,7 @@ const zero: AchievementStats = {
   beginnerAll: false, contested: false, recruited: 0, lessons: 0, labs: 0, onRealBoard: 0, perfectQuizzes: 0,
   cardsReviewed: 0, cardsMature: 0, repos: 0, starsReceived: 0, forksReceived: 0, followers: 0, following: 0,
   starsGiven: 0, comments: 0, checksPassed: 0, ipPublished: 0, storms: 0, mocksFinished: 0, credentials: 0,
-  certificates: 0, leagueBest: 0, promotions: 0,
+  certificates: 0, leagueBest: 0, promotions: 0, heistSolved: 0, heistNoHint: 0, heistFirstBlood: 0, heistKinds: 0,
 };
 const max = Object.fromEntries(Object.entries(zero).map(([k, v]) => [k, typeof v === "boolean" ? true : 1e9])) as unknown as AchievementStats;
 
@@ -31,6 +31,8 @@ const one = (k: keyof AchievementStats, n: number) => earnedBy({ ...zero, [k]: n
 assert.ok(one("solved", 1).includes("first-solve") && !one("solved", 9).includes("solved-10") && one("solved", 10).includes("solved-10"));
 assert.ok(one("solvedHard", 1).includes("hard-1") && !one("solvedHard", 1).includes("hard-10"));
 assert.ok(!one("leagueBest", 8).includes("league-graphene") && one("leagueBest", 9).includes("league-graphene"));
+assert.ok(one("heistSolved", 1).includes("heist-1") && !one("heistSolved", 17).includes("heist-18") && one("heistSolved", 18).includes("heist-18"));
+assert.ok(!one("heistKinds", 3).includes("heist-toolkit") && one("heistKinds", 4).includes("heist-toolkit"));
 
 assert.equal(rarity(0.5), "Legendary");
 assert.equal(rarity(3), "Epic");
