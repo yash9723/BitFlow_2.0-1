@@ -7,7 +7,6 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import Readme from "@/components/Readme";
 import PixelLoader from "@/components/pixel/PixelLoader";
 import type { HeistKind } from "@/lib/heist/types";
@@ -27,7 +26,6 @@ interface Props {
 type Verdict = { tone: "ok" | "miss" | "error"; text: string } | null;
 
 export default function HeistSolver(p: Props) {
-  const router = useRouter();
   const draftKey = `heist:${p.id}`;
   const [answer, setAnswer] = useState(p.starter);
   const [hints, setHints] = useState(p.hints);
@@ -70,7 +68,6 @@ export default function HeistSolver(p: Props) {
     if (!data.solved) return setVerdict({ tone: "miss", text: data.message });
     setSolved(true); setEarned(data.points); setWriteup(data.writeup);
     setVerdict({ tone: "ok", text: data.firstSolve ? `Solved. +${data.points} points.` : "Solved again. Your points are already counted." });
-    router.refresh();
   }
 
   const code = p.kind !== "trigger";
