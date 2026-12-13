@@ -10,6 +10,7 @@
     "url": "https://github.com/yash9723/BitFlow_2.0-1"
   },
   "homepage": "https://bitflowvlsi.com",
+  "icon": "media/icon.png",
   "engines": {
     "vscode": "^1.85.0"
   },

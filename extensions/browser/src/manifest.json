@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "description": "Open Verilog, SystemVerilog and VHDL files from GitHub and GitLab in BitFlow's Sandbox, and see your streak, daily challenge and flashcards.",
   "homepage_url": "https://bitflowvlsi.com",
-  "action": { "default_popup": "popup.html", "default_title": "BitFlow" },
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "action": { "default_popup": "popup.html", "default_title": "BitFlow", "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" } },
   "permissions": ["storage"],
   "host_permissions": ["https://bitflowvlsi.com/*"],
   "content_scripts": [
