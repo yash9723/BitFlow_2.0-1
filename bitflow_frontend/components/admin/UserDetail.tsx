@@ -174,7 +174,7 @@ export default function UserDetail({ id, role, meId }: { id: string; role: strin
   const empty = (what: string) => <li className="px-4 py-4 text-[12px] text-dim">{what}</li>;
 
   const stats: [string, string | number][] = [
-    ["XP", u.totalXp.toLocaleString()], ["Streak", `${u.dailyStreak} d`], ["Solved", u.solved], ["Runs + submits", u.counts.submissions],
+    ["XP", u.totalXp.toLocaleString()], ["Streak", `${u.dailyStreak} d`], ["Solved", u.solved], ["Runs", u.counts.submissions],
     ["Certificates", u.counts.certificates], ["Followers", u.counts.followers], ["Page visits", u.counts.visits], ["Signed in on", `${u.openSessions} device${u.openSessions === 1 ? "" : "s"}`],
   ];
   const reportLists: [string, Report[]][] = [["About them or their work", d.reportsAgainst], ["Filed by them", d.reportsBy]];

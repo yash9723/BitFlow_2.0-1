@@ -17,7 +17,7 @@ export default function PrivacyPage() {
   return (
     <>
       <h1>Privacy notice</h1>
-      <p className="text-ghost text-[12px]">Version {CONSENT_VERSION} · last updated 6 December 2026</p>
+      <p className="text-ghost text-[12px]">Version {CONSENT_VERSION} · last updated 13 December 2026</p>
 
       <p>
         {SITE_NAME} is run by {OPERATOR} (&quot;we&quot;), the Data Fiduciary for your personal data under India&apos;s Digital
@@ -92,6 +92,12 @@ export default function PrivacyPage() {
           people joined with their link and how many solved a problem, never who.</li>
         <li><strong>Reports</strong> you make about a repo, shared design or profile: what you reported, your reason and when,
           so an admin can review it. The person you reported isn&apos;t told who reported them.</li>
+        <li><strong>Pages you visit while signed in:</strong> the page address and the time, kept 90 days, so our staff can look
+          into abuse reports and help with support requests. Not recorded if you&apos;re under 18, or if your browser sends Do Not
+          Track or Global Privacy Control. Included in your data export and deleted with your account.</li>
+        <li><strong>Moderation records:</strong> if staff suspend your account or remove something you published, we keep the
+          reason, the end date and who did it. Staff may keep a private note on an account. You can ask for these through your
+          rights below.</li>
         <li><strong>Consent records:</strong> when you accepted this notice and, for under-18 accounts, the parent&apos;s name,
           relationship, choices and a keyed hash of their IP address, as evidence of consent.</li>
         <li><strong>Your nominee</strong>, if you name one (below).</li>
@@ -115,7 +121,8 @@ export default function PrivacyPage() {
         One strictly necessary cookie, <code>bitflow_session</code>, keeps you signed in for up to a week. If you open someone&apos;s
         invite link, a <code>bf_ref</code> cookie remembers who invited you for up to 30 days, until you sign up. Local storage keeps
         editor drafts on your own device. We count page views with a daily counter per page that stores no IP address,
-        account or identifier, and nothing is counted if your browser sends Do Not Track or Global Privacy Control.
+        account or identifier, and nothing is counted if your browser sends Do Not Track or Global Privacy Control. If you&apos;re
+        signed in, we also keep the pages you visit (see &quot;Pages you visit while signed in&quot; above).
         Google Analytics 4 runs only if you accept it in the cookie banner (anonymised IP, no advertising); &quot;Cookie
         settings&quot; at the bottom of the page changes your choice, and declining is as easy as accepting.
       </p>
@@ -144,6 +151,7 @@ export default function PrivacyPage() {
           everything linked to the account.</li>
         <li>Logs: error logs and an audit trail of privacy-related actions (consents, exports, deletions, admin changes) are kept for
           one year, as the DPDP Rules require, then deleted. After an account is deleted, the audit trail keeps only that it happened.</li>
+        <li>Pages you visit while signed in: 90 days.</li>
         <li>Rate-limit counters: deleted within an hour after they expire.</li>
         <li>Contact messages and feedback: deleted one year after we resolve them.</li>
         <li>Encrypted database backups: 14 days.</li>

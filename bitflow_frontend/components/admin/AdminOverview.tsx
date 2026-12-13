@@ -98,7 +98,7 @@ export default function AdminOverview() {
       <StatStrip>
         <Stat label="Users" value={data.users.total.toLocaleString()} hint={`+${data.users.new7d} this week`} />
         <Stat label="Active (7 d)" value={data.users.active7d.toLocaleString()} hint="ran or submitted code" tone="phosphor" />
-        <Stat label="Runs + submits (7 d)" value={data.submissions.last7d.toLocaleString()} hint={`${data.submissions.total.toLocaleString()} all time`} tone="info" />
+        <Stat label="Runs (7 d)" value={data.submissions.last7d.toLocaleString()} hint={`${data.submissions.total.toLocaleString()} all time`} tone="info" />
         <Stat label="Accept rate (7 d)" value={pct(data.submissions.acceptRate7d)} hint="of graded submits" tone="phosphor" />
         <Stat label="Errors (7 d)" value={data.errors7d} hint="server + browser" tone={data.errors7d ? "warn" : "phosphor"} />
         <SimulatorStatus />
