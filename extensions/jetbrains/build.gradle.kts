@@ -15,6 +15,9 @@ dependencies {
     intellijPlatform {
         intellijIdea("2026.2.5")
         testFramework(TestFrameworkType.Platform)
+        // Since 262, JCEF lives in the bundled "Web Browser (JCEF)" plugin's modules (IJPL-246446); see plugin.xml.
+        bundledModule("intellij.platform.ui.jcef")
+        bundledModule("intellij.libraries.jcef")
     }
 }
 
