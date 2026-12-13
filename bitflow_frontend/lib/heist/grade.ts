@@ -22,7 +22,8 @@ export type Jobs = { jobs: FormalJob[] } | { error: string };
 
 export const MAX_CODE = 20_000;
 export const MAX_PROPERTY = 3_000;
-const FORBIDDEN = /\b(assume|restrict)\b|`|\$anyconst|\$anyseq|\$allconst|\$allseq|anyconst|anyseq/;
+// Attributes too (but not `@(*)`): `(* top *)` would let an answer pick the top module and drop the harness.
+const FORBIDDEN = /\b(assume|restrict|anyconst|anyseq|allconst|allseq)\b|`|\(\*(?!\s*\))/;
 
 const decl = (p: Port) => (p.width > 1 ? `[${p.width - 1}:0] ` : "");
 const conn = (ports: Port[]) => ports.map((p) => `.${p.name}(${p.name})`).join(", ");
@@ -38,7 +39,7 @@ const RESET = `  reg [7:0] step = 8'd0;
 export function cleanCode(code: string, max: number): string | null {
   if (!code.trim()) return "Paste your answer first.";
   if (code.length > max) return `Keep it under ${max.toLocaleString()} characters.`;
-  if (FORBIDDEN.test(code)) return "Answers can't use assume, restrict, anyconst/anyseq, macros (`) or includes.";
+  if (FORBIDDEN.test(code)) return "Answers can't use assume, restrict, anyconst/anyseq, (* attributes *), macros (`) or includes.";
   return null;
 }
 
@@ -71,7 +72,7 @@ function triggerJobs(ch: TriggerChallenge, answer: string): Jobs {
     const cases = rows.map((r, i) => `      8'd${i + 1}: ${p.name} = ${p.width}'h${r[j].toString(16)};`).join("\n");
     return `  reg ${decl(p)}${p.name};\n  always @* case (step)\n${cases}\n      default: ${p.name} = ${p.width}'h0;\n    endcase`;
   }).join("\n");
-  const harness = `module heist_top(input clk);
+  const harness = `(* top *) module heist_top(input clk);
 ${RESET}
 ${drive}
 ${wires(ch.outputs)}
@@ -82,8 +83,8 @@ endmodule
   return { jobs: [{ design: ch.source, harness, depth: rows.length + 3, want: "failed", label: "the payload fires" }] };
 }
 
-/** The clean design renamed so it can sit beside the player's module of the same name. */
-export const asReference = (src: string, top: string) => src.replace(new RegExp(`\\bmodule\\s+${top}\\b`), "module heist_ref");
+/** A server-side design renamed so it can sit beside the player's module of the same name. */
+export const renamed = (src: string, top: string, as: string) => src.replace(new RegExp(`\\bmodule\\s+${top}\\b`), `module ${as}`);
 
 function patchJobs(ch: PatchChallenge, answer: string): Jobs {
   const bad = cleanCode(answer, MAX_CODE);
@@ -91,8 +92,8 @@ function patchJobs(ch: PatchChallenge, answer: string): Jobs {
   if (!new RegExp(`\\bmodule\\s+${ch.top}\\b`).test(answer)) return { error: `Keep the module name: module ${ch.top}.` };
   const outs = (tag: string) => ch.outputs.map((p) => ({ ...p, name: `${p.name}_${tag}` }));
   const bind = (tag: string) => [...ch.inputs.map((p) => `.${p.name}(${p.name})`), ...ch.outputs.map((p) => `.${p.name}(${p.name}_${tag})`)].join(", ");
-  const harness = `${asReference(ch.golden, ch.top)}
-module heist_top(input clk${freeIns(ch.inputs)});
+  const harness = `${renamed(ch.golden, ch.top, "heist_ref")}
+(* top *) module heist_top(input clk${freeIns(ch.inputs)});
 ${RESET}
 ${wires(outs("p"))}
 ${wires(outs("r"))}
@@ -103,7 +104,27 @@ ${ch.outputs.map((p) => `    assert(${p.name}_p == ${p.name}_r);`).join("\n")}
   end
 endmodule
 `;
-  return { jobs: [{ design: answer, harness, depth: ch.depth, want: "passed", label: "matches the clean design on every input" }] };
+  // Witness: the same harness with the trojaned original beside the answer must still find the difference. If it
+  // can't, the answer is constraining the harness (driving an input, hiding the asserts) and proves nothing.
+  const witness = `${renamed(ch.golden, ch.top, "heist_ref")}
+${renamed(ch.source, ch.top, "heist_orig")}
+(* top *) module heist_top(input clk${freeIns(ch.inputs)});
+${RESET}
+${wires(outs("p"))}
+${wires(outs("o"))}
+${wires(outs("r"))}
+  ${ch.top} yours(.clk(clk), .rst(rst), ${bind("p")});
+  heist_orig trojan(.clk(clk), .rst(rst), ${bind("o")});
+  heist_ref clean(.clk(clk), .rst(rst), ${bind("r")});
+  always @* if (step != 8'd0) begin
+${ch.outputs.map((p) => `    assert(${p.name}_o == ${p.name}_r);`).join("\n")}
+  end
+endmodule
+`;
+  return { jobs: [
+    { design: answer, harness, depth: ch.depth, want: "passed", label: "matches the clean design on every input" },
+    { design: answer, harness: witness, depth: ch.depth, want: "failed", label: "leaves the harness free" },
+  ] };
 }
 
 function constTimeJobs(ch: ConstTimeChallenge, answer: string): Jobs {
@@ -111,7 +132,7 @@ function constTimeJobs(ch: ConstTimeChallenge, answer: string): Jobs {
   if (bad) return { error: bad };
   if (!new RegExp(`\\bmodule\\s+${ch.top}\\b`).test(answer)) return { error: `Keep the module name: module ${ch.top}.` };
   const w = `[${ch.guessWidth - 1}:0]`;
-  const harness = `module heist_top(input clk);
+  const harness = `(* top *) module heist_top(input clk);
 ${RESET}
   wire start = step == 8'd1;
   (* anyconst *) reg ${w} ga;
@@ -129,7 +150,25 @@ ${RESET}
   end
 endmodule
 `;
-  return { jobs: [{ design: answer, harness, depth: ch.maxLatency + 3, want: "passed", label: "constant-time and correct" }] };
+  // Witness: beside your two copies, two copies of the leaky original on the same guesses must be caught leaking.
+  const witness = `${renamed(ch.source, ch.top, "heist_orig")}
+(* top *) module heist_top(input clk);
+${RESET}
+  wire start = step == 8'd1;
+  (* anyconst *) reg ${w} ga;
+  (* anyconst *) reg ${w} gb;
+  wire da, db, oka, okb, la, lb, lka, lkb;
+  ${ch.top} a(.clk(clk), .rst(rst), .start(start), .guess(ga), .done(da), .ok(oka));
+  ${ch.top} b(.clk(clk), .rst(rst), .start(start), .guess(gb), .done(db), .ok(okb));
+  heist_orig c(.clk(clk), .rst(rst), .start(start), .guess(ga), .done(la), .ok(lka));
+  heist_orig d(.clk(clk), .rst(rst), .start(start), .guess(gb), .done(lb), .ok(lkb));
+  always @* if (step != 8'd0) assert(la == lb);
+endmodule
+`;
+  return { jobs: [
+    { design: answer, harness, depth: ch.maxLatency + 3, want: "passed", label: "constant-time and correct" },
+    { design: answer, harness: witness, depth: ch.maxLatency + 3, want: "failed", label: "leaves the harness free" },
+  ] };
 }
 
 function detectJobs(ch: DetectChallenge, answer: string): Jobs {
@@ -137,7 +176,7 @@ function detectJobs(ch: DetectChallenge, answer: string): Jobs {
   if (bad) return { error: bad };
   if (/\b(module|endmodule|initial)\b/.test(answer)) return { error: "Write only the assertions: no module, endmodule or initial." };
   if (!/\bassert\b/.test(answer)) return { error: "Your answer needs at least one assert." };
-  const harness = `module heist_top(input clk${freeIns(ch.inputs)});
+  const harness = `(* top *) module heist_top(input clk${freeIns(ch.inputs)});
 ${RESET}
 ${wires(ch.outputs)}
   ${ch.top} dut(.clk(clk), .rst(rst), ${conn([...ch.inputs, ...ch.outputs])});
@@ -176,5 +215,6 @@ export function missMessage(job: FormalJob, r: FormalOutcome): string {
     "constant-time and correct": "Your checker's timing or result still depends on the guess, or it isn't right.",
     "holds on the clean design": "Your assertion also fails on the clean design: it flags behaviour that's fine.",
     "catches the trojan": "Your assertion holds on the trojaned design too: it doesn't catch the trojan.",
+    "leaves the harness free": "Your design drives or constrains the checker's inputs, so the check proves nothing. Keep the original ports.",
   } as Record<string, string>)[job.label] ?? "Not yet.";
 }

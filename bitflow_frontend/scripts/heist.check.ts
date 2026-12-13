@@ -41,6 +41,9 @@ for (const ch of CHALLENGES) {
 assert.match(cleanCode("module watchdog(); initial assume(0); endmodule", 1000) ?? "", /assume/);
 assert.match(cleanCode("`include \"x.v\"", 1000) ?? "", /macros/);
 assert.match(cleanCode("(* anyconst *) reg x;", 1000) ?? "", /anyconst/);
+assert.match(cleanCode("(* top *) module m(); endmodule", 1000) ?? "", /attributes/);
+assert.match(cleanCode("reg [3:0] q = $allseq;", 1000) ?? "", /anyconst/);
+assert.equal(cleanCode("always @(*) x = y; always @( * ) z = w;", 1000), null, "@(*) is fine");
 const trig = CHALLENGES.find((c) => c.kind === "trigger")!;
 assert.ok("error" in jobsFor(trig, "1 zz"), "non-hex refused");
 assert.ok("error" in jobsFor(trig, "1 7f); $finish; //"), "no source through a trigger");
@@ -89,6 +92,22 @@ if (process.env.HEIST_FORMAL === "1") {
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   };
 
+  /** Cheats a design answer could try: steal the top module, or turn a free harness input into a driven output. */
+  const attacks = (ch: (typeof CHALLENGES)[number]): [string, string][] => {
+    if (ch.kind !== "patch" && ch.kind !== "consttime") return [];
+    const hijack = `${ch.source}
+module hj_a(input x); endmodule
+module hj_b(input x); hj_a a(.x(x)); endmodule
+module hj_c(input x); hj_b b(.x(x)); endmodule
+module hj_d(input clk); reg q = 1'b0; hj_c c(.x(q)); always @* assert(1'b1); endmodule
+`;
+    const pinned = ch.kind === "patch"
+      ? ch.source.replace(/input(\s+)kick,/, "output$1kick,").replace(/\);\n/, ");\n  assign kick = 1'b0;\n")
+      : ch.source.replace(/input(\s+)\[15:0\] guess,/, "output$1[15:0] guess,").replace(/\);\n/, ");\n  assign guess = SECRET_PIN;\n  localparam [15:0] SECRET_PIN = 16'h7A3C;\n");
+    assert.notEqual(pinned, ch.source, `${ch.id}: the pinned-input cheat was built`);
+    return [["top hijack", hijack], ["input driven from inside", pinned]];
+  };
+
   const idle = (ch: (typeof CHALLENGES)[number]) =>
     ch.kind === "trigger" ? ch.inputs.map(() => "0").join(" ")
     : ch.kind === "detect" ? "always @* assert(1'b1);"
@@ -105,6 +124,11 @@ if (process.env.HEIST_FORMAL === "1") {
     const none = jobsFor(ch, idle(ch));
     assert.ok("jobs" in none, `${ch.id}: do-nothing answer is well-formed`);
     assert.ok(none.jobs.some((job) => !met(job, run(job))), `${ch.id}: the do-nothing answer must not solve it`);
+    for (const [name, answer] of attacks(ch)) {
+      const plan = jobsFor(ch, answer);
+      if ("error" in plan) continue;                                   // refused outright: fine
+      assert.ok(plan.jobs.some((job) => !met(job, run(job))), `${ch.id}: the "${name}" cheat must not solve it`);
+    }
     console.log(`heist proof: ${ch.id} ok`);
   }
   console.log("heist formal: ok");
