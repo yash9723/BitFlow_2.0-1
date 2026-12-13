@@ -20,7 +20,7 @@ export const HOME_FAQ: Faq[] = [
   },
   {
     q: "Do I need to install a Verilog simulator?",
-    a: "No. You write and run code in your browser. Simulation runs on BitFlow's servers using open-source tools: Icarus Verilog and Verilator for Verilog and SystemVerilog, GHDL for VHDL, and Yosys for synthesis.",
+    a: "No. You write and run code in your browser. Simulation runs on BitFlow's servers using Icarus Verilog and Verilator for Verilog and SystemVerilog, GHDL for VHDL, and Yosys for synthesis.",
   },
   {
     q: "Can I learn digital electronics here if I am a beginner?",

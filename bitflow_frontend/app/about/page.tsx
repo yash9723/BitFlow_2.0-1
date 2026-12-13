@@ -1,6 +1,6 @@
 /**
  * app/about/page.tsx — About BitFlow, laid out like a datasheet: a hero, live key figures (refreshed hourly), then
- * numbered sections: mission, founders, what you can build, the open-source tools it runs on, and where to follow us.
+ * numbered sections: mission, founders, what you can build, the toolchain it runs on, and where to follow us.
  * Metadata is in app/about/layout.tsx.
  */
 import Image from "next/image";
@@ -142,7 +142,7 @@ export default async function AboutPage() {
           </ul>
         </Section>
 
-        <Section n={4} id="open-source" title="Built on open source">
+        <Section n={4} id="toolchain" title="Toolchain">
           <div className={PROSE}>
             <p>
               Simulation in your browser runs <a className={A} href="https://github.com/steveicarus/iverilog">Icarus Verilog</a> (GPL-2.0-or-later),

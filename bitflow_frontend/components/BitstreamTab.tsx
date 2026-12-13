@@ -186,7 +186,7 @@ export default function BitstreamTab({ designCode, language }: { designCode: str
   );
 }
 
-/** How to load the bitstream onto the board with the open-source tools. */
+/** How to load the bitstream onto the board with openFPGALoader. */
 function ProgramHelp({ boardId, file }: { boardId: BoardId; file: string }) {
   const b = BOARDS[boardId];
   const cmd = `openFPGALoader -b ${b.loader} ${file}`;
@@ -201,7 +201,7 @@ function ProgramHelp({ boardId, file }: { boardId: BoardId; file: string }) {
     <div className="text-[10px] text-dim space-y-1 max-w-2xl">
       <p>
         {FLASH[boardId] ? "Flash to the board… programs it over USB from this browser (Chrome or Edge). Or from a terminal: install " : "To program the board, install "}
-        <span className="text-ghost">openFPGALoader</span> (part of the open-source OSS CAD Suite), plug the board in over USB and run:
+        <span className="text-ghost">openFPGALoader</span> (part of the OSS CAD Suite), plug the board in over USB and run:
       </p>
       <pre className="bg-void border border-rim rounded px-2 py-1 text-pale">{cmd}</pre>
       {b.family === "ice40"
