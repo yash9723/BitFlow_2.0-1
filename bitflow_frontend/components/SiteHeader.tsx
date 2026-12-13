@@ -43,6 +43,7 @@ export const NAV_LINKS: { href: string; label: string; wide?: boolean }[] = [
 ];
 const MORE_LINKS: { href: string; label: string }[] = [
   { href: "/announcements", label: "Announcements" },
+  { href: "/heist", label: "Silicon Heist" },
   { href: "/flash", label: "Flash a board" },
   { href: "/academy/roadmap", label: "VLSI roadmap" },
   { href: "/articles", label: "Articles" },

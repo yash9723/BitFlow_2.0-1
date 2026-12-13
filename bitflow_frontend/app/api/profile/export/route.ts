@@ -78,13 +78,14 @@ export async function GET(request: Request) {
   if (!user) return NextResponse.json({ error: "Account not found." }, { status: 404 });
   await audit(id, "data.exported", id);
   // Engagement: flashcard schedules, achievements, leagues, push devices (lib/fsrs.ts, achievements, leagues, push).
-  const [cardReviews, achievements, leagueWeeks, league, pushDevices] = await Promise.all([
+  const [cardReviews, achievements, leagueWeeks, league, pushDevices, heistSolves] = await Promise.all([
     prisma.cardReview.findMany({ where: { userId: id }, orderBy: { cardId: "asc" }, select: { cardId: true, due: true, stability: true, difficulty: true, reps: true, lapses: true, lastReview: true } }),
     prisma.userAchievement.findMany({ where: { userId: id }, orderBy: { earnedAt: "asc" }, select: { achievementId: true, earnedAt: true } }),
     prisma.leagueMembership.findMany({ where: { userId: id }, orderBy: { week: "asc" }, select: { week: true, tier: true, finalRank: true, result: true } }),
     prisma.userLeague.findUnique({ where: { userId: id }, select: { tier: true, bestTier: true, optOut: true } }),
     // The push address only: its keys are a credential for that device, not data about you.
     prisma.pushSubscription.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { endpoint: true, createdAt: true } }),
+    prisma.heistSolve.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { challengeId: true, hintsUsed: true, attempts: true, points: true, solvedAt: true, createdAt: true } }),
   ]);
   const photo = await prisma.userPhoto.findUnique({ where: { userId: id }, select: { mime: true, data: true, createdAt: true, removedAt: true } });
 
@@ -135,6 +136,7 @@ export async function GET(request: Request) {
     achievements,
     league: { current: league, weeks: leagueWeeks },
     pushDevices,
+    siliconHeist: heistSolves,
     certificates: certificates.map((c) => ({ ...c, url: `/c/${c.id}` })),
     comments: comments.map(({ question, ...c }) => ({ problem: question.slug, ...c })),
     mockInterviews: mocks.map((m) => ({ ...m, problems: parse(m.problems), timeline: parse(m.timeline) })),

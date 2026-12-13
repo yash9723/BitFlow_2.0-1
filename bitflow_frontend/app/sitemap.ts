@@ -24,7 +24,7 @@ const SITEMAP_PAGES: [path: string, priority: number][] = [
   ["/academy", 0.9], ["/academy/roadmap", 0.6],
   ...ACADEMY_TOPIC_META.map((t): [string, number] => [`/academy/${t.slug}`, 0.8]),
   ["/articles", 0.8], ...ARTICLES.map((a): [string, number] => [`/articles/${a.slug}`, 0.7]),
-  ["/leaderboard", 0.6], ["/problems", 0.8], ["/privacy", 0.3], ["/terms", 0.3], ["/contact", 0.4], ["/flash", 0.7], ["/explore", 0.6],
+  ["/leaderboard", 0.6], ["/problems", 0.8], ["/privacy", 0.3], ["/terms", 0.3], ["/contact", 0.4], ["/flash", 0.7], ["/explore", 0.6], ["/heist", 0.7],
   ...STUDIO_TOOLS.map((t): [string, number] => [t.href, 0.7]),
   ...CHALLENGES.map((c): [string, number] => [`/studio/challenges/${c.id}`, 0.5]),
 ];
