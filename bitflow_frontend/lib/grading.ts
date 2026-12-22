@@ -14,7 +14,8 @@ import type { Testcase, TestcaseVerdict } from "@/lib/problem-types";
 import type { SimulateResponse, TestbenchLanguage } from "@/lib/types";
 import { createHash } from "node:crypto";
 import { unstable_cache } from "next/cache";
-import { equivalenceOnBackend, formalOnBackend, fpgaOnBackend, simulateOnBackend } from "@/lib/backend";
+import { equivalenceOnBackend, formalOnBackend, fpgaOnBackend, metricsOnBackend, simulateOnBackend } from "@/lib/backend";
+import type { GradedModule } from "@/lib/synth/yosys";
 import { parseVcd, type ParsedVcd, type VcdSignal } from "@/lib/vcd-parser";
 import { generateMutants, parseMutants, pickMutants, type Mutant } from "@/lib/mutants";
 import { getArenaProblemBySlug } from "@/lib/arena";
@@ -81,13 +82,32 @@ const ALLOWED_SYSTEM_FUNCTIONS = new Set([
   "$random", "$urandom", "$urandom_range",
 ]);
 const ALLOWED_DIRECTIVES = new Set(["timescale", "default_nettype"]);
+/** Attributes a graded design can't set. Others (full_case, ram_style, keep, …) are fine. */
+const FORBIDDEN_ATTRIBUTE = /(?:^|,)\s*\\?(top|blackbox|whitebox|lib_whitebox|keep_hierarchy)\b/;
+
+/**
+ * Verilog with comments blanked, strings emptied and odd escaped names replaced (\a+b by _, \a.b by \.). One
+ * left-to-right pass, so a "//" or "/*" inside a string can't hide the code after it, and a quote in a comment or a
+ * name can't start a string.
+ */
+function codeOnly(source: string): string {
+  const name = (m: string) => (/^\\[A-Za-z_]\w*$/.test(m) ? m : m.includes(".") ? "\\." : "_");
+  return source.replace(/\\[^ \t\b\f\r\n]+|"(?:\\[\s\S]|[^"\\\n])*"|\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*/g,
+    (m) => (m[0] === "\\" ? name(m) : m[0] === '"' ? '""' : " "));
+}
 
 /** Why a design may not be graded, or null if it is acceptable. */
 export function designPolicyViolation(design: string, testbenches: string[]): string | null {
-  // One left-to-right pass, so a "//" or "/*" inside a string can't hide the code after it
-  // (and a quote inside a comment can't start a string).
-  const code = design.replace(/"(?:\\.|[^"\\\n])*"|\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*/g,
-    (m) => (m[0] === '"' ? '""' : " "));
+  if (/[\0-\x08\v\f\x0e-\x1f]|\r(?!\n)/.test(design)) {
+    return "The design has control characters or old Mac line endings in it. Save it with normal line endings and submit again.";
+  }
+  if (/\btranslate_off\b/.test(design)) return "'translate_off' isn't allowed in a submitted design: all of it is graded.";
+
+  const code = codeOnly(design);
+  for (const [, names] of code.matchAll(/\(\*(?!\s*\))([\s\S]*?)\*\)/g)) {
+    const attribute = names.match(FORBIDDEN_ATTRIBUTE);
+    if (attribute) return `The attribute (* ${attribute[1]} *) isn't allowed in a submitted design.`;
+  }
 
   for (const [task] of code.matchAll(/\$[A-Za-z_][\w$]*/g)) {
     if (!ALLOWED_SYSTEM_FUNCTIONS.has(task)) {
@@ -120,6 +140,60 @@ export function gradingTestbenches(q: GradableQuestion): string[] {
   return [q.publicTestbench, q.hiddenTestbench ?? "", ...cases.map((c) => c.testbench)].filter(Boolean);
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Optimization scores: measure the graded module, as the hidden tests instantiate it.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// <module> [#(<overrides>)] <instance> [<range>] (
+const INSTANCE = /\b([A-Za-z_]\w*)(?:\s*#\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*|\s+)[A-Za-z_]\w*\s*(?:\[[^\]]*\]\s*)?\(/g;
+
+/**
+ * The modules of `design` that the tests behind the verdict (gradeDesign) instantiate, each once: at its own
+ * parameter values if a test uses those, else with the first #(...) overrides. null when that can't be told or
+ * measured, e.g. an override that isn't a plain number.
+ */
+export function gradedModules(q: GradableQuestion, design: string): GradedModule[] | null {
+  const code = codeOnly(design);
+  if (code.includes("\\.")) return null;     // \a.b is one name here but a path to Yosys
+  const declared = new Set([...code.matchAll(/\bmodule\s+\\?([A-Za-z_]\w*)/g)].map((m) => m[1]));
+  const cases = parseTestcases(q.hiddenTestcases);
+  const found = new Map<string, string>();   // module -> its overrides, "" for none
+  for (const tb of cases.length ? cases.map((c) => c.testbench) : [q.hiddenTestbench || q.publicTestbench]) {
+    const instances = [...codeOnly(tb).matchAll(INSTANCE)].filter(([, top]) => declared.has(top));
+    if (!instances.length) return null;
+    for (const [, top, overrides = ""] of instances) {
+      if (!found.has(top) || !overrides.trim()) found.set(top, overrides.trim());
+    }
+  }
+  const graded: GradedModule[] = [];
+  for (const [top, overrides] of found) {
+    const parameters: Record<string, number> = {};
+    const rest = overrides.replace(/\.([A-Za-z_]\w*)\s*\(\s*(\d[\d_]*)\s*\)/g, (_, name, value) => {
+      parameters[name] = Number(value.replace(/_/g, ""));
+      return "";
+    });
+    if (/[^\s,]/.test(rest)) return null;
+    graded.push({ top, parameters });
+  }
+  return graded;
+}
+
+export interface OptimizationScores { gates: number; depth: number; ffBits: number; areaUm2: number | null }
+
+/** Scores for the leaderboards, or null when the graded module can't be measured. Throws only on backend failure. */
+export async function measureDesign(q: GradableQuestion, design: string): Promise<OptimizationScores | null> {
+  const graded = gradedModules(q, design);
+  if (!graded) return null;
+  const replies = await Promise.all(graded.map((g) => metricsOnBackend(design, g)));
+  // The reply names the module it measured. One that doesn't comes from a simulator that ignored `top`: not a score.
+  if (!replies.every(({ status, data }, i) => status === 200 && data?.ok && data.top === graded[i].top)) return null;
+  const all = (key: string): number[] => replies.map(({ data }) => data[key]);
+  const sum = (key: string) => all(key).reduce((a, b) => a + b, 0);
+  return {
+    gates: sum("gates"), depth: Math.max(...all("depth")), ffBits: sum("ffBits"),
+    areaUm2: all("areaUm2").every((a) => typeof a === "number") ? +sum("areaUm2").toFixed(2) : null,
+  };
+}
 
 /** Whether hidden testcases are judged by comparing stdout with `expected`. */
 export function usesStdoutCompare(q: { learningLevel: string; expectedOutputMode: string }): boolean {

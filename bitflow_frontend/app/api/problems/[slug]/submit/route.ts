@@ -20,10 +20,10 @@ import { lockedBehind } from "@/lib/unlock";
 import { rateLimit } from "@/lib/rate-limit";
 import {
   counterexampleTable, designPolicyViolation, measureFmax, timingTarget, failingTestWaveform, findCounterexample, formalPolicyViolation, gradeDesign, publicVerdicts,
-  gradeFormal, gradeTestbench, gradingTestbenches, testbenchPolicyViolation,
+  gradeFormal, gradeTestbench, gradingTestbenches, measureDesign, testbenchPolicyViolation,
 } from "@/lib/grading";
 import { recordSubmission } from "@/lib/record-submission";
-import { designAsVerilog, metricsOnBackend } from "@/lib/backend";
+import { designAsVerilog } from "@/lib/backend";
 import { claimDailyBonus, getDailyQuestion } from "@/lib/daily";
 import { reportError } from "@/lib/error-log";
 import { problemHref } from "@/lib/problem-href";
@@ -158,12 +158,7 @@ export async function POST(
   const failingWaveform = writesTb || attempt ? Promise.resolve(null) : failingTestWaveform(question, gradedCode, grade, language === "verilog");
   const counterexample  = grade.accepted || writesTb || tooSlow || attempt ? Promise.resolve(null) : findCounterexample(question, gradedCode);
   // Optimization scores for the leaderboard (accepted designs only; never affects the verdict)
-  const metrics = grade.accepted && !writesTb
-    ? metricsOnBackend(gradedCode)
-        .then(({ status, data }) => (status === 200 && data?.ok ? { gates: data.gates as number, depth: data.depth as number, ffBits: data.ffBits as number,
-                                                        areaUm2: typeof data.areaUm2 === "number" ? data.areaUm2 : null } : null))
-        .catch(() => null)
-    : Promise.resolve(null);
+  const metrics = grade.accepted && !writesTb ? measureDesign(question, gradedCode).catch(() => null) : Promise.resolve(null);
 
   const xpReward = grade.accepted ? question.xpReward : 0;   // worth this much on a first solve
 

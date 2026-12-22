@@ -241,6 +241,15 @@ def test_metrics_area_matches_asic(client):
 
 
 @needs_asic
+def test_metrics_area_is_of_the_module_asked_for(client):
+    others = "\n".join(["module n0(input a, output y); assign y = ~a; endmodule",
+                        *(f"module n{i}(input a, output y); n{i - 1} u(a, y); endmodule" for i in range(1, 4))])
+    m = client.post("/metrics", json={"design_v": f"{COUNTER}\n{others}\n", "top": "counter4"}).json()
+    assert m["ok"] and m["top"] == "counter4"
+    assert m["areaUm2"] == pytest.approx(_asic(client, design_v=COUNTER, period_ns=10)["areaUm2"], rel=0.05)
+
+
+@needs_asic
 def test_too_fast_clock_violates(client):
     t = _asic(client, design_v=COUNTER, period_ns=0.5)["timing"]
     assert not t["setup"]["met"] and t["setup"]["slack"] < 0 and t["wnsNs"] < 0

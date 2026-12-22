@@ -76,16 +76,17 @@ write_verilog -noattr -noexpr -nohex -nodec netlist.v
 write_json gates.json
 """
 
-def sky130_area(tmpdir: str) -> Optional[float]:
+def sky130_area(tmpdir: str, elaborate: str) -> Optional[float]:
     """
     Standard-cell area in µm² of tmpdir/design.v on Sky130 HD, mapped as /asic maps it
-    (no timing). For the area leaderboard (POST /metrics); None when the library or yosys is
-    missing or synthesis fails, so a missing score never fails a submission.
+    (no timing). For the area leaderboard (POST /metrics), whose `elaborate` command says which
+    module; None when the library or yosys is missing or synthesis fails, so a missing score
+    never fails a submission.
     """
     if not os.path.exists(LIB):
         return None
     _write(tmpdir, "latch_map.v", LATCH_MAP)
-    script = SYNTH_SCRIPT.format(elaborate="synth -auto-top -flatten", lib=LIB, dont_use=DONT_USE, period_ps=10000)
+    script = SYNTH_SCRIPT.format(elaborate=elaborate, lib=LIB, dont_use=DONT_USE, period_ps=10000)
     _write(tmpdir, "area.ys", script.replace("write_verilog -noattr -noexpr -nohex -nodec netlist.v\n", "")
                                     .replace("write_json gates.json\n", "").replace("stat.json", "area.json"))
     try:

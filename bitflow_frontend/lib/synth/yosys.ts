@@ -32,8 +32,16 @@ opt_clean
 write_json rtl.json
 `;
 
-export const METRICS_SCRIPT = `read_verilog -sv design.v
-synth -auto-top -flatten -noabc
+/** A module as a testbench instantiates it: its name and its #(.NAME(value)) overrides. */
+export interface GradedModule { top: string; parameters: Record<string, number> }
+
+const elaborate = ({ top, parameters }: GradedModule) => [
+  `hierarchy -top ${top}`, ...Object.entries(parameters).map(([p, v]) => `chparam -set ${p} ${v} ${top}`), `synth -top ${top} -flatten`,
+].join("\n");
+
+/** Scores of the `graded` module, or of the top Yosys picks. */
+export const metricsScript = (graded?: GradedModule) => `read_verilog -sv design.v
+${graded ? elaborate(graded) : "synth -auto-top -flatten"} -noabc
 abc -g AND,NAND,OR,NOR,XOR,XNOR,MUX
 opt_clean
 tee -q -o stat.json stat -json

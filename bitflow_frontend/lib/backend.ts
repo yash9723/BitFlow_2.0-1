@@ -5,6 +5,7 @@
  */
 
 import { generateBackendJwt } from "@/lib/jwt";
+import type { GradedModule } from "@/lib/synth/yosys";
 
 export interface SimulateBody {
   design_v:    string;
@@ -186,9 +187,12 @@ export function simulateOnBackend(body: SimulateBody): Promise<{ status: number;
   return postToBackend("/simulate", body);
 }
 
-/** POST /metrics: gate count, flip-flop bits and logic depth of a design. */
-export function metricsOnBackend(design_v: string): Promise<{ status: number; data: any }> {
-  return postToBackend("/metrics", { design_v });
+/**
+ * POST /metrics: gate count, flip-flop bits and logic depth of the `graded` module, or of the top Yosys picks.
+ * The reply names the module measured (`top`); a simulator from before `top` existed doesn't (lib/grading.ts measureDesign).
+ */
+export function metricsOnBackend(design_v: string, graded?: GradedModule): Promise<{ status: number; data: any }> {
+  return postToBackend("/metrics", { design_v, ...graded });
 }
 
 /** POST /fpga: LUT / flip-flop / block RAM / DSP estimate for an iCE40 or Xilinx 7-series part. */
