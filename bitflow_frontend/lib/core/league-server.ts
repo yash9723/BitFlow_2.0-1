@@ -2,6 +2,7 @@
  * lib/core/league-server.ts — the Core League on the server (rules: lib/core/race.ts; calendar and scores: season.ts).
  *   enter(userId, code)      check a CPU, race it, measure its clock and area, and keep it if it's right
  *   league(viewerId, season) the three boards, the programs that count so far and your own entries
+ *   classRace(viewerId, ids, named) the same boards for one class
  *   racer(id, viewerId)      one entry's numbers for /core/race (never its code)
  *
  * Grading, about ten seconds: Yosys turns the design into gates (POST /board); those gates run programs made up for this
@@ -124,9 +125,9 @@ const FACTS = { id: true, userId: true, cycles: true, mhz: true, areaUm2: true, 
 interface Placed { id: string; userId: string; measured: Measured; score: Score; at: number }
 
 /** Every board as [best entry of each learner, best first]. Ties go to whoever was there first. */
-async function ranked(season: number): Promise<Record<BoardId, Placed[]>> {
+async function ranked(season: number, only?: readonly string[]): Promise<Record<BoardId, Placed[]>> {
   const programs = programsOf(season).slice(0, counting(season));
-  const rows = await prisma.coreEntry.findMany({ where: { season, rules: RULES, user: RANKED_USER }, select: FACTS });
+  const rows = await prisma.coreEntry.findMany({ where: { season, rules: RULES, user: RANKED_USER, ...(only ? { userId: { in: [...only] } } : {}) }, select: FACTS });
   const all = rows.map((r): Placed => {
     const measured = { cycles: JSON.parse(r.cycles) as Record<string, number>, mhz: r.mhz, areaUm2: r.areaUm2 };
     return { id: r.id, userId: r.userId, measured, score: score(measured, programs), at: r.createdAt.getTime() };
@@ -158,33 +159,53 @@ async function tellOvertaken(userId: string, before: Placed[], after: Placed[]) 
 }
 
 const LIMIT = 100;
-export async function league(viewerId: string | null, wanted?: number) {
-  const now = seasonAt(), season = wanted && wanted >= 1 && wanted < now.id ? wanted : now.id, count = counting(season), list = programsOf(season);
-  const [boards, hidden] = await Promise.all([ranked(season), hiddenRefs("user")]);
+const facts = (m: Measured, programs: readonly { id: string }[]) =>
+  ({ mhz: m.mhz, areaUm2: m.areaUm2, cycles: Object.fromEntries(programs.map((p) => [p.id, m.cycles[p.id]])), ...score(m, programs) });
+
+/** What every set of boards needs besides its rows: BitFlow's CPUs, and how many instructions the counted programs are. */
+function marks(season: number) {
+  const programs = programsOf(season).slice(0, counting(season));
+  return { programs, steps: programs.reduce((n, p) => n + expected(finish(p.src)).steps, 0), house: HOUSE.map((h) => ({ id: h.id, name: h.name, about: h.about, ...facts(h, programs) })) };
+}
+
+/** The three boards as rows to show. A class: only its students (`only`), by username for its teachers (`named`). */
+async function rows(season: number, viewerId: string | null, only?: readonly string[], named = false) {
+  const [boards, hidden] = await Promise.all([ranked(season, only), hiddenRefs("user")]);
   const shown = (b: Placed[]) => b.map((e, i) => ({ ...e, rank: i + 1 })).filter((e) => e.rank <= LIMIT || e.userId === viewerId);
   const ids = [...new Set(BOARDS.flatMap(({ id }) => shown(boards[id]).map((e) => e.userId)))];
   const people = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: USER })).map((u) => [u.id, u]));
   const row = (id: BoardId) => (e: Placed & { rank: number }) => {
     const u = people.get(e.userId)!, you = u.id === viewerId, open = u.publicProfile && !isMinor(u) && !hidden.has(u.id);
     return {
-      key: e.id, rank: e.rank, name: publicName(u, viewerId), profile: open, you, avatar: encodeAvatar(avatarFor(u, viewerId)),
+      key: e.id, rank: e.rank, name: named ? u.username : publicName(u, viewerId), profile: open, you, avatar: encodeAvatar(avatarFor(u, viewerId)),
       photo: u.photoAt && (you || open) ? photoUrl(u.username, u.photoAt) : null,
       value: e.score[id], mhz: e.measured.mhz, total: e.score.total,
     };
   };
+  return Object.fromEntries(BOARDS.map(({ id }) => [id, shown(boards[id]).map(row(id))])) as Record<BoardId, ReturnType<ReturnType<typeof row>>[]>;
+}
+export type Boards = Awaited<ReturnType<typeof rows>>;
+
+export async function league(viewerId: string | null, wanted?: number) {
+  const now = seasonAt(), season = wanted && wanted >= 1 && wanted < now.id ? wanted : now.id, count = counting(season), list = programsOf(season), { programs, steps, house } = marks(season);
   const mine = viewerId ? await prisma.coreEntry.findMany({ where: { userId: viewerId, season, rules: RULES }, orderBy: { createdAt: "desc" }, select: FACTS, take: 20 }) : [];
-  const programs = list.slice(0, count), steps = programs.reduce((n, p) => n + expected(finish(p.src)).steps, 0);
-  const facts = (m: Measured) => ({ mhz: m.mhz, areaUm2: m.areaUm2, cycles: Object.fromEntries(programs.map((p) => [p.id, m.cycles[p.id]])), ...score(m, programs) });
   return {
     season: season === now.id ? now : { ...now, id: season, week: count, nextAt: null, endsAt: new Date(Date.parse(now.startsAt) - (now.id - season - 1) * 56 * 86_400_000).toISOString() },
     current: now.id, steps,
     programs: list.map((p, i) => (i < count ? { id: p.id, name: p.name, about: p.about } : null)),
-    boards: Object.fromEntries(BOARDS.map(({ id }) => [id, shown(boards[id]).map(row(id))])) as Record<BoardId, ReturnType<ReturnType<typeof row>>[]>,
-    house: HOUSE.map((h) => ({ id: h.id, name: h.name, about: h.about, ...facts(h) })),
-    mine: mine.map((e) => ({ id: e.id, at: e.createdAt.toISOString(), ...facts({ cycles: JSON.parse(e.cycles), mhz: e.mhz, areaUm2: e.areaUm2 }) })),
+    boards: await rows(season, viewerId), house,
+    mine: mine.map((e) => ({ id: e.id, at: e.createdAt.toISOString(), ...facts({ cycles: JSON.parse(e.cycles), mhz: e.mhz, areaUm2: e.areaUm2 }, programs) })),
   };
 }
 export type League = Awaited<ReturnType<typeof league>>;
+
+/** The current season's boards for the students of one class. */
+export async function classRace(viewerId: string, students: readonly string[], named: boolean) {
+  const { id, week } = seasonAt(), { steps, house } = marks(id);
+  const [boards, mine] = await Promise.all([rows(id, viewerId, students, named), prisma.coreEntry.findFirst({ where: { userId: viewerId, season: id, rules: RULES }, orderBy: { createdAt: "desc" }, select: { id: true } })]);
+  return { boards, steps, house, mine: mine?.id ?? null, season: id, counts: week };
+}
+export type ClassRace = Awaited<ReturnType<typeof classRace>>;
 
 export interface Racer { id: string; name: string; house: boolean; you: boolean; mhz: number; areaUm2: number; cycles: Record<string, number>; season: number }
 /** One side of a race: a house CPU or an entry whose owner is still on the boards. Only programs that count are told. */

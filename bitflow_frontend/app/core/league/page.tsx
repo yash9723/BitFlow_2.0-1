@@ -19,6 +19,7 @@ export default async function CoreLeaguePage() {
         <h1 className="font-serif text-[38px] leading-tight">Core League</h1>
         <p className="mt-2 max-w-[62ch] text-[16px] text-pale">
           Design a RISC-V processor and race it against everyone else&apos;s, on the same programs. New here? <Link href="/core" className="text-info hover:underline">Play Snake on one</Link> first.
+          Teaching? There&apos;s a <Link href="/core/teach" className="text-info hover:underline">six-week lab</Link>.
         </p>
         <LeagueLab first={await league(user?.id ?? null)} />
       </div>

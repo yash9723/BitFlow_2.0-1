@@ -45,6 +45,7 @@ export default function ClassesPage() {
         <p className="text-[12px] text-ghost mt-1">
           Teachers set assignments from the BitFlow problem set and see everyone&apos;s progress. Students join with a code.
         </p>
+        <p className="mt-2 text-[14px]"><Link href="/core/teach" className="text-info hover:underline">Teaching? Start with a ready-made six-week CPU lab</Link></p>
       </div>
 
       {error && <p role="alert" className="text-[12px] text-danger">{error}</p>}

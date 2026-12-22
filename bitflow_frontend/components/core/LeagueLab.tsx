@@ -1,31 +1,25 @@
 "use client";
 /**
  * components/core/LeagueLab.tsx — /core/league: the three boards, the season's programs, BitFlow's own CPUs as marks to
- * beat, and the box where a CPU is entered. Rows and podium are the site's shared ranking (components/rank).
+ * beat, and the box where a CPU is entered.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import LeagueBoards, { num, pace } from "@/components/core/LeagueBoards";
 import Countdown from "@/components/rank/Countdown";
-import Podium from "@/components/rank/Podium";
-import RankBoard, { type RankRow, type Zone } from "@/components/rank/RankBoard";
 import { CPU_SLUG } from "@/lib/core/machine";
-import { BOARDS, type BoardId } from "@/lib/core/season";
+import { BOARDS } from "@/lib/core/season";
 import type { Entered, League } from "@/lib/core/league-server";
 import { ordinal } from "@/lib/leagues";
 
-const shown = (id: BoardId, v: number) => (id === "area" ? Math.round(v) : v >= 100 ? Math.round(v) : Math.round(v * 10) / 10);
-const num = (v: number, digits = 1) => v.toLocaleString("en-US", { maximumFractionDigits: digits });
-/** "1 cycle an instruction", "1.89 cycles an instruction" */
-const pace = (cycles: number, steps: number) => { const n = num(cycles / steps, 2); return `${n} cycle${n === "1" ? "" : "s"} an instruction`; };
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 const DRAFT = "bitflow_core_entry";
 
 export default function LeagueLab({ first }: { first: League }) {
-  const [data, setData] = useState(first), [board, setBoard] = useState<BoardId>("time");
+  const [data, setData] = useState(first);
   const [mine, setMine] = useState<{ signedIn: boolean; code: string | null } | null>(null);
   const [code, setCode] = useState(""), [sending, setSending] = useState(false), [result, setResult] = useState<Entered | { ok: false; stage: null; message: string } | null>(null);
   const answer = useRef<HTMLDivElement>(null);
-  const about = BOARDS.find((b) => b.id === board)!, rows = data.boards[board];
 
   useEffect(() => {
     fetch("/api/core/parts").then((r) => (r.ok ? r.json() : null)).catch(() => null).then((r: { signedIn: boolean; parts: Record<string, string> } | null) => {
@@ -36,18 +30,6 @@ export default function LeagueLab({ first }: { first: League }) {
     });
   }, []);
   const edit = (v: string) => { setCode(v); try { localStorage.setItem(DRAFT, v); } catch { /* storage is off */ } };
-
-  const { podium, rest, everyone, zones } = useMemo(() => {
-    const best = data.house.find((h) => h.id === "house-pipeline")!;
-    const everyone: RankRow[] = rows.map((r) => ({
-      key: r.key, rank: r.rank, name: r.name, you: r.you, profile: r.profile, avatar: r.avatar, photo: r.photo, move: null, value: shown(board, r.value),
-      note: `${num(r.mhz)} MHz, ${pace(r.total, data.steps)}`, link: { href: `/core/race/${r.you ? best.id : data.mine[0]?.id ?? best.id}/${r.key}`, text: "Race" },
-    }));
-    // BitFlow's CPUs are lines across the board, not places on it.
-    const zones: Zone[] = data.house.map((h) => ({ after: rows.filter((r) => r.value < h[board]).length - 3, label: `Ahead of the ${h.name}`, tone: "up" as const }))
-      .filter((z, i, all) => z.after > 0 && all.findIndex((o) => o.after === z.after) === i);
-    return { everyone, podium: everyone.slice(0, 3).map((r, i) => ({ ...r, note: `${num(rows[i].mhz)} MHz` })), rest: everyone.slice(3), zones };
-  }, [rows, board, data]);
 
   const enter = useCallback(async () => {
     setSending(true); setResult(null);
@@ -71,26 +53,8 @@ export default function LeagueLab({ first }: { first: League }) {
       </p>
 
       <section aria-label="Boards" className="mt-10">
-        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-          <div role="group" aria-label="Board" className="flex flex-wrap gap-1.5">
-            {BOARDS.map((b) => (
-              <button key={b.id} type="button" aria-pressed={board === b.id} onClick={() => setBoard(b.id)}
-                      className={`rounded-md px-3.5 py-1.5 text-[15px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor ${board === b.id ? "bg-phosphor/15 text-phosphor" : "text-ghost hover:text-bright"}`}>
-                {b.name}
-              </button>
-            ))}
-          </div>
-          <a href="#enter" className={go}>Enter your CPU</a>
-        </div>
-        <p className="mt-3 text-[14px] text-ghost">{about.about} Less is better.</p>
-        {everyone.length ? (
-          <div className="mt-8">
-            <Podium rows={podium} unit={about.unit} />
-            {rest.length > 0 && <div className="mt-8"><RankBoard rows={rest} all={everyone} offset={podium.length} zones={zones} unit={about.unit} label={`${about.name}, places from ${rest[0].rank}`} storageKey={`bitflow_rank_core_${board}`} epoch={`${data.season.id}.${counts}`} /></div>}
-          </div>
-        ) : (
-          <p className="mt-8 rounded-xl border border-dashed border-rim p-8 text-[15px] text-pale">Nobody has entered a CPU this season yet. The first correct one takes all three boards.</p>
-        )}
+        <LeagueBoards boards={data.boards} house={data.house} steps={data.steps} mine={data.mine[0]?.id ?? null} epoch={`${data.season.id}.${counts}`} storageKey="bitflow_rank_core"
+                      empty="Nobody has entered a CPU this season yet. The first correct one takes all three boards." action={<a href="#enter" className={go}>Enter your CPU</a>} />
       </section>
 
       <section aria-labelledby="house" className="mt-14">

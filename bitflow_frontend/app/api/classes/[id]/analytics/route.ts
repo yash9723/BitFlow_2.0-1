@@ -2,7 +2,8 @@
  * GET /api/classes/[id]/analytics — for the class's teachers: per assigned
  * problem, how many students solved it, how many submits it took, who is stuck
  * (5+ graded submits, none accepted), the test most often failed, and pairs of
- * accepted designs that look copied (lib/similarity.ts, score >= 0.9).
+ * accepted designs that look copied (lib/similarity.ts, score >= 0.9). CPUs entered in the Core League get a row too when
+ * a "core:" milestone is assigned; only correct ones are kept, so nobody is counted as stuck there.
  * Students get 403, non-members 404 (as /api/classes/[id]).
  */
 import { NextResponse } from "next/server";
@@ -27,6 +28,16 @@ const firstFailure = (json: string): string | null => {
     return null;
   }
 };
+
+/** Pairs of students whose latest designs look copied, most alike first. */
+function lookAlikes(designs: [userId: string, code: string][], starter: string, name: Map<string, string>) {
+  const similar: { a: string; b: string; score: number }[] = [];
+  for (let i = 0; i < designs.length; i++) for (let j = i + 1; j < designs.length; j++) {
+    const score = similarity(designs[i][1], designs[j][1], starter);
+    if (score !== null && score >= SIMILAR) similar.push({ a: name.get(designs[i][0])!, b: name.get(designs[j][0])!, score: Math.round(score * 100) / 100 });
+  }
+  return similar.sort((x, y) => y.score - x.score).slice(0, 10);
+}
 
 export async function GET(_request: Request, { params }: { params: { id: string } }) {
   const me = await getSessionUser();
@@ -71,12 +82,6 @@ export async function GET(_request: Request, { params }: { params: { id: string 
     // Latest accepted design per student, compared pairwise.
     const latest = new Map<string, string>();
     for (const s of accepted) if (s.problemId === q.id && !latest.has(s.userId!)) latest.set(s.userId!, s.designCode);
-    const designs = [...latest];
-    const similar: { a: string; b: string; score: number }[] = [];
-    for (let i = 0; i < designs.length; i++) for (let j = i + 1; j < designs.length; j++) {
-      const score = similarity(designs[i][1], designs[j][1], q.starterCode);
-      if (score !== null && score >= SIMILAR) similar.push({ a: name.get(designs[i][0])!, b: name.get(designs[j][0])!, score: Math.round(score * 100) / 100 });
-    }
 
     return {
       slug, title: info.title, href: info.href,
@@ -86,9 +91,17 @@ export async function GET(_request: Request, { params }: { params: { id: string 
       submits: mine.length,
       stuck: [...perStudent].filter(([, r]) => !r.solved && r.submits >= STUCK_AFTER).map(([id]) => name.get(id)!),
       commonFailure: test ? { test, count } : null,
-      similar: similar.sort((x, y) => y.score - x.score).slice(0, 10),
+      similar: lookAlikes([...latest], q.starterCode, name),
     };
   });
+
+  const racing = progress.assignments.filter((a) => a.problems.some((p) => p.slug.startsWith("core:")));
+  if (racing.length) {
+    const entries = await prisma.coreEntry.findMany({ where: { userId: { in: studentIds } }, orderBy: { createdAt: "desc" }, select: { userId: true, code: true } });
+    const latest = new Map<string, string>();
+    for (const e of entries) if (!latest.has(e.userId)) latest.set(e.userId, e.code);
+    problems.push({ slug: "core:race", title: "CPUs in the race", href: "/core/league", assignments: racing.map((a) => a.title), solved: latest.size, tried: latest.size, submits: entries.length, stuck: [], commonFailure: null, similar: lookAlikes([...latest], "", name) });
+  }
 
   const lastSubmit = new Map<string, Date>();
   const submitCount = new Map<string, number>();

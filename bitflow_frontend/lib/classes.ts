@@ -4,10 +4,12 @@
  * Roles are per class (ClassMember.role); site admins can open any class as
  * a teacher. Assignment status comes from UserProgress.firstSolvedAt (server-graded
  * solves) and, for assigned lessons ("lab:blink" keys, lib/lessons.ts), from
- * LessonProgress.completedAt (self-checked in the browser).
+ * LessonProgress.completedAt (self-checked in the browser). "core:" milestones come from the Core League's entries,
+ * which the server measured (lib/core/milestones.ts).
  */
 
 import crypto from "crypto";
+import { reached } from "@/lib/core/milestones";
 import { prisma } from "@/lib/prisma";
 import { problemHref } from "@/lib/problem-href";
 import { LESSON_LEVEL, lessonHref, lessonKey, lessonSlugs, lessonTitle, parseLessonKey } from "@/lib/lessons";
@@ -88,6 +90,16 @@ export async function classProgress(classId: string, onlyUserId?: string): Promi
       })
     : [];
   const finishedAt = new Map(finished.map((l) => [`${l.userId}:${l.kind}:${l.slug}`, l.completedAt ?? new Date(0)]));
+  if (slugs.some((s) => s.startsWith("core:"))) {
+    const entries = await prisma.coreEntry.findMany({
+      where:   { userId: { in: students.map((s) => s.id) } }, orderBy: { createdAt: "asc" },
+      select:  { userId: true, rules: true, cycles: true, mhz: true, areaUm2: true, createdAt: true },
+    });
+    for (const s of students) {
+      const mine = entries.filter((e) => e.userId === s.id).map((e) => ({ ...e, cycles: JSON.parse(e.cycles) as Record<string, number> }));
+      for (const [slug, at] of Object.entries(reached(mine))) finishedAt.set(`${s.id}:core:${slug}`, at);
+    }
+  }
   const doneAt = (studentId: string, slug: string) =>
     (bySlug.has(slug) ? solvedAt.get(`${studentId}:${bySlug.get(slug)!.id}`) : finishedAt.get(`${studentId}:${slug}`));
 
@@ -113,9 +125,9 @@ export async function classProgress(classId: string, onlyUserId?: string): Promi
   };
 }
 
-/** Lab lessons and Academy chapters, for the assignment picker. */
-export const lessonCatalog = () => (["lab", "academy"] as const).flatMap((kind) => lessonSlugs(kind).map((slug) => ({
-  slug: lessonKey(kind, slug), title: lessonTitle(kind, slug)!, learningLevel: LESSON_LEVEL[kind], difficulty: "Lesson",
+/** Lab lessons, Academy chapters and CPU milestones, for the assignment picker. */
+export const lessonCatalog = () => (["lab", "academy", "core"] as const).flatMap((kind) => lessonSlugs(kind).map((slug) => ({
+  slug: lessonKey(kind, slug), title: lessonTitle(kind, slug)!, learningLevel: LESSON_LEVEL[kind], difficulty: kind === "core" ? "Milestone" : "Lesson",
 })));
 
 /** One spreadsheet cell; neutralises formula injection from usernames/titles. */

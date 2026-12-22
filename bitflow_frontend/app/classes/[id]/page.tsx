@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import ClassAnalytics from "@/components/ClassAnalytics";
+import ClassRace from "@/components/core/ClassRace";
 import LiveLabPanel from "@/components/LiveLabPanel";
 import PixelLoader from "@/components/pixel/PixelLoader";
 import PixelEmpty from "@/components/pixel/PixelEmpty";
@@ -256,6 +257,13 @@ export default function ClassPage() {
               </p>
             </>
           )}
+        </section>
+      )}
+
+      {columns.some(({ p }) => p.slug.startsWith("core:")) && (
+        <section aria-labelledby="race" className="space-y-3">
+          <h2 id="race" className="text-[11px] uppercase tracking-[0.18em] text-dim">Race</h2>
+          <ClassRace classId={id} />
         </section>
       )}
 

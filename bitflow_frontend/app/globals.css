@@ -354,6 +354,14 @@
   @page { margin: 14mm; }
 }
 
+/* A page meant for paper (app/core/teach): black on white, and all of it, not just the part on screen. */
+@media print {
+  html:has(.print-page), body:has(.print-page) { height: auto !important; overflow: visible !important; }
+  :has(> .print-page), :has(> * > .print-page) { height: auto !important; overflow: visible !important; background: #fff !important; }
+  .print-page { max-width: none !important; padding: 0 !important; zoom: 0.78; }
+  .print-page, .print-page * { color: #111 !important; background: transparent !important; border-color: #bbb !important; }
+}
+
 /* ── BitFlow 3.0 APEX: announcements theme (black, silver, pixel fire: components/PixelFire.tsx). Scoped; the site keeps its own colours. ── */
 .apex {
   --apex-bg: #050405;

@@ -1,7 +1,8 @@
 /**
  * lib/lessons.ts — Board Lab lessons and Academy chapters as one list of things a learner can
  * finish: their slugs, titles, XP, and the "lab:blink" keys class assignments store next to
- * problem slugs (a problem slug never contains a colon).
+ * problem slugs (a problem slug never contains a colon). Class milestones on a learner's own CPU ("core:race",
+ * lib/core/milestones.ts) are keys of the same kind, but no lesson: only the server can finish them.
  * Self-check: scripts/lessons.check.ts.
  */
 import { LESSONS } from "@/lib/lab/lessons";
@@ -9,27 +10,26 @@ import { ACADEMY_TOPICS } from "@/lib/academy-content";
 import { quizPassed } from "@/lib/academy-progress-storage";
 import { HW_CHECKS } from "@/lib/lab/hardware";
 import { BOARDS } from "@/lib/synth/boards";
+import { MILESTONES } from "@/lib/core/milestones";
 
 export type LessonKind = "lab" | "academy";
+/** Everything a class can assign besides problems. */
+export type KeyKind = LessonKind | "core";
 export const LESSON_XP: Record<LessonKind, number> = { lab: 20, academy: 15 };
-export const LESSON_LEVEL: Record<LessonKind, string> = { lab: "Board Lab", academy: "Academy" };
+export const LESSON_LEVEL: Record<KeyKind, string> = { lab: "Board Lab", academy: "Academy", core: "Core League" };
 export const MAX_DRAFT_CHARS = 64_000;
 
-export const lessonSlugs = (kind: LessonKind): string[] =>
-  kind === "lab" ? LESSONS.map((l) => l.slug) : ACADEMY_TOPICS.map((t) => t.slug);
+const LISTS: Record<KeyKind, readonly { slug: string; title: string }[]> = { lab: LESSONS, academy: ACADEMY_TOPICS, core: MILESTONES };
+export const lessonSlugs = (kind: KeyKind): string[] => LISTS[kind].map((l) => l.slug);
+export const lessonTitle = (kind: KeyKind, slug: string): string | null => LISTS[kind].find((l) => l.slug === slug)?.title ?? null;
 
-export function lessonTitle(kind: LessonKind, slug: string): string | null {
-  const found = kind === "lab" ? LESSONS.find((l) => l.slug === slug) : ACADEMY_TOPICS.find((t) => t.slug === slug);
-  return found?.title ?? null;
-}
+export const lessonHref = (kind: KeyKind, slug: string) => (kind === "core" ? "/core/league" : `/${kind}/${slug}`);
+export const lessonKey = (kind: KeyKind, slug: string) => `${kind}:${slug}`;
 
-export const lessonHref = (kind: LessonKind, slug: string) => (kind === "lab" ? `/lab/${slug}` : `/academy/${slug}`);
-export const lessonKey = (kind: LessonKind, slug: string) => `${kind}:${slug}`;
-
-/** The lesson behind a "lab:blink" key, or null when it isn't a key of a real lesson. */
-export function parseLessonKey(key: string): { kind: LessonKind; slug: string; title: string } | null {
+/** The lesson or milestone behind a key like "lab:blink", or null when there is none. */
+export function parseLessonKey(key: string): { kind: KeyKind; slug: string; title: string } | null {
   const [kind, slug, ...rest] = key.split(":");
-  if ((kind !== "lab" && kind !== "academy") || !slug || rest.length) return null;
+  if ((kind !== "lab" && kind !== "academy" && kind !== "core") || !slug || rest.length) return null;
   const title = lessonTitle(kind, slug);
   return title ? { kind, slug, title } : null;
 }

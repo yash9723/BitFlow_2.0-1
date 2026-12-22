@@ -1,6 +1,7 @@
 /**
  * GET  /api/classes — classes I teach or belong to.
- * POST /api/classes — create a class { name }; the creator becomes its teacher.
+ * POST /api/classes — create a class { name }; the creator becomes its teacher. With { kit: "core", start: ISO date }
+ *                     it comes with the six assignments of the CPU lab (lib/core/kit.ts).
  */
 
 import { NextResponse } from "next/server";
@@ -8,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
 import { rateLimit } from "@/lib/rate-limit";
 import { newJoinCode } from "@/lib/classes";
+import { kitAssignments, startProblem } from "@/lib/core/kit";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +53,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Class name must be 1 to 80 characters." }, { status: 400 });
   }
 
+  let assignments: { title: string; dueAt: Date; problemSlugs: string }[] = [];
+  if (body?.kit !== undefined) {
+    const start = new Date(typeof body.start === "string" ? body.start : NaN), problem = body.kit !== "core" ? "There's no such kit." : startProblem(start);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+    assignments = kitAssignments(start).map((a) => ({ title: a.title, dueAt: a.dueAt, problemSlugs: JSON.stringify(a.slugs) }));
+  }
+
   // Join codes are unique; on the (very unlikely) collision, try a fresh code.
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
@@ -58,6 +67,7 @@ export async function POST(request: Request) {
         data: {
           name, joinCode: newJoinCode(), ownerId: me.id,
           members: { create: { userId: me.id, role: "TEACHER" } },
+          assignments: { create: assignments },
         },
         select: { id: true, name: true, joinCode: true },
       });
