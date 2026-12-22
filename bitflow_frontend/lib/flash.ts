@@ -35,8 +35,8 @@ const tang = (device: string, flashRun: string): FlashTarget => ({
   },
 });
 
-/** BitFlow USB Setup for Windows (tools/windows-usb-setup, built by .github/workflows/usb-setup.yml). */
-export const USB_SETUP_URL = "https://github.com/yash9723/BitFlow_2.0-1/releases/download/usb-setup-v1/BitFlow-USB-Setup.zip";
+/** BitFlow USB Setup for Windows (tools/windows-usb-setup). .github/workflows/usb-setup.yml builds it into the release usb-setup-v1; after a rebuild, copy the zip from there to public/downloads. */
+export const USB_SETUP_URL = "/downloads/BitFlow-USB-Setup.zip";
 /** Zadig preset (Device → Load Preset Device) for the same interface. */
 export const ZADIG_PRESET = "/drivers/bitflow-ft2232-interface0.cfg";
 
