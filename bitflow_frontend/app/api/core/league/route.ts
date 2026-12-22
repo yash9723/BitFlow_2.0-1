@@ -1,7 +1,7 @@
 /**
  * /api/core/league — the Core League (lib/core/league-server.ts).
  *   GET ?season=n     boards, programs and your own entries; anyone may look
- *   POST { code }     enter a CPU: checked, raced and measured, which takes about ten seconds
+ *   POST { code }     enter a CPU: checked, raced and measured, which takes about twenty seconds
  */
 import { NextResponse } from "next/server";
 import { getSessionUser, signInRequired } from "@/lib/auth-utils";
