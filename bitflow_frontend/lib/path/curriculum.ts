@@ -66,7 +66,7 @@ export const MODULE_OUTCOME: Record<string, string> = {
   mod_fsm_basics:        "Turn a word description into a Moore or Mealy machine and test it.",
   mod_fsm_advanced:      "Build protocol controllers such as SPI, I²C and an arbiter.",
   mod_capstone:          "Design a complete system from several modules, as in an interview.",
-  mod_riscv:             "Build a single-cycle RV32I CPU that runs loops and function calls.",
+  mod_riscv:             "Build a RISC-V CPU that runs loops and function calls, then play Snake on it.",
 };
 
 /** Chapters whose lesson page carries an interactive Anatomy figure (components/figures). */

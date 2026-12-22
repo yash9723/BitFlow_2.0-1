@@ -13,6 +13,7 @@ import { type HomeFacts, homePath } from "@/lib/home-path";
 import { SITE_TAGLINE } from "@/lib/site";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { SiteLinks } from "@/components/SiteFooter";
 import { useAuth } from "@/hooks/useAuth";
@@ -258,6 +259,9 @@ function Pinout({ chapters }: { chapters: number }) {
   );
 }
 
+/** Loaded on its own, so the page's first load doesn't carry the programs. The box keeps its place. */
+const CorePreview = dynamic(() => import("@/components/core/CorePreview"), { ssr: false, loading: () => <div className="aspect-[380/416] rounded-xl bg-[#14171c]" /> });
+
 const WRAP = "max-w-[1200px] mx-auto px-6 md:px-10";
 const H2 = "text-heading-sm md:text-heading text-balance text-bright";
 
@@ -368,6 +372,21 @@ export default function LandingPage({ facts }: { facts: HomeFacts }) {
             See the VLSI career roadmap
           </Link>
         </p>
+      </section>
+
+      {/* The end of the RISC-V track, running (app/core). */}
+      <section aria-labelledby="core-title" className={`${WRAP} py-20 grid grid-cols-1 md:grid-cols-[1fr_380px] items-center gap-x-16 gap-y-10 border-t border-rim/60`}>
+        <div>
+          <h2 id="core-title" className={H2}>Build a CPU, then play Snake on it</h2>
+          <p className="mt-4 text-body text-ghost max-w-[54ch]">
+            This is Snake in RISC-V assembly, on a processor that starts out as software. Each step of the RISC-V track
+            swaps in a piece of hardware you designed, down to the last gate.
+          </p>
+          <p className="mt-6 text-body">
+            <Link href="/core" className={`text-pale underline underline-offset-4 decoration-rim hover:text-bright hover:decoration-phosphor transition-colors ${FOCUS}`}>Take the controls</Link>
+          </p>
+        </div>
+        <CorePreview />
       </section>
 
       <section aria-labelledby="topics-title" className={`${WRAP} py-20 border-t border-rim/60`}>

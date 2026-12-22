@@ -1,6 +1,6 @@
 /**
  * lib/events.ts — daily counters in PageView (no user, no text): Ask's outcomes (/ask#...) and the product funnel
- * (/events#signup, #invite-accepted, #publish, #star, #follow, #email-verified), shown in /admin's analytics.
+ * (/events#signup, #invite-accepted, #publish, #star, #follow, #email-verified, #core-play...), shown in /admin's analytics.
  * Server-side only; never throws.
  */
 import { prisma } from "@/lib/prisma";
@@ -13,6 +13,7 @@ export async function countPath(path: string): Promise<number> {
   return row?.count ?? 0;
 }
 
-export type ProductEvent = "signup" | "invite-accepted" | "publish" | "star" | "follow" | "email-verified";
+export type ProductEvent = "signup" | "invite-accepted" | "publish" | "star" | "follow" | "email-verified"
+  | "core-play" | "core-own-part" | "core-own-cpu";   // /core (app/api/core/event)
 export const EVENT_PREFIX = "/events#";
 export const countEvent = (name: ProductEvent) => countPath(EVENT_PREFIX + name).then(() => undefined);

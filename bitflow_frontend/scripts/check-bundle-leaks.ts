@@ -15,6 +15,7 @@ const PATTERNS: [string, RegExp][] = [
   ["hidden testbench source", /hiddenTestbench\s*:\s*["'`]\s*`timescale/],
   ["reference solution source", /referenceSolution\s*:\s*["'`]\s*(`timescale|module\b)/],
   ["Board Lab reference solution", /lab-solution/],
+  ["Verilog for a part of the RISC-V CPU (/core runs only the learner's own)", /\bmodule\s+rv_(alu|regfile|immgen|branch|cpu)\b/],
   ["server-only Prisma client", /PrismaClient/],
   ["source map reference", /sourceMappingURL=/],
   ["private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],

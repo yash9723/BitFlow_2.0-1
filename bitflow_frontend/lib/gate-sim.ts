@@ -39,11 +39,11 @@ export const OPS: Record<string, Op> = {
 /** Rounds of clock edges per input change before giving up (a register clocking itself). */
 const MAX_ROUNDS = 64;
 
-const slot = (b: Bit | undefined) => (typeof b === "number" ? b : b === "1" ? 1 : 0);
+export const slot = (b: Bit | undefined) => (typeof b === "number" ? b : b === "1" ? 1 : 0);
 
-interface Gate { op: Op; a: number; b: number; s: number; y: number }
+export interface Gate { type: string; op: Op; a: number; b: number; s: number; y: number }
 /** r/s: async reset/set nets (-1 = none), active when equal to rOn/sOn; reset wins. */
-interface Ff   { d: number; c: number; q: number; neg: boolean; last: number; r: number; rOn: number; rVal: number; s: number; sOn: number }
+export interface Ff { d: number; c: number; q: number; neg: boolean; last: number; r: number; rOn: number; rVal: number; s: number; sOn: number }
 
 // $_DFF_P_ / $_DFF_N_, $_DFF_<clk><rst><value>_ (async reset to value), $_DFFSR_<clk><set><rst>_
 const DFF   = /^\$_DFF_([NP])_$/;
@@ -51,63 +51,75 @@ const ADFF  = /^\$_DFF_([NP])([NP])([01])_$/;
 const DFFSR = /^\$_DFFSR_([NP])([NP])([NP])_$/;
 const on    = (pol: string) => (pol === "P" ? 1 : 0);
 
+/** A netlist as numbers: its gates in an order where each one's inputs come first, its flip-flops, and how many net slots it needs. */
+export interface Elaborated { gates: Gate[]; ffs: Ff[]; slots: number }
+
+/** Throws on an unsupported cell or a combinational loop. Shared with the compiler (lib/core/compile.ts). */
+export function elaborate(net: BoardNetlist): Elaborated {
+  let max = 1;
+  const see = (bits: Bit[]) => bits.forEach((b) => { if (typeof b === "number" && b > max) max = b; });
+  Object.values(net.ports).forEach((p) => see(p.bits));
+  net.cells.forEach((c) => Object.values(c.conn).forEach(see));
+
+  const gates: Gate[] = [], ffs: Ff[] = [];
+  for (const { type, conn } of net.cells) {
+    const ff = DFF.exec(type) ?? ADFF.exec(type) ?? DFFSR.exec(type);
+    if (ff) {
+      const sr = type.startsWith("$_DFFSR_");
+      ffs.push({
+        d: slot(conn.D[0]), c: slot(conn.C[0]), q: slot(conn.Q[0]), neg: ff[1] === "N", last: 0,
+        r:    conn.R ? slot(conn.R[0]) : -1,
+        rOn:  on(sr ? ff[3] : ff[2] ?? "P"),
+        rVal: sr ? 0 : Number(ff[3] ?? 0),
+        s:    sr ? slot(conn.S[0]) : -1,
+        sOn:  on(sr ? ff[2] : "P"),
+      });
+      continue;
+    }
+    const op = OPS[type];
+    if (!op) throw new Error(`The board can't simulate ${type} cells.`);
+    gates.push({ type, op, a: slot(conn.A?.[0]), b: slot(conn.B?.[0]), s: slot(conn.S?.[0]), y: slot(conn.Y[0]) });
+  }
+
+  // Order gates so each one's inputs are computed before it (Kahn's algorithm).
+  const driver = new Map<number, number>();
+  gates.forEach((g, i) => driver.set(g.y, i));
+  const pending = new Array(gates.length).fill(0);
+  const users: number[][] = gates.map(() => []);
+  gates.forEach((g, i) => {
+    for (const input of [g.a, g.b, g.s]) {
+      const d = driver.get(input);
+      if (d !== undefined) { pending[i]++; users[d].push(i); }
+    }
+  });
+  const ready = gates.map((_, i) => i).filter((i) => pending[i] === 0);
+  const sorted: Gate[] = [];
+  for (let k = 0; k < ready.length; k++) {
+    sorted.push(gates[ready[k]]);
+    for (const u of users[ready[k]]) if (--pending[u] === 0) ready.push(u);
+  }
+  if (sorted.length < gates.length) {
+    throw new Error("The design has a combinational loop (logic feeding back into itself without a register).");
+  }
+  return { gates: sorted, ffs, slots: max + 1 };
+}
+
 export class GateSim {
   readonly ports: BoardNetlist["ports"];
   readonly gateCount: number;
   private v: Uint8Array;
-  private gates: Gate[] = [];
-  private ffs: Ff[] = [];
+  private gates: Gate[];
+  private ffs: Ff[];
 
   /** Throws on an unsupported cell or a combinational loop. */
   constructor(net: BoardNetlist) {
     this.ports = net.ports;
-    let max = 1;
-    const see = (bits: Bit[]) => bits.forEach((b) => { if (typeof b === "number" && b > max) max = b; });
-    Object.values(net.ports).forEach((p) => see(p.bits));
-    net.cells.forEach((c) => Object.values(c.conn).forEach(see));
-    this.v = new Uint8Array(max + 1);
+    const e = elaborate(net);
+    this.v = new Uint8Array(e.slots);
     this.v[1] = 1;
-
-    const gates: Gate[] = [];
-    for (const { type, conn } of net.cells) {
-      const ff = DFF.exec(type) ?? ADFF.exec(type) ?? DFFSR.exec(type);
-      if (ff) {
-        const sr = type.startsWith("$_DFFSR_");
-        this.ffs.push({
-          d: slot(conn.D[0]), c: slot(conn.C[0]), q: slot(conn.Q[0]), neg: ff[1] === "N", last: 0,
-          r:    conn.R ? slot(conn.R[0]) : -1,
-          rOn:  on(sr ? ff[3] : ff[2] ?? "P"),
-          rVal: sr ? 0 : Number(ff[3] ?? 0),
-          s:    sr ? slot(conn.S[0]) : -1,
-          sOn:  on(sr ? ff[2] : "P"),
-        });
-        continue;
-      }
-      const op = OPS[type];
-      if (!op) throw new Error(`The board can't simulate ${type} cells.`);
-      gates.push({ op, a: slot(conn.A?.[0]), b: slot(conn.B?.[0]), s: slot(conn.S?.[0]), y: slot(conn.Y[0]) });
-    }
-    this.gateCount = gates.length;
-
-    // Order gates so each one's inputs are computed before it (Kahn's algorithm).
-    const driver = new Map<number, number>();
-    gates.forEach((g, i) => driver.set(g.y, i));
-    const pending = new Array(gates.length).fill(0);
-    const users: number[][] = gates.map(() => []);
-    gates.forEach((g, i) => {
-      for (const input of [g.a, g.b, g.s]) {
-        const d = driver.get(input);
-        if (d !== undefined) { pending[i]++; users[d].push(i); }
-      }
-    });
-    const ready = gates.map((_, i) => i).filter((i) => pending[i] === 0);
-    for (let k = 0; k < ready.length; k++) {
-      this.gates.push(gates[ready[k]]);
-      for (const u of users[ready[k]]) if (--pending[u] === 0) ready.push(u);
-    }
-    if (this.gates.length < gates.length) {
-      throw new Error("The design has a combinational loop (logic feeding back into itself without a register).");
-    }
+    this.gates = e.gates;
+    this.ffs = e.ffs;
+    this.gateCount = e.gates.length;
 
     this.evaluate();
     for (const f of this.ffs) f.last = this.v[f.c];   // power-up is not a clock edge

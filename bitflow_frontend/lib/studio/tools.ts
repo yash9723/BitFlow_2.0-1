@@ -4,6 +4,10 @@ export interface StudioTool { href: string; title: string; blurb: string; icon: 
 
 export const STUDIO_TOOLS: StudioTool[] = [
   {
+    href: "/core", title: "Boot your CPU", icon: "▣",
+    blurb: "Play Snake, Breakout and the Game of Life on a RISC-V processor, then replace it part by part with the hardware you design. Break a gate and see which instruction goes wrong.",
+  },
+  {
     href: "/studio/challenges", title: "Circuit challenges", icon: "✓",
     blurb: "Build circuits against a gate budget, from XOR out of four NANDs to a 101 sequence detector. Each is checked by simulation and earns XP.",
   },

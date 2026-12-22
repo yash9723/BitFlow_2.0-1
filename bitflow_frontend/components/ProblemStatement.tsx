@@ -210,6 +210,11 @@ export default function ProblemStatement({
             {submission.accepted && submission.share && <ShareButtons className="mt-2" path={submission.share} text={`I solved "${problem.title}" on BitFlow`} />}
             {!submission.accepted && onExplainFailure && <ExplainFailureButton onClick={onExplainFailure} />}
             {submission.accepted && onReviewDesign && history && <ReviewDesignButton slug={history.slug} submission={submission} onAsk={onReviewDesign} />}
+            {submission.accepted && problem.moduleId === "mod_riscv" && (
+              <Link href="/core" className="mr-2 mt-2 inline-flex min-h-[44px] items-center rounded-md bg-phosphor px-4 font-ui text-[13px] font-semibold text-void hover:bg-phosphor/85">
+                Play Snake on it
+              </Link>
+            )}
             {submission.accepted && ALL_MODULES.some((m) => m.id === problem.moduleId) && (
               <Link href={pathHref(problemKey(problem.id))} className="mt-2 inline-flex min-h-[44px] items-center rounded-md border border-phosphor/40 px-4 font-ui text-[13px] text-phosphor hover:bg-phosphor/10">
                 Back to your learning path
