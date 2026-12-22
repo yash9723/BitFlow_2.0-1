@@ -248,6 +248,32 @@ def test_too_fast_clock_violates(client):
     assert abs(t["fmaxMhz"] - fast) / fast < 0.5, "Fmax depends on the design, not on the period asked for"
 
 
+FANOUT = """
+module fan(input clk, input [7:0] a, input [255:0] d, output reg [255:0] q);
+  reg [7:0] r; reg [255:0] h;
+  always @(posedge clk) begin r <= a; h <= d; q <= (&r) ? h : ~h; end
+endmodule
+"""
+
+
+@needs_asic
+def test_sized_buffers_a_high_fanout_net(client):
+    """`sized` is what the Core League's clock rests on: opt-in, echoed, and off by default."""
+    plain, sized = (_asic(client, design_v=FANOUT, period_ns=2, **x) for x in ({}, {"sized": True}))
+    assert plain["ok"] and sized["ok"] and plain["sized"] is False and sized["sized"] is True
+    assert sized["timing"]["fmaxMhz"] > 1.5 * plain["timing"]["fmaxMhz"]
+
+
+@needs_asic
+def test_a_module_kept_apart_is_not_taken_for_the_top(client):
+    r = _asic(client, period_ns=5, sized=True, design_v="""
+(* keep_hierarchy *) module leaf(input [3:0] a, output [3:0] y); assign y = a + 4'd3; endmodule
+module whole(input clk, input [3:0] a, output reg [3:0] q); wire [3:0] y; leaf u(.a(q ^ a), .y(y)); always @(posedge clk) q <= y; endmodule
+""")
+    assert r["ok"] and r["top"] == "whole" and r["timing"]["clock"] == "clk" and r["timing"]["fmaxMhz"]
+    assert any("u/" in s["pin"] for s in r["timing"]["setup"]["stages"]), "the path goes through the inner module"
+
+
 @needs_asic
 def test_combinational_delay(client):
     r = _asic(client, design_v="module add8(input [7:0] a, input [7:0] b, output [8:0] s); assign s = a + b; endmodule")

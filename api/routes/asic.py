@@ -65,7 +65,7 @@ read_verilog -sv design.v
 dfflibmap -liberty {lib} {dont_use}
 dfflegalize -cell $_DLATCH_P_ 01 -cell $_DLATCH_N_ 01
 techmap -map latch_map.v
-abc -liberty {lib} {dont_use} -D {period_ps}
+abc -liberty {lib} {dont_use} {constr} -D {period_ps}
 setundef -zero
 hilomap -singleton -hicell sky130_fd_sc_hd__conb_1 HI -locell sky130_fd_sc_hd__conb_1 LO
 splitnets
@@ -76,6 +76,15 @@ write_verilog -noattr -noexpr -nohex -nodec netlist.v
 write_json gates.json
 """
 
+# With this, ABC also buffers high-fanout nets and picks gate sizes for the period, as any real flow does. Without it one
+# minimum-size gate may drive hundreds, and the clock mostly measures that. Off by default: the ASIC panel's numbers and
+# the boards built on them were measured without.
+ABC_CONSTR = """\
+set_driving_cell sky130_fd_sc_hd__buf_2
+set_load 5.0 [all_outputs]
+"""
+
+
 def sky130_area(tmpdir: str) -> Optional[float]:
     """
     Standard-cell area in µm² of tmpdir/design.v on Sky130 HD, mapped as /asic maps it
@@ -85,7 +94,7 @@ def sky130_area(tmpdir: str) -> Optional[float]:
     if not os.path.exists(LIB):
         return None
     _write(tmpdir, "latch_map.v", LATCH_MAP)
-    script = SYNTH_SCRIPT.format(elaborate="synth -auto-top -flatten", lib=LIB, dont_use=DONT_USE, period_ps=10000)
+    script = SYNTH_SCRIPT.format(elaborate="synth -auto-top -flatten", lib=LIB, dont_use=DONT_USE, constr="", period_ps=10000)
     _write(tmpdir, "area.ys", script.replace("write_verilog -noattr -noexpr -nohex -nodec netlist.v\n", "")
                                     .replace("write_json gates.json\n", "").replace("stat.json", "area.json"))
     try:
@@ -106,6 +115,7 @@ class AsicRequest(BaseModel):
     testbench_v: Optional[str] = Field(None, description="Optional testbench: power from its activity, and gate-level simulation.")
     period_ns:   float = Field(10.0, ge=0.5, le=1000.0, description="Clock period to time against.")
     clock:       Optional[str] = Field(None, max_length=64, pattern=r"^[A-Za-z_]\w*$", description="Clock port (default: guessed).")
+    sized:       bool = Field(False, description="Buffer high-fanout nets and size gates for the period (the Core League's clock).")
 
 
 # =============================================================================
@@ -125,6 +135,16 @@ def gates_module(gates_json: str, top: str, cells: int) -> Optional[dict]:
     except ValueError:
         return None
     return {"modules": {top: module}} if module else None
+
+
+def top_source(netlist_v: str, gates_json: str) -> str:
+    """The top module's text in a netlist that kept some hierarchy; the whole netlist when it is flat."""
+    try:
+        tops = [n for n, m in json.loads(gates_json or "{}").get("modules", {}).items() if m.get("attributes", {}).get("top")]
+    except ValueError:
+        tops = []
+    found = re.search(rf"^module\s+{re.escape(tops[0])}\s*\(.*?^endmodule", netlist_v, re.S | re.M) if tops else None
+    return found.group(0) if found else netlist_v
 
 
 def netlist_ports(netlist_v: str) -> tuple[Optional[str], dict[str, dict]]:
@@ -421,7 +441,10 @@ def _asic_sync(body: AsicRequest) -> dict:
         dut, params = tb_parameters(body.design_v, body.testbench_v or "")
         elaborate = "synth -auto-top -flatten" if not dut else "\n".join(
             [f"hierarchy -top {dut}", *(f"chparam -set {p} {v} {dut}" for p, v in params.items()), f"synth -top {dut} -flatten"])
-        _write(tmpdir, "synth.ys", SYNTH_SCRIPT.format(elaborate=elaborate, lib=LIB, dont_use=DONT_USE, period_ps=int(body.period_ns * 1000)))
+        if body.sized:
+            _write(tmpdir, "abc.constr", ABC_CONSTR)
+        _write(tmpdir, "synth.ys", SYNTH_SCRIPT.format(elaborate=elaborate, lib=LIB, dont_use=DONT_USE,
+                                                       constr="-constr abc.constr" if body.sized else "", period_ps=int(body.period_ns * 1000)))
         try:
             rc, out = _run_limited(["yosys", "-q", "-s", "synth.ys"], cwd=tmpdir, timeout=SYNTH_TIMEOUT_SECONDS)
         except subprocess.TimeoutExpired:
@@ -432,7 +455,7 @@ def _asic_sync(body: AsicRequest) -> dict:
             return {"ok": False, "error": _tail(out, 15) or f"yosys exited with code {rc}"}
 
         netlist = _read(os.path.join(tmpdir, "netlist.v"))
-        top, ports = netlist_ports(netlist)
+        top, ports = netlist_ports(top_source(netlist, _read(os.path.join(tmpdir, "gates.json"))))
         if not top:
             return {"ok": False, "error": "Synthesis produced no module."}
         clock = pick_clock(ports, body.clock)
@@ -467,6 +490,7 @@ def _asic_sync(body: AsicRequest) -> dict:
             "top": top,
             "parameters": params,           # the testbench's #(...) overrides the gates were built with
             "corner": "Sky130 HD, typical (tt, 25 °C, 1.8 V)",
+            "sized":  body.sized,
             **cells,
             "timing": {
                 "clock":    clock,           # None: no clock, so the path is input to output
