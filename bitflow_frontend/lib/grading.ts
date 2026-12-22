@@ -14,7 +14,7 @@ import type { Testcase, TestcaseVerdict } from "@/lib/problem-types";
 import type { SimulateResponse, TestbenchLanguage } from "@/lib/types";
 import { createHash } from "node:crypto";
 import { unstable_cache } from "next/cache";
-import { equivalenceOnBackend, formalOnBackend, fpgaOnBackend, metricsOnBackend, simulateOnBackend } from "@/lib/backend";
+import { asicOnBackend, equivalenceOnBackend, formalOnBackend, fpgaOnBackend, metricsOnBackend, simulateOnBackend } from "@/lib/backend";
 import type { GradedModule } from "@/lib/synth/yosys";
 import { parseVcd, type ParsedVcd, type VcdSignal } from "@/lib/vcd-parser";
 import { generateMutants, parseMutants, pickMutants, type Mutant } from "@/lib/mutants";
@@ -28,6 +28,8 @@ export interface GradableQuestion {
   hiddenTestcases:    string; // JSON-stringified Testcase[]
   dataFiles?:         string | null; // JSON {filename: content}
 }
+/** Prisma select for the fields that say how a question is graded. */
+export const GRADED_BY = { learningLevel: true, expectedOutputMode: true, publicTestbench: true, hiddenTestbench: true, hiddenTestcases: true } as const;
 
 export interface GradeResult {
   verdicts:        TestcaseVerdict[];
@@ -193,6 +195,43 @@ export async function measureDesign(q: GradableQuestion, design: string): Promis
     gates: sum("gates"), depth: Math.max(...all("depth")), ffBits: sum("ffBits"),
     areaUm2: all("areaUm2").every((a) => typeof a === "number") ? +sum("areaUm2").toFixed(2) : null,
   };
+}
+
+/** `wrapper` is Verilog to append to the design ("" when `top` is a module of the design itself). */
+export interface LayoutTarget { top: string; clock: string | null; wrapper: string }
+
+/**
+ * What the after-layout boards lay out (layout-entry, speed-entry): the graded module. One graded with #(...)
+ * overrides, or several, go in a wrapper; inputs of the same name are one input, as in the tests.
+ */
+export async function layoutTarget(q: GradableQuestion, design: string, periodNs: number): Promise<LayoutTarget | { error: string }> {
+  const violation = designPolicyViolation(design, gradingTestbenches(q));
+  if (violation) return { error: violation };
+  const graded = gradedModules(q, design);
+  if (!graded || !(await measureDesign(q, design))) return { error: "The graded module couldn't be measured, so it can't be laid out." };
+  const runs = await Promise.all(graded.map((g) => asicOnBackend({ design_v: design, testbench_v: null, period_ns: periodNs, clock: null, ...g })));
+  const failed = runs.find(({ status, data }, i) => status !== 200 || !data?.ok || data.top !== graded[i].top);
+  if (failed) return { error: failed.data?.error || "Synthesis for layout failed." };
+  const clock: string | null = runs.map(({ data }) => data.timing?.clock).find(Boolean) ?? null;
+  if (graded.length === 1 && !Object.keys(graded[0].parameters).length) return { top: graded[0].top, clock, wrapper: "" };
+
+  const inputs = new Map<string, number>(), outputs: string[] = [], instances: string[] = [];
+  const range = (width: number) => (width === 1 ? "" : `[${width - 1}:0] `);
+  for (const [i, { top, parameters }] of graded.entries()) {
+    const ports = Object.entries<{ direction: string; bits: unknown[] }>(runs[i].data.gates?.modules?.[top]?.ports ?? {});
+    const usable = ports.length > 0 && ports.every(([name, { direction, bits }]) => /^[A-Za-z_]\w*$/.test(name)
+      && (direction === "output" || (direction === "input" && (inputs.get(name) ?? bits.length) === bits.length)));
+    if (!usable) return { error: "The graded module's ports can't be laid out for this board." };
+    const pins = ports.map(([name, { direction, bits }]) => {
+      if (direction === "input") inputs.set(name, bits.length);
+      else outputs.push(`output wire ${range(bits.length)}${top}_${name}`);
+      return `.${name}(${direction === "input" ? name : `${top}_${name}`})`;
+    });
+    const overrides = Object.entries(parameters).map(([p, v]) => `.${p}(${v})`).join(", ");
+    instances.push(`  ${top} ${overrides ? `#(${overrides}) ` : ""}u${i}(${pins.join(", ")});`);
+  }
+  const header = [...[...inputs].map(([name, width]) => `input wire ${range(width)}${name}`), ...outputs].join(", ");
+  return { top: "graded_design", clock, wrapper: `\nmodule graded_design(${header});\n${instances.join("\n")}\nendmodule\n` };
 }
 
 /** Whether hidden testcases are judged by comparing stdout with `expected`. */

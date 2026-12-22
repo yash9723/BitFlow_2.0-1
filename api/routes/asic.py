@@ -29,6 +29,7 @@ from pydantic import BaseModel, Field
 from api.config import settings
 from api.jwt_auth import verify_jwt
 from api.lanes import heavy
+from api.routes.synthesize import Identifier, ParameterValue
 from api.sandbox import _run_limited
 from api.utils import check_source_size, cleanup_workspace, create_workspace
 
@@ -104,6 +105,8 @@ _SAFE_NAME   = re.compile(r"^[A-Za-z_]\w*$")
 
 class AsicRequest(BaseModel):
     design_v:    str = Field(..., min_length=1, description="Verilog design source.")
+    top:         Optional[Identifier] = Field(None, description="The graded module (default: the testbench's, else the top Yosys picks).")
+    parameters:  dict[Identifier, ParameterValue] = Field(default_factory=dict, max_length=32, description="Parameter values `top` is graded with.")
     testbench_v: Optional[str] = Field(None, description="Optional testbench: power from its activity, and gate-level simulation.")
     period_ns:   float = Field(10.0, ge=0.5, le=1000.0, description="Clock period to time against.")
     clock:       Optional[str] = Field(None, max_length=64, pattern=r"^[A-Za-z_]\w*$", description="Clock port (default: guessed).")
@@ -419,7 +422,7 @@ def _asic_sync(body: AsicRequest) -> dict:
     try:
         _write(tmpdir, "design.v", body.design_v)
         _write(tmpdir, "latch_map.v", LATCH_MAP)
-        dut, params = tb_parameters(body.design_v, body.testbench_v or "")
+        dut, params = (body.top, body.parameters) if body.top else tb_parameters(body.design_v, body.testbench_v or "")
         elaborate = "synth -auto-top -flatten" if not dut else "\n".join(
             [f"hierarchy -top {dut}", *(f"chparam -set {p} {v} {dut}" for p, v in params.items()), f"synth -top {dut} -flatten"])
         _write(tmpdir, "synth.ys", SYNTH_SCRIPT.format(elaborate=elaborate, lib=LIB, dont_use=DONT_USE, period_ps=int(body.period_ns * 1000)))

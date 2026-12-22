@@ -3,7 +3,7 @@
  * measureDesign): what the hidden tests instantiate, with their parameters. npx tsx scripts/metrics.check.ts
  */
 import assert from "node:assert/strict";
-import { gradedModules, measureDesign, type GradableQuestion } from "../lib/grading";
+import { gradedModules, layoutTarget, measureDesign, type GradableQuestion } from "../lib/grading";
 import { metricsScript } from "../lib/synth/yosys";
 import { LEARNING_PATH } from "../lib/problems/index";
 import { ALL_ARENA_PROBLEMS } from "../lib/arena/index";
@@ -78,4 +78,48 @@ async function scores() {
   assert.equal((await measured(two, (b) => ({ ...reply, top: b.top, areaUm2: b.top === "dut" ? 100 : null })))?.areaUm2, null, "no area for half of it");
 }
 
-scores().then(() => console.log(`metrics: all checks passed (${designs.length} problems)`));
+// What the after-layout boards lay out (layoutTarget)
+async function layouts() {
+  const port = (direction: string, width = 1) => ({ direction, bits: Array.from({ length: width }, (_, i) => i) });
+  const ports: Record<string, any> = {
+    dut: { clk: port("input"), a: port("input", 4), y: port("output", 8) },
+    other: { clk: port("input"), a: port("input", 4), y: port("output") },
+  };
+  const asic = (b: any) => ({ ok: true, top: b.top, areaUm2: 9, timing: { clock: "clk" }, gates: { modules: { [b.top]: { ports: ports[b.top] } } } });
+  const sent: any[] = [];
+  const target = async (tb: string, replies: { asic?: (b: any) => unknown; metrics?: (b: any) => unknown } = {}, code = design) => {
+    sent.length = 0;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      if (url.endsWith("/asic")) sent.push(body);
+      const reply = url.endsWith("/asic") ? replies.asic ?? asic : replies.metrics ?? ((b: any) => ({ ok: true, top: b.top, gates: 1, ffBits: 1, depth: 1, areaUm2: 1 }));
+      return new Response(JSON.stringify(reply(body)), { status: 200 });
+    }) as typeof fetch;
+    return layoutTarget(question([tb]), code, 10);
+  };
+  const plain = "module tb; dut u(a); endmodule", six = "module tb; dut #(.N(6), .M(2)) u(a); endmodule", two = "module tb; dut a1(a); other a2(a); endmodule";
+
+  assert.deepEqual(await target(plain), { top: "dut", clock: "clk", wrapper: "" });
+  assert.deepEqual(sent, [{ design_v: design, testbench_v: null, period_ns: 10, clock: null, top: "dut", parameters: {} }]);
+  assert.deepEqual(await target(plain, { asic: (b) => ({ ...asic(b), timing: { clock: null } }) }), { top: "dut", clock: null, wrapper: "" }, "no clock");
+  // Graded with overrides: laid out with them
+  assert.deepEqual(await target(six), { top: "graded_design", clock: "clk", wrapper:
+    "\nmodule graded_design(input wire clk, input wire [3:0] a, output wire [7:0] dut_y);\n  dut #(.N(6), .M(2)) u0(.clk(clk), .a(a), .y(dut_y));\nendmodule\n" });
+  // Two graded modules: both, on the same inputs
+  assert.deepEqual(await target(two), { top: "graded_design", clock: "clk", wrapper:
+    "\nmodule graded_design(input wire clk, input wire [3:0] a, output wire [7:0] dut_y, output wire other_y);\n"
+    + "  dut u0(.clk(clk), .a(a), .y(dut_y));\n  other u1(.clk(clk), .a(a), .y(other_y));\nendmodule\n" });
+  // Otherwise nothing is laid out
+  const refused = async (...args: Parameters<typeof target>) => assert.ok("error" in (await target(...args)), JSON.stringify(args));
+  await refused("module tb; missing u(a); endmodule");
+  await refused(plain, {}, `(* top *) ${design}`);
+  await refused(plain, { metrics: () => ({ ok: true, gates: 1, ffBits: 1, depth: 1, areaUm2: 1 }) });
+  await refused(plain, { asic: (b) => ({ ...asic(b), top: "other" }) });
+  await refused(plain, { asic: () => ({ ok: false, error: "x" }) });
+  await refused(two, { asic: (b) => (b.top === "dut" ? asic(b) : { ...asic(b), gates: { modules: { other: { ports: { clk: port("input"), a: port("input", 5), y: port("output") } } } } }) });
+  await refused(six, { asic: (b) => ({ ...asic(b), gates: null }) });
+  await refused(six, { asic: (b) => ({ ...asic(b), gates: { modules: { dut: { ports: { "a;b": port("input") } } } } }) });
+  await refused(six, { asic: (b) => ({ ...asic(b), gates: { modules: { dut: { ports: { pad: port("inout") } } } } }) });
+}
+
+scores().then(layouts).then(() => console.log(`metrics: all checks passed (${designs.length} problems)`));

@@ -1,6 +1,7 @@
 /**
  * scripts/list-changed-scores.ts — accepted submissions whose stored optimization scores (gates, logic depth,
- * flip-flop bits, Sky130 area) differ from what the graded module measures now (lib/grading.ts measureDesign).
+ * flip-flop bits, Sky130 area) differ from what the graded module measures now (lib/grading.ts measureDesign), and
+ * ranked after-layout entries that were laid out from less than the graded module (layoutTarget).
  *
  *   npx tsx scripts/list-changed-scores.ts [problem-slug]
  *
@@ -10,7 +11,7 @@
  */
 import { prisma } from "../lib/prisma";
 import { designAsVerilog, metricsOnBackend } from "../lib/backend";
-import { designPolicyViolation, measureDesign, type OptimizationScores } from "../lib/grading";
+import { designPolicyViolation, GRADED_BY, measureDesign, type OptimizationScores } from "../lib/grading";
 
 const PARALLEL = 4;
 
@@ -18,23 +19,23 @@ const PARALLEL = 4;
 const scoredSubmissions = (slug?: string) => prisma.$transaction(async (tx) => {
   if (/^postgres/.test(process.env.DATABASE_URL ?? "")) await tx.$executeRawUnsafe("SET TRANSACTION READ ONLY");
   return tx.submission.findMany({
-    where: { accepted: true, submissionType: "SUBMIT", OR: [{ gateCount: { not: null } }, { areaUm2: { not: null } }],
+    where: { accepted: true, submissionType: "SUBMIT", OR: [{ gateCount: { not: null } }, { areaUm2: { not: null } }, { layoutClean: true }],
              question: { problemType: "design", ...(slug ? { slug } : {}) } },
     orderBy: { createdAt: "asc" },
     select: { id: true, userId: true, createdAt: true, language: true, designCode: true, gateCount: true, logicDepth: true, ffBits: true, areaUm2: true,
-              question: { select: { slug: true, learningLevel: true, expectedOutputMode: true, publicTestbench: true, hiddenTestbench: true, hiddenTestcases: true } } },
+              layoutClean: true, layoutAreaUm2: true, speedMhz: true, question: { select: { slug: true, ...GRADED_BY } } },
   });
 }, { timeout: 300_000, maxWait: 30_000 });
 
 type Row = Awaited<ReturnType<typeof scoredSubmissions>>[number];
 
-/** What a submission scores now, or why it has no score. */
-async function measure(row: Row): Promise<OptimizationScores | string> {
+/** What a submission scores now, or why it has no score; for a ranked layout, also the area of the module that was laid out. */
+async function measure(row: Row): Promise<{ now: OptimizationScores | string; laidOut?: number | null }> {
   const converted = await designAsVerilog(row.designCode, row.language);
-  if ("error" in converted) return "can't be converted from VHDL now";
-  return designPolicyViolation(converted.verilog, [])
-    ?? await measureDesign(row.question, converted.verilog)
-    ?? "can't be measured now";
+  if ("error" in converted) return { now: "can't be converted from VHDL now" };
+  const now = designPolicyViolation(converted.verilog, []) ?? await measureDesign(row.question, converted.verilog) ?? "can't be measured now";
+  // Entries so far were laid out from the top Yosys picks, which /metrics measures when no module is named.
+  return { now, laidOut: row.layoutClean ? (await metricsOnBackend(converted.verilog)).data?.areaUm2 : undefined };
 }
 
 async function main() {
@@ -48,19 +49,24 @@ async function main() {
   const worker = async () => {
     while (next < rows.length) {
       const row = rows[next++];
-      const now = await measure(row).catch((err) => `failed: ${err instanceof Error ? err.message : err}`);
+      const { now, laidOut } = await measure(row).catch((err) => ({ now: `failed: ${err instanceof Error ? err.message : err}`, laidOut: undefined }));
       const stored = { gates: row.gateCount, depth: row.logicDepth, ffBits: row.ffBits, areaUm2: row.areaUm2 };
       const who = `${row.question.slug}  submission ${row.id}  user ${row.userId ?? "-"}  ${row.createdAt.toISOString().slice(0, 10)}`;
+      const entry = `after-layout entry ${row.layoutAreaUm2} um2${row.speedMhz === null ? "" : `, ${row.speedMhz} MHz`}`;
       if (typeof now === "string") {
         unscored++;
-        listed.push({ understated: Infinity, line: `${who}  gates ${stored.gates}, area ${stored.areaUm2} -> no score: ${now}` });
+        listed.push({ understated: Infinity, line: `${who}  gates ${stored.gates}, area ${stored.areaUm2} -> no score: ${now}${row.layoutClean ? `; has an ${entry}` : ""}` });
         continue;
       }
       // A column that was never stored (null) isn't a change.
-      const changed = (Object.keys(stored) as (keyof typeof stored)[]).filter((k) => stored[k] !== null && stored[k] !== now[k]);
+      const changed = (Object.keys(stored) as (keyof typeof stored)[]).filter((k) => stored[k] !== null && stored[k] !== now[k])
+        .map((k) => `${k} ${stored[k]} -> ${now[k]}`);
+      // 5%: other modules in the source move ABC by a gate or two.
+      const partial = typeof laidOut === "number" && now.areaUm2 !== null && now.areaUm2 > 1.05 * laidOut;
+      if (partial) changed.push(`${entry}: laid out from ${laidOut} um2 of cells, the graded module has ${now.areaUm2}`);
       if (!changed.length) continue;
       const ratio = (k: "gates" | "areaUm2") => (stored[k] === null ? 1 : ((now[k] ?? 0) + 1) / (stored[k]! + 1));
-      listed.push({ understated: Math.max(ratio("gates"), ratio("areaUm2")), line: `${who}  ${changed.map((k) => `${k} ${stored[k]} -> ${now[k]}`).join(", ")}` });
+      listed.push({ understated: Math.max(ratio("gates"), ratio("areaUm2"), partial ? now.areaUm2! / Math.max(laidOut, 1) : 1), line: `${who}  ${changed.join(", ")}` });
     }
   };
   await Promise.all(Array.from({ length: PARALLEL }, worker));
