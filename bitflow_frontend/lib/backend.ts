@@ -86,11 +86,11 @@ function strongestOrder(entries: PoolEntry[]): string[] {
 
 /**
  * Heavy jobs (Verilator builds, VHDL and Python testbenches, formal checks, FPGA place-and-route,
- * equivalence, ASIC) take many seconds even on a good server and tens on a 0.1-vCPU one, so they go
+ * equivalence, ASIC, a CPU turned into gates) take many seconds even on a good server and tens on a 0.1-vCPU one, so they go
  * to the strongest instance first. Everything else is light: Icarus runs, style checks, quick Yosys jobs.
  */
 export function jobClass(path: string, body: unknown): "light" | "heavy" {
-  if (["/fpga", "/equivalence", "/formal", "/asic"].includes(path)) return "heavy";
+  if (["/fpga", "/equivalence", "/formal", "/asic", "/board"].includes(path)) return "heavy";
   if (path === "/simulate") {
     const b = (body ?? {}) as Partial<SimulateBody>;
     const plain = (!b.simulator || b.simulator === "icarus") && (!b.design_language || b.design_language === "verilog")
