@@ -25,6 +25,7 @@ if (existsSync(key)) process.env.BENCH_KEY = readFileSync(key, "utf8").trim(); e
     const asked = prompt(t), body = t.ref.slice(t.ref.indexOf(");") + 2).trim(), ports = portsOf(t.ref);
     assert.ok(ports.some((p) => p.out) && ports.length >= 3, t.id);
     if (t.group !== "test") assert.ok(!asked.includes(body), `${t.id}: the answer is in the question`);
+    if (t.group === "write") assert.equal(asked.includes("`rst` is synchronous"), ports.some((p) => p.name === "rst"), t.id);
     if (t.group === "debug") assert.notEqual(buggy(t), t.ref, t.id);
     if (t.group === "test") assert.ok(t.mutants!.length >= 2 && t.mutants!.every((m) => m.code !== t.ref), t.id);
     const tb = lockstep(t, 10, "tag");

@@ -40,7 +40,9 @@ const fence = (code: string) => "```verilog\n" + code + "\n```";
 /** What a model is sent. The same for everyone, and shown on /bench for the sample tasks. */
 export function prompt(t: BenchTask): string {
   const only = "Reply with the complete module in one Verilog code block, and nothing else. No testbench, no $display.";
-  if (t.group === "write") return `Write a synthesizable Verilog module that does what this description says.\n\n${t.spec}\n\nUse exactly this interface (outputs may be reg or wire):\n${fence(header(t.ref))}\n\n${only}`;
+  // Said outright: otherwise the habit of an asynchronous reset alone would decide most writing tasks.
+  const reset = /\brst\b/.test(header(t.ref)) ? "`rst` is synchronous: it acts only at a rising edge of `clk`, and `always @(posedge clk or posedge rst)` is wrong here." : "";
+  if (t.group === "write") return `Write a synthesizable Verilog module that does what this description says.\n\n${t.spec}\n\nUse exactly this interface (outputs may be reg or wire):\n${fence(header(t.ref))}${reset && `\n\n${reset}`}\n\n${only}`;
   if (t.group === "debug") return `This Verilog module has a mistake: it doesn't do what its description says. Fix it.\n\nDescription:\n${t.spec}\n\nThe module:\n${fence(buggy(t))}\n\nKeep the module's name and ports. ${only}`;
   return `Write a Verilog testbench for this module. The description and the module are both correct.\n\nDescription:\n${t.spec}\n\nThe module:\n${fence(t.ref)}\n\nYour testbench will be run with this module, and then with copies of it that each have one small mistake. It must accept the correct module and notice every mistake.\nRules: a module called tb without ports that instantiates the module above. If everything is right, print ALL TESTS PASSED once. If anything is wrong, print a line that contains FAIL and don't print ALL TESTS PASSED. End with $finish. Don't read or write files.\nReply with the complete testbench in one Verilog code block, and nothing else.`;
 }
