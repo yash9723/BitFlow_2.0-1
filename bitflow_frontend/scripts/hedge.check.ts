@@ -36,8 +36,10 @@ const body = async (r: Response) => r.text();
   // ...and falls back to the others, in order, when the strongest is down or restarting
   reset({ strong: { ms: 1, throws: true }, weak1: { ms: 1 }, weak2: { ms: 1 } });
   assert.match(await body(await fetchWithFailover(pool, "/x", undefined, { strongestFirst: true })), /weak/);
-  reset({ strong: { ms: 1, status: 503 }, weak1: { ms: 1 }, weak2: { ms: 1 } });
-  assert.match(await body(await fetchWithFailover(pool, "/x", undefined, { strongestFirst: true })), /weak/);
+  for (const status of [503, 401]) {   // restarting, or set up with the wrong key
+    reset({ strong: { ms: 1, status }, weak1: { ms: 1 }, weak2: { ms: 1 } });
+    assert.match(await body(await fetchWithFailover(pool, "/x", undefined, { strongestFirst: true })), /weak/);
+  }
   // no weights set: ties are shuffled, so every instance gets heavy traffic (nothing starves)
   const seen = new Set<string>();
   for (let i = 0; i < 100; i++) {

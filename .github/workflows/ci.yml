@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, bitflow-hardening-and-features]
+    branches: [bitflow-hardening-and-features]   # not main: it only moves to commits their pull request already tested
   pull_request:
 
 permissions:
