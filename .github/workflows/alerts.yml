@@ -1,4 +1,4 @@
-# Every 30 minutes: ask the site how many errors it logged (GET /api/cron/alerts). On a spike the
+# Every 6 hours: ask the site how many errors it logged (GET /api/cron/alerts). On a spike the
 # job fails, and GitHub emails whoever last changed this schedule (Settings > Notifications > Actions).
 # Needs the CRON_SECRET repository secret, the same value as CRON_SECRET in Vercel; without it the
 # job fails too, so alerts can't be off unnoticed. It only reads error counts: it never wakes the simulator.
@@ -6,7 +6,7 @@ name: Site alerts
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "20 */6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -19,16 +19,20 @@ jobs:
       - name: Check error counts
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          SITE: https://bitflowvlsi.tech
+          SITE: https://bitflowvlsi.com
         run: |
           if [ -z "$CRON_SECRET" ]; then echo "::error::CRON_SECRET isn't set, so error alerts are off."; exit 1; fi
-          body=$(curl -fsS --max-time 30 -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron/alerts?window=30") || {
-            echo "::warning::The site didn't answer the alert check."; body='{"alert":true,"total":"?","window":30,"byLocation":[],"down":true}'; }
-          echo "$body"
-          [ "$(echo "$body" | jq -r .alert)" = "true" ] || exit 0
-          echo "$body" | jq -r '
+          # Anything but a 200 with an answer in it is an alert too: a redirect once kept this green for five weeks.
+          code=$(curl -sS -o body --max-time 60 -w '%{http_code}' -H "Authorization: Bearer $CRON_SECRET" "$SITE/api/cron/alerts?window=360") || true
+          if [ "$code" != 200 ] || ! jq -e 'has("alert")' body >/dev/null; then
+            echo "::warning::The site didn't answer the alert check (HTTP $code)."
+            echo '{"alert":true,"total":"?","window":360,"byLocation":[],"down":true}' > body
+          fi
+          cat body; echo
+          if [ "$(jq -r .alert body)" = false ]; then exit 0; fi
+          jq -r '
             (if .down then "The site did not answer the alert check.\n\n" else "" end) +
             "\(.total) errors in the last \(.window) minutes (threshold \(.threshold // "?")).\n\n" +
             ([.byLocation[] | "- \(.count) × \(.source) \(.location)"] | join("\n")) +
-            "\n\nDetails: /admin → Errors."' | tee -a "$GITHUB_STEP_SUMMARY"
+            "\n\nDetails: /admin → Errors."' body | tee -a "$GITHUB_STEP_SUMMARY"
           exit 1

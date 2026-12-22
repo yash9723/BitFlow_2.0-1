@@ -26,15 +26,16 @@ async function check(url: string): Promise<HealthResult> {
  * also wakes each from sleep, but the answer comes as soon as ONE is healthy (lib/health-race.ts):
  * an always-on host no longer waits for a sleeping one. `instances` says which have answered
  * (`pending: true` = still waking). URLs are left out of the reply on purpose: they are server-side config.
+ * ?all=1 waits for every instance (.github/workflows/uptime.yml), so one that is down shows.
  */
-export async function GET() {
+export async function GET(request: Request) {
   let urls: string[];
   try {
     urls = backendUrls();
   } catch (err: any) {
     return NextResponse.json({ status: "unreachable", error: err?.message }, { status: 502 });
   }
-  const results = await raceHealth(urls, check);
+  const results = await raceHealth(urls, check, new URL(request.url).searchParams.get("all") === "1");
   const healthy = results.find((r) => r?.ok);
   const finished = results.filter((r): r is HealthResult => r !== null);
   const main = healthy ?? finished[finished.length - 1];
