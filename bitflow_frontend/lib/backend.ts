@@ -234,8 +234,8 @@ export function rtlOnBackend(design_v: string): Promise<{ status: number; data: 
   return postToBackend("/rtl", { design_v });
 }
 
-/** POST /asic: Sky130 area, static timing and power; with a testbench, gate-level simulation too. */
-export function asicOnBackend(body: { design_v: string; testbench_v: string | null; period_ns: number; clock: string | null }): Promise<{ status: number; data: any }> {
+/** POST /asic: Sky130 area, static timing and power; with a testbench, gate-level simulation too. `sized`: buffer and size the gates for the period (the answer says `sized: true` when the server did). */
+export function asicOnBackend(body: { design_v: string; testbench_v: string | null; period_ns: number; clock: string | null; sized?: boolean }): Promise<{ status: number; data: any }> {
   return postToBackend("/asic", body);
 }
 

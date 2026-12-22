@@ -20,6 +20,7 @@ export interface AchievementStats {
   repos: number; starsReceived: number; forksReceived: number; followers: number; following: number; starsGiven: number; comments: number;
   checksPassed: number; ipPublished: number; storms: number; mocksFinished: number; credentials: number; certificates: number;
   leagueBest: number; promotions: number;
+  coreEntries: number; coreBeatPipeline: number;
   heistSolved: number; heistNoHint: number; heistFirstBlood: number; heistKinds: number;
 }
 
@@ -63,6 +64,10 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: "mhz-250", title: "Quarter Gigahertz", description: "Reach 250 MHz in a speed run", group: "Silicon", icon: "flame", test: (s) => s.bestMhz >= 250 },
   { id: "mhz-500", title: "Overclocker", description: "Reach 500 MHz in a speed run", group: "Silicon", icon: "flame", hidden: true, test: (s) => s.bestMhz >= 500 },
   ...series("board", "Silicon", "led", "onRealBoard", [[1, "It Lives", "Verify a lab on a real FPGA board"], [5, "Bench Engineer", "Verify 5 labs on real boards"]]),
+
+  // Core League (lib/core/league-server.ts).
+  { id: "core-entered", title: "Green Light", description: "Enter a CPU of your own in the Core League", group: "Silicon", icon: "chip", test: (s) => s.coreEntries >= 1 },
+  { id: "core-pipeline", title: "Ahead of the Pipeline", description: "Build a CPU that is faster than BitFlow's own pipeline on every program of a season put together", group: "Silicon", icon: "flame", test: (s) => s.coreBeatPipeline >= 1 },
 
   // Habits.
   ...series("streak", "Habits", "flame", "activeStreakMax", [[30, "Month of Silicon", "Be active 30 days in a row"], [100, "Clock Domain", "Be active 100 days in a row"]]),

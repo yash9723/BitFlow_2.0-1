@@ -32,6 +32,7 @@ export function notifyText(kind: string, actor: string | null, title: string | n
     case "comment": return `${who} commented on ${title ?? "your repo"}`;
     case "admin":   return `From BitFlow staff: ${title ?? "a message"}`;   // never names the staff member
     case "league":  return title ?? "Your league week has ended";               // lib/leagues-server.ts
+    case "core":    return title ?? "Someone passed your CPU in the Core League";   // lib/core/league-server.ts
     default:        return `${who} did something`;
   }
 }

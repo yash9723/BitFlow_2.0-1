@@ -8,6 +8,10 @@ export const STUDIO_TOOLS: StudioTool[] = [
     blurb: "Play Snake, Breakout and the Game of Life on a RISC-V processor, then replace it part by part with the hardware you design. Break a gate and see which instruction goes wrong.",
   },
   {
+    href: "/core/league", title: "Core League", icon: "⚑",
+    blurb: "Race your own RISC-V processor against everyone else's on the same programs. Boards for the fastest, the smallest and the best balance, and one new program every week.",
+  },
+  {
     href: "/studio/challenges", title: "Circuit challenges", icon: "✓",
     blurb: "Build circuits against a gate budget, from XOR out of four NANDs to a 101 sequence detector. Each is checked by simulation and earns XP.",
   },

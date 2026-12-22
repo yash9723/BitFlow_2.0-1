@@ -16,6 +16,7 @@
  * window while its place is out of view; there it only counts through the places instead of travelling.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import Link from "next/link";
 import UserFace from "@/components/UserFace";
 import UserLink from "@/components/UserLink";
 import CountUp from "@/components/rank/CountUp";
@@ -32,6 +33,8 @@ export interface RankRow {
   move: Movement | null;
   /** A second, quieter number ("12 solved"). */
   note?: string;
+  /** Somewhere to go from this row ("Race it"). */
+  link?: { href: string; text: string };
   tone?: "up" | "down" | null;
 }
 export interface Zone { after: number; label: string; tone: "up" | "down" }
@@ -166,6 +169,7 @@ export default function RankBoard({ rows, zones = [], storageKey = null, epoch =
                 </span>
                 {r.you && <span className="shrink-0 text-[13px] text-ghost">(you)</span>}
               </span>
+              {r.link && <Link href={r.link.href} aria-label={`${r.link.text}: ${r.name}`} className="shrink-0 text-[13px] text-info hover:underline">{r.link.text}</Link>}
               {r.note && <span className="hidden shrink-0 text-[13px] text-dim tabular-nums sm:block">{r.note}</span>}
               <span className="shrink-0 text-right text-[15px] text-bright">
                 <CountUp to={r.value} from={from.values[rowCode(r.key)]} go={from.go} /> <span className="text-[12px] text-dim">{unit}</span>

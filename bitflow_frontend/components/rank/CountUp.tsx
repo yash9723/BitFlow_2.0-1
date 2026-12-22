@@ -25,7 +25,7 @@ export default function CountUp({ to, from, go = true, delay = 0, ms = MS, forma
     const t0 = performance.now() + delay;
     const step = (t: number) => {
       const x = Math.max(0, Math.min(1, (t - t0) / ms));
-      node.textContent = format(Math.round(from + (to - from) * ease(x)));
+      node.textContent = format(x < 1 ? Math.round(from + (to - from) * ease(x)) : to);
       if (x < 1) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);

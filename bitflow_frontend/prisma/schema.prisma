@@ -94,6 +94,7 @@ model User {
   cardReviews         CardReview[]
   achievements        UserAchievement[]
   leagueMemberships   LeagueMembership[]
+  coreEntries         CoreEntry[]
   league              UserLeague?
   pushSubscriptions   PushSubscription[]
   heistSolves         HeistSolve[]
@@ -835,7 +836,7 @@ model Activity {
 model Notification {
   id        String    @id @default(cuid())
   userId    String
-  kind      String // "follow" | "star" | "fork" | "comment" | "admin" (a message from staff in title)
+  kind      String // "follow" | "star" | "fork" | "comment" | "league" | "core" | "admin" (a message from staff in title)
   actorId   String? // no relation: deleted with either account (lib/privacy-server.ts)
   title     String?
   href      String?
@@ -1165,4 +1166,26 @@ model HeistSolve {
 
   @@unique([userId, challengeId])
   @@index([challengeId, solvedAt])
+}
+
+/// A CPU entered in the Core League (lib/core/league-server.ts). Only ones that ran every program right are kept. The
+/// code is its owner's: no one else is ever sent it. cycles: JSON { program id: clock cycles } for all of the season's
+/// programs, including the ones that don't count yet. rules: lib/core/season.ts RULES it was measured under.
+model CoreEntry {
+  id        String   @id @default(cuid())
+  userId    String
+  season    Int
+  rules     Int
+  code      String
+  codeHash  String
+  cycles    String
+  mhz       Float
+  areaUm2   Float
+  cells     Int
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, season, rules, codeHash])
+  @@index([season, rules])
 }
