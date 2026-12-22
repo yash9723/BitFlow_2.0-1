@@ -4,7 +4,7 @@
  *   league(viewerId, season) the three boards, the programs that count so far and your own entries
  *   racer(id, viewerId)      one entry's numbers for /core/race (never its code)
  *
- * Grading, about ten seconds: Yosys turns the design into gates (POST /board); those gates run programs made up for this
+ * Grading, about twenty seconds: Yosys turns the design into gates (POST /board); those gates run programs made up for this
  * entry, then the season's eight; OpenSTA times the design with stand-in memories (POST /asic) and measures its area
  * without them. Names and faces follow the public-boards rule: under-18s show as "Student xxxx" with a default avatar.
  */

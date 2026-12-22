@@ -128,7 +128,7 @@ export default function LeagueLab({ first }: { first: League }) {
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <button type="button" className={go} disabled={sending || !code.trim()} onClick={enter}>{sending ? "Racing…" : "Enter it"}</button>
               {mine?.code && mine.code !== code && <button type="button" className={btn} onClick={() => edit(mine.code!)}>Use my solution to step 6</button>}
-              {sending && <span className="text-[14px] text-ghost">Synthesising, testing and timing it. About ten seconds.</span>}
+              {sending && <span className="text-[14px] text-ghost">Synthesising, testing and timing it. About twenty seconds.</span>}
             </div>
             <div ref={answer} role="status" className="mt-4 text-[15px]">
               {result && !result.ok && <p className="max-w-[80ch] whitespace-pre-wrap break-words rounded-lg border border-danger/40 bg-danger/5 p-4 text-pale"><span className="font-semibold text-danger">Not entered.</span> {result.message}</p>}
