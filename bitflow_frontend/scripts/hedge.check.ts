@@ -8,8 +8,8 @@ assert.equal(jobClass("/simulate", { simulator: "icarus", design_language: "veri
 for (const heavy of [{ simulator: "verilator" }, { design_language: "vhdl" }, { testbench_language: "python" }, { testbench_language: "vhdl" }]) {
   assert.equal(jobClass("/simulate", heavy), "heavy", JSON.stringify(heavy));
 }
-for (const p of ["/fpga", "/equivalence", "/formal", "/asic"]) assert.equal(jobClass(p, {}), "heavy", p);
-for (const p of ["/metrics", "/board", "/synthesize", "/vhdl", "/style/lint", "/style/format"]) assert.equal(jobClass(p, {}), "light", p);
+for (const p of ["/fpga", "/equivalence", "/formal", "/asic", "/board"]) assert.equal(jobClass(p, {}), "heavy", p);
+for (const p of ["/metrics", "/synthesize", "/vhdl", "/style/lint", "/style/format"]) assert.equal(jobClass(p, {}), "light", p);
 
 // ── fake network: per-host delay and answer, honours AbortSignal, records who was asked and who was cancelled
 type Spec = { ms: number; status?: number; throws?: boolean };
