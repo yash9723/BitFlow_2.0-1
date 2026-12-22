@@ -45,7 +45,7 @@ for (const id of ["ulx3s-85f", "orangecrab-25f"] as BoardId[]) assert.ok(!needsW
 assert.equal(FLASH.tangnano9k!.vendor!.command("sram", "a.fs"), "programmer_cli --device GW1NR-9C --run 2 --fsFile a.fs --cable-index 1");
 assert.equal(FLASH.tangnano9k!.vendor!.command("flash", "a.fs"), "programmer_cli --device GW1NR-9C --run 5 --fsFile a.fs --cable-index 1");
 assert.equal(FLASH.tangnano20k!.vendor!.command("flash", "a.fs"), "programmer_cli --device GW2AR-18C --run 36 --spiaddr 0x000000 --fsFile a.fs --cable-index 1");
-assert.match(USB_SETUP_URL, /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/releases\/download\/usb-setup-v1\/BitFlow-USB-Setup\.zip$/);
+assert.ok(existsSync(join(__dirname, "..", "public", USB_SETUP_URL)), "the USB setup zip is served by the site itself");
 const preset = join(__dirname, "..", "public", ZADIG_PRESET);
 assert.ok(existsSync(preset), "the Zadig preset is served");
 assert.match(readFileSync(preset, "utf8"), /VID = 0x0403\s+PID = 0x6010\s+MI = 0x00/, "the preset targets 0403:6010 interface 0");
