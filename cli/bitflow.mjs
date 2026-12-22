@@ -275,7 +275,7 @@ const ask = (command, input) => new Promise((done, broke) => {
 async function bench(args) {
   const model = arg("--model", args), command = arg("--cmd", args);
   if (args[0] !== "run" || !model || !command) fail('use it like this: bitflow bench run --model qwen3.5:4b --cmd "ollama run qwen3.5:4b"');
-  const bf = api(args), show = (r) => console.log(`\nDone. Right answers: write ${r.scores.write}/${r.of.write}, the same with other names ${r.scores.twin}/${r.of.twin}, test ${r.scores.test}/${r.of.test}, debug ${r.scores.debug}/${r.of.debug}.\n${originOf(args)}/bench`);
+  const bf = api(args), show = (r) => console.log(`\nDone. Right answers: write ${r.scores.write}/${r.of.write}, renamed ${r.scores.twin}/${r.of.twin}, test ${r.scores.test}/${r.of.test}, debug ${r.scores.debug}/${r.of.debug}.\n${originOf(args)}/bench`);
   try {
     const run = await bf.benchStart(model);
     if (run.scores) return show(run);
@@ -288,7 +288,7 @@ async function bench(args) {
           console.error(`  ${r.answered}/${r.total} answered (${Math.round((Date.now() - t0) / 1000)} s)`);
           if (r.scores) show(r);
           break;
-        } catch (e) { if (tries === 5 || ![429, 502, 503, 504].includes(e.status)) throw e; await new Promise((r) => setTimeout(r, tries * 5000)); }
+        } catch (e) { if (tries === 5 || ![429, 502, 503, 504].includes(e.status)) throw e; await new Promise((r) => setTimeout(r, tries * 8000)); }
       }
       if (!reply.trim() && i === 0) fail("the first answer was empty. Check the command, then run this again under another --model name.");
     }

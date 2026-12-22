@@ -12,6 +12,10 @@ export const STUDIO_TOOLS: StudioTool[] = [
     blurb: "Race your own RISC-V processor against everyone else's on the same programs. Boards for the fastest, the smallest and the best balance, and one new program every week.",
   },
   {
+    href: "/bench", title: "BitFlow Bench", icon: "≟",
+    blurb: "How well do AI models write, test and debug Verilog? Forty tasks that are published nowhere, graded by simulation. Run any model yourself and add it to the board.",
+  },
+  {
     href: "/studio/challenges", title: "Circuit challenges", icon: "✓",
     blurb: "Build circuits against a gate budget, from XOR out of four NANDs to a 101 sequence detector. Each is checked by simulation and earns XP.",
   },

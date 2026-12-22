@@ -562,5 +562,7 @@
 .rank-wait { opacity: 0; animation: rank_show 1ms 2.5s forwards; }
 @keyframes rank_lit { from { transform: scaleX(0); } }
 @media (prefers-reduced-motion: no-preference) { .rank-lit { transform-origin: 0 50%; animation: rank_lit 220ms cubic-bezier(0.23, 1, 0.32, 1) backwards; } }
+/* BitFlow Bench: the margin of error opens out from the result (components/bench/BenchBoard.tsx). */
+@media (prefers-reduced-motion: no-preference) { .bench-range { animation: rank_lit 260ms cubic-bezier(0.23, 1, 0.32, 1) backwards; } }
 @keyframes rank_say { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: no-preference) { .rank-say { animation: rank_say 240ms cubic-bezier(0.23, 1, 0.32, 1); } }

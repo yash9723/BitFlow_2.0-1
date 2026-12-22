@@ -18,7 +18,7 @@ type Params = { params: { id: string } };
 export async function POST(request: Request, { params }: Params) {
   const user = await requestUser(request, "bench");
   if (!user) return NextResponse.json({ error: "Sign in, or send a token with the bench scope." }, { status: 401 });
-  if (!(await rateLimit(request, { limit: 40, windowMs: 60_000, prefix: "bench-answer", key: `user:${user.id}` })).success) return NextResponse.json({ error: "Too many answers at once. Wait a moment." }, { status: 429 });
+  if (!(await rateLimit(request, { limit: 12, windowMs: 60_000, prefix: "bench-answer", key: `user:${user.id}` })).success) return NextResponse.json({ error: "Too many answers at once. Wait a moment." }, { status: 429 });
   const body = await request.json().catch(() => null) as { task?: unknown; answer?: unknown } | null;
   if (typeof body?.task !== "string" || typeof body.answer !== "string") return NextResponse.json({ error: "Send { task, answer }." }, { status: 400 });
   try {

@@ -7,6 +7,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { CHALLENGES, referenceAnswer } from "@/lib/heist/challenges";
+import benchFile from "@/lib/bench/tasks.enc.json";
 
 const ROOT = join(__dirname, "..", ".next", "static");
 
@@ -16,12 +17,13 @@ const PATTERNS: [string, RegExp][] = [
   ["reference solution source", /referenceSolution\s*:\s*["'`]\s*(`timescale|module\b)/],
   ["Board Lab reference solution", /lab-solution/],
   ["Verilog for a part of the RISC-V CPU (/core runs only the learner's own)", /\bmodule\s+rv_(alu|regfile|immgen|branch|cpu)\b/],
+  ["BitFlow Bench's tasks or grader (server only, even encrypted)", new RegExp(`module bench_(tb|gold)|${benchFile.data.slice(0, 40).replace(/[+/]/g, "\\$&")}`)],
   ["server-only Prisma client", /PrismaClient/],
   ["source map reference", /sourceMappingURL=/],
   ["private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
 ];
 // Server secrets: their values (when set here, e.g. in CI or the local stack) must not be shipped.
-const SECRETS = ["JWT_SECRET", "ADMIN_SECRET", "DATABASE_URL", "BACKEND_URL", "BACKEND_URLS", "CRON_SECRET", "ANTHROPIC_API_KEY"]
+const SECRETS = ["JWT_SECRET", "ADMIN_SECRET", "DATABASE_URL", "BACKEND_URL", "BACKEND_URLS", "CRON_SECRET", "ANTHROPIC_API_KEY", "BENCH_KEY"]
   .map((k) => [k, process.env[k] ?? ""] as const)
   .filter(([, v]) => v.length >= 8);
 

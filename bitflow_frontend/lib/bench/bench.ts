@@ -45,31 +45,34 @@ export function prompt(t: BenchTask): string {
   return `Write a Verilog testbench for this module. The description and the module are both correct.\n\nDescription:\n${t.spec}\n\nThe module:\n${fence(t.ref)}\n\nYour testbench will be run with this module, and then with copies of it that each have one small mistake. It must accept the correct module and notice every mistake.\nRules: a module called tb without ports that instantiates the module above. If everything is right, print ALL TESTS PASSED once. If anything is wrong, print a line that contains FAIL and don't print ALL TESTS PASSED. End with $finish. Don't read or write files.\nReply with the complete testbench in one Verilog code block, and nothing else.`;
 }
 
-/** The Verilog in a model's reply: thinking left out, then the longest code block that has a module, or else the whole text. */
+/** The Verilog in a model's reply: thinking left out (as <think> or as `ollama run` prints it), then the longest code block that has a module, or else the whole text. */
 export function extract(reply: string): string {
-  const said = reply.replace(/<think>[\s\S]*?(<\/think>|$)/g, "");
+  const said = reply.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/^\s*Thinking\.\.\.\s*\n[\s\S]*?(\.\.\.done thinking\.|$)/, "");
   const blocks = [...said.matchAll(/```[^\n]*\n([\s\S]*?)(?:```|$)/g)].map((m) => m[1]).filter((b) => /\bmodule\b/.test(b));
   return (blocks.length ? blocks.reduce((a, b) => (b.length > a.length ? b : a)) : said).trim();
 }
 
-/** A testbench that drives an answer and the reference with the same random inputs and compares them just before every rising edge. */
-export function lockstep(t: BenchTask, cycles = 4000): string {
+/**
+ * A testbench that drives an answer and the reference with the same random inputs and compares them just before every rising
+ * edge. Its own names are new each time, so an answer can't reach into it (Verilog looks names up through the instances above).
+ */
+export function lockstep(t: BenchTask, cycles = 4000, tag = Math.random().toString(36).slice(2, 12)): string {
   const ports = portsOf(t.ref), ins = ports.filter((p) => !p.out), outs = ports.filter((p) => p.out), top = moduleOf(t.ref);
   const range = (p: Port) => `${p.signed ? "signed " : ""}${p.width > 1 ? `[${p.width - 1}:0] ` : ""}`, clocked = ins.some((p) => p.name === "clk"), reset = ins.some((p) => p.name === "rst");
   const data = ins.filter((p) => p.name !== "clk" && p.name !== "rst"), pins = (pre: string) => ports.map((p) => `.${p.name}(${p.out ? pre : ""}${p.name})`).join(", ");
   const care = (p: Port) => (t.care?.[p.name] ? `(${t.care[p.name].replace(/\b[A-Za-z_]\w*\b/g, (w) => (outs.some((o) => o.name === w) ? `good_${w}` : w))}) && ` : "");
   return `\`timescale 1ns/1ps
-module bench_tb;
+module bench_tb_${tag};
 ${ins.map((p) => `  reg ${range(p)}${p.name} = 0;`).join("\n")}
 ${outs.map((p) => `  wire ${range(p)}good_${p.name}, seen_${p.name};`).join("\n")}
   integer cyc, wrong; reg any_bit;
-  bench_gold gold (${pins("good_")});
+  bench_gold_${tag} gold_${tag} (${pins("good_")});
   ${top} answer (${pins("seen_")});
   initial begin
     wrong = 0; any_bit = 0;
 ${clocked && reset ? "    rst = 1; repeat (2) begin #5 clk = 1; #5 clk = 0; end\n" : ""}    for (cyc = 0; cyc < ${cycles} && wrong == 0; cyc = cyc + 1) begin
       any_bit = $urandom;
-${data.map((p) => `      ${p.name} = ${(t.stim?.[p.name] ?? "$urandom").replace(/\bSELF\b/g, p.name).replace(/\bg\./g, "gold.")};`).join("\n")}
+${data.map((p) => `      ${p.name} = ${(t.stim?.[p.name] ?? "$urandom").replace(/\bSELF\b/g, p.name).replace(/\bg\./g, `gold_${tag}.`)};`).join("\n")}
 ${reset ? "      rst = ($urandom % 150) == 0;\n" : ""}      #4;
 ${outs.map((p) => `      if (${care(p)}seen_${p.name} !== good_${p.name}) wrong = 1;`).join("\n")}
       if (wrong) $display("FAIL at cycle %0d", cyc);
@@ -79,7 +82,7 @@ ${outs.map((p) => `      if (${care(p)}seen_${p.name} !== good_${p.name}) wrong 
     $finish;
   end
 endmodule
-${t.ref.replace(/\bmodule\s+\w+/, "module bench_gold")}
+${t.ref.replace(/\bmodule\s+\w+/, `module bench_gold_${tag}`)}
 `;
 }
 

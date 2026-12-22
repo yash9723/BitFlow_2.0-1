@@ -16,8 +16,9 @@ import { prisma } from "@/lib/prisma";
 
 export const MAX_ANSWER = 60_000;
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9 ._:/+-]{1,59}$/;
-let loaded: { version: number; tasks: BenchTask[] } | null = null;
-export function bench() {
+type Loaded = { version: number; tasks: BenchTask[] };
+let loaded: Loaded | null = null;
+export function bench(): Loaded {
   if (loaded) return loaded;
   const key = process.env.BENCH_KEY?.trim();
   if (!key) return (loaded = { version: 0, tasks: SAMPLES.flatMap((t) => (t.group === "write" ? [t, twin(t)] : [t])) });
