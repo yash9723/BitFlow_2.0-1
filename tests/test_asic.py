@@ -241,6 +241,28 @@ def test_metrics_area_matches_asic(client):
 
 
 @needs_asic
+def test_metrics_area_is_of_the_module_asked_for(client):
+    others = "\n".join(["module n0(input a, output y); assign y = ~a; endmodule",
+                        *(f"module n{i}(input a, output y); n{i - 1} u(a, y); endmodule" for i in range(1, 4))])
+    m = client.post("/metrics", json={"design_v": f"{COUNTER}\n{others}\n", "top": "counter4"}).json()
+    assert m["ok"] and m["top"] == "counter4"
+    assert m["areaUm2"] == pytest.approx(_asic(client, design_v=COUNTER, period_ns=10)["areaUm2"], rel=0.05)
+
+    r = _asic(client, design_v=f"{COUNTER}\n{others}\n", period_ns=10, top="counter4")
+    assert r["ok"] and r["top"] == "counter4" and r["timing"]["clock"] == "clk" and r["registers"] == 4
+    assert r["areaUm2"] == pytest.approx(m["areaUm2"], rel=0.05)
+
+
+@needs_asic
+def test_asic_takes_the_graded_parameters(client):
+    design = "module sh #(parameter W = 2)(input clk, input [W-1:0] d, output reg [W-1:0] q); always @(posedge clk) q <= d; endmodule"
+    r = _asic(client, design_v=design, period_ns=10, top="sh", parameters={"W": 6})
+    assert r["ok"] and r["top"] == "sh" and r["parameters"] == {"W": 6} and r["registers"] == 6
+    assert len(r["gates"]["modules"]["sh"]["ports"]["q"]["bits"]) == 6, "ports at the graded width"
+    assert client.post("/asic", json={"design_v": design, "top": "sh\nshell id"}).status_code == 422
+
+
+@needs_asic
 def test_too_fast_clock_violates(client):
     t = _asic(client, design_v=COUNTER, period_ns=0.5)["timing"]
     assert not t["setup"]["met"] and t["setup"]["slack"] < 0 and t["wnsNs"] < 0
