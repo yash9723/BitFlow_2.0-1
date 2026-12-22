@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
-import UserLink from "@/components/UserLink";
-import UserFace from "@/components/UserFace";
+import Podium from "@/components/rank/Podium";
+import RankBoard, { type RankRow } from "@/components/rank/RankBoard";
+import { goalSentence, nextGoal, type Movement } from "@/lib/rank/standings";
 
-type Entry = { rank: number; username: string; profile: boolean; avatar: string; photo?: string | null; totalXp: number; solved: number; isMe: boolean };
+type Period = "week" | "all";
+type Entry = { rank: number; username: string; profile: boolean; avatar: string; photo?: string | null; totalXp: number; solved: number; isMe: boolean; move: Movement | null };
 type Mine = { username: string; totalXp: number; solved: number; rank: number | null } | null;
 type Daily = {
   date: string;
@@ -15,21 +17,27 @@ type Daily = {
   problem: { title: string; difficulty: string; learningLevel: string; xpReward: number; href: string } | null;
 };
 
-const PODIUM = ["text-warn", "text-pale", "text-info"]; // 1st, 2nd, 3rd
+/** The day this week's board began, UTC. */
+function monday(): string {
+  const now = new Date();
+  return new Date(now.getTime() - ((now.getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
+}
 
 export default function LeaderboardPage() {
-  const [board, setBoard] = useState<{ entries: Entry[]; me: Mine } | null>(null);
+  // The board on screen keeps its own period: the old one stays until the new one arrives, then the rows move.
+  const [board, setBoard] = useState<{ period: Period; entries: Entry[]; me: Mine } | null>(null);
   const [daily, setDaily] = useState<Daily | null>(null);
   const [failed, setFailed] = useState(false);
-  const [period, setPeriod] = useState<"week" | "all">("week");
+  const [period, setPeriod] = useState<Period>("week");
 
   useEffect(() => {
-    setBoard(null);
+    let old = false;
     setFailed(false);
     fetch(`/api/leaderboard?period=${period}`)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then(setBoard)
-      .catch(() => setFailed(true));
+      .then((d) => { if (!old) setBoard({ period, ...d }); })
+      .catch(() => { if (!old) setFailed(true); });
+    return () => { old = true; };
   }, [period]);
 
   useEffect(() => {
@@ -39,116 +47,89 @@ export default function LeaderboardPage() {
       .catch(() => {});
   }, []);
 
-  const meOnBoard = board?.entries.some((e) => e.isMe);
+  const { podium, rest, everyone, goal } = useMemo(() => {
+    const everyone: RankRow[] = (board?.entries ?? []).map((e) => ({
+      key: e.username, rank: e.rank, name: e.username, value: e.totalXp, you: e.isMe, profile: e.profile,
+      avatar: e.avatar, photo: e.photo ?? null, move: e.move, note: `${e.solved} solved`,
+    }));
+    const g = nextGoal(everyone);
+    return { everyone, podium: everyone.slice(0, 3), rest: everyone.slice(3), goal: g && goalSentence(g, 0, "You're the first one here. Everyone else has to catch you.") };
+  }, [board]);
+  const loading = board?.period !== period && !failed;
 
   return (
     <div className="min-h-screen bg-void text-bright">
       <SiteHeader />
 
-      <div className="max-w-4xl mx-auto px-6 py-8 space-y-6">
-        <div>
-          <h1 className="font-serif text-3xl">Leaderboard</h1>
-          <p className="text-[12px] text-ghost mt-1">
-            {period === "week"
-              ? "Ranked by XP earned this week. It resets every Monday at 00:00 UTC."
-              : "Ranked by total XP. Solve problems — and the daily challenge — to climb."}
-          </p>
-          <div role="tablist" aria-label="Leaderboard period" className="inline-flex mt-4 rounded-lg border border-rim p-0.5 text-[11px]">
+      <div className="max-w-4xl min-h-screen mx-auto px-4 sm:px-6 py-8">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+          <div>
+            <h1 className="font-serif text-3xl">Leaderboard</h1>
+            <p className="mt-1 text-[14px] text-ghost">
+              {period === "week" ? "XP earned this week. It starts again every Monday at 00:00 UTC." : "All the XP you've ever earned."}
+            </p>
+          </div>
+          <div role="group" aria-label="Leaderboard period" className="relative grid grid-cols-2 rounded-lg border border-rim p-0.5 text-[13px]">
+            <span aria-hidden="true" className="absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-md bg-phosphor/15 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
+                  style={{ transform: period === "all" ? "translateX(100%)" : "none" }} />
             {(["week", "all"] as const).map((p) => (
-              <button key={p} role="tab" aria-selected={period === p} onClick={() => setPeriod(p)}
-                      className={`px-3 py-1 rounded-md ${period === p ? "bg-phosphor/15 text-phosphor" : "text-ghost hover:text-bright"}`}>
+              <button key={p} type="button" aria-pressed={period === p} onClick={() => setPeriod(p)}
+                      className={`relative rounded-md px-4 py-1.5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor ${period === p ? "text-phosphor" : "text-ghost hover:text-bright"}`}>
                 {p === "week" ? "This week" : "All time"}
               </button>
             ))}
           </div>
         </div>
 
-        {daily?.problem && (
-          <Link
-            href={daily.problem.href}
-            className="block border border-phosphor/30 rounded-xl p-5 bg-pit hover:border-phosphor/60 transition-colors group"
-          >
-            <div className="flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <div className="text-[10px] uppercase tracking-[0.18em] text-phosphor mb-1">
-                  Daily challenge · {daily.date}
-                </div>
-                <div className="font-serif text-lg text-bright group-hover:text-phosphor transition-colors truncate">
-                  {daily.problem.title}
-                </div>
-                <div className="text-[11px] text-dim mt-1">
-                  {daily.problem.learningLevel} · {daily.problem.difficulty}
-                </div>
-              </div>
-              <div className="text-right shrink-0">
-                {daily.claimedToday ? (
-                  <span className="text-[11px] text-phosphor">✓ Bonus claimed</span>
-                ) : (
-                  <span className="text-[11px] text-warn">+{daily.bonusXp} XP bonus today</span>
-                )}
-              </div>
-            </div>
-          </Link>
-        )}
-
-        <div className="border border-rim rounded-xl bg-pit overflow-x-auto">
+        <div className="mt-8" aria-busy={loading}>
           {failed ? (
-            <div className="p-6 text-[12px] text-danger">Couldn&apos;t load the leaderboard. Try refreshing.</div>
+            <p role="alert" className="rounded-xl border border-rim bg-pit p-6 text-[14px] text-danger">Couldn&apos;t load the leaderboard. Try refreshing.</p>
           ) : !board ? (
-            <div className="p-6 text-[12px] text-ghost">
-              <span className="text-phosphor">►</span> loading leaderboard<span className="animate-blink">_</span>
+            <div aria-hidden="true" className="space-y-px">
+              <div className="h-[310px]" />
+              {Array.from({ length: 6 }, (_, i) => <div key={i} className="h-14 rounded bg-pit/60" />)}
             </div>
-          ) : board.entries.length === 0 ? (
-            <div className="p-6 text-[12px] text-dim">
-              {period === "week" ? "No XP earned yet this week — solve a problem to take the top spot." : "No one has earned XP yet — solve a problem to take the top spot."}
-            </div>
+          ) : everyone.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-rim p-8 text-[15px] text-pale">
+              {board.period === "week" ? "Nobody has earned XP yet this week. " : "Nobody has earned XP yet. "}
+              <Link href="/problems" className="text-info hover:underline">Solve a problem</Link> and 1st place is yours.
+            </p>
           ) : (
-            <table className="w-full text-[12.5px]">
-              <thead>
-                <tr className="text-[10px] uppercase tracking-wider text-dim border-b border-rim">
-                  <th scope="col" className="text-left font-normal px-5 py-3 w-16">Rank</th>
-                  <th scope="col" className="text-left font-normal px-2 py-3">Student</th>
-                  <th scope="col" className="text-right font-normal px-2 py-3 w-24">Solved</th>
-                  <th scope="col" className="text-right font-normal px-5 py-3 w-28">XP</th>
-                </tr>
-              </thead>
-              <tbody>
-                {board.entries.map((e) => (
-                  <tr
-                    key={e.username}
-                    className={`border-b border-rim/40 last:border-0 ${e.isMe ? "bg-phosphor/10" : "hover:bg-void/40"}`}
-                  >
-                    <td className={`px-5 py-2.5 font-semibold ${PODIUM[e.rank - 1] ?? "text-ghost"}`}>
-                      #{e.rank}
-                    </td>
-                    <td className="px-2 py-2.5 text-pale truncate max-w-0 w-full">
-                      <UserFace photo={e.photo} avatar={e.avatar} seed={e.username} size={18} className="inline-block align-[-4px] mr-2" />
-                      {e.profile
-                        ? <UserLink username={e.username} className="hover:text-phosphor hover:underline" />
-                        : e.username}
-                      {e.isMe && <span className="ml-2 text-[10px] text-phosphor uppercase tracking-wider">you</span>}
-                    </td>
-                    <td className="px-2 py-2.5 text-right text-ghost">{e.solved}</td>
-                    <td className="px-5 py-2.5 text-right text-phosphor font-semibold">{e.totalXp.toLocaleString()}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <>
+              <Podium rows={podium} />
+              {goal && <p className="mt-5 text-center text-[14px] text-pale">{goal}</p>}
+              {rest.length > 0 && (
+                <div className="mt-6">
+                  <RankBoard rows={rest} all={everyone} offset={podium.length} label={`Places from ${rest[0].rank}`} storageKey={`bitflow_rank_${board.period}`} epoch={board.period === "week" ? monday() : ""} />
+                </div>
+              )}
+            </>
           )}
         </div>
 
-        {board?.me && !meOnBoard && (
-          <div className="border border-rim rounded-xl p-5 bg-pit flex items-center justify-between text-[12.5px]">
-            <span className="text-ghost">
-              Your standing:{" "}
-              <span className="text-bright font-semibold">
-                {board.me.rank ? `#${board.me.rank}` : period === "week" ? "no XP yet this week" : "unranked — earn XP to join"}
+        {board?.me && !everyone.some((e) => e.you) && (
+          <p className="sticky bottom-3 z-[2] mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-lg border border-rim bg-pit px-4 py-3 text-[14px] text-ghost shadow-[0_10px_24px_-10px_rgba(0,0,0,.65)]">
+            <span>
+              You:{" "}
+              <span className="font-semibold text-bright">
+                {board.me.rank ? `#${board.me.rank}` : board.period === "week" ? "no XP yet this week" : "no XP yet"}
               </span>
             </span>
-            <span className="text-ghost">
-              {board.me.solved} solved · <span className="text-phosphor font-semibold">{board.me.totalXp.toLocaleString()} XP</span>
+            <span className="tabular-nums">{board.me.solved} solved · <span className="font-semibold text-bright">{board.me.totalXp.toLocaleString("en-US")} XP</span></span>
+          </p>
+        )}
+
+        {daily?.problem && (
+          <Link href={daily.problem.href}
+                className="group mt-8 flex items-center justify-between gap-4 rounded-xl border border-rim bg-pit p-5 transition-colors hover:border-phosphor/60">
+            <span className="min-w-0">
+              <span className="block truncate font-serif text-lg text-bright transition-colors group-hover:text-phosphor">Today&apos;s challenge: {daily.problem.title}</span>
+              <span className="mt-1 block text-[13px] text-ghost">{daily.problem.learningLevel}</span>
             </span>
-          </div>
+            <span className={`shrink-0 text-[13px] ${daily.claimedToday ? "text-phosphor" : "text-warn"}`}>
+              {daily.claimedToday ? "Bonus claimed" : `+${daily.bonusXp} XP bonus`}
+            </span>
+          </Link>
         )}
       </div>
     </div>

@@ -1,8 +1,9 @@
 /**
  * GET /api/leaderboard — top students by XP (admins excluded). ?period=week ranks by XP earned
  * since Monday 00:00 UTC instead (the XP log, lib/xp.ts).
- * Returns { entries: [{rank, username, totalXp, solved, isMe}], me } where `me`
- * is the signed-in user's own standing (null for guests).
+ * Returns { entries: [{rank, username, totalXp, solved, isMe, move}], me } where `me`
+ * is the signed-in user's own standing (null for guests) and `move` is places won or lost since
+ * midnight UTC (lib/rank/standings.ts), null when the week itself began today.
  * Ties share a rank ("1, 2, 2, 4").
  */
 
@@ -15,20 +16,22 @@ import { PRIVACY_SELECT, isMinor, publicName } from "@/lib/privacy";
 import { avatarFor, encodeAvatar } from "@/lib/avatar";
 import { hiddenRefs } from "@/lib/repo-server";
 import { photoUrl } from "@/lib/photo";
+import { movement } from "@/lib/rank/standings";
 
 export const dynamic = "force-dynamic";
 
 const LIMIT = 50;
+const MAX_EXTRA = 200;   // how many of today's earners past the top are read to work out who moved
 const RANKED = { totalXp: { gt: 0 }, user: { role: { not: "ADMIN" }, bannedAt: null } };   // banned accounts aren't ranked
 
 const USER_SELECT = { id: true, username: true, publicProfile: true, avatar: true, photoAt: true, ...PRIVACY_SELECT };
 const WEEK_USERS = { user: { role: { not: "ADMIN" }, bannedAt: null }, NOT: { source: { startsWith: "invite:" } } };   // invite XP (lib/invites.ts) is earned by others' work
 
 /** This week's top: XP log sums since Monday, highest first. */
-async function weekTop(since: Date) {
+async function weekTop(since: Date, take: number) {
   const sums = await prisma.xpEvent.groupBy({
     by: ["userId"], where: { createdAt: { gte: since }, ...WEEK_USERS }, _sum: { amount: true },
-    orderBy: { _sum: { amount: "desc" } }, take: LIMIT,
+    orderBy: { _sum: { amount: "desc" } }, take,
   });
   const users = await prisma.user.findMany({ where: { id: { in: sums.map((s) => s.userId) } }, select: USER_SELECT });
   const byId = new Map(users.map((u) => [u.id, u]));
@@ -39,12 +42,21 @@ export async function GET(req: NextRequest) {
   try {
     const week = req.nextUrl.searchParams.get("period") === "week";
     const since = weekStart();
-    const top = week ? await weekTop(since) : await prisma.userXp.findMany({
+    const today = new Date(); today.setUTCHours(0, 0, 0, 0);
+    // XP earned since midnight, to say who climbed today. The week board has no yesterday on a Monday.
+    const gained = new Map((await prisma.xpEvent.groupBy({
+      by: ["userId"], where: { createdAt: { gte: today }, ...(week ? WEEK_USERS : {}) }, _sum: { amount: true },
+    })).map((g) => [g.userId, g._sum.amount ?? 0]));
+    const take = LIMIT + Math.min(gained.size, MAX_EXTRA);
+    const ranked = week ? await weekTop(since, take) : await prisma.userXp.findMany({
       where:   RANKED,
       orderBy: [{ totalXp: "desc" }, { updatedAt: "asc" }],
-      take:    LIMIT,
+      take,
       select:  { userId: true, totalXp: true, user: { select: USER_SELECT } },
     });
+
+    const moves = week && today <= since ? null : movement(ranked.map((r) => ({ id: r.userId, score: r.totalXp })), gained, LIMIT);
+    const top = ranked.slice(0, LIMIT);
 
     const solvedCounts = await prisma.userProgress.groupBy({
       by:     ["userId"],
@@ -71,6 +83,7 @@ export async function GET(req: NextRequest) {
         totalXp:  t.totalXp,
         solved:   solvedBy.get(t.userId) ?? 0,
         isMe:     t.userId === me?.id,
+        move:     moves?.get(t.userId) ?? null,
       };
     });
 

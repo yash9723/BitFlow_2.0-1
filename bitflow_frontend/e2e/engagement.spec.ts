@@ -57,6 +57,8 @@ test("engagement: league close, flashcard review, standings, achievements, setti
 
   // That XP put a in this week's league, starting from the tier last week gave.
   await a.goto("/leagues", { waitUntil: "networkidle" });
+  await expect(a.getByRole("dialog", { name: "Your league result: 1st of 2. Promoted to Gallium." })).toBeVisible();   // e2e/rank.spec.ts tests it
+  await a.keyboard.press("Escape");
   await expect(a.getByRole("heading", { name: "Gallium league", level: 1 })).toBeVisible();
   await expect(a.getByText(/Last week: 1st of 2, promoted to Gallium/)).toBeVisible();
   await expect(a.getByRole("listitem").filter({ hasText: "(you)" })).toBeVisible();

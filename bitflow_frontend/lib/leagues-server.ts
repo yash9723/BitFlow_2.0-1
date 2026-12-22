@@ -4,7 +4,8 @@
  *   closePastWeeks()   settle cohorts from ended weeks (yours on a page view, all from the cron); each row is claimed once
  *   setOptOut(id, on)  leave or rejoin leagues; leaving removes you from this week's board
  * League XP is the week's XpEvent total, so nothing new is tracked. Others in your cohort see your username only when
- * your profile is public, you're 18+ and not banned; otherwise "a learner" (decided here, never sent to the browser).
+ * your profile is public, you're 18+ and not banned; otherwise "a learner" (decided here, never sent to the browser). The same
+ * rule decides whose avatar and photo are sent. A row's `key` is its membership id: new every week, and nothing about the person.
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -13,13 +14,15 @@ import { isMinor, PRIVACY_SELECT } from "@/lib/privacy";
 import { COHORT, nextTier, ordinal, settle, tierName, zones, type Result } from "@/lib/leagues";
 import { pushTo } from "@/lib/push-server";
 import { checkAchievements } from "@/lib/achievements-server";
+import { avatarFor, encodeAvatar } from "@/lib/avatar";
+import { photoFor } from "@/lib/photo";
 
 const WEEK = 7 * 86_400_000;
 
-async function weeklyXp(userIds: string[], week: Date): Promise<Map<string, number>> {
+async function weeklyXp(userIds: string[], week: Date, until = new Date(week.getTime() + WEEK)): Promise<Map<string, number>> {
   if (!userIds.length) return new Map();
   const rows = await prisma.xpEvent.groupBy({
-    by: ["userId"], where: { userId: { in: userIds }, createdAt: { gte: week, lt: new Date(week.getTime() + WEEK) } },
+    by: ["userId"], where: { userId: { in: userIds }, createdAt: { gte: week, lt: until } },
     _sum: { amount: true },
   });
   return new Map(rows.map((r) => [r.userId, r._sum.amount ?? 0]));
@@ -92,11 +95,21 @@ async function join(userId: string, week: Date) {
   return null;
 }
 
-export interface Standing { rank: number; name: string; href: string | null; you: boolean; xp: number; zone: Result }
+export interface Standing {
+  key: string; rank: number; name: string; href: string | null; you: boolean; xp: number; zone: Result;
+  avatar: string | null; photo: string | null;
+  /** Places won or lost since midnight UTC; "new" had no XP then; null on a Monday, when the week began today. */
+  move: number | "new" | null;
+}
+/** How your last finished week ended, for the result ceremony (components/rank/WeekResult.tsx). */
+export interface LastWeek {
+  key: string; week: string; tierName: string; rank: number; result: Result; of: number;
+  from: number; to: number; up: number; down: number; xp: number;
+}
 export interface Standings {
   playing: boolean; optOut: boolean; tier: number; tierName: string; bestTier: number;
-  endsAt: string; up: number; down: number; rows: Standing[];
-  last: { tierName: string; rank: number; result: string; of: number } | null;
+  week: string; endsAt: string; up: number; down: number; rows: Standing[];
+  last: LastWeek | null;
 }
 
 export async function standings(userId: string, now = new Date()): Promise<Standings> {
@@ -105,29 +118,45 @@ export async function standings(userId: string, now = new Date()): Promise<Stand
   const me = await join(userId, week);
   const league = await prisma.userLeague.findUnique({ where: { userId } });
   const lastRow = await prisma.leagueMembership.findFirst({ where: { userId, finalRank: { not: null } }, orderBy: { week: "desc" } });
-  const last = lastRow ? {
-    tierName: tierName(nextTier(lastRow.tier, (lastRow.result ?? "stay") as Result)), rank: lastRow.finalRank!,
-    result: lastRow.result ?? "stay", of: await prisma.leagueMembership.count({ where: { cohortId: lastRow.cohortId } }),
-  } : null;
+  let last: LastWeek | null = null;
+  if (lastRow) {
+    const result = (lastRow.result ?? "stay") as Result, to = nextTier(lastRow.tier, result);
+    const [of, earned] = await Promise.all([
+      prisma.leagueMembership.count({ where: { cohortId: lastRow.cohortId } }),
+      weeklyXp([userId], lastRow.week),
+    ]);
+    last = { key: lastRow.id, week: lastRow.week.toISOString(), tierName: tierName(to), rank: lastRow.finalRank!, result, of,
+             from: lastRow.tier, to, ...zones(of, lastRow.tier), xp: earned.get(userId) ?? 0 };
+  }
   const base = {
     optOut: !!league?.optOut, tier: me?.tier ?? league?.tier ?? 0, bestTier: league?.bestTier ?? 0,
-    endsAt: new Date(week.getTime() + WEEK).toISOString(), last,
+    week: week.toISOString(), endsAt: new Date(week.getTime() + WEEK).toISOString(), last,
   };
   if (!me) return { ...base, playing: false, tierName: tierName(base.tier), up: 0, down: 0, rows: [] };
 
   const members = await prisma.leagueMembership.findMany({
     where: { cohortId: me.cohortId },
-    select: { userId: true, createdAt: true, user: { select: { id: true, username: true, publicProfile: true, bannedAt: true, ...PRIVACY_SELECT } } },
+    select: { id: true, userId: true, createdAt: true, user: { select: { id: true, username: true, publicProfile: true, bannedAt: true, avatar: true, photoAt: true, ...PRIVACY_SELECT } } },
   });
-  const xp = await weeklyXp(members.map((m) => m.userId), week);
-  const ranked = settle(members.map((m) => ({ ...m, xp: xp.get(m.userId) ?? 0, joined: m.createdAt.getTime() })), me.tier);
+  const ids = members.map((m) => m.userId);
+  const today = new Date(now); today.setUTCHours(0, 0, 0, 0);
+  const [xp, before] = await Promise.all([weeklyXp(ids, week), today > week ? weeklyXp(ids, week, today) : null]);
+  const order = (by: Map<string, number>) => settle(members.map((m) => ({ ...m, xp: by.get(m.userId) ?? 0, joined: m.createdAt.getTime() })), me.tier);
+  const ranked = order(xp);
+  const then = before && new Map(order(before).map((r) => [r.userId, r.xp > 0 ? r.rank : 0]));   // 0: no XP yet at midnight
   const { up, down } = zones(ranked.length, me.tier);
   return {
     ...base, playing: true, tierName: tierName(me.tier), up, down,
     rows: ranked.map((r) => {
       const you = r.userId === userId;
       const isPublic = r.user.publicProfile && !r.user.bannedAt && !isMinor(r.user);
-      return { rank: r.rank, name: you || isPublic ? r.user.username : "a learner", href: isPublic ? `/u/${r.user.username}` : null, you, xp: r.xp, zone: r.result };
+      const shown = you || isPublic, was = then?.get(r.userId);
+      return {
+        key: r.id, rank: r.rank, name: shown ? r.user.username : "a learner", href: isPublic ? `/u/${r.user.username}` : null, you, xp: r.xp, zone: r.result,
+        avatar: shown ? encodeAvatar(avatarFor(r.user, userId)) : null,
+        photo: photoFor(r.user, userId),
+        move: was === undefined ? null : was === 0 ? "new" as const : was - r.rank,
+      };
     }),
   };
 }

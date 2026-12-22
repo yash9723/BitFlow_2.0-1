@@ -1,5 +1,6 @@
 /**
- * lib/3d/stage.ts — a small three.js stage for the Academy's 3D animations (components/academy/anim/Stage3D.tsx).
+ * lib/3d/stage.ts — a small three.js stage for the Academy's 3D animations (components/academy/anim/Stage3D.tsx) and the
+ * league crests (lib/3d/crest.ts, which asks for a see-through canvas, no orbiting and its own lights).
  * One canvas in a host element, a camera that eases between poses, OrbitControls limited to turning (no zoom or pan, so the
  * page still scrolls), a render loop that runs only while something moves, context-loss handling and a full dispose.
  * Pinned to three 0.170.0 like the Board Lab (components/lab/Board3D.tsx, which keeps its own copy of these helpers).
@@ -29,6 +30,7 @@ export interface Scene3D {
 export interface Stage {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
+  renderer: THREE.WebGLRenderer;
   host: HTMLElement;
   /** Draw soon (a scene calls this after changing something outside tick). */
   request(): void;
@@ -49,6 +51,10 @@ export interface StageOptions {
   azLimit?: number;
   background?: string;
   build: (stage: Stage) => Scene3D;
+  /** An object on the page rather than a view into a scene: see-through, lit by the scene itself, never orbited. */
+  object?: boolean;
+  /** Frames a second while something moves; about 30 is plenty for a camera easing between steps. */
+  fps?: number;
   /** The browser took the GL context away (a phone short of memory): the caller shows its flat version. */
   onLost?: () => void;
 }
@@ -67,17 +73,19 @@ const dispose = (root: THREE.Object3D) => {
 
 export function makeStage(host: HTMLElement, o: StageOptions): Handle {
   const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !!o.object, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2));
   renderer.domElement.setAttribute("aria-hidden", "true");
   Object.assign(renderer.domElement.style, { display: "block", width: "100%", height: "100%", touchAction: "pan-y" });
   host.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(o.background ?? "#0b0e0d");
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x1a2230, 1.5));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.9); sun.position.set(6, 12, 9); scene.add(sun);
-  const fill = new THREE.DirectionalLight(0x8fb4ff, 0.6); fill.position.set(-8, 4, -6); scene.add(fill);
+  if (!o.object) {
+    scene.background = new THREE.Color(o.background ?? "#0b0e0d");
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x1a2230, 1.5));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.9); sun.position.set(6, 12, 9); scene.add(sun);
+    const fill = new THREE.DirectionalLight(0x8fb4ff, 0.6); fill.position.set(-8, 4, -6); scene.add(fill);
+  }
 
   const camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.1, 200);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -86,7 +94,9 @@ export function makeStage(host: HTMLElement, o: StageOptions): Handle {
   renderer.domElement.style.touchAction = "pan-y";
   const lim = ((o.azLimit ?? 70) * Math.PI) / 180;
   controls.minAzimuthAngle = -lim; controls.maxAzimuthAngle = lim;
-  controls.minPolarAngle = 0.25; controls.maxPolarAngle = 1.45;
+  controls.minPolarAngle = 0.25; controls.maxPolarAngle = o.object ? Math.PI : 1.45;
+  if (o.object) controls.enabled = false;
+  const frameMs = o.fps ? 1000 / o.fps - 4 : 28;
 
   let pose = o.pose, target = toPosition(pose), lookAt = new THREE.Vector3(...(pose.target ?? [0, 0, 0]));
   let easing = false, dead = false, raf = 0, last = 0, lastDraw = 0;
@@ -107,7 +117,7 @@ export function makeStage(host: HTMLElement, o: StageOptions): Handle {
       controls.update();
       more = more || easing;
     }
-    if (more && now - lastDraw < 28) { raf = requestAnimationFrame(loop); return; }   // about 30 frames a second is plenty for these
+    if (more && now - lastDraw < frameMs) { raf = requestAnimationFrame(loop); return; }
     lastDraw = now;
     renderer.render(scene, camera);
     if (more) raf = requestAnimationFrame(loop); else last = 0;
@@ -129,12 +139,12 @@ export function makeStage(host: HTMLElement, o: StageOptions): Handle {
     controls.update(); request();
   };
 
-  const stage: Stage = { scene, camera, host, request, setPose, rotateBy };
+  const stage: Stage = { scene, camera, renderer, host, request, setPose, rotateBy };
 
   const size = () => {
     const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
     renderer.setSize(w, h, false);
-    camera.aspect = w / h; camera.fov = camera.aspect < 1.6 ? 42 : 34;   // a narrower canvas needs a wider view to keep the whole scene in
+    camera.aspect = w / h; camera.fov = !o.object && camera.aspect < 1.6 ? 42 : 34;   // a narrower canvas needs a wider view to keep the whole scene in
     camera.updateProjectionMatrix(); request();
   };
   const ro = new ResizeObserver(size);

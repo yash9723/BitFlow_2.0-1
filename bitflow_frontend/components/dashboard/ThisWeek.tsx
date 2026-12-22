@@ -1,21 +1,18 @@
 "use client";
 /**
- * components/dashboard/ThisWeek.tsx — the dashboard's "This week": your league (rank, zone, time left; lib/leagues)
+ * components/dashboard/ThisWeek.tsx — the dashboard's "This week": your league (crest, place, next goal, time left; lib/leagues)
  * and the flashcards due for review (lib/fsrs via /api/review). Both link to their full pages.
  */
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ordinal } from "@/lib/leagues";
 import type { Standings } from "@/lib/leagues-server";
+import { goalSentence, nextGoal } from "@/lib/rank/standings";
+import Countdown from "@/components/rank/Countdown";
+import CrestStill from "@/components/rank/CrestStill";
+import Moved from "@/components/rank/Moved";
 
 type Due = { dueCount: number; seen: number; total: number };
-
-function left(iso: string): string {
-  const ms = Date.parse(iso) - Date.now();
-  if (ms <= 0) return "ending now";
-  const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000);
-  return d ? `${d}d ${h}h left` : `${h}h left`;
-}
 
 export default function ThisWeek() {
   const [league, setLeague] = useState<Standings | null | undefined>(undefined);
@@ -26,8 +23,7 @@ export default function ThisWeek() {
   }, []);
 
   const me = league?.rows.find((r) => r.you);
-  const zone = me?.zone === "up" ? { text: "Promotion zone", tone: "text-phosphor" }
-    : me?.zone === "down" ? { text: "Demotion zone", tone: "text-warn" } : { text: "Safe", tone: "text-ghost" };
+  const goal = league ? nextGoal(league.rows.map((r) => ({ rank: r.rank, value: r.xp, you: r.you })), league.up) : null;
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -43,14 +39,18 @@ export default function ThisWeek() {
             </>
           ) : (
             <>
-              <div className="mt-2 flex items-baseline justify-between gap-3">
-                <p className="font-serif text-[24px] text-bright">{league.tierName}</p>
-                <p className="font-term text-[12px] text-pale tabular-nums">{me ? `${ordinal(me.rank)} of ${league.rows.length}` : ""}</p>
+              <div className="mt-3 flex items-center gap-4">
+                <CrestStill tier={league.tier} size={64} />
+                <div className="min-w-0">
+                  <p className="font-serif text-[24px] leading-tight text-bright">{league.tierName}</p>
+                  <p className="mt-1 flex items-center gap-2 text-[14px] text-pale tabular-nums">
+                    {me && <>{ordinal(me.rank)} of {league.rows.length}<Moved move={me.move || null} className="" /></>}
+                    <span className="text-ghost">{(me?.xp ?? 0).toLocaleString("en-US")} XP</span>
+                  </p>
+                </div>
               </div>
-              <p className="mt-1 text-[13px] text-pale">
-                <span className="tabular-nums text-bright">{me?.xp ?? 0}</span> XP this week ·{" "}
-                <span className={zone.tone}>{zone.text}</span> · <span className="text-ghost">{left(league.endsAt)}</span>
-              </p>
+              <p className="mt-3 text-[13px] text-pale">{goal && goalSentence(goal, league.up, "You're the first one in this league.")}</p>
+              <p className="mt-1 text-[13px] text-ghost"><Countdown to={league.endsAt} /> left</p>
             </>
           )}
         <p className="mt-3 text-[12px] text-info group-hover:underline">See the standings →</p>
