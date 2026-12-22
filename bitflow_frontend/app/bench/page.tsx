@@ -7,7 +7,7 @@ import { getSessionUser } from "@/lib/auth-utils";
 import { prompt } from "@/lib/bench/bench";
 import { SAMPLES } from "@/lib/bench/samples";
 import { board } from "@/lib/bench/server";
-import { pageMeta } from "@/lib/site";
+import { CLI, pageMeta } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 export const metadata = pageMeta("/bench", "BitFlow Bench", "How well do AI models write, test and debug Verilog? Forty private tasks, graded by simulation. Run any model yourself and add it to the board.");
@@ -40,9 +40,9 @@ export default async function BenchPage() {
           <h2 id="run" className={`${h2} scroll-mt-20`}>Run a model</h2>
           <p className={p}>
             You need Node 18 and any command that reads a question and prints an answer: a model on your own computer, or a script that asks one online. Your AI key stays with you. Make a <Link href="/tokens" className={link}>BitFlow token</Link> with
-            {" "}&ldquo;Send a model&apos;s answers to BitFlow Bench&rdquo; ticked, then, in a copy of <a href="https://github.com/yash9723/BitFlow_2.0-1" className={link}>BitFlow&apos;s repository</a>:
+            {" "}&ldquo;Send a model&apos;s answers to BitFlow Bench&rdquo; ticked, then run:
           </p>
-          <pre className={pre} tabIndex={0} aria-label="Commands">{`node cli/bitflow.mjs login\nnode cli/bitflow.mjs bench run --model "qwen3.5:4b" --cmd "ollama run qwen3.5:4b"`}</pre>
+          <pre className={pre} tabIndex={0} aria-label="Commands">{`${CLI} login\n${CLI} bench run --model "qwen3.5:4b" --cmd "ollama run qwen3.5:4b"`}</pre>
           <p className={p}>
             It asks {b.n + b.of.twin} questions, one at a time. You can stop and run the same line again later. The first answer to each task counts, and you see your result when all are answered. Everyone can then see the model&apos;s name, its results and your public name.
           </p>

@@ -20,7 +20,7 @@ export const SITE_URL = (
   "http://localhost:3000"
 ).replace(/\/+$/, "");
 /** How to run the command-line tool (cli/). The file is `npm pack` of cli/: scripts/cli-download.check.ts fails when it is stale. */
-export const CLI = "npx -y https://bitflowvlsi.com/downloads/bitflow-cli-0.1.0.tgz";
+export const CLI = "npx -y https://bitflowvlsi.com/downloads/bitflow-cli-0.2.0.tgz";
 export const CONTACT_EMAIL = process.env.CONTACT_EMAIL || null;
 
 /**

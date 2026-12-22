@@ -1,6 +1,6 @@
 {
   "name": "bitflow-cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Run a Verilog/SystemVerilog project's checks on BitFlow: lint, testbenches, clock-domain crossings, synthesis, Sky130 timing and equivalence.",
   "type": "module",
   "bin": { "bitflow": "bitflow.mjs" },
