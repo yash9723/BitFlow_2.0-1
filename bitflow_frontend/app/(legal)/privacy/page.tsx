@@ -35,7 +35,7 @@ export default function PrivacyPage() {
           and your email address (Google) or login name (GitHub). We use the email or login once, to suggest a username, and
           don&apos;t keep it; we keep only the account ID. <em>Why:</em> to recognise you when you sign in that way. You can
           disconnect it from your profile.</li>
-        <li><strong>Your work:</strong> the code you run or submit and its results (pass/fail, test output, counterexamples,
+        <li><strong>Your work:</strong> the code you run, submit or enter in the Core League and its results (pass/fail, test output, counterexamples,
           gate counts), lesson progress, XP, streaks, badges, certificates and contest scores. <em>Why:</em> to grade your work,
           save your progress and show it back to you.</li>
         <li><strong>Projects and share links:</strong> designs you save, with their history. A design you share is readable by
@@ -56,7 +56,7 @@ export default function PrivacyPage() {
           anyone with its link.</li>
         <li><strong>Classes:</strong> if you join a class, its teachers see your username and your progress on the class&apos;s
           assignments.</li>
-        <li><strong>Public boards:</strong> the leaderboard, contest standings, smallest-design boards and the Silicon Heist board show your username, your
+        <li><strong>Public boards:</strong> the leaderboard, contest standings, smallest-design boards, the Silicon Heist board and the Core League show your username, your
           pixel avatar and your scores. Students under 18 appear as &quot;Student&quot; with a short code and a default avatar
           instead; the avatar they draw is shown only to them.</li>
         <li><strong>Public profile (off by default, never for under-18s):</strong> if you switch it on, anyone can see your stats,
@@ -125,7 +125,7 @@ export default function PrivacyPage() {
       <p>
         One strictly necessary cookie, <code>bitflow_session</code>, keeps you signed in for up to a week. If you open someone&apos;s
         invite link, a <code>bf_ref</code> cookie remembers who invited you for up to 30 days, until you sign up. Local storage keeps
-        editor drafts on your own device. We count page views with a daily counter per page that stores no IP address,
+        editor drafts and the last ranking you saw on your own device. We count page views with a daily counter per page that stores no IP address,
         account or identifier, and nothing is counted if your browser sends Do Not Track or Global Privacy Control. If you&apos;re
         signed in, we also keep the pages you visit (see &quot;Pages you visit while signed in&quot; above).
         Google Analytics 4 runs only if you accept it in the cookie banner (anonymised IP, no advertising); &quot;Cookie
