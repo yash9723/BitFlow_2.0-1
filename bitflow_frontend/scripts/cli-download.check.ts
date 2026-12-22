@@ -9,6 +9,7 @@ assert.equal(name, `bitflow-cli-${pkg.version}.tgz`, "lib/site.ts CLI must name 
 const unix = (s: string) => s.replace(/\r/g, "");
 for (const f of ["package.json", ...pkg.files]) {
   const packed = execFileSync("tar", ["-xzOf", name, `package/${f}`], { cwd: "public/downloads", encoding: "utf8" });
-  assert.equal(unix(packed), unix(readFileSync(`../cli/${f}`, "utf8")), `cli/${f} changed: raise the version in cli/package.json, run npm pack in cli/, and put the file in public/downloads`);
+  assert.ok(!packed.includes("\r"), `${f} was packed with Windows line endings: strip them before npm pack`);
+  assert.equal(packed, unix(readFileSync(`../cli/${f}`, "utf8")), `cli/${f} changed: raise the version in cli/package.json, run npm pack in cli/, and put the file in public/downloads`);
 }
 console.log("cli-download: ok");
