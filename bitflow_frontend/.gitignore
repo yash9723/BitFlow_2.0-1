@@ -1,3 +1,6 @@
 .vercel
 .env*
 figures/out/
+
+# BitFlow Bench: tasks, reference answers and the key (scripts/build-bench.ts). Never commit.
+/private/

@@ -95,6 +95,7 @@ model User {
   achievements        UserAchievement[]
   leagueMemberships   LeagueMembership[]
   coreEntries         CoreEntry[]
+  benchRuns           BenchRun[]
   league              UserLeague?
   pushSubscriptions   PushSubscription[]
   heistSolves         HeistSolve[]
@@ -1188,4 +1189,27 @@ model CoreEntry {
 
   @@unique([userId, season, rules, codeHash])
   @@index([season, rules])
+}
+
+/// One model's run of BitFlow Bench (lib/bench/server.ts), made by the person who ran the model. answers: JSON
+/// { task id: { a: the Verilog taken from the reply, ok } }, kept so a run can be graded again. The four counts are set
+/// when every task is answered. removedAt: taken off the board by staff.
+model BenchRun {
+  id         String    @id @default(cuid())
+  userId     String
+  version    Int
+  model      String
+  answers    String
+  write      Int?
+  twin       Int?
+  test       Int?
+  debug      Int?
+  finishedAt DateTime?
+  removedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, version, model])
+  @@index([version, finishedAt])
 }

@@ -78,7 +78,7 @@ export async function GET(request: Request) {
   if (!user) return NextResponse.json({ error: "Account not found." }, { status: 404 });
   await audit(id, "data.exported", id);
   // Engagement: flashcard schedules, achievements, leagues, push devices (lib/fsrs.ts, achievements, leagues, push).
-  const [cardReviews, achievements, leagueWeeks, league, pushDevices, heistSolves, coreEntries] = await Promise.all([
+  const [cardReviews, achievements, leagueWeeks, league, pushDevices, heistSolves, coreEntries, benchRuns] = await Promise.all([
     prisma.cardReview.findMany({ where: { userId: id }, orderBy: { cardId: "asc" }, select: { cardId: true, due: true, stability: true, difficulty: true, reps: true, lapses: true, lastReview: true } }),
     prisma.userAchievement.findMany({ where: { userId: id }, orderBy: { earnedAt: "asc" }, select: { achievementId: true, earnedAt: true } }),
     prisma.leagueMembership.findMany({ where: { userId: id }, orderBy: { week: "asc" }, select: { week: true, tier: true, finalRank: true, result: true } }),
@@ -87,6 +87,7 @@ export async function GET(request: Request) {
     prisma.pushSubscription.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { endpoint: true, createdAt: true } }),
     prisma.heistSolve.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { challengeId: true, hintsUsed: true, attempts: true, points: true, solvedAt: true, createdAt: true } }),
     prisma.coreEntry.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { season: true, code: true, cycles: true, mhz: true, areaUm2: true, cells: true, createdAt: true } }),
+    prisma.benchRun.findMany({ where: { userId: id }, orderBy: { createdAt: "asc" }, select: { model: true, version: true, answers: true, write: true, twin: true, test: true, debug: true, finishedAt: true, createdAt: true } }),
   ]);
   const photo = await prisma.userPhoto.findUnique({ where: { userId: id }, select: { mime: true, data: true, createdAt: true, removedAt: true } });
 
@@ -139,6 +140,7 @@ export async function GET(request: Request) {
     pushDevices,
     siliconHeist: heistSolves,
     coreLeague: coreEntries.map(({ cycles, ...e }) => ({ ...e, cycles: parse(cycles) })),   // CPUs you entered (lib/core/league-server.ts)
+    bench: benchRuns.map(({ answers, ...r }) => ({ ...r, answers: parse(answers) })),   // models you ran on BitFlow Bench
     certificates: certificates.map((c) => ({ ...c, url: `/c/${c.id}` })),
     comments: comments.map(({ question, ...c }) => ({ problem: question.slug, ...c })),
     mockInterviews: mocks.map((m) => ({ ...m, problems: parse(m.problems), timeline: parse(m.timeline) })),

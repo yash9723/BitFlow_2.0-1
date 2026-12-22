@@ -56,6 +56,8 @@ export function client({ origin = DEFAULT_ORIGIN, token, fetch: f = globalThis.f
       const r = await call("POST", "/api/simulate", { design_v: design, testbench_v: testbench, ...opts });
       return { ...r, vcd: r.waveform?.vcd_base64 ? fromBase64(r.waveform.vcd_base64) : null };
     },
+    benchStart: (model) => call("POST", "/api/bench/runs", { model }),
+    benchAnswer: (id, task, answer) => call("POST", `/api/bench/runs/${encodeURIComponent(id)}`, { task, answer }),
     async submit(slug, design, testbench) {
       const { submission } = await call("POST", `/api/problems/${encodeURIComponent(slug)}/submit`,
         { designCode: design, ...(testbench ? { testbenchCode: testbench } : {}) });

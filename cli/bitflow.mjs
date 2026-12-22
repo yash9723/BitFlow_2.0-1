@@ -28,10 +28,15 @@
  *   bitflow formal <design.v> [--harness h.v] [--mode bmc|prove|cover] [--depth n]
  *   bitflow today                 your streak, the daily challenge, flashcards due and your league
  *   bitflow wave <file.vcd>       waveforms in the terminal (← → pan, + - zoom, [ ] cursor, q quit)
+ *   bitflow bench run --model <name> --cmd "<command>"
+ *                                 run a model on BitFlow Bench (https://bitflowvlsi.com/bench; token scope: bench). The command
+ *                                 gets a task on its standard input and prints the answer, e.g. "ollama run qwen3.5:4b". Your AI
+ *                                 key stays with you. Stop any time; the same line carries on where it left off.
  *   Add --json to problems, sim, submit, formal and today for machine-readable output (the Neovim plugin uses it).
  *
  * The token comes from BITFLOW_TOKEN, else the file `bitflow login` wrote. Exit code: 0 pass, 1 fail, 2 couldn't run.
  */
+import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
@@ -257,6 +262,39 @@ async function learn(cmd, args) {
   } catch (e) { fail(e.message); }
 }
 
+/** Run the user's own command with `input` on its standard input; what it printed. */
+const ask = (command, input) => new Promise((done, broke) => {
+  const p = spawn(command, { shell: true, stdio: ["pipe", "pipe", "ignore"] }), out = [], timer = setTimeout(() => p.kill(), 15 * 60_000);
+  p.stdout.on("data", (d) => out.push(d));
+  p.stdin.on("error", () => {});
+  p.on("error", broke);
+  p.on("close", (code) => { clearTimeout(timer); const text = Buffer.concat(out).toString("utf8"); code && !text.trim() ? broke(new Error(`the command ended with code ${code} and no answer`)) : done(text); });
+  p.stdin.end(input);
+});
+
+async function bench(args) {
+  const model = arg("--model", args), command = arg("--cmd", args);
+  if (args[0] !== "run" || !model || !command) fail('use it like this: bitflow bench run --model qwen3.5:4b --cmd "ollama run qwen3.5:4b"');
+  const bf = api(args), show = (r) => console.log(`\nDone. Right answers: write ${r.scores.write}/${r.of.write}, the same with other names ${r.scores.twin}/${r.of.twin}, test ${r.scores.test}/${r.of.test}, debug ${r.scores.debug}/${r.of.debug}.\n${originOf(args)}/bench`);
+  try {
+    const run = await bf.benchStart(model);
+    if (run.scores) return show(run);
+    console.error(`${run.model}: ${run.left.length} of ${run.total} tasks to go.`);
+    for (const [i, t] of run.left.entries()) {
+      const t0 = Date.now(), reply = await ask(command, t.prompt);
+      for (let tries = 1; ; tries++) {
+        try {
+          const r = await bf.benchAnswer(run.id, t.id, reply);
+          console.error(`  ${r.answered}/${r.total} answered (${Math.round((Date.now() - t0) / 1000)} s)`);
+          if (r.scores) show(r);
+          break;
+        } catch (e) { if (tries === 5 || ![429, 502, 503, 504].includes(e.status)) throw e; await new Promise((r) => setTimeout(r, tries * 5000)); }
+      }
+      if (!reply.trim() && i === 0) fail("the first answer was empty. Check the command, then run this again under another --model name.");
+    }
+  } catch (e) { fail(e.message); }
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === "login") await login();
 else if (cmd === "logout") { rmSync(tokenFile(), { force: true }); console.error("Token removed."); }
@@ -264,6 +302,7 @@ else if (cmd === "check") await check(rest);
 else if (cmd === "publish") await publish(rest);
 else if (cmd === "add") await add(rest);
 else if (["problems", "open", "sim", "submit", "formal", "today"].includes(cmd)) await learn(cmd, rest);
+else if (cmd === "bench") await bench(rest);
 else if (cmd === "wave") {
   const f = rest[0] ?? fail("which file? `bitflow wave wave.vcd`.");
   try { await view(readText(f)); } catch (e) { fail(e.message); }
