@@ -26,8 +26,8 @@ import { ThemePicker } from "@/components/AppearanceSettings";
 export const OPEN_NAV = "bitflow:nav";
 const openNav = () => window.dispatchEvent(new Event(OPEN_NAV));
 
-/** The main sections, in order. `wide`: shown in the bar only from xl (always in the drawer). */
-export const NAV_LINKS: { href: string; label: string; wide?: boolean }[] = [
+/** The main sections, in order. `wide`: shown in the bar only from xl, "extra" once there's room beside the search box (always in the drawer). */
+export const NAV_LINKS: { href: string; label: string; wide?: boolean | "extra" }[] = [
   { href: "/learn", label: "Learn" },
   { href: "/problems", label: "Problems" },
   { href: "/arena", label: "Arena" },
@@ -38,8 +38,8 @@ export const NAV_LINKS: { href: string; label: string; wide?: boolean }[] = [
   { href: "/interview", label: "Interview", wide: true },
   { href: "/contests", label: "Contests", wide: true },
   { href: "/leaderboard", label: "Leaderboard", wide: true },
-  { href: "/search", label: "People", wide: true },
-  { href: "/explore", label: "Explore", wide: true },
+  { href: "/search", label: "People", wide: "extra" },
+  { href: "/explore", label: "Explore", wide: "extra" },
 ];
 const MORE_LINKS: { href: string; label: string }[] = [
   { href: "/announcements", label: "Announcements" },
@@ -125,7 +125,7 @@ export default function SiteHeader({ children }: { children?: ReactNode }) {
       <nav aria-label="Main" className="hidden lg:flex items-center gap-0.5 min-w-0 ml-2">
         {NAV_LINKS.map((l) => (
           <Link key={l.href} href={l.href} aria-current={isActive(pathname, l.href) ? "page" : undefined}
-                className={`${l.wide ? "hidden xl:inline-block" : ""} px-2.5 py-1 rounded-lg text-[11.5px] whitespace-nowrap transition-colors ${
+                className={`${l.wide === "extra" ? "hidden min-[1440px]:inline-block" : l.wide ? "hidden xl:inline-block" : ""} px-2.5 py-1 rounded-lg text-[11.5px] whitespace-nowrap transition-colors ${
                   isActive(pathname, l.href) ? "text-phosphor bg-phosphor/10" : "text-ghost hover:text-bright hover:bg-shaft"}`}>
             {l.label}
           </Link>
