@@ -10,9 +10,9 @@ export interface HealthResult { ok: boolean; status: number; data: any; ms: numb
 
 /**
  * Start `check(url)` for every url. Resolve with the results so far (null = still running) as soon
- * as one is ok, or when all have finished. Checks left running keep going; they never reject.
+ * as one is ok, or when all have finished (`all`: only then). Checks left running keep going; they never reject.
  */
-export function raceHealth(urls: string[], check: (url: string) => Promise<HealthResult>): Promise<(HealthResult | null)[]> {
+export function raceHealth(urls: string[], check: (url: string) => Promise<HealthResult>, all = false): Promise<(HealthResult | null)[]> {
   return new Promise((resolve) => {
     const results: (HealthResult | null)[] = urls.map(() => null);
     if (!urls.length) return resolve(results);
@@ -23,7 +23,7 @@ export function raceHealth(urls: string[], check: (url: string) => Promise<Healt
         .then((r) => {
           results[i] = r;
           left--;
-          if (!done && (r.ok || left === 0)) { done = true; resolve([...results]); }
+          if (!done && ((r.ok && !all) || left === 0)) { done = true; resolve([...results]); }
         });
     });
   });
