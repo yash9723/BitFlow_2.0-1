@@ -1,7 +1,6 @@
-# Once a day: check that the site and the simulator API answer. When either doesn't, the job
+# Once a day: check that the site and every simulator answer. When one doesn't, the job
 # fails, and GitHub emails whoever last changed this schedule (Settings > Notifications > Actions).
-# Daily on purpose: checking the simulator wakes the Render instance, and it must not be
-# kept warm around the clock.
+# Daily on purpose: checking wakes the simulators, and they must not be kept warm around the clock.
 name: Uptime check
 
 on:
@@ -16,20 +15,25 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Check the site and the simulator
+      - name: Check the site and the simulators
         env:
-          SITE: https://bitflowvlsi.tech
+          SITE: https://bitflowvlsi.com
         run: |
+          # Only a 200 counts. A redirect is not an answer: this check once passed for five weeks on "Redirecting...".
+          get() { [ "$(curl -sS -o body --max-time 90 -w '%{http_code}' "$SITE$1")" = 200 ]; }
           problems=""
-          curl -fsS -o /dev/null --max-time 30 "$SITE/" || problems="$problems\n- The home page didn't load."
-          # The simulator sleeps when idle: give it time to wake up (up to ~2 minutes).
-          ok=""
-          for i in 1 2 3 4; do
-            body=$(curl -fsS --max-time 30 "$SITE/api/simulate/health" 2>/dev/null) && ok=1 && break
+          get / || problems="$problems\n- The home page didn't load."
+          # Simulators sleep when idle: give them time to wake up.
+          dead="none of them answered"
+          for i in 1 2 3; do
+            if get "/api/simulate/health?all=1" && d=$(jq -er '[.instances[] | select(.ok | not) | "number \(.index + 1)"] | join(", ")' body); then
+              dead=$d
+              [ -n "$dead" ] || break
+            fi
             sleep 20
           done
-          [ -n "$ok" ] || problems="$problems\n- The simulator API (/api/simulate/health) didn't answer."
-          echo "${body:-no answer}"
+          [ -z "$dead" ] || problems="$problems\n- Simulators that didn't answer: $dead."
+          cat body; echo
           [ -n "$problems" ] || { echo "All good."; exit 0; }
           printf "Daily uptime check failed:%b\n" "$problems" | tee -a "$GITHUB_STEP_SUMMARY"
           exit 1

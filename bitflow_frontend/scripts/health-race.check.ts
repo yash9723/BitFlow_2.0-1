@@ -20,6 +20,10 @@ const checker = (spec: Record<string, { ms: number; ok?: boolean; throws?: boole
   assert.equal(r1[0]?.ok, true); assert.equal(r1[1], null);
   assert.deepEqual(started, ["fast", "asleep"], "every instance is still pinged (that wakes it)");
 
+  // the uptime check waits for every instance, so one that is down can't hide behind a healthy one
+  const every = await raceHealth(["fast", "down"], checker({ fast: { ms: 5 }, down: { ms: 40, ok: false } }), true);
+  assert.deepEqual(every.map((r) => r?.ok), [true, false]);
+
   // an unhealthy fast one does not end the race: wait for the healthy one
   const r2 = await raceHealth(["bad", "good"], checker({ bad: { ms: 5, ok: false }, good: { ms: 40 } }));
   assert.equal(r2[0]?.ok, false); assert.equal(r2[1]?.ok, true);
