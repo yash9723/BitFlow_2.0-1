@@ -37,7 +37,8 @@ export default function PrivacyPage() {
           disconnect it from your profile.</li>
         <li><strong>Your work:</strong> the code you run, submit or enter in the Core League and its results (pass/fail, test output, counterexamples,
           gate counts), lesson progress, XP, streaks, badges, certificates and contest scores. <em>Why:</em> to grade your work,
-          save your progress and show it back to you.</li>
+          save your progress and show it back to you. If you run an AI model on BitFlow Bench, we also
+          keep the model&apos;s name and the answers you send.</li>
         <li><strong>Projects and share links:</strong> designs you save, with their history. A design you share is readable by
           anyone with the link.</li>
         <li><strong>Skills and credentials:</strong> skill levels worked out from your graded work, and the credentials we issue
@@ -58,7 +59,8 @@ export default function PrivacyPage() {
           assignments.</li>
         <li><strong>Public boards:</strong> the leaderboard, contest standings, smallest-design boards, the Silicon Heist board and the Core League show your username, your
           pixel avatar and your scores. Students under 18 appear as &quot;Student&quot; with a short code and a default avatar
-          instead; the avatar they draw is shown only to them.</li>
+          instead; the avatar they draw is shown only to them. BitFlow Bench shows the name of the model you ran, its results and
+          your username, under the same rule for students under 18.</li>
         <li><strong>Public profile (off by default, never for under-18s):</strong> if you switch it on, anyone can see your stats,
           badges and certificates at its link, together with the bio, links, pinned work, banner, status and README you choose
           to add and the designs you publish as repos (their code, README, description and topics). Search engines may list the

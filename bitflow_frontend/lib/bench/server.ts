@@ -57,8 +57,10 @@ export async function begin(userId: string, model: string) {
 
 export async function answer(userId: string, id: string, taskId: string, reply: string) {
   const { version, tasks } = bench(), t = tasks.find((x) => x.id === taskId), mine = { id, userId, version, removedAt: null };
-  if (!t || !(await prisma.benchRun.count({ where: mine }))) return { error: "There's no such run or task." };
-  const ok = await grade(t, reply), kept = extract(reply.slice(0, MAX_ANSWER)).slice(0, 20_000);
+  const before = t && (await prisma.benchRun.findFirst({ where: mine, select: { answers: true } }));
+  if (!before) return { error: "There's no such run or task." };
+  // Answered already? Then nothing is simulated again.
+  const ok = !(JSON.parse(before.answers) as Answers)[taskId] && (await grade(t, reply)), kept = extract(reply.slice(0, MAX_ANSWER)).slice(0, 20_000);
   for (let tries = 0; tries < 5; tries++) {
     const run = await prisma.benchRun.findFirstOrThrow({ where: mine }), all = JSON.parse(run.answers) as Answers;
     if (!all[taskId]) all[taskId] = { a: kept, ok };
@@ -73,6 +75,7 @@ export async function answer(userId: string, id: string, taskId: string, reply: 
 
 export async function board(viewerId: string | null) {
   const { version } = bench(), of = totals(), n = of.write + of.test + of.debug;
+  // ponytail: 200 finished runs a version; past that, store the total and let the database order by it.
   const runs = await prisma.benchRun.findMany({
     where: { version, finishedAt: { not: null }, removedAt: null, user: { bannedAt: null } }, take: 200,
     select: { id: true, model: true, write: true, twin: true, test: true, debug: true, finishedAt: true, user: { select: { id: true, username: true, role: true, ...PRIVACY_SELECT } } },
