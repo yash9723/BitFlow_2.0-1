@@ -3,9 +3,11 @@
  * simulator, and wrapping it for a real board. Used by components/lab/LabLesson.tsx and
  * scripts/lab.check.ts. Self-check: scripts/lab.check.ts.
  */
-import { GateSim, toNumber, type BoardNetlist } from "../gate-sim";
+import type { BoardNetlist } from "../gate-sim";
 import { UartReceiver, UartTransmitter } from "../uart";
 import { BOARDS, type BoardId } from "../synth/boards";
+import { BoardSim } from "./engine";
+import { UART_CYCLES } from "./parts/basic";
 import { Keypad, ShiftRegister595 } from "./peripherals";
 
 export type Dir = "input" | "output";
@@ -34,8 +36,7 @@ export interface LabLesson {
 
 export const simHz = (l: LabLesson) => l.sim?.hz ?? 1000;
 export const simParams = (l: LabLesson) => l.sim?.params ?? { CLK_HZ: simHz(l) };
-/** Cycles of the simulated clock per serial bit (lessons with BAUD set it to CLK_HZ / 16). */
-export const UART_CYCLES = 16;
+export { UART_CYCLES };
 
 /** Set `parameter NAME = <number>` declarations to new values (the simulated clock, a board's clock). */
 export function withParams(code: string, params: Record<string, number>): string {
@@ -46,9 +47,8 @@ export function withParams(code: string, params: Record<string, number>): string
   return out;
 }
 
-/** Runs a design on the gate simulator for a lesson's check. */
+/** Runs a design for a lesson's check, on the engine the live board uses (or another simulator with the same few calls). */
 export class Tester {
-  readonly sim: GateSim;
   cycle = 0;
   /** Text the design sent on tx. */
   serial = "";
@@ -61,16 +61,12 @@ export class Tester {
   private failed = new Map<number, string>();
   private seen = new Set<number>();
 
-  constructor(net: BoardNetlist) {
-    this.sim = new GateSim(net);
-    for (const [name, p] of Object.entries(this.sim.ports)) if (p.direction === "input") this.sim.set(name, p.bits.map(() => (name === "rx" || name === "col" ? 1 : 0)));   // a serial line and keypad columns rest high
+  constructor(net: BoardNetlist, readonly sim: Pick<BoardSim, "ports" | "set" | "get" | "tick"> = new BoardSim(net)) {
+    for (const [name, high] of [["rx", 1], ["col", 0xf]] as const) if (this.has(name)) this.sim.set(name, high);   // a serial line and keypad columns rest high
   }
   has = (port: string) => port in this.sim.ports;
-  set(port: string, value: number) {
-    const w = this.sim.ports[port]?.bits.length ?? 0;
-    this.sim.set(port, Array.from({ length: w }, (_, i) => Math.floor(value / 2 ** i) % 2));
-  }
-  get = (port: string) => toNumber(this.sim.get(port));
+  set(port: string, value: number) { this.sim.set(port, value); }
+  get = (port: string) => this.sim.get(port);
   /** Send text into rx, a bit every UART_CYCLES cycles. */
   send = (text: string) => this.toDesign.send(new TextEncoder().encode(text));
   /** n clock cycles; each() sees the design after every one. */
@@ -78,13 +74,13 @@ export class Tester {
     const clk = this.has("clk"), rx = this.has("rx"), tx = this.has("tx");
     const keypad = this.has("row") && this.has("col"), sr = this.has("sr_clk");
     for (let i = 0; i < n; i++) {
-      if (rx) this.sim.set("rx", [this.toDesign.next()]);
+      if (rx) this.sim.set("rx", this.toDesign.next());
       if (keypad) this.set("col", this.keypad.cols(this.get("row")));
-      if (clk) { this.sim.set("clk", [1]); this.sim.set("clk", [0]); }
+      if (clk) this.sim.tick();
       this.cycle++;
       if (sr) this.sr.step(this.get("sr_data"), this.get("sr_clk"), this.get("sr_latch"));
       if (tx) {
-        const r = this.fromDesign.sample(this.sim.get("tx")[0]);
+        const r = this.fromDesign.sample(this.sim.get("tx"));
         if (r === "error") this.serialErrors++;
         else if (r !== null) this.serial += String.fromCharCode(r);
       }
@@ -107,7 +103,7 @@ export class Tester {
 export type GoalResult = { ok: boolean; message: string | null };
 
 /** A lesson's goals for a netlist: missing or wrong-width ports first, then the lesson's check. */
-export function grade(lesson: LabLesson, net: BoardNetlist): GoalResult[] {
+export function grade(lesson: LabLesson, net: BoardNetlist, sim?: Tester["sim"]): GoalResult[] {
   const fail = (message: string) => lesson.goals.map(() => ({ ok: false, message }));
   for (const [name, [dir, width]] of Object.entries(lesson.ports)) {
     const p = net.ports[name];
@@ -115,7 +111,7 @@ export function grade(lesson: LabLesson, net: BoardNetlist): GoalResult[] {
     if (p.direction !== dir || p.bits.length !== width) return fail(`${name} should be ${dir === "input" ? "an input" : "an output"} ${width} bit${width > 1 ? "s" : ""} wide.`);
   }
   try {
-    const t = new Tester(net);
+    const t = new Tester(net, sim);
     lesson.check(t);
     return t.results(lesson.goals.length);
   } catch (e) {
