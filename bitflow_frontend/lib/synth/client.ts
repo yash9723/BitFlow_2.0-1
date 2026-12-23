@@ -6,7 +6,7 @@
  * or a run takes too long. VHDL needs the server's GHDL, so it always goes there.
  */
 import type { BoardId } from "./boards";
-import type { BitstreamResult, ExportPins } from "./fpga";
+import type { BitstreamResult, ExportPins, ChipResult } from "./fpga";
 import type { SynthKind } from "./run";
 import type { LintMessage } from "../verilog-lang";
 
@@ -154,7 +154,13 @@ export const buildBitstreamInBrowser = (board: BoardId, design: string, constrai
 export const exportPinsInBrowser = (board: BoardId, design: string, constraints?: string): Promise<ExportPins> =>
   runFpga(board, design, true, constraints);
 
-function runFpga(board: BoardId, design: string, exportOnly: boolean, constraints?: string): Promise<any> {
+/** Place a design on an iCE40 for the chip view: the small chip, or the big one when it doesn't fit. Never throws. */
+export async function placeOnChip(design: string): Promise<ChipResult> {
+  const small: ChipResult = await runFpga("icestick", design, false, undefined, "hx1k");
+  return small.ok || !small.tooBig ? small : runFpga("tinyfpga-bx", design, false, undefined, "hx8k");   // the board whose chip data this one shares
+}
+
+function runFpga(board: BoardId, design: string, exportOnly: boolean, constraints?: string, chip?: "hx1k" | "hx8k"): Promise<any> {
   if (!canRunHere()) return Promise.resolve({ ok: false, error: "This browser can't run the FPGA tools (WebAssembly workers are unavailable)." });
   if (fpga && fpga.board !== board) stopFpga();         // one chip database per worker
   if (!fpga) {
@@ -174,7 +180,7 @@ function runFpga(board: BoardId, design: string, exportOnly: boolean, constraint
       current.built = true;
       resolve(msg.result!);
     });
-    current.worker.postMessage({ id, board, design, export: exportOnly, constraints });
+    current.worker.postMessage({ id, board, design, export: exportOnly, constraints, chip });
   });
 }
 

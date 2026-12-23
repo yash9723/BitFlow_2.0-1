@@ -10,7 +10,7 @@
  * Xilinx / Intel boards only need Yosys, for the ports (portsForExport).
  */
 import { BOARDS, type BoardId } from "./boards";
-import { buildBitstream, portsForExport, type FpgaTools } from "./fpga";
+import { buildBitstream, placeChip, portsForExport, type FpgaTools } from "./fpga";
 import type { RunYosys } from "./run";
 
 const CDN = "https://cdn.jsdelivr.net/npm/@yowasp";
@@ -93,7 +93,7 @@ async function tools(boardId: BoardId): Promise<FpgaTools | { runYosys: RunYosys
 
 let loaded: ReturnType<typeof tools> | null = null;
 
-self.onmessage = async (e: MessageEvent<{ id: number; board: BoardId; design: string; export?: boolean; constraints?: string }>) => {
+self.onmessage = async (e: MessageEvent<{ id: number; board: BoardId; design: string; export?: boolean; constraints?: string; chip?: "hx1k" | "hx8k" }>) => {
   const { id, board, design, constraints } = e.data;
   try {
     loaded ??= tools(board);
@@ -102,6 +102,7 @@ self.onmessage = async (e: MessageEvent<{ id: number; board: BoardId; design: st
       self.postMessage({ id, result: await portsForExport(t.runYosys, board, design, constraints) });
       return;
     }
+    if (e.data.chip) { self.postMessage({ id, result: await placeChip(t, e.data.chip, design) }); return; }
     const result = await buildBitstream(t, board, design, constraints);
     self.postMessage({ id, result }, result.ok ? [result.bin.buffer] : []);
   } catch (err) {

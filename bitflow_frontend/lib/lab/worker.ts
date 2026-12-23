@@ -8,7 +8,8 @@ import type { BoardNetlist } from "@/lib/gate-sim";
 import { LabEngine, type PartSetup, type Recorder, type Ref, type Trigger } from "@/lib/lab/engine";
 
 export type ToLab =
-  | { t: "load"; net: BoardNetlist; hz: number; parts: PartSetup[] }
+  /** watch: outputs of a placed design to report bit by bit (lib/lab/chip.ts). */
+  | { t: "load"; net: BoardNetlist; hz: number; parts: PartSetup[]; watch?: string[] }
   | { t: "run"; on: boolean }
   | { t: "step"; n: number }
   | { t: "send"; part: string; message: unknown }
@@ -18,7 +19,7 @@ export type ToLab =
 export type FromLab =
   | { t: "loaded"; gates: number; ffs: number; slow: boolean; clocked: boolean }
   /** values: every output port. speed: how much of the wanted clock it manages, 0 to 1. */
-  | { t: "view"; views: Record<string, unknown>; values: Record<string, number>; cycles: number; speed: number }
+  | { t: "view"; views: Record<string, unknown>; values: Record<string, number>; cycles: number; speed: number; chip: { level: Uint8Array; moved: Uint8Array } | null }
   | { t: "trace"; trace: ReturnType<Recorder["trace"]>; state: Recorder["state"] }
   | { t: "error"; text: string };
 
@@ -31,7 +32,7 @@ function show() {
   if (!engine) return;
   const views = engine.views(), move: Transferable[] = [];
   for (const v of Object.values(views)) if (v && typeof v === "object") for (const x of Object.values(v)) if (ArrayBuffer.isView(x) && x.buffer instanceof ArrayBuffer && x.byteLength) move.push(x.buffer);
-  post({ t: "view", views, values: Object.fromEntries(outputs.map((n) => [n, engine!.sim.get(n)])), cycles: engine.cycles, speed }, move);
+  post({ t: "view", views, values: Object.fromEntries(outputs.map((n) => [n, engine!.sim.get(n)])), cycles: engine.cycles, speed, chip: engine.watched() }, move);
   const r = engine.recorder;
   if (r && r.state !== told) { told = r.state; if (r.state === "done") post({ t: "trace", trace: r.trace(), state: r.state }); }
 }
@@ -66,8 +67,9 @@ self.onmessage = (e: MessageEvent<ToLab>) => {
       case "load": {
         engine = null;
         const next = new LabEngine(m.net, m.hz, m.parts);
+        next.watch(m.watch ?? []);
         engine = next; chunk = 500; speed = 1; told = null;
-        outputs = Object.entries(m.net.ports).filter(([, p]) => p.direction !== "input").map(([n]) => n).slice(0, 64);
+        outputs = Object.entries(m.net.ports).filter(([n, p]) => p.direction !== "input" && !m.watch?.includes(n)).map(([n]) => n).slice(0, 64);
         running = !!next.sim.clock;
         post({ t: "loaded", gates: next.sim.gates, ffs: next.sim.ffs, slow: next.sim.slow, clocked: !!next.sim.clock });
         show(); start();

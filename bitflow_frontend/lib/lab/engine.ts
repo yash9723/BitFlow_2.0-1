@@ -82,6 +82,7 @@ export class LabEngine {
   private stride: number;
   private phase = 0;
   private looks = 0;
+  private watching: Watch | null = null;
 
   constructor(net: BoardNetlist, readonly hz: number, setup: PartSetup[]) {
     this.sim = new BoardSim(net);
@@ -118,6 +119,7 @@ export class LabEngine {
     this.sim.settle();
     for (const f of this.lights) f();
     if (!this.sim.clock) for (const f of this.after) f();
+    this.watching?.look();
     this.looks++;
   }
 
@@ -128,7 +130,7 @@ export class LabEngine {
       for (let k = 0; k < before.length; k++) before[k]();
       sim.tick();
       for (let k = 0; k < after.length; k++) after[k]();
-      if (++this.phase >= stride) { this.phase = 0; this.looks++; for (let k = 0; k < lights.length; k++) lights[k](); }
+      if (++this.phase >= stride) { this.phase = 0; this.looks++; for (let k = 0; k < lights.length; k++) lights[k](); this.watching?.look(); }
       if (rec) rec.cycle();
     }
     this.cycles += n;
@@ -140,8 +142,35 @@ export class LabEngine {
     this.looks = 0;
     return Object.fromEntries([...this.parts].map(([id, p]) => [id, p.view(looks)]));
   }
+  /** Keep an eye on every bit of these outputs, for the chip view; none: stop. */
+  watch(ports: string[]) { this.watching = ports.length ? new Watch(ports.map((p) => this.sim.reader(p)), ports.length * 32) : null; }
+  /** How each watched bit has been since the last call. */
+  watched() { return this.watching?.take() ?? null; }
   send(id: string, message: unknown) { this.parts.get(id)?.send?.(message); if (!this.sim.clock) this.look(); }
   record(refs: Ref[], depth: number, trigger: Trigger | null) { this.recorder = refs.length ? new Recorder(this.sim, refs, depth, trigger) : null; }
+}
+
+/** Many wires at once: how much of the time each was 1, and whether it moved. Only a wire that changes costs anything. */
+class Watch {
+  private last: Uint32Array; private high: Float64Array; private since: Float64Array; private moved: Uint8Array;
+  private now = 0;
+  constructor(private reads: (() => number)[], n: number) { this.last = new Uint32Array(reads.length); this.high = new Float64Array(n); this.since = new Float64Array(n); this.moved = new Uint8Array(n); }
+  look() {
+    const { reads, last, high, since, moved } = this, now = ++this.now;
+    for (let k = 0; k < reads.length; k++) {
+      const v = reads[k]() >>> 0; let d = (v ^ last[k]) >>> 0;
+      if (!d) continue;
+      last[k] = v;
+      while (d) { const b = 31 - Math.clz32(d), i = k * 32 + b; d = (d & ~(1 << b)) >>> 0; if ((v >>> b) & 1) since[i] = now; else high[i] += now - since[i]; if (moved[i] < 255) moved[i]++; }
+    }
+  }
+  /** level: 0 to 255, the share of looks it was 1 (its value, if it stood still). moved: how often it changed, up to 255. */
+  take() {
+    const { last, high, since, now } = this, n = high.length, level = new Uint8Array(n), moved = this.moved.slice();
+    for (let i = 0; i < n; i++) { const on = (last[i >> 5] >>> (i & 31)) & 1; level[i] = moved[i] ? Math.round(255 * Math.min(1, (high[i] + (on ? now - since[i] + 1 : 0)) / Math.max(1, now))) : on * 255; }
+    high.fill(0); this.moved.fill(0); since.fill(0); this.now = 0;
+    return { level, moved };
+  }
 }
 
 /** When to stop recording: `ref` starts to equal `value`, or changes in the way `edge` says. */

@@ -7,11 +7,13 @@
  */
 import type { Bit, BoardNetlist } from "../gate-sim";
 
-/** One logic cell in use: the tile it's in, which of the tile's eight, and the nets on its pins. */
-export interface ChipCell { name: string; x: number; y: number; z: number; table: number; ff: boolean; carry: boolean; inputs: (Bit | null)[]; out: Bit | null }
+/** One logic cell in use: the tile it's in, which of the tile's eight, and the nets on its pins (`out` is the carry, of a cell that only does that). */
+export interface ChipCell { name: string; x: number; y: number; z: number; table: number; ff: boolean; carry: boolean; inputs: (Bit | null)[]; out: Bit | null; by: "table" | "carry" }
 export interface PlacedDesign {
   net: BoardNetlist;
   cells: ChipCell[];
+  /** The one name every joined wire goes by in `net`. */
+  wire: (b: Bit) => Bit;
   /** Kinds of cell this can't run (memories, PLLs…): then the picture is right but the circuit isn't complete. */
   unknown: string[];
 }
@@ -80,7 +82,7 @@ export function placedDesign(json: any, ports: Ports): PlacedDesign {
         if (sr !== null && !sync) put(`$_DFF_${edge}P${value}_`, { D: d, C: pin("CLK") ?? "0", Q: o, R: sr });
         else put(`$_DFF_${edge}_`, { D: d, C: pin("CLK") ?? "0", Q: o });
       }
-      if (at) cells.push({ name, ...at, table, ff, carry, inputs, out: o ?? lo });
+      if (at) cells.push({ name, ...at, table, ff, carry, inputs, out: o ?? lo ?? co, by: o === null && lo === null ? "carry" : "table" });
     } else if (c.type === "SB_GB") {                              // a clock or reset put on one of the chip-wide wires
       const from = pin("USER_SIGNAL_TO_GLOBAL_BUFFER"), to = pin("GLOBAL_BUFFER_OUTPUT");
       if (from !== null && to !== null) join(from, to);
@@ -95,5 +97,5 @@ export function placedDesign(json: any, ports: Ports): PlacedDesign {
   for (const p of Object.values(net.ports)) p.bits = p.bits.map(wire);
   for (const c of net.cells) for (const k of Object.keys(c.conn)) c.conn[k] = c.conn[k].map(wire);
   for (const c of cells) { c.inputs = c.inputs.map((b) => (b === null ? null : wire(b))); c.out = c.out === null ? null : wire(c.out); }
-  return { net, cells, unknown: [...unknown] };
+  return { net, cells, wire, unknown: [...unknown] };
 }

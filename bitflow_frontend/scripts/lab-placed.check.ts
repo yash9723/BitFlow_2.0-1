@@ -1,18 +1,21 @@
 /**
- * scripts/lab-placed.check.ts — the chip view's circuit (lib/lab/placed.ts): a few logic cells made by hand, and with
+ * scripts/lab-placed.check.ts — the chip view (lib/lab/placed.ts, chip.ts): a few logic cells made by hand, and with
  *   YOWASP_YOSYS=<path to @yowasp/yosys> YOWASP_NEXTPNR=<path to @yowasp/nextpnr-ice40> npx tsx scripts/lab-placed.check.ts [i/n]
- * every lesson placed on an iCE40 HX8K and compared with the same design before placement, on random inputs. i/n: every nth
- * lesson from the ith, to run parts at the same time. Uses private/lab-solutions.ts where it's there, the starters otherwise.
+ * every lesson placed as the browser does it (lib/synth/fpga.ts placeChip): the same outputs as before placement on random
+ * inputs, and every wire as drawn leads from the cell that drives it to each cell it feeds. i/n: every nth lesson from the
+ * ith, to run parts at the same time. Uses private/lab-solutions.ts where it's there, the starters otherwise.
  */
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { BoardNetlist } from "../lib/gate-sim";
-import { BoardSim } from "../lib/lab/engine";
+import { BoardSim, LabEngine } from "../lib/lab/engine";
+import { CHIPS, lineOf, pinOf, type ChipDesign } from "../lib/lab/chip";
 import { LESSONS } from "../lib/lab/lessons";
 import { placedDesign } from "../lib/lab/placed";
 import { grade, simParams, withParams } from "../lib/lab/run";
+import { placeChip } from "../lib/synth/fpga";
 import { synthesize } from "../lib/synth/run";
 
 // ── By hand: a counter bit with enable and reset, an AND in a table, a two-cell carry chain that passes through a third ──
@@ -32,7 +35,7 @@ import { synthesize } from "../lib/synth/run";
   const p = placedDesign({ modules: { lab: { attributes: { top: 1 }, cells } } }, { clk: { direction: "input", width: 1 }, en: { direction: "input", width: 1 }, rst: { direction: "input", width: 1 }, a: { direction: "input", width: 2 }, q: { direction: "output", width: 1 }, both: { direction: "output", width: 1 }, carry: { direction: "output", width: 1 } });
   assert.deepEqual(p.unknown, []); 
   const { inputs, out, ...c2 } = p.cells.find((c) => c.name === "c2")!;
-  assert.deepEqual(c2, { name: "c2", x: 5, y: 5, z: 0, table: 0xff00, ff: false, carry: false });
+  assert.deepEqual(c2, { name: "c2", x: 5, y: 5, z: 0, table: 0xff00, ff: false, carry: false, by: "table" });
   assert.deepEqual(inputs, [null, null, null, out], "a cell that only passes its input on shares its wire");
   const s = new BoardSim(p.net), q: number[] = [];
   for (const [en, rst] of [[1, 0], [1, 0], [0, 0], [1, 0], [0, 1], [1, 1], [1, 0]]) { s.set("en", en); s.set("rst", rst); s.tick(); q.push(s.get("q")); }
@@ -42,23 +45,57 @@ import { synthesize } from "../lib/synth/run";
   console.log("lab-placed: logic cells ok");
 }
 
+// ── Watching nets, and finding a signal's line ──
+{
+  const ff = (d: number, q: number) => ({ type: "$_DFF_P_", conn: { D: [d], C: [2], Q: [q] } });
+  const net: BoardNetlist = { ports: { clk: { direction: "input", bits: [2] }, watch0: { direction: "output", bits: [3, 4, "1", "0"] } }, cells: [ff(5, 3), { type: "$_NOT_", conn: { A: [3], Y: [5] } }, ff(6, 4), { type: "$_XOR_", conn: { A: [3], B: [4], Y: [6] } }] };
+  const e = new LabEngine(net, 1000, []); e.watch(["watch0"]); e.run(400); let w = e.watched()!;
+  assert.ok(Math.abs(w.level[0] - 128) < 4 && Math.abs(w.level[1] - 128) < 4, `half of the time: ${w.level.slice(0, 2)}`); assert.deepEqual([w.level[2], w.level[3]], [255, 0]); assert.equal(w.moved[0], 255); assert.ok(w.moved[1] >= 195 && w.moved[1] <= 205); assert.equal(w.moved[3], 0);
+  e.run(1); w = e.watched()!; assert.equal(w.moved[0], 1, "counted afresh each time"); e.watch([]); assert.equal(e.watched(), null);
+  const code = "module lab (input clk, output [3:0] led);\n  reg [7:0] count = 0;  // count = 1\n  wire more = count == 3;\n  always @(posedge clk)\n    if (more) count <= 0; else count[0] <= 1;\n  assign led = count[3:0];\nendmodule";
+  assert.deepEqual(["count[4]", "more", "led[2]", "u1.count", "nothing"].map((s) => lineOf(code, s, 9)), [5, 3, 6, 5, 9]);
+}
+
+/** Can you walk along the drawn lines from one pin to another? */
+function connected(lines: number[], a: { x: number; y: number }, b: { x: number; y: number }): boolean {
+  const near = (p: number, q: number) => Math.abs(p - q) < 0.02, on = (k: number, x: number, y: number) => { const [x0, y0, x1, y1] = lines.slice(k, k + 4); return near(x0, x1) ? near(x, x0) && y >= Math.min(y0, y1) - 0.02 && y <= Math.max(y0, y1) + 0.02 : near(y, y0) && x >= Math.min(x0, x1) - 0.02 && x <= Math.max(x0, x1) + 0.02; };
+  const todo: number[] = [], seen = new Set<number>(), n = lines.length;
+  for (let k = 0; k < n; k += 4) if (on(k, a.x, a.y)) { todo.push(k); seen.add(k); }
+  while (todo.length) {
+    const k = todo.pop()!; if (on(k, b.x, b.y)) return true;
+    for (let j = 0; j < n; j += 4) if (!seen.has(j) && (on(j, lines[k], lines[k + 1]) || on(j, lines[k + 2], lines[k + 3]) || on(k, lines[j], lines[j + 1]) || on(k, lines[j + 2], lines[j + 3]))) { seen.add(j); todo.push(j); }
+  }
+  return false;
+}
+/** Every cell-to-cell wire that is drawn leads there. Returns how many were walked, and how many go by the carry instead. */
+function walk(d: ChipDesign, name: string): [number, number] {
+  let walked = 0, carries = 0;
+  for (const c of d.cells) c.inputs.forEach((n, i) => {
+    const w = n >= 0 ? d.nets[n] : null; if (!w || w.from < 0) return;
+    const from = d.cells.filter((x) => x.net === n), below = d.cells.find((x) => x.x === c.x && x.y * 8 + x.z === c.y * 8 + c.z - 1);
+    if (from.some((x) => x.by === "table" && connected(w.lines, pinOf(d.chip, x, -1), pinOf(d.chip, c, i)))) { walked++; return; }   // from another cell, or out and back in
+    assert.ok(i === 3 && below?.carry, `${name}: the wire ${w.signal} is drawn from ${from.map((x) => x.name)} to input ${i} of ${c.name}`); carries++;   // up the column, inside the cells
+  });
+  for (const c of d.cells) assert.ok(c.x > 0 && c.y > 0 && c.x < d.chip.width - 1 && c.y < d.chip.height - 1 && !d.chip.ramColumns.includes(c.x), `${name}: ${c.name} is in a logic tile`);
+  if (d.path) for (let k = 0; k < d.path.lines.length; k += 4) assert.ok(d.path.lines.slice(k, k + 4).every(Number.isFinite));
+  return [walked, carries];
+}
+
 // ── Every lesson, placed ──
-const text = (v: unknown) => (typeof v === "string" ? v : new TextDecoder().decode(v as Uint8Array));
 async function lessons() {
   const { YOWASP_YOSYS: ys, YOWASP_NEXTPNR: np } = process.env;
   if (!ys || !np) return console.log("lab-placed lessons: skipped (set YOWASP_YOSYS and YOWASP_NEXTPNR)");
   const { runYosys } = await import(pathToFileURL(ys).href), { runNextpnrIce40 } = await import(pathToFileURL(np).href);
   const file = join(__dirname, "..", "private", "lab-solutions.ts"), SOLUTIONS: Record<string, string> = existsSync(file) ? (await import(pathToFileURL(file).href)).SOLUTIONS : {};
-  const [i, n] = (process.argv[2] ?? "0/1").split("/").map(Number), quiet = { stdout: null, stderr: null };
-  let runs = 0, slow = 0, most = 0, count = 0;
+  const [i, n] = (process.argv[2] ?? "0/1").split("/").map(Number), tools = { runYosys, runNextpnr: runNextpnrIce40 };
+  let runs = 0, slow = 0, most = 0, count = 0, walked = 0, carries = 0, named = 0, all = 0;
   for (const l of LESSONS.filter((_, k) => k % n === i)) {
     const code = withParams(SOLUTIONS[l.slug] ?? l.starter, simParams(l)), before: any = await synthesize(runYosys, "board", code); assert.ok(before.ok, `${l.slug}: ${before.error}`);
-    const top = text((await runYosys(["-q", "-p", "read_verilog -sv design.v; hierarchy -auto-top; synth_ice40 -json top.json"], { "design.v": code }, quiet))["top.json"]);
-    const ports = Object.fromEntries(Object.entries<any>(Object.values<any>(JSON.parse(top).modules).find((m) => m.attributes?.top).ports).map(([k, p]) => [k, { direction: p.direction, width: p.bits.length }]));
-    const out = await runNextpnrIce40(["--hx8k", "--package", "ct256", "--json", "top.json", "--write", "placed.json", "--seed", "1", "--timing-allow-fail", "--pcf-allow-unconstrained", "-q"], { "top.json": top }, quiet);
-    const chip = placedDesign(JSON.parse(text(out["placed.json"])), ports);
-    assert.deepEqual(chip.unknown, [], `${l.slug} uses only logic cells`);
+    const placed = await placeChip(tools, "hx1k", code); assert.ok(placed.ok, `${l.slug}: ${!placed.ok && placed.error}`); if (!placed.ok) return;
+    const chip = placed.design;
     assert.equal(new Set(chip.cells.map((c) => `${c.x},${c.y},${c.z}`)).size, chip.cells.length, `${l.slug}: one design cell per place`);
+    const [w, k2] = walk(chip, l.slug); walked += w; carries += k2; all += chip.cells.length; named += chip.cells.filter((c) => c.line !== null).length;
+    assert.equal(chip.pads.length, Object.entries((before as BoardNetlist).ports).reduce((s, [, p]) => s + p.bits.length, 0), `${l.slug}: a pad for every port bit`);
     if (SOLUTIONS[l.slug]) assert.deepEqual(grade(l, chip.net).filter((g) => !g.ok), [], `${l.slug}: the placed design passes its own lesson`);
     const names = Object.entries((before as BoardNetlist).ports); let seed = 11;
     const rnd = () => (seed = (seed * 48271) % 2147483647);
@@ -72,6 +109,14 @@ async function lessons() {
     }
     count++; most = Math.max(most, chip.cells.length);
   }
+  if (i === 0) {   // too big for the small chip: it says so, and the big one takes it
+    const big = "module lab(input clk, input a, output [5:0] led); reg [1599:0] s = 0; always @(posedge clk) s <= {s[1598:0], a ^ s[7] ^ s[1599]}; assign led = s[1599:1594]; endmodule";
+    const no = await placeChip(tools, "hx1k", big); assert.ok(!no.ok && no.tooBig && /needs about 1,60\d logic cells, and the iCE40 HX1K has 1,280/.test(no.error), `too big: ${!no.ok && no.error}`);
+    const wide = await placeChip(tools, "hx1k", "module lab(input [99:0] a, output b); assign b = ^a; endmodule"); assert.ok(!wide.ok && wide.tooBig && /101 pins/.test(wide.error));
+    const yes = await placeChip(tools, "hx8k", big); assert.ok(yes.ok && yes.design.chip === CHIPS.hx8k); if (yes.ok) walk(yes.design, "big");
+    const bad = await placeChip(tools, "hx1k", "module lab(input a, output b); assign b = c +; endmodule"); assert.ok(!bad.ok && !bad.tooBig && /ERROR/.test(bad.error));
+  }
+  console.log(`lab-placed wires: ${walked} walked from cell to cell, ${carries} by the carry; ${Math.round((100 * named) / all)}% of cells know their line`);
   console.log(`lab-placed lessons: ${count} placed designs behave like the originals in ${runs} random runs; the largest uses ${most} logic cells; ${slow} on the slow path`);
 }
 lessons().then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });

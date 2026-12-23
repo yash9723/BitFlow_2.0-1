@@ -10,6 +10,7 @@ import { BOARDS, CONSTRAINT_FORMAT, assignmentsFrom, boardPins, pinout, type Ass
 import { parseConstraints, validateConstraints, type ConstraintFormat } from "./constraints";
 import { type PnrSummary, pnrSummary } from "./pnr";
 import type { RunYosys } from "./run";
+import { CHIPS, chipDesign, type ChipDesign, type ChipKind } from "../lab/chip";
 
 /** runNextpnr / runPack: nextpnr-<family> and icepack, ecppack or gowin_pack. */
 export interface FpgaTools { runYosys: RunYosys; runNextpnr: RunYosys; runPack: RunYosys }
@@ -119,6 +120,36 @@ export async function buildBitstream(tools: FpgaTools, boardId: BoardId, design:
     assignments: s.pins.assignments, notes: s.pins.notes,
     utilization: summary.utilization, fmaxMhz: summary.fmax[0]?.mhz ?? null, pnr: board.grid ? summary : null,
   };
+}
+
+export type ChipResult = { ok: true; design: ChipDesign } | { ok: false; error: string; tooBig?: boolean };
+/** How many logic cells a mapped design takes, near enough: a table, a flip-flop it alone feeds and a carry can share one. */
+function cellsNeeded(top: any): number {
+  const cells = Object.values<any>(top?.cells ?? {}), uses = new Map<unknown, number>(), tables = new Set<unknown>(), carried = new Set<unknown>();
+  let n = 0;
+  for (const c of cells) for (const [pin, bits] of Object.entries<any[]>(c.connections)) if (c.port_directions?.[pin] !== "output") for (const b of bits) uses.set(b, (uses.get(b) ?? 0) + 1);
+  for (const c of cells) if (c.type === "SB_LUT4") { n++; tables.add(c.connections.O?.[0]); carried.add(c.connections.I3?.[0]); }
+  for (const c of cells) if (/^SB_DFF/.test(c.type)) { const d = c.connections.D?.[0]; if (!tables.has(d) || uses.get(d) !== 1) n++; } else if (c.type === "SB_CARRY" && !carried.has(c.connections.CI?.[0])) n++;
+  return n;
+}
+/** User pins of each package. */
+const PINS: Record<ChipKind["id"], number> = { hx1k: 95, hx8k: 206 };
+const PACKAGE: Record<ChipKind["id"], string[]> = { hx1k: ["--hx1k", "--package", "tq144"], hx8k: ["--hx8k", "--package", "ct256"] };
+
+/** Place and route a design for the Board Lab's chip view: any pins will do, and memories become flip-flops so that every cell can be shown. */
+export async function placeChip(tools: Pick<FpgaTools, "runYosys" | "runNextpnr">, chip: ChipKind["id"], design: string): Promise<ChipResult> {
+  const synth = await tool(tools.runYosys, ["-q", "-p", "read_verilog -sv design.v; hierarchy -auto-top; synth_ice40 -nobram -json top.json"], { "design.v": design }, (l) => /ERROR/.test(l));
+  if (!synth.ok) return synth;
+  const json = decode(synth.files["top.json"]), top: any = Object.values<any>(JSON.parse(json).modules).find((m) => m.attributes?.top);
+  const ports = Object.fromEntries(Object.entries<any>(top?.ports ?? {}).map(([n, p]) => [n, { direction: String(p.direction), width: p.bits.length as number }]));
+  // Counted first: nextpnr doesn't say a design is too big, it crashes. A chip can't be packed to the last cell either.
+  const need = cellsNeeded(top), pins = Object.values(ports).reduce((s, p) => s + p.width, 0), full = Math.floor(CHIPS[chip].cells * 0.95);
+  if (need > full || pins > PINS[chip]) return { ok: false, tooBig: true, error: need > full ? `This design needs about ${need.toLocaleString("en")} logic cells, and the ${CHIPS[chip].name} has ${CHIPS[chip].cells.toLocaleString("en")}.` : `This design has ${pins} pins, and the ${CHIPS[chip].name} has ${PINS[chip]}.` };
+  const pnr = await tool(tools.runNextpnr, [...PACKAGE[chip], "--json", "top.json", "--write", "placed.json", "--report", "report.json", "--seed", "1", "--timing-allow-fail", "--pcf-allow-unconstrained", "-q"], { "top.json": json }, (l) => l.startsWith("ERROR"));
+  if (!pnr.ok) return pnr;
+  try {
+    return { ok: true, design: chipDesign(JSON.parse(decode(pnr.files["placed.json"])), JSON.parse(decode(pnr.files["report.json"]) || "{}"), ports, CHIPS[chip], design) };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
 }
 
 /** For boards built with the vendor's tools (Xilinx, Intel): the top module and its pin constraints. */
