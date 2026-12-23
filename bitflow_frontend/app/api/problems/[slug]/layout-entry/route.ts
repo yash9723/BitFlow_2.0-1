@@ -2,8 +2,8 @@
  * /api/problems/[slug]/layout-entry — the caller's opt-in entry on the after-layout leaderboard.
  *
  *   POST  lays out the caller's latest accepted SUBMIT on the layout service (lib/layout.ts) at BOARD_PERIOD_NS.
- *         The code comes from that stored submission, never from the request; the top module and clock come from
- *         the backend's ASIC route (Yosys -auto-top, as in the Sandbox's ASIC panel).
+ *         The code comes from that stored submission, never from the request; what is laid out is the graded
+ *         module (lib/grading.ts layoutTarget).
  *   GET   the entry's state. While pending it asks the layout service and, once the job ends, stores the routed
  *         area, typical-corner slack and whether every sign-off check passed (lib/layout.ts layoutVerdict).
  *
@@ -11,7 +11,8 @@
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { asicOnBackend, designAsVerilog } from "@/lib/backend";
+import { designAsVerilog } from "@/lib/backend";
+import { GRADED_BY, layoutTarget } from "@/lib/grading";
 import { BOARD_ENGINE, BOARD_PERIOD_NS, engineOf, isJobId, layoutConfigured, layoutFetch, layoutVerdict } from "@/lib/layout";
 import { rateLimit } from "@/lib/rate-limit";
 import { getSessionUser, signInRequired } from "@/lib/auth-utils";
@@ -24,7 +25,7 @@ const ENTRY = { id: true, layoutJobId: true, layoutState: true, layoutMessage: t
 const STALE = "Scored with the previous layout flow: lay it out again to be ranked.";
 
 async function latestAccepted(userId: string, slug: string) {
-  const q = await prisma.question.findUnique({ where: { slug }, select: { id: true, problemType: true, archived: true } });
+  const q = await prisma.question.findUnique({ where: { slug }, select: { id: true, problemType: true, archived: true, ...GRADED_BY } });
   if (!q || q.archived) return { error: NextResponse.json({ error: "Problem not found." }, { status: 404 }) };
   if (q.problemType !== "design") return { error: NextResponse.json({ error: "Only design problems have an after-layout board." }, { status: 400 }) };
   const sub = await prisma.submission.findFirst({
@@ -32,7 +33,7 @@ async function latestAccepted(userId: string, slug: string) {
     orderBy: { createdAt: "desc" },
     select: { ...ENTRY, designCode: true, language: true },
   });
-  return { sub };
+  return { q, sub };
 }
 
 const view = (s: { layoutState: string | null; layoutMessage: string | null; layoutAreaUm2: number | null; layoutSlackNs: number | null; layoutPeriodNs: number | null; layoutClean: boolean | null; layoutEngine: string | null } | null) => {
@@ -73,7 +74,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
   const user = await getSessionUser();
   if (!user) return signInRequired();
   if (!layoutConfigured()) return NextResponse.json({ error: "Chip layout isn't available yet." }, { status: 503 });
-  const { sub, error } = await latestAccepted(user.id, params.slug);
+  const { q, sub, error } = await latestAccepted(user.id, params.slug);
   if (error) return error;
   if (!sub) return NextResponse.json({ error: "Solve the problem first: the board lays out your accepted solution." }, { status: 400 });
   if (sub.layoutState === "pending") return NextResponse.json(view(sub));
@@ -88,13 +89,11 @@ export async function POST(request: Request, { params }: { params: { slug: strin
   try {
     const converted = await designAsVerilog(sub.designCode, sub.language);
     if ("error" in converted) return fail(converted.error);
-    // Top module and clock as the ASIC panel finds them (Yosys -auto-top, the backend's clock guess)
-    const asic = await asicOnBackend({ design_v: converted.verilog, testbench_v: null, period_ns: BOARD_PERIOD_NS, clock: null });
-    const top = asic.data?.top, clock = asic.data?.timing?.clock ?? null;
-    if (asic.status !== 200 || !asic.data?.ok || typeof top !== "string") return fail(asic.data?.error || "Synthesis for layout failed.");
+    const target = await layoutTarget(q, converted.verilog, BOARD_PERIOD_NS);
+    if ("error" in target) return fail(target.error);
     const res = await layoutFetch("/jobs", user.id, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ verilog: converted.verilog, top, clock: clock ?? "", period_ns: BOARD_PERIOD_NS, platform: "sky130hd" }),
+      body: JSON.stringify({ verilog: converted.verilog + target.wrapper, top: target.top, clock: target.clock ?? "", period_ns: BOARD_PERIOD_NS, platform: "sky130hd" }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.status === 429) return NextResponse.json({ error: data?.detail || "You already have a layout running. Wait for it to finish." }, { status: 429 });

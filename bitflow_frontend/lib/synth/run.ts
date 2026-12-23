@@ -5,8 +5,8 @@
  * POST /api/synthesize returns, so callers can fall back to it unchanged.
  */
 import {
-  BOARD_SCRIPT, MAX_SCHEMATIC_CELLS, METRICS_SCRIPT, RTL_SCRIPT, SYNTH_SCRIPT,
-  boardNetlist, gateMetrics, latchesFromLog, paramNames, parseFsmInfo, summarize, warningsFromOutput,
+  BOARD_SCRIPT, MAX_SCHEMATIC_CELLS, RTL_SCRIPT, SYNTH_SCRIPT, type GradedModule,
+  boardNetlist, gateMetrics, latchesFromLog, metricsScript, paramNames, parseFsmInfo, summarize, warningsFromOutput,
 } from "./yosys";
 import { parseYosysMessages } from "../verilog-lang";
 
@@ -39,11 +39,10 @@ async function yosys(run: RunYosys, design: string, script: string, args: string
   }
 }
 
-/** Gate-level scores (POST /metrics). */
-async function metrics(run: RunYosys, design: string) {
-  const r = await yosys(run, design, METRICS_SCRIPT);
-  if (!r.ok) return null;
-  return gateMetrics(JSON.parse(text(r.files["stat.json"]) || "{}"), text(r.files["ltp.txt"]));
+/** Gate-level scores (POST /metrics) of the `graded` module, or of the top Yosys picks. */
+export async function metrics(run: RunYosys, design: string, graded?: GradedModule) {
+  const r = await yosys(run, design, metricsScript(graded));
+  return r.ok ? { ok: true as const, ...gateMetrics(JSON.parse(text(r.files["stat.json"]) || "{}"), text(r.files["ltp.txt"])) } : r;
 }
 
 /**
@@ -64,10 +63,7 @@ export async function synthesize(
     const r = await yosys(run, design, RTL_SCRIPT);
     return r.ok ? { ok: true as const, netlist: JSON.parse(text(r.files["rtl.json"]) || "{}") } : r;
   }
-  if (kind === "metrics") {
-    const r = await yosys(run, design, METRICS_SCRIPT);
-    return r.ok ? { ok: true as const, ...gateMetrics(JSON.parse(text(r.files["stat.json"]) || "{}"), text(r.files["ltp.txt"])) } : r;
-  }
+  if (kind === "metrics") return metrics(run, design);
   if (kind === "board") {
     const r = await yosys(run, design, BOARD_SCRIPT);
     return r.ok ? boardNetlist(JSON.parse(text(r.files["board.json"]) || "{}")) : r;
@@ -94,8 +90,8 @@ export async function synthesize(
     ...summary,
     latches:        latchesFromLog(text(r.files["yosys.log"])),
     warnings:       warningsFromOutput(r.output),
-    gates:          m?.gates ?? null,
-    depth:          m?.depth ?? null,
+    gates:          m.ok ? m.gates : null,
+    depth:          m.ok ? m.depth : null,
     schematicSvg,
     schematicLimit: drawable ? null : "This design is too large to draw as a schematic.",
     fsms:           fsms.map((f, i) => ({ ...f, svg: fsmSvgs[i] })),
