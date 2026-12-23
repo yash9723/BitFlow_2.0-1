@@ -56,7 +56,7 @@ async function onServer(kind: SynthKind, designCode: string, language: string): 
   try {
     const res  = await fetch("/api/synthesize", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ designCode, language, ...(kind === "board" ? { board: true } : {}) }),
+      body: JSON.stringify({ designCode, language, ...(kind === "board" || kind === "gates" ? { board: true } : {}) }),
     });
     const data = await res.json().catch(() => ({}));
     return res.ok ? data : { ok: false, error: data.error ?? `Request failed (${res.status})` };

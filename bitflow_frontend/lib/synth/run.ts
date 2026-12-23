@@ -18,7 +18,7 @@ export type RunYosys = (args: string[], files: Tree, options: {
 }) => Promise<Tree | undefined> | Tree | undefined;
 
 /** synth: the Synth panel; board: the virtual board's netlist; lint: parse only, for the editor's squiggles; rtl: the flattened RTL netlist (CDC check); metrics: gates, flip-flop bits and depth (BitStorm). */
-export type SynthKind = "synth" | "board" | "lint" | "rtl" | "metrics";
+export type SynthKind = "synth" | "board" | "gates" | "lint" | "rtl" | "metrics";
 
 /** The YoWASP Yosys the browser runs (lib/synth/worker.ts); BitStorm records it with each saved sweep. */
 export const YOWASP_YOSYS = "0.52.893";
@@ -64,8 +64,8 @@ export async function synthesize(
     return r.ok ? { ok: true as const, netlist: JSON.parse(text(r.files["rtl.json"]) || "{}") } : r;
   }
   if (kind === "metrics") return metrics(run, design);
-  if (kind === "board") {
-    const r = await yosys(run, design, BOARD_SCRIPT);
+  if (kind === "board" || kind === "gates") {   // gates: what the server's POST /board makes, where registers start at 0 whatever the code says
+    const r = await yosys(run, design, kind === "board" ? BOARD_SCRIPT : BOARD_SCRIPT.replace("zinit\n", ""));
     return r.ok ? boardNetlist(JSON.parse(text(r.files["board.json"]) || "{}")) : r;
   }
 

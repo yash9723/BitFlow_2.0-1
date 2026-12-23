@@ -23,7 +23,7 @@ function standIn(cpi: number, flaw?: Flaw): Sim {
   for (const p of ["imem_addr", "dmem_addr", "dmem_wdata", "dmem_we", "wb_en", "wb_rd", "wb_data"]) get[p] = () => (o[p] ?? 0) >>> 0;
   for (const p of Object.keys(i)) set[p] = (v) => { i[p] = v >>> 0; };
   return {
-    set, get, gates: 0, ffs: 0, slow: false,
+    set, get, gates: 0, ffs: 0, slow: false, reset() {},
     settle(k) {
       if (k === 0) o.imem_addr = pc;
       if (i.rst || wait) return;

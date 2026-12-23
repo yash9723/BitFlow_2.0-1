@@ -8,6 +8,7 @@
  *                         (0: only on registers and on inputs that aren't in `order`)
  *   .get.<port>()         read an output
  *   .clock()              one rising edge of `clk`
+ *   .reset()              as it was before anything happened: registers and inputs at 0
  *
  * Evaluating group by group means every gate runs exactly once a cycle, although a CPU's inputs depend on its outputs.
  * Only designs whose registers all use the rising edge of `clk` compile; compile() returns the same thing on top of
@@ -21,6 +22,7 @@ export interface Sim {
   get: Record<string, () => number>;
   settle(group: number): void;
   clock(): void;
+  reset(): void;
   gates: number; ffs: number;
   /** Runs on GateSim: right, but far slower. */
   slow: boolean;
@@ -116,18 +118,23 @@ function fast(net: BoardNetlist, gates: Gate[], ffs: ReturnType<typeof elaborate
       for (const f of forced) { const to = held(f); if (to >= 0) next[f.i] = to; }
       for (let i = 0; i < Q.length; i++) v[Q[i]] = next[i];
     },
+    reset() {
+      for (const s of Object.values(set)) s(0);      // each setter remembers what it last wrote
+      v.fill(0); v[1] = 1;
+    },
   };
 }
 
 /** The same interface on GateSim, which settles everything after every change. */
 function careful(net: BoardNetlist, clock: string, gates: number, ffs: number): Sim {
-  const sim = new GateSim(net), set: Sim["set"] = {}, get: Sim["get"] = {};
+  let sim = new GateSim(net);
+  const set: Sim["set"] = {}, get: Sim["get"] = {};
   for (const [name, p] of Object.entries(net.ports)) {
     let last = 0;
     get[name] = () => sim.get(name).slice(0, 32).reduce((n, b, i) => (n | (b << i)) >>> 0, 0);
     if (p.direction === "input") set[name] = (x) => { x >>>= 0; if (x !== last) { last = x; sim.set(name, p.bits.map((_, i) => (x >>> i) & 1)); } };
   }
-  return { set, get, gates, ffs, slow: true, settle() {}, clock() { sim.set(clock, [1]); sim.set(clock, [0]); } };
+  return { set, get, gates, ffs, slow: true, settle() {}, clock() { sim.set(clock, [1]); sim.set(clock, [0]); }, reset() { for (const s of Object.values(set)) s(0); sim = new GateSim(net); } };
 }
 
 /** The netlist with one gate's output stuck at 0 or 1, as a flaw in a real chip would leave it. */

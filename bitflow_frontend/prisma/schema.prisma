@@ -96,6 +96,7 @@ model User {
   leagueMemberships   LeagueMembership[]
   coreEntries         CoreEntry[]
   benchRuns           BenchRun[]
+  sumoBots            SumoBot[]
   league              UserLeague?
   pushSubscriptions   PushSubscription[]
   heistSolves         HeistSolve[]
@@ -1212,4 +1213,44 @@ model BenchRun {
 
   @@unique([userId, version, model])
   @@index([version, finishedAt])
+}
+
+/// A robot in the sumo ring (lib/sumo/server.ts): the newest of its learner's in each weight class. code and net (its
+/// gates, packed by lib/sumo/robot.ts) are its owner's: no one else is ever sent them. house: JSON { house robot: endings },
+/// its matches against BitFlow's own robots. rules: lib/sumo/ring.ts RULES they were fought under.
+model SumoBot {
+  id        String   @id @default(cuid())
+  userId    String
+  rules     Int
+  kind      String
+  code      String
+  codeHash  String
+  net       String
+  gates     Int
+  ffs       Int
+  weight    Int
+  house     String
+  createdAt DateTime @default(now())
+
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  first  SumoMatch[] @relation("first")
+  second SumoMatch[] @relation("second")
+
+  @@unique([userId, rules, kind])
+  @@index([rules, kind])
+}
+
+/// How two robots' three bouts ended, one letter each, as robot a sees it (lib/sumo/ring.ts Ending). aId sorts before bId,
+/// so a pair is only ever kept once. The bouts themselves are worked out again when someone watches.
+model SumoMatch {
+  id      String @id @default(cuid())
+  aId     String
+  bId     String
+  endings String
+
+  a SumoBot @relation("first", fields: [aId], references: [id], onDelete: Cascade)
+  b SumoBot @relation("second", fields: [bId], references: [id], onDelete: Cascade)
+
+  @@unique([aId, bId])
+  @@index([bId])
 }
