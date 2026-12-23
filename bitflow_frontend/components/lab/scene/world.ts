@@ -82,9 +82,20 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
   }) }));
   desk.rotation.x = -Math.PI / 2; desk.position.y = -0.3; desk.receiveShadow = true; scene.add(desk);
 
-  let alive = true, frame = 0, last = 0;
+  let alive = true, frame = 0, last = 0, asked = 0, late = 0, waits = 0, quality = 3;
   const glowTex = glowTexture(), board = new THREE.Group(); scene.add(board);
-  const request = () => { if (!frame && alive) frame = requestAnimationFrame(draw); };
+  const request = () => { if (!frame && alive) { asked = performance.now(); frame = requestAnimationFrame(draw); } };
+  /** A device that can't keep up gets fewer pixels, then no shadows, then fewer pixels again. */
+  const keepUp = () => {
+    late += performance.now() - asked;
+    if (++waits < 24) return;
+    if (late / waits > 45 && quality) {
+      quality--;
+      if (quality === 1) { sun.castShadow = false; renderer.shadowMap.needsUpdate = true; }
+      renderer.setPixelRatio(quality === 2 ? Math.min(1, renderer.getPixelRatio()) : quality === 1 ? renderer.getPixelRatio() : 0.6);
+    }
+    late = waits = 0;
+  };
   const moved = () => { renderer.shadowMap.needsUpdate = true; request(); };
 
   // ── Camera: frames what's on the bench ──
@@ -125,6 +136,7 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
   function draw(now: number) {
     frame = 0;
     if (!alive) return;
+    keepUp();
     const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016); last = now;
     if (goal.on) {
       const k = 1 - Math.exp(-dt * 5.5);

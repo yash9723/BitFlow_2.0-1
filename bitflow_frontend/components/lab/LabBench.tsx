@@ -12,6 +12,7 @@ import SavedProjects, { type OpenProject } from "@/components/SavedProjects";
 import PixelLoader, { PixelSpinner } from "@/components/pixel/PixelLoader";
 import { useBenchSound } from "@/hooks/useBenchSound";
 import { useLab, type LabView } from "@/hooks/useLab";
+import { CLOCK } from "@/lib/board-io";
 import { toNumber, type BoardNetlist } from "@/lib/gate-sim";
 import { CLOCKS, MAX_PARTS, MAX_PROBES, MODULE_KINDS, ONLY_ONE, addPart, headerPorts, parseBench, portsOf, setupOf, wiringProblems, type Bench, type Ports } from "@/lib/lab/bench";
 import { BENCHES } from "@/lib/lab/benches";
@@ -254,7 +255,7 @@ export default function LabBench({ shared }: { shared?: string }) {
                 </div>
                 <div className="mt-1.5 grid gap-x-3 gap-y-1.5 sm:grid-cols-2">
                   {PARTS[p.kind].pins.map((pin) => {
-                    const ref = p.pins[pin.name] ?? "", bad = errors.some((e) => e.part === p.id && e.pin === pin.name), fit = names.filter((n) => (ports[n].direction === "input") === (pin.dir === "out"));
+                    const ref = p.pins[pin.name] ?? "", bad = errors.some((e) => e.part === p.id && e.pin === pin.name), fit = names.filter((n) => (ports[n].direction === "input") === (pin.dir === "out") && !(pin.dir === "out" && CLOCK.test(n)));
                     return (
                       <label key={pin.name} className="flex items-center gap-2 font-mono text-[11px] text-ghost min-w-0" title={pin.what}>
                         <span className="w-14 shrink-0">{pin.name}{pin.width > 1 ? <span className="text-dim">[{pin.width - 1}:0]</span> : ""}</span><span className="text-dim" aria-hidden>{pin.dir === "in" ? "←" : "→"}</span>
