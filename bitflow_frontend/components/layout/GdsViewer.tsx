@@ -10,14 +10,14 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadGds } from "@/lib/gds/load";
-import { boxThrough, isEmpty, mul, type Box, type Cell, type Gds, type Mat } from "@/lib/gds/parse";
+import { copiesIn, paintLayer } from "@/lib/gds/paint";
+import { boxThrough, type Box, type Gds, type Mat } from "@/lib/gds/parse";
 import { GROUP_NAMES, layerInfo, type LayerGroup } from "@/lib/gds/sky130";
 import { crossSection, type Cut } from "@/lib/gds/cut";
 import { PixelSpinner } from "@/components/pixel/PixelLoader";
 
 const LOD_PX = 6;
 const NICE = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500];
-const ALPHA: Record<LayerGroup, number> = { well: 0.35, device: 0.6, local: 0.55, metal: 0.5, via: 0.85, outline: 1, other: 0.5 };
 const GROUP_ORDER: LayerGroup[] = ["metal", "via", "local", "device", "well", "outline", "other"];
 
 type View = { s: number; ox: number; oy: number };   // px per µm, and where the world origin lands (y up)
@@ -78,23 +78,6 @@ export default function GdsViewer({ url, name }: { url: string; name: string }) 
   useEffect(() => { fit(); setTick((t) => t + 1); }, [fit]);
 
   // ---- drawing ----
-  const pathFor = (cell: Cell, key: string) => {
-    const id = `${cell.name}\n${key}`;
-    let p = paths.current.get(id);
-    if (!p) {
-      p = new Path2D();
-      const { xy, start } = cell.layers[key];
-      for (let i = 0; i < start.length; i++) {
-        const a = start[i], b = i + 1 < start.length ? start[i + 1] : xy.length;
-        p.moveTo(xy[a], xy[a + 1]);
-        for (let j = a + 2; j < b; j += 2) p.lineTo(xy[j], xy[j + 1]);
-        p.closePath();
-      }
-      paths.current.set(id, p);
-    }
-    return p;
-  };
-
   const draw = useCallback(() => {
     const c = canvas.current;
     if (!c || !gds || !size.w) return;
@@ -111,34 +94,14 @@ export default function GdsViewer({ url, name }: { url: string; name: string }) 
     const V: Mat = [s * dpr, 0, 0, -s * dpr, ox * dpr, oy * dpr];
 
     // which copies are on screen: open ones are drawn in full, tiny ones as boxes
-    const open: { cell: Cell; m: Mat }[] = [];
-    const tiny = new Path2D();
-    let tinyCount = 0;
-    const walk = (name: string, m: Mat, depth: number) => {
-      const cell = gds.cells[name];
-      if (!cell) return;
-      const b = boxThrough(m, cell.box);
-      if (isEmpty(b) || b[2] < 0 || b[0] > W || b[3] < 0 || b[1] > H) return;
-      if (depth > 0 && Math.max(b[2] - b[0], b[3] - b[1]) < LOD_PX * dpr) { tiny.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]); tinyCount++; return; }
-      open.push({ cell, m });
-      for (const r of cell.refs) walk(r.cell, mul(m, r.m), depth + 1);
-    };
-    walk(gds.top, V, 0);
-    if (tinyCount) {
-      ctx.fillStyle = "#1c2833"; ctx.fill(tiny);
-      ctx.strokeStyle = "#2b3a48"; ctx.lineWidth = 1; ctx.stroke(tiny);
+    const { open, tiny } = copiesIn(gds, V, W, H, LOD_PX * dpr);
+    if (tiny.length) {
+      const boxes = new Path2D();
+      for (const b of tiny) boxes.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
+      ctx.fillStyle = "#1c2833"; ctx.fill(boxes);
+      ctx.strokeStyle = "#2b3a48"; ctx.lineWidth = 1; ctx.stroke(boxes);
     }
-    for (const l of layers) {
-      if (!on[l.key]) continue;
-      ctx.globalAlpha = ALPHA[l.group];
-      ctx.fillStyle = l.colour; ctx.strokeStyle = l.colour;
-      for (const { cell, m } of open) {
-        if (!cell.layers[l.key]) continue;
-        ctx.setTransform(...m);
-        if (l.group === "outline") { ctx.lineWidth = 1 / Math.hypot(m[0], m[1]); ctx.stroke(pathFor(cell, l.key)); }
-        else ctx.fill(pathFor(cell, l.key));
-      }
-    }
+    for (const l of layers) if (on[l.key]) paintLayer(ctx, paths.current, open, l);
     // overlays in screen pixels
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalAlpha = 1;

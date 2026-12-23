@@ -11,6 +11,7 @@ import dynamic from "next/dynamic";
 import { PathSchematic, PathTable, type Path } from "@/components/CriticalPath";
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { PixelSpinner } from "@/components/pixel/PixelLoader";
+import type { ParsedVcd } from "@/lib/vcd-parser";
 
 export interface Results {
   area_um2: number | null; logic_area_um2?: number | null; utilization_pct: number | null; wns_ns: number | null; tns_ns: number | null; slack_ns?: number | null;
@@ -47,17 +48,21 @@ const VIEWS: [string, string][] = [
 ];
 
 const GDS_FILE = "6_final.gds";
+const ChipReveal = dynamic(() => import("@/components/layout/ChipReveal"), { ssr: false });
 const GdsViewer = dynamic(() => import("@/components/layout/GdsViewer"), { ssr: false });
 
 /** A finished layout and exactly what was laid out, so the Tiny Tapeout section can use it only for that code. */
 export interface Routed { results: Results; designCode: string; top: string; periodNs: number }
 
-export default function LayoutSection({ designCode, top, clock, periodNs, language, onDone }: {
+export default function LayoutSection({ designCode, top, clock, periodNs, language, wave = null, onDone }: {
   designCode: string; top: string; clock: string | null; periodNs: number; language?: "verilog" | "vhdl";
+  /** The last simulation of exactly this code, for the video. */
+  wave?: ParsedVcd | null;
   onDone?: (routed: Routed | null) => void;
 }) {
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const made = useRef({ designCode, top });       // what the layout on show was made from: the code may have moved on
   const [view, setView] = useState("final_all.webp");
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const [waiting, setWaiting] = useState<string | null>(null);     // why it isn't our turn yet
@@ -109,6 +114,7 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
     setChanges(next);
     setSrcOpen(null);
     setError(null); setStarting(true);
+    made.current = { designCode, top };
     if (!again) { setWaiting(null); setJob(null); setView("final_all.webp"); onDone?.(null); }
     const res = await fetch("/api/layout", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -239,6 +245,8 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
           {r.worst_path && r.worst_path.stages.length > 0 && <WorstPath path={r.worst_path} />}
           {fixSheet}
           {pictures}
+          {kept[GDS_FILE] && <ChipReveal key={job.id} url={kept[GDS_FILE]} name={made.current.top} code={made.current.designCode} wave={made.current.designCode === designCode ? wave : null}
+                                         facts={{ area: r.logic_area_um2 ?? r.area_um2, slack, periodNs: job.periodNs ?? periodNs }} />}
           {job.files?.includes("6_final.gds") && (
             <p className="font-mono text-[11px] text-ghost">
               {kept[GDS_FILE] ? <a href={kept[GDS_FILE]} download={`${top}.gds`} className="text-bright hover:underline">Download the GDS</a> : kept[GDS_FILE] === "" ? "The GDS couldn't be loaded" : "The GDS is loading"}{" "}

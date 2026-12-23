@@ -243,7 +243,8 @@ export default function AsicPanel({ isOpen, onClose, designCode, testbenchCode =
               </p>
 
               {result.top && (
-                <LayoutSection designCode={designCode} top={result.top} clock={t.clock} periodNs={t.periodNs} language={language} onDone={setRouted} />
+                <LayoutSection designCode={designCode} top={result.top} clock={t.clock} periodNs={t.periodNs} language={language} onDone={setRouted}
+                               wave={recording && typeof recording !== "string" ? recording : null} />
               )}
 
               {t.setup && t.setup.stages.length > 0 && (
