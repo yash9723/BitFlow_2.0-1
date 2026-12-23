@@ -179,6 +179,7 @@ jobs:
       JWT_SECRET: ci-only-e2e-secret-0123456789abcdef0123456789abcdef
       BACKEND_URL: http://127.0.0.1:8100
       SITE_URL: http://127.0.0.1:3100
+      LAYOUT_URL: http://127.0.0.1:8200      # e2e/layout.spec.ts stands in for the layout machine
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
