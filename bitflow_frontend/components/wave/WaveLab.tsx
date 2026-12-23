@@ -33,7 +33,9 @@ export default function WaveLab({ p, current, yesterday, next, signedIn }: { p: 
 
   const parsed = useMemo(() => (line.trim() ? read(line, p) : null), [line, p]), yours = useMemo(() => (parsed?.ok ? wave(parsed.expr, p) : null), [parsed, p]);
   const won = result(state.tries), left = TRIES - state.tries.length, over = left <= 0;
-  const clash = yours ? state.y.findIndex((v, t) => v !== yours[t]) : -1, used = !!parsed?.ok && state.tries.some((t) => t.text.replace(/\s/g, "") === line.replace(/\s/g, ""));
+  const clash = yours ? state.y.findIndex((v, t) => v !== yours[t]) : -1, same = (t: Try) => t.text.replace(/\s/g, "") === line.replace(/\s/g, ""), used = !!parsed?.ok && state.tries.some(same);
+  /** What the last try found, in words: the squares alone say it in colour. */
+  const last = state.tries[state.tries.length - 1], found = last && (solves(last) ? "Right in every cycle." : `Right for ${last.right} cycles. In cycle ${last.right}, y is really ${state.y[last.right]}.`);
 
   const go = useCallback(async (e: React.FormEvent) => {
     e.preventDefault(); if (busy || over || !parsed?.ok || clash >= 0 || used) return;
@@ -44,6 +46,8 @@ export default function WaveLab({ p, current, yesterday, next, signedIn }: { p: 
       const first = !result(state.tries), tries = [...state.tries, { text: line.trim(), right: r.body.right, gates: r.body.gates }], s = { tries, y: r.body.y.length > state.y.length ? r.body.y : state.y };
       setState(s); save(KEY(p.n), s); if (r.body.xp) setXp(r.body.xp);
       if (first && result(tries) && p.n === current) { const k = load<{ last: number; days: number }>(STREAK), days = k && k.last === current - 1 ? k.days + 1 : k?.last === current ? k.days : 1; save(STREAK, { last: current, days }); setStreak(days); }
+      // The button turns off until the line changes: put a keyboard back in the box. Not on a phone, where that would cover the result.
+      if (window.matchMedia("(pointer: fine)").matches) input.current?.focus({ preventScroll: true });
     } finally { setBusy(false); }
   }, [busy, over, parsed, clash, used, p, line, state, current]);
 
@@ -77,7 +81,7 @@ export default function WaveLab({ p, current, yesterday, next, signedIn }: { p: 
         </div>
         {!over && <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Signs to insert">{keys.map((k) => <button key={k} type="button" onClick={() => put(k)} className="min-h-9 min-w-9 rounded-md border border-rim px-2 font-mono text-[15px] text-pale [font-variant-ligatures:none] hover:border-ghost hover:text-bright focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor">{k}</button>)}</div>}
         <p id="wave-says" className="mt-2 min-h-[1.4rem] text-[14px] text-ghost" aria-live="polite">
-          {note ? <span className="text-danger">{note}</span> : over ? "" : !parsed ? "Your wave appears under y as you type." : !parsed.ok ? parsed.error : used ? "You've tried this one." : clash >= 0 ? `${gatesText(parsed.gates)}. It's wrong in cycle ${clash}, which you can already see, so it would only waste a try.` : `${gatesText(parsed.gates)}. It fits everything you can see.`}
+          {note ? <span className="text-danger">{note}</span> : over ? found : !parsed ? "Your wave appears under y as you type." : !parsed.ok ? parsed.error : used ? (same(last) ? found : "You've tried this one.") : clash >= 0 ? `${gatesText(parsed.gates)}. It's wrong in cycle ${clash}, which you can already see, so it would only waste a try.` : `${gatesText(parsed.gates)}. It fits everything you can see.`}
         </p>
         {!over && <div className="mt-2 flex flex-wrap items-center gap-3">
           <button type="submit" className={main} disabled={busy || !parsed?.ok || clash >= 0 || used}>{busy ? "Running…" : won ? "Try a lighter one" : "Run it"}</button>

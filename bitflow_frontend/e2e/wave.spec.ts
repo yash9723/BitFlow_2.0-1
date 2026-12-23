@@ -28,8 +28,9 @@ test("today's wave: a wrong try, a reload, the answer, and nothing given away", 
   expect(told.right).toBeGreaterThanOrEqual(4); expect(told.right).toBeLessThan(15); expect(told.y).toEqual(y.slice(0, told.right + 1));
   await expect(page.getByRole("img", { name: `right for ${told.right} of 16 cycles` })).toBeVisible();
   await expect(page.getByText("Try 2 of 6.")).toBeVisible();
-  // The same line again would only waste a try, and so does what was just learnt.
-  await expect(run).toBeDisabled();
+  await expect(page.getByText(`Right for ${told.right} cycles. In cycle ${told.right}, y is really ${y[told.right]}.`)).toBeVisible();
+  // The same line again would only waste a try. The keyboard is back in the box.
+  await expect(run).toBeDisabled(); await expect(line).toBeFocused();
   await page.reload(); await expect(page.getByText("Try 2 of 6.")).toBeVisible();
 
   // Up to here nothing sent to the browser held the whole output: not in the page, its data, or a reply.
