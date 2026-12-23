@@ -12,7 +12,7 @@ const zero: AchievementStats = {
   beginnerAll: false, contested: false, recruited: 0, lessons: 0, labs: 0, onRealBoard: 0, perfectQuizzes: 0,
   cardsReviewed: 0, cardsMature: 0, repos: 0, starsReceived: 0, forksReceived: 0, followers: 0, following: 0,
   starsGiven: 0, comments: 0, checksPassed: 0, ipPublished: 0, storms: 0, mocksFinished: 0, credentials: 0,
-  certificates: 0, leagueBest: 0, promotions: 0, coreEntries: 0, coreBeatPipeline: 0, heistSolved: 0, heistNoHint: 0, heistFirstBlood: 0, heistKinds: 0,
+  certificates: 0, leagueBest: 0, promotions: 0, coreEntries: 0, coreBeatPipeline: 0, sumoRobots: 0, sumoBeatYokozuna: 0, heistSolved: 0, heistNoHint: 0, heistFirstBlood: 0, heistKinds: 0,
 };
 const max = Object.fromEntries(Object.entries(zero).map(([k, v]) => [k, typeof v === "boolean" ? true : 1e9])) as unknown as AchievementStats;
 

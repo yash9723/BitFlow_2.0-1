@@ -9,6 +9,7 @@
  * worked out again when someone watches. Names and faces follow the public-boards rule: under-18s show as "Student xxxx".
  */
 import { createHash } from "node:crypto";
+import { checkAchievements } from "@/lib/achievements-server";
 import { avatarFor, encodeAvatar } from "@/lib/avatar";
 import { boardOnBackend } from "@/lib/backend";
 import { designPolicyViolation } from "@/lib/grading";
@@ -65,6 +66,7 @@ export async function enter(userId: string, code: string, wanted?: ClassId): Pro
   // A new row, not an update: the old robot's matches go with it.
   const [, bot] = await prisma.$transaction([prisma.sumoBot.deleteMany({ where: { userId, rules: RULES, kind } }), prisma.sumoBot.create({ data, select: { id: true } })]);
   await playMissing(kind);
+  await checkAchievements(userId);
   return { ok: true, id: bot.id, again: false, kind, gates, ffs, weight, house, ...(await place(kind, bot.id)) };
 }
 

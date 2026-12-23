@@ -21,6 +21,7 @@ export interface AchievementStats {
   checksPassed: number; ipPublished: number; storms: number; mocksFinished: number; credentials: number; certificates: number;
   leagueBest: number; promotions: number;
   coreEntries: number; coreBeatPipeline: number;
+  sumoRobots: number; sumoBeatYokozuna: number;
   heistSolved: number; heistNoHint: number; heistFirstBlood: number; heistKinds: number;
 }
 
@@ -68,6 +69,10 @@ export const ACHIEVEMENTS: Achievement[] = [
   // Core League (lib/core/league-server.ts).
   { id: "core-entered", title: "Green Light", description: "Enter a CPU of your own in the Core League", group: "Silicon", icon: "chip", test: (s) => s.coreEntries >= 1 },
   { id: "core-pipeline", title: "Ahead of the Pipeline", description: "Build a CPU that is faster than BitFlow's own pipeline on every program of a season put together", group: "Silicon", icon: "flame", test: (s) => s.coreBeatPipeline >= 1 },
+
+  // Gate Sumo (lib/sumo/server.ts).
+  { id: "sumo-entered", title: "Salt Thrower", description: "Enter a robot in Gate Sumo", group: "Silicon", icon: "gate", test: (s) => s.sumoRobots >= 1 },
+  { id: "sumo-yokozuna", title: "Kinboshi", description: "Take more points than BitFlow's Yokozuna in a Gate Sumo match", group: "Silicon", icon: "flame", hidden: true, test: (s) => s.sumoBeatYokozuna >= 1 },
 
   // Habits.
   ...series("streak", "Habits", "flame", "activeStreakMax", [[30, "Month of Silicon", "Be active 30 days in a row"], [100, "Clock Domain", "Be active 100 days in a row"]]),

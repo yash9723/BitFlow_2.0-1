@@ -5,6 +5,7 @@
  *   rarityPct()               % of active learners (any XP) holding each achievement, cached for an hour
  * Called from GET /api/profile (your own, at most every 5 minutes) and app/achievements.
  */
+import { POINTS, RULES as SUMO_RULES, turned, type Ending } from "@/lib/sumo/ring";
 import { prisma } from "@/lib/prisma";
 import { currentStreak, todayKey } from "@/lib/daily";
 import { parseSlugs } from "@/lib/contests";
@@ -38,7 +39,7 @@ export async function statsFor(userId: string): Promise<AchievementStats> {
     solved, firstTry, submissions, counterexamples, langs, cleanLayouts, positiveSlack, speed, recentSubs, xp,
     beginnerTotal, contests, recruited, lessons, labs, onRealBoard, perfectQuizzes, cards, cardsMature,
     designs, followers, following, starsGiven, comments, repoComments, checksPassed, ipPublished, storms, mocks,
-    credentials, certificates, league, promotions, heist, cores,
+    credentials, certificates, league, promotions, heist, cores, sumo,
   ] = await Promise.all([
     prisma.userProgress.findMany({ where: { userId, solved: true }, select: { question: { select: { difficulty: true, category: true, learningLevel: true } } } }),
     prisma.submission.findMany({ where: { userId, accepted: true, attemptNumber: 1, submissionType: "SUBMIT" }, distinct: ["problemId"], select: { problemId: true } }),
@@ -76,6 +77,7 @@ export async function statsFor(userId: string): Promise<AchievementStats> {
     prisma.leagueMembership.count({ where: { userId, result: "up" } }),
     prisma.heistSolve.findMany({ where: { userId, solvedAt: { not: null } }, select: { challengeId: true, hintsUsed: true, solvedAt: true } }),
     prisma.coreEntry.findMany({ where: { userId, rules: RULES }, select: { season: true, cycles: true, mhz: true, areaUm2: true } }),
+    prisma.sumoBot.findMany({ where: { userId, rules: SUMO_RULES }, select: { house: true } }),
   ]);
   // First blood: the earliest ranked solve of a challenge is yours (same rule as lib/heist/server.ts, read not stored).
   const firsts = heist.length ? await prisma.heistSolve.groupBy({
@@ -116,6 +118,8 @@ export async function statsFor(userId: string): Promise<AchievementStats> {
     comments: comments + repoComments,
     checksPassed, ipPublished, storms, mocksFinished: mocks, credentials, certificates,
     leagueBest: league?.bestTier ?? 0, promotions,
+    sumoRobots: sumo.length,
+    sumoBeatYokozuna: sumo.filter((b) => { const e = [...((JSON.parse(b.house) as Record<string, string>)["house-yokozuna"] ?? "")] as Ending[], sum = (l: Ending[]) => l.reduce((n, x) => n + POINTS[x], 0); return sum(e) > sum(e.map(turned)); }).length,
     coreEntries: cores.length,
     coreBeatPipeline: cores.filter((c) => {
       const all = programsOf(c.season), house = HOUSE.find((h) => h.id === "house-pipeline")!;

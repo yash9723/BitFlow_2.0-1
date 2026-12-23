@@ -10,6 +10,7 @@ import { CHALLENGES, referenceAnswer } from "@/lib/heist/challenges";
 import benchFile from "@/lib/bench/tasks.enc.json";
 import { BENCHES } from "@/lib/lab/benches";
 import { LESSONS } from "@/lib/lab/lessons";
+import { STARTER } from "@/lib/sumo/robot";
 
 const ROOT = join(__dirname, "..", ".next", "static");
 
@@ -46,6 +47,13 @@ const LAB = (() => {
     .flatMap(([slug, code]) => code.split("\n").map((l) => l.trim()).filter((l) => l.length >= 30 && !shown.includes(l)).map((l) => [slug, l] as const));
 })();
 
+// BitFlow's sumo robots ship as gates; their Verilog, where it is at hand, must not. The page shows the starter.
+const SUMO = (() => {
+  const dir = join(__dirname, "..", "private", "sumo", "robots");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).flatMap((f) => readFileSync(join(dir, f), "utf8").split("\n").map((l) => l.trim()).filter((l) => l.length >= 30 && !STARTER.includes(l)).map((l) => [f, l] as const));
+})();
+
 function* files(dir: string): Generator<string> {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
@@ -65,6 +73,7 @@ for (const file of files(ROOT)) {
   for (const [name, value] of SECRETS) if (text.includes(value)) problems.push(`${file}: value of ${name}`);
   for (const [id, line] of HEIST) if (text.includes(line)) problems.push(`${file}: Silicon Heist answer material (${id})`);
   for (const [slug, line] of LAB) if (text.includes(line)) problems.push(`${file}: Board Lab solution (${slug}): ${line}`);
+  for (const [robot, line] of SUMO) if (text.includes(line)) problems.push(`${file}: a sumo robot's Verilog (${robot})`);
 }
 
 if (scanned === 0) {
@@ -75,4 +84,4 @@ if (problems.length) {
   console.error(problems.join("\n"));
   process.exit(1);
 }
-console.log(`check-leaks: ${scanned} client files clean (${SECRETS.length} secret values, ${HEIST.length} Heist answer lines and ${LAB.length} Board Lab solution lines checked)`);
+console.log(`check-leaks: ${scanned} client files clean (${SECRETS.length} secret values, ${HEIST.length} Heist answer lines and ${LAB.length} Board Lab solution and ${SUMO.length} sumo robot lines checked)`);

@@ -152,7 +152,7 @@ export default function SumoLab({ first, signedIn }: { first: Standings; signedI
         </div>
         <p className="mt-2 text-[14px] text-ghost">{about.about} The score is the share of all possible points, against every other robot here and BitFlow&apos;s own.</p>
         {rows.length ? <div className="mt-8">
-          <Podium rows={rows.slice(0, 3)} unit="%" />
+          <Podium rows={rows.slice(0, 3).map((r, i) => ({ ...r, note: `${shown.rows[i].name}, ${gates(shown.rows[i].weight)}` }))} unit="%" />
           {rows.length > 3 && <div className="mt-8"><RankBoard rows={rows.slice(3)} all={rows} offset={3} unit="%" label={`${about.name}, places from 4`} storageKey={`bitflow_rank_sumo_${board}`} /></div>}
         </div> : <p className="mt-6 rounded-xl border border-dashed border-rim p-8 text-[15px] text-pale">Nobody has entered {about.name} yet. The first robot in takes the top spot.</p>}
       </section>
