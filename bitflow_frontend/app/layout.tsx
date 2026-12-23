@@ -113,7 +113,8 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="h-full overflow-y-auto bg-void text-bright font-mono antialiased">
+      {/* relative: the body scrolls, so whatever is placed on the page (hidden labels too) must scroll in it, not stretch <html>. */}
+      <body className="relative h-full overflow-y-auto bg-void text-bright font-mono antialiased">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(SITE_SCHEMA) }} />
         <AuthProvider>
           <ThemeSync />

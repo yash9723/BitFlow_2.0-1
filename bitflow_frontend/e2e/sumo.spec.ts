@@ -32,6 +32,8 @@ test("anyone can practise, and mistakes are explained", async ({ page }) => {
   await page.goto("/sumo");
   const player = page.getByTestId("bout-player");
   await expect(player.getByText("Yokozuna", { exact: true })).toBeVisible();
+  // The page scrolls inside <body>: a taller <html> could be scrolled into nothing.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBe(0);
   await page.getByRole("button", { name: "Fight", exact: true }).click();
   await expect(page.getByText(/You take 9 of 9 points against Pushover/)).toBeVisible({ timeout: 120_000 });
   await expect(page.getByText(/^About \d+ gates: Feather\.$/)).toBeVisible();
