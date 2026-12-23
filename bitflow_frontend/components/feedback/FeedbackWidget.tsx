@@ -6,8 +6,8 @@
  *  - the new-user survey: once a visitor who is new to BitFlow (first seen, or account created, within
  *    NEW_DAYS) has spent SURVEY_AFTER_MS of *active* time here (tab visible), a corner card asks for an
  *    overall 1–5 rating. "Not now" snoozes it a day (at most MAX_SNOOZES times); sending it or
- *    "Don't ask again" ends it. Never shown to minors, while the cookie banner is still open, or on
- *    full-screen editors.
+ *    "Don't ask again" ends it. Never shown to minors, while the cookie banner is still open, on
+ *    full-screen editors, or in the middle of a lesson (it waits until they leave).
  *
  * Everything is kept in this browser's localStorage (no cookie, nothing sent until the visitor submits).
  */
@@ -25,6 +25,9 @@ const NEW_DAYS = 7, MAX_SNOOZES = 2, DAY_MS = 86_400_000;
 
 /** Full-screen editors and tools: no floating tab, no popup. */
 const FULL_SCREEN = /^\/(sandbox|flash|admin)(\/|$)|^\/(problems|arena|studio)\/.+/;
+
+/** Someone here is in the middle of something: the survey waits. */
+const LESSON = /^\/(lab|academy|core|heist)\/.+/;
 
 interface SurveyState { done?: boolean; snoozes?: number; until?: number }
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -75,7 +78,7 @@ export default function FeedbackWidget() {
         <FeedbackDialog kind="general" title="Send feedback" intro="Found a bug, or have an idea? Tell us. Every message is read."
                         onClose={() => setOpen(false)} />
       )}
-      {askSurvey && !open && (
+      {askSurvey && !open && !LESSON.test(pathname) && (
         <FeedbackDialog kind="survey" title="How's BitFlow so far?"
                         intro="You've spent a while here. A quick rating helps us make it better."
                         onClose={endSurvey} onSent={() => write(SURVEY, JSON.stringify({ ...survey(), done: true }))}

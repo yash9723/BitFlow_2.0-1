@@ -29,6 +29,7 @@ export function GET() {
     "",
     "## Learn FPGAs hands-on (Board Lab)",
     link("/lab", "Board Lab", `${LESSONS.length} lessons: write Verilog and watch it run on a 3D FPGA board in the browser`),
+    link("/lab/bench", "The Bench", "wire a screen, a speaker, a robot and more to your own Verilog on a 3D workbench, with a logic analyser"),
     ...LESSONS.map((l) => link(`/lab/${l.slug}`, l.title, l.summary)),
     "",
     "## Free design tools (Design Studio)",

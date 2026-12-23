@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { LESSONS } from "../lib/lab/lessons";
+import { LESSONS, STAGES } from "../lib/lab/lessons";
 import { boardDesign, grade, missingParts, simParams, topModule, Tester, withParams } from "../lib/lab/run";
 import { HW_CHECKS } from "../lib/lab/hardware";
 import { synthesize, type RunYosys } from "../lib/synth/run";
@@ -28,6 +28,7 @@ assert.match(boardDesign(LESSONS[3].starter, LESSONS[3].ports, "tangnano9k"), /C
 assert.doesNotMatch(boardDesign(LESSONS[1].starter, LESSONS[1].ports, "icebreaker"), /led_on/, "iCEBreaker LEDs are active high");
 assert.deepEqual(missingParts(LESSONS[2].ports, "tangnano9k"), ["switches"]);
 assert.equal(LESSONS.length, 36);
+{ const ends = STAGES.map((s) => LESSONS.findIndex((l) => l.slug === s.last)); assert.ok(ends.every((n, i) => n > (ends[i - 1] ?? -1)) && ends.at(-1) === LESSONS.length - 1, "the stages cover every lesson, in order"); }
 assert.equal(new Set(LESSONS.map((l) => l.slug)).size, LESSONS.length, "slugs are unique");
 console.log("lab: unit checks passed");
 

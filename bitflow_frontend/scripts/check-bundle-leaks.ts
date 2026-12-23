@@ -4,10 +4,12 @@
  * solutions, server-only code, source maps, private keys, or the values of server secrets
  * set in this environment. Run: npm run check-leaks
  */
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { CHALLENGES, referenceAnswer } from "@/lib/heist/challenges";
 import benchFile from "@/lib/bench/tasks.enc.json";
+import { BENCHES } from "@/lib/lab/benches";
+import { LESSONS } from "@/lib/lab/lessons";
 
 const ROOT = join(__dirname, "..", ".next", "static");
 
@@ -34,6 +36,16 @@ const HEIST = CHALLENGES.flatMap((c) => {
   const secret = [referenceAnswer(c), c.writeup, ...c.hints.map((h) => h.text), ...(c.kind === "detect" ? [c.clean] : [])];
   return secret.flatMap((t) => t.split("\n")).map((l) => l.trim()).filter((l) => l.length >= 24 && !pub.has(l)).map((l) => [c.id, l] as const);
 });
+
+// Board Lab solutions, where they are at hand (private/, never committed): no line of one may ship unless a lesson shows it.
+const LAB = (() => {
+  const file = join(__dirname, "..", "private", "lab-solutions.ts");
+  if (!existsSync(file)) return [];
+  const shown = [...LESSONS.flatMap((l) => [l.starter, ...l.hints, ...l.intro]), ...BENCHES.map((b) => b.code)].join("\n");
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return Object.entries((require(file) as { SOLUTIONS: Record<string, string> }).SOLUTIONS)
+    .flatMap(([slug, code]) => code.split("\n").map((l) => l.trim()).filter((l) => l.length >= 30 && !shown.includes(l)).map((l) => [slug, l] as const));
+})();
 
 function* files(dir: string): Generator<string> {
   for (const name of readdirSync(dir)) {

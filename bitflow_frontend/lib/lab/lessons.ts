@@ -710,5 +710,16 @@ endmodule
 /** The basics, then the practical projects (lib/lab/lessons-projects.ts) and their final one, then the parts beside the board (lib/lab/lessons-bench.ts). */
 export const LESSONS: LabLesson[] = [...BASICS.slice(0, -1), ...PROJECT_LESSONS, BASICS[BASICS.length - 1], ...BENCH_LESSONS];
 
+/** The path through them, in the same order: each stage up to and including its last lesson. */
+export const STAGES: { title: string; about: string; last: string }[] = [
+  { title: "First lights", about: "Wires, gates and your first clock.", last: "binary-counter" },
+  { title: "Lights that think", about: "Displays, buttons and dimming.", last: "traffic-light" },
+  { title: "Things people use", about: "A stopwatch, a game and a dice.", last: "dice" },
+  { title: "Talking to a computer", about: "Text in and out over a serial port.", last: "serial-calculator" },
+  { title: "Sound and time", about: "Notes, a doorbell and a clock.", last: "breathing-led" },
+  { title: "Parts off the shelf", about: "A servo, a shift register and a keypad.", last: "final-project" },
+  { title: "Pictures and music", about: "Draw on a screen, write Pong, play a tune.", last: "play-a-tune" },
+  { title: "Robots", about: "Two motors, some sensors, and off it goes.", last: "follow-the-line" },
+];
 export const lessonBySlug = (slug: string) => LESSONS.find((l) => l.slug === slug) ?? null;
 export const lessonIndex = (slug: string) => LESSONS.findIndex((l) => l.slug === slug);

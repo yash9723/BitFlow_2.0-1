@@ -22,6 +22,7 @@ import type { BoardHandle } from "./Board3D";
 import { PARTS, autoWire } from "@/lib/lab/parts";
 import { useBenchSound } from "@/hooks/useBenchSound";
 import { useLab, type LabView } from "@/hooks/useLab";
+import { headerPorts } from "@/lib/lab/bench";
 import { arrange } from "@/lib/lab/layout";
 import PartControls from "./PartControls";
 import { VIEWS, viewFor, type ViewId } from "@/lib/lab/boards3d";
@@ -43,6 +44,9 @@ const BUILD_BOARDS = (Object.keys(BOARDS) as BoardId[]).filter((id) => buildsInB
 const LOG_LINES = 60;
 const LOG_GAP_MS = 150;   // a port that changes faster than this is logged at most this often
 const WAVE_CYCLES = 8000; // the waveform tab keeps this many of the latest clock cycles
+
+/** Parts of lib/lab/run.ts missingParts() that stand beside whichever board is shown. */
+const BESIDE = new Set(["a buzzer", "a servo", "a shift register", "a keypad", "a screen", "a speaker", "a robot"]);
 
 type Status = { kind: "idle" } | { kind: "building" } | { kind: "error"; text: string };
 type Flash = { kind: "idle" } | { kind: "building" } | { kind: "error"; text: string } | { kind: "ready"; name: string; bytes: Uint8Array; notes: string[] };
@@ -156,7 +160,7 @@ export default function LabLesson({ slug }: { slug: string }) {
     // The pin log: each output's value as it changes.
     const now = performance.now(), lines: string[] = [];
     for (const [name, value] of Object.entries(m.values)) {
-      if (name === "tx") continue;
+      if (name === "tx" || name === "audio" || name.startsWith("vga_")) continue;   // shown by their own parts, and far too fast to read
       const prev = logged.current[name];
       if (prev && (prev.value === value || now - prev.at < LOG_GAP_MS)) continue;
       logged.current[name] = { value, at: now };
@@ -205,7 +209,10 @@ export default function LabLesson({ slug }: { slug: string }) {
     setTypedLine("");
   };
   /** The parts this lesson's ports ask for, beyond what's on the lab board. */
-  const parts = useMemo(() => arrange(autoWire(Object.fromEntries(Object.entries(lesson.ports).map(([n, [direction]]) => [n, { direction }]))).filter((p) => !PARTS[p.kind].onBoard)), [lesson]);
+  const { parts, wires, header } = useMemo(() => {
+    const ports = Object.fromEntries(Object.entries(lesson.ports).map(([n, [direction, w]]) => [n, { direction, bits: Array(w).fill(0) }])), beside = autoWire(ports).filter((p) => !PARTS[p.kind].onBoard);
+    return { parts: arrange(beside), wires: beside.flatMap((p) => Object.entries(p.pins).map(([pin, port]) => ({ part: p.id, pin, port }))), header: headerPorts(ports) };
+  }, [lesson]);
 
   const check = async () => {
     const n = await synthesize();
@@ -247,7 +254,7 @@ export default function LabLesson({ slug }: { slug: string }) {
   const next = LESSONS[lessonIndex(slug) + 1];
   const missing = missingParts(lesson.ports, board);
   const shown = VIEWS.find((v) => v.id === view)!;
-  const notShown = shown.flash ? missingParts(lesson.ports, shown.flash).filter((m) => m !== "a USB serial port" && !shown.has?.includes(m)) : [];
+  const notShown = shown.flash ? missingParts(lesson.ports, shown.flash).filter((m) => !BESIDE.has(m) && m !== "a USB serial port" && !shown.has?.includes(m)) : [];
   // The board on screen and the board to build for follow each other where a view exists.
   const pickView = (id: ViewId) => {
     setView(id);
@@ -304,7 +311,7 @@ export default function LabLesson({ slug }: { slug: string }) {
             ))}
           </div>
           <div className="relative h-[300px] sm:h-[360px] lg:h-[400px]">
-            <Board3D handle={boardRef} onButton={onButton} onSwitch={onSwitch} view={view} onStatus={setBoardStatus} parts={parts} send={lab.send}
+            <Board3D handle={boardRef} onButton={onButton} onSwitch={onSwitch} view={view} onStatus={setBoardStatus} parts={parts} wires={wires} ports={header} send={lab.send}
                      ledColors={view === "lab" ? lesson.ledColors : undefined} />
             {boardStatus && <p className="absolute top-2 left-3 font-mono text-[10px] text-info pointer-events-none">{boardStatus}</p>}
             {shown.showcase && (
@@ -312,7 +319,7 @@ export default function LabLesson({ slug }: { slug: string }) {
             )}
             {notShown.length > 0 && (
               <p className="absolute top-2 right-3 max-w-[60%] text-right font-mono text-[10px] text-warn pointer-events-none">
-                The {shown.name} has no {notShown.join(" or ")}: switch to the Lab board to see them.
+                The {shown.name} doesn't have {notShown.join(" or ")}: switch to the Lab board to see them.
               </p>
             )}
             {!ready && status.kind !== "building" && (
@@ -432,7 +439,8 @@ export default function LabLesson({ slug }: { slug: string }) {
             {flash.kind === "error" && <pre className="whitespace-pre-wrap font-mono text-[10px] text-danger">{flash.text}</pre>}
             {flash.kind === "ready" && <p className="font-mono text-[10px] text-phosphor">Built {flash.name}.{FLASH[board] ? " The flasher opens with it loaded." : ""}</p>}
             <ul className="font-mono text-[10px] text-dim space-y-0.5">
-              {missing.length > 0 && <li>The {BOARDS[board].name} has no {missing.join(" or ")}: those ports go to header pins, where you can wire them.</li>}
+              {missing.length > 0 && <li>The {BOARDS[board].name} doesn't have {missing.join(" or ")}: those ports go to header pins, where you can wire them.</li>}
+              {"vga_hs" in lesson.ports && <li>The picture is timed for this bench. A real VGA monitor wants 640 × 480 timing at about 25 MHz.</li>}
               <li>The clock is set to the board&apos;s {BOARDS[board].clockMhz} MHz{flipped ? ", and its active-low buttons and LEDs are flipped for you" : ""}.</li>
               {flash.kind === "ready" && flash.notes.map((n, k) => <li key={k}>{n}</li>)}
               {board === "tinyfpga-bx" && <li>The TinyFPGA BX is programmed by its own USB bootloader: download the file and run tinyprog -p {flash.kind === "ready" ? flash.name : "the file"}.</li>}

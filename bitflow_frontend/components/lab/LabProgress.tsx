@@ -29,3 +29,9 @@ export function LabCount({ total }: { total: number }) {
     </div>
   );
 }
+
+/** How much of a stage is done: "2 of 6". */
+export function StageCount({ slugs }: { slugs: string[] }) {
+  const done = useDone(), n = slugs.filter((s) => done.includes(s)).length;
+  return <span className={`font-mono text-[10px] ${n === slugs.length ? "text-phosphor" : "text-dim"}`}>{n === slugs.length ? "✓ all done" : `${n} of ${slugs.length} done`}</span>;
+}
