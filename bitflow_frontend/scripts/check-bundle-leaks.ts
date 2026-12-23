@@ -42,7 +42,6 @@ const LAB = (() => {
   const file = join(__dirname, "..", "private", "lab-solutions.ts");
   if (!existsSync(file)) return [];
   const shown = [...LESSONS.flatMap((l) => [l.starter, ...l.hints, ...l.intro]), ...BENCHES.map((b) => b.code)].join("\n");
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   return Object.entries((require(file) as { SOLUTIONS: Record<string, string> }).SOLUTIONS)
     .flatMap(([slug, code]) => code.split("\n").map((l) => l.trim()).filter((l) => l.length >= 30 && !shown.includes(l)).map((l) => [slug, l] as const));
 })();
@@ -65,6 +64,7 @@ for (const file of files(ROOT)) {
   for (const [what, re] of PATTERNS) if (re.test(text)) problems.push(`${file}: ${what}`);
   for (const [name, value] of SECRETS) if (text.includes(value)) problems.push(`${file}: value of ${name}`);
   for (const [id, line] of HEIST) if (text.includes(line)) problems.push(`${file}: Silicon Heist answer material (${id})`);
+  for (const [slug, line] of LAB) if (text.includes(line)) problems.push(`${file}: Board Lab solution (${slug}): ${line}`);
 }
 
 if (scanned === 0) {
@@ -75,4 +75,4 @@ if (problems.length) {
   console.error(problems.join("\n"));
   process.exit(1);
 }
-console.log(`check-leaks: ${scanned} client files clean (${SECRETS.length} secret values, ${HEIST.length} Heist answer lines checked)`);
+console.log(`check-leaks: ${scanned} client files clean (${SECRETS.length} secret values, ${HEIST.length} Heist answer lines and ${LAB.length} Board Lab solution lines checked)`);

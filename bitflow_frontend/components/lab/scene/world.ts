@@ -322,10 +322,10 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
         const s = spots.get(at.id);
         if (s) { s.at = at; seat(s); continue; }
         const group = new THREE.Group(); group.userData.part = at.id;
-        const module = MODULES[at.kind](makeKit(group, glowTex));
-        for (const [pin, p] of Object.entries(module.pins)) { const hit = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.75, 0.4), hidden); hit.position.copy(p).setY(p.y - 0.15); hit.userData = { kind: "pin", pin }; group.add(hit); }
-        const made = { at, group, module }; spots.set(at.id, made); seat(made); scene.add(group);
-        if (at.id in lastViews) module.show(lastViews[at.id]);
+        const made3d = MODULES[at.kind](makeKit(group, glowTex));
+        for (const [pin, p] of Object.entries(made3d.pins)) { const hit = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.75, 0.4), hidden); hit.position.copy(p).setY(p.y - 0.15); hit.userData = { kind: "pin", pin }; group.add(hit); }
+        const made = { at, group, module: made3d }; spots.set(at.id, made); seat(made); scene.add(group);
+        if (at.id in lastViews) made3d.show(lastViews[at.id]);
       }
       rewire(); mark(); light();
       if (had !== [...spots.keys()].join() && !touched) frameAll(!had);

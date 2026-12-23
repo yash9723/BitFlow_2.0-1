@@ -191,7 +191,7 @@ export default function LabLesson({ slug }: { slug: string }) {
     if (lesson.robot) lab.post({ t: "send", part: "robot", message: lesson.robot });
     recordAll();
     setReady(true); setRunning(true);
-  }, [synthesize, lab, hz, recordAll]);
+  }, [synthesize, lab, hz, recordAll, lesson.robot]);
 
   const setInput = useCallback((name: "btn" | "sw", i: number, value: number) => {
     const next = { ...inputsRef.current, [name]: inputsRef.current[name].map((b, k) => (k === i ? value : b)) };
@@ -319,7 +319,7 @@ export default function LabLesson({ slug }: { slug: string }) {
             )}
             {notShown.length > 0 && (
               <p className="absolute top-2 right-3 max-w-[60%] text-right font-mono text-[10px] text-warn pointer-events-none">
-                The {shown.name} doesn't have {notShown.join(" or ")}: switch to the Lab board to see them.
+                The {shown.name} doesn&apos;t have {notShown.join(" or ")}: switch to the Lab board to see them.
               </p>
             )}
             {!ready && status.kind !== "building" && (
@@ -439,7 +439,7 @@ export default function LabLesson({ slug }: { slug: string }) {
             {flash.kind === "error" && <pre className="whitespace-pre-wrap font-mono text-[10px] text-danger">{flash.text}</pre>}
             {flash.kind === "ready" && <p className="font-mono text-[10px] text-phosphor">Built {flash.name}.{FLASH[board] ? " The flasher opens with it loaded." : ""}</p>}
             <ul className="font-mono text-[10px] text-dim space-y-0.5">
-              {missing.length > 0 && <li>The {BOARDS[board].name} doesn't have {missing.join(" or ")}: those ports go to header pins, where you can wire them.</li>}
+              {missing.length > 0 && <li>The {BOARDS[board].name} doesn&apos;t have {missing.join(" or ")}: those ports go to header pins, where you can wire them.</li>}
               {"vga_hs" in lesson.ports && <li>The picture is timed for this bench. A real VGA monitor wants 640 × 480 timing at about 25 MHz.</li>}
               <li>The clock is set to the board&apos;s {BOARDS[board].clockMhz} MHz{flipped ? ", and its active-low buttons and LEDs are flipped for you" : ""}.</li>
               {flash.kind === "ready" && flash.notes.map((n, k) => <li key={k}>{n}</li>)}
