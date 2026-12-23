@@ -34,6 +34,8 @@ export default function SavedProjects({ kind, noun, name: suggested, json, curre
   const [signedOut, setSignedOut] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [name, setName] = useState(suggested);
+  // A bench is named next to its code, so the name to save under follows it.
+  useEffect(() => { if (kind === "bench") setName(suggested); }, [kind, suggested]);
   const [history, setHistory] = useState<Version[] | null>(null);
   const [link, setLink] = useState<string | null>(null);
 

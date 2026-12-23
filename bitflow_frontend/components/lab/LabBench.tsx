@@ -49,7 +49,8 @@ export default function LabBench({ shared }: { shared?: string }) {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [loadedCode, setLoadedCode] = useState<string | null>(null);   // the code running now
   const [running, setRunning] = useState(true);
-  const [gates, setGates] = useState<{ gates: number; ffs: number } | null>(null);
+  const [gates, setGates] = useState<{ gates: number; ffs: number; clocked: boolean } | null>(null);
+  const [loads, setLoads] = useState(0);   // how often a design has been put on the board: each time, recording starts afresh
   const [speed, setSpeed] = useState(1);
   const [inputs, setInputs] = useState({ btn: [0, 0], sw: [0, 0, 0, 0] });
   const [serial, setSerial] = useState("");
@@ -66,6 +67,7 @@ export default function LabBench({ shared }: { shared?: string }) {
 
   const board = useRef<BoardHandle>(null), net = useRef<{ key: string; net: BoardNetlist } | null>(null), clock = useRef<HTMLSpanElement>(null);
   const benchRef = useRef(bench); benchRef.current = bench;
+  const hz = useRef(bench.hz);   // the clock of the design running now
   const inputsRef = useRef(inputs); inputsRef.current = inputs;
   const sound = useBenchSound();
   const change = useCallback((next: Partial<Bench>) => setBench((b) => ({ ...b, ...next })), []);
@@ -90,14 +92,14 @@ export default function LabBench({ shared }: { shared?: string }) {
   const onView = (m: LabView) => {
     board.current?.update({ ...m.views, buttons: toNumber(inputsRef.current.btn), switches: toNumber(inputsRef.current.sw) });
     sound.play(m.views);
-    if (clock.current) clock.current.textContent = `${(m.cycles / benchRef.current.hz).toFixed(1)} s`;
+    if (clock.current) clock.current.textContent = `${(m.cycles / hz.current).toFixed(1)} s`;
     setSpeed((s) => { const now = m.speed > 0.9 ? 1 : Math.max(0.01, Math.round(m.speed * 20) / 20); return s === now ? s : now; });
     const text = (m.views.serial as { text: string } | undefined)?.text; if (text) setSerial((t) => (t + text.replace(/\r/g, "")).slice(-2000));
     const note = (m.views.screen as { note: string | null } | undefined)?.note ?? null; setScreenNote((n) => (n === note ? n : note));
   };
   const lab = useLab({
     onView,
-    onLoaded: (l) => setGates({ gates: l.gates, ffs: l.ffs }),
+    onLoaded: (l) => setGates({ gates: l.gates, ffs: l.ffs, clocked: l.clocked }),
     onTrace: ({ trace }) => { setArmed(false); setWave(trace.steps.length ? { vcd: traceToParsed(trace), at: trace.trigger === null ? undefined : { time: trace.trigger } } : null); },
     onError: (text) => { setLoadedCode(null); setStatus({ kind: "error", text }); },
   });
@@ -105,6 +107,7 @@ export default function LabBench({ shared }: { shared?: string }) {
   const { post } = lab;
   const load = useCallback((n: BoardNetlist) => {
     const b = benchRef.current;
+    hz.current = b.hz; setLoads((k) => k + 1);
     post({ t: "load", net: n, hz: b.hz, parts: setupOf(b, n.ports) });
     post({ t: "send", part: "buttons", message: toNumber(inputsRef.current.btn) }); post({ t: "send", part: "switches", message: toNumber(inputsRef.current.sw) });
   }, [post]);
@@ -127,7 +130,7 @@ export default function LabBench({ shared }: { shared?: string }) {
   useEffect(() => { if (last.current !== wiring) { last.current = wiring; if (live && net.current) load(net.current.net); } }, [wiring, live, load]);
   // Recording costs speed, so only while the analyser is open.
   const { probes, trigger } = bench, arm = useCallback(() => { post({ t: "record", refs: probes, depth: DEPTH, trigger }); setArmed(!!trigger); }, [post, probes, trigger]);
-  useEffect(() => { if (!live) return; if (analyse && probes.length) arm(); else { post({ t: "record", refs: [], depth: DEPTH, trigger: null }); setArmed(false); } }, [live, analyse, probes, arm, post, wiring, loadedCode]);
+  useEffect(() => { if (!live) return; if (analyse && probes.length) arm(); else { post({ t: "record", refs: [], depth: DEPTH, trigger: null }); setArmed(false); } }, [live, analyse, probes, arm, post, loads]);
   const stale = live && loadedCode !== `${bench.hz}\n${bench.code}`;
 
   const setInput = useCallback((name: "btn" | "sw", i: number, value: number) => {
@@ -186,7 +189,7 @@ export default function LabBench({ shared }: { shared?: string }) {
           <select value={bench.hz} onChange={(e) => change({ hz: +e.target.value })} className={`${field} min-w-0 flex-1`}>{CLOCKS.map((c) => <option key={c.hz} value={c.hz}>{c.label}: {c.use}</option>)}</select>
         </label>
       </div>
-      {savePanel && !shared && <SavedProjects key={bench.name} kind="bench" noun="bench" name={bench.name} json={() => JSON.stringify(keep(bench))} current={project} setCurrent={setProject} open={openBench} />}
+      {savePanel && !shared && <SavedProjects kind="bench" noun="bench" name={bench.name} json={() => JSON.stringify(keep(bench))} current={project} setCurrent={setProject} open={openBench} />}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <section className="flex flex-col rounded-lg border border-rim bg-pit/40 overflow-hidden min-w-0 h-[420px] order-last lg:order-none lg:h-auto lg:min-h-[640px]" aria-label="Verilog">
@@ -197,7 +200,7 @@ export default function LabBench({ shared }: { shared?: string }) {
         <section className="flex flex-col rounded-lg border border-rim bg-pit/40 overflow-hidden min-w-0" aria-label="Bench">
           <div className="flex flex-wrap items-center gap-2 px-3 min-h-11 py-1.5 border-b border-rim">
             <button className={`${btn} border-phosphor/50 text-phosphor hover:bg-phosphor/10`} onClick={run} disabled={status.kind === "building"}>{status.kind === "building" ? "Synthesizing…" : live ? "Reload the design" : "Run the bench"}</button>
-            {live && <button className={`${btn} ${running ? "border-warn/50 text-warn" : "border-rim text-pale"}`} onClick={() => { setRunning(!running); post({ t: "run", on: !running }); if (running) sound.quiet(); }}>{running ? "Pause" : "Resume"}</button>}
+            {live && gates?.clocked && <button className={`${btn} ${running ? "border-warn/50 text-warn" : "border-rim text-pale"}`} onClick={() => { setRunning(!running); post({ t: "run", on: !running }); if (running) sound.quiet(); }}>{running ? "Pause" : "Resume"}</button>}
             {stale && status.kind !== "building" && <span className="font-mono text-[10px] text-info">Changed since it was loaded</span>}
             <span className="ml-auto font-mono text-[10px] text-dim">{live ? <>{speed < 1 ? <span className="text-warn">running at {Math.round(speed * 100)}% speed · </span> : ""}<span ref={clock}>0.0 s</span></> : "drag to turn · scroll to zoom"}</span>
           </div>
