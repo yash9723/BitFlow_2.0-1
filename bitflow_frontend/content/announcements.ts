@@ -119,4 +119,18 @@ The placing and wiring is done in your browser by nextpnr, a tool used for real 
 
 Our strongest robot has only 79 gates and no memory at all. Can you beat it?`,
   },
+  {
+    id: "wave-of-the-day",
+    kind: "feature",
+    publishedAt: "2026-12-23T17:57:00Z",
+    title: "Wave of the Day: one waveform, one line of Verilog",
+    body: `You see the inputs and the start of an output. Which circuit made it? Write it as one line of Verilog, in six tries and with as few gates as you can.
+
+- A new wave every day at midnight UTC, easy on Mondays and hard on Sundays. From Thursday, the output can remember
+- A try runs like a testbench, until its first wrong cycle, and then shows you what the output really was
+- Every wave has a par, the fewest gates we know of, and gates count the same for everyone
+- Share your squares without giving the answer away
+
+It takes about two minutes and needs no account. Signed in, solving the day's wave earns 20 XP.`,
+  },
 ];
