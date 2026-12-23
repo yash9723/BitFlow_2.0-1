@@ -3,11 +3,12 @@
  * components/rank/TierCrest.tsx — the league crest as an object you can lean: a 3D wafer of the tier's material
  * (lib/3d/crest.ts) that takes over from the flat drawing once it's ready.
  *
- * The flat crest (CrestStill) is what loads, and what stays with reduced motion, data saver, little memory, no WebGL, or
+ * The flat crest (CrestStill) is what loads, and what stays with reduced motion, data saver, little memory, no WebGL, no graphics card, or
  * after the browser takes the context away. The 3D one exists only while it's on screen and `live`, so a page never holds
  * two. It sways until paused (a moving picture must be stoppable), and leans towards a mouse.
  * `meltTo`: change this from null to a tier and the crest melts and is re-cast in that tier's material; `onCast` is called
- * when the new metal appears (at once where there's no 3D).
+ * when the new metal appears (at once where there's no 3D). `atOnce` skips to the end of that. Never swap in another crest instead: building
+ * one can freeze a computer without a graphics card for many seconds.
  */
 import { useEffect, useRef, useState } from "react";
 import CrestStill from "@/components/rank/CrestStill";
@@ -19,8 +20,8 @@ function wants3d(): boolean {
   return !window.matchMedia("(prefers-reduced-motion: reduce)").matches && !n.connection?.saveData && (n.deviceMemory ?? 8) >= 4;
 }
 
-export default function TierCrest({ tier, className = "", live = true, controls = true, meltTo = null, onCast }: {
-  tier: number; className?: string; live?: boolean; controls?: boolean; meltTo?: number | null; onCast?: () => void;
+export default function TierCrest({ tier, className = "", live = true, controls = true, meltTo = null, atOnce = false, onCast }: {
+  tier: number; className?: string; live?: boolean; controls?: boolean; meltTo?: number | null; atOnce?: boolean; onCast?: () => void;
 }) {
   const wrap = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), crest = useRef<Crest | null>(null);
   const [ready, setReady] = useState(false);
@@ -29,6 +30,7 @@ export default function TierCrest({ tier, className = "", live = true, controls 
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(paused); pausedRef.current = paused;
   const melt = useRef(meltTo); melt.current = meltTo;
+  const hurry = useRef(atOnce); hurry.current = atOnce;
   const cast = useRef(onCast); cast.current = onCast;
 
   useEffect(() => {
@@ -42,22 +44,22 @@ export default function TierCrest({ tier, className = "", live = true, controls 
     if (off || !near || !live) return;
     let gone = false;
     (async () => {
-      const [{ makeCrest }, { webglOk }] = await Promise.all([import("@/lib/3d/crest"), import("@/lib/3d/stage")]);
+      const [{ makeCrest }, { softwareGl, webglOk }] = await Promise.all([import("@/lib/3d/crest"), import("@/lib/3d/stage")]);
       await document.fonts?.ready;                // the symbol is painted with the page's font
       if (gone || !host.current) return;
-      if (!webglOk()) { setOff(true); return; }
+      if (!webglOk() || softwareGl()) { setOff(true); return; }
       crest.current = makeCrest(host.current, tier, { onLost: () => { setOff(true); setReady(false); } });
       crest.current.sway(!pausedRef.current);
       setReady(true);
-      if (melt.current !== null) crest.current.melt(melt.current, () => cast.current?.());
+      if (melt.current !== null) crest.current.melt(melt.current, () => cast.current?.(), hurry.current);
     })().catch(() => setOff(true));
     return () => { gone = true; crest.current?.destroy(); crest.current = null; setReady(false); };
   }, [off, near, live, tier]);
 
   useEffect(() => {
     if (meltTo === null) return;
-    if (off) cast.current?.(); else crest.current?.melt(meltTo, () => cast.current?.());
-  }, [meltTo, off]);
+    if (off) cast.current?.(); else crest.current?.melt(meltTo, () => cast.current?.(), atOnce);
+  }, [meltTo, off, atOnce]);
 
   const show3d = ready && !off;
   return (
@@ -68,7 +70,7 @@ export default function TierCrest({ tier, className = "", live = true, controls 
            crest.current?.tilt(((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1);
          }}
          onPointerLeave={() => crest.current?.tilt(0, 0)}>
-      <CrestStill tier={off && meltTo !== null ? meltTo : tier}
+      <CrestStill tier={(off || atOnce) && meltTo !== null ? meltTo : tier}
                   className={`absolute inset-[9%] w-[82%] h-[82%] transition-opacity duration-200 ${show3d ? "opacity-0" : "opacity-100"}`} />
       <div ref={host} className={`absolute inset-0 transition-opacity duration-300 ${show3d ? "opacity-100" : "opacity-0"}`} />
       {controls && show3d && (

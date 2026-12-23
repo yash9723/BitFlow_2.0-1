@@ -81,6 +81,10 @@ test("rankings: the board's order, the climb since your last visit, and last wee
   await expect(result).toBeHidden();
   await page.getByRole("button", { name: "Watch it again" }).click();
   await expect(result).toBeVisible();
+  // A second click, meant for Skip, lands on the button that took its place: the result must stay.
+  const skip = (await result.getByRole("button", { name: "Skip" }).boundingBox())!;
+  await page.mouse.dblclick(skip.x + skip.width / 2, skip.y + skip.height / 2);
+  await expect(result.getByRole("heading", { name: "Promoted to Silicon" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(result).toBeHidden();
 

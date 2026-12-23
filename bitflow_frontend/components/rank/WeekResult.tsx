@@ -110,7 +110,10 @@ export default function WeekResult({ tier, last, children }: { tier: number; las
     return () => clearTimeout(t);
   }, [stage]);
 
-  useEffect(() => { if (stage === "done") onward.current?.focus({ preventScroll: true }); }, [stage]);   // Skip is gone: don't lose the keyboard
+  const shown = useRef(0);                                 // when the result appeared
+  useEffect(() => { if (stage === "done") { shown.current = performance.now(); onward.current?.focus({ preventScroll: true }); } }, [stage]);   // Skip is gone: don't lose the keyboard
+  /** This button takes Skip's place, so a click that was meant for Skip mustn't close the result unread. */
+  const go = (e: React.MouseEvent) => { if (e.timeStamp > shown.current + 250) dialog.current?.close(); };
 
   const skip = () => { setSkipped(true); setCast(true); setStage("done"); };
   const save = async () => {
@@ -147,8 +150,8 @@ export default function WeekResult({ tier, last, children }: { tier: number; las
                 className="m-auto w-[min(520px,calc(100vw-24px))] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl border border-rim bg-[#0b0c10] p-6 text-bright shadow-[0_30px_80px_-20px_rgba(0,0,0,.9)] outline-none backdrop:bg-black/75 sm:p-8">
           {stage !== "closed" && (
             <div key={run}>
-              <TierCrest key={skipped ? "end" : "start"} tier={up && !skipped ? last.from : last.to} controls={false}
-                         meltTo={up && !skipped && stage !== "climb" ? last.to : null} onCast={() => setCast(true)}
+              <TierCrest tier={up ? last.from : last.to} controls={false}
+                         meltTo={up && stage !== "climb" ? last.to : null} atOnce={skipped} onCast={() => setCast(true)}
                          className="mx-auto w-[min(230px,52vw)]" />
               <div className="mt-2 text-center">
                 <h2 key={String(told)} className="rank-say font-serif text-[30px] leading-tight">{told ? headline(last) : `Your week in ${tierName(last.from)}`}</h2>
@@ -159,7 +162,7 @@ export default function WeekResult({ tier, last, children }: { tier: number; las
               <div className="mt-6 flex min-h-[96px] flex-wrap content-start justify-center gap-2 sm:min-h-0">
                 {stage !== "done" ? <button type="button" onClick={skip} className={`${btn} border border-rim text-pale hover:text-bright`}>Skip</button> : (
                   <>
-                    <button ref={onward} type="button" onClick={() => dialog.current?.close()} className={`${btn} bg-phosphor font-semibold text-black hover:bg-phosphor/85`}>On to this week</button>
+                    <button ref={onward} type="button" onClick={go} className={`${btn} bg-phosphor font-semibold text-black hover:bg-phosphor/85`}>On to this week</button>
                     {last.result !== "down" && <button type="button" onClick={save} className={`${btn} border border-rim text-pale hover:text-bright`}>Save picture</button>}
                     <button type="button" onClick={open} className={`${btn} text-ghost hover:text-bright`}>Replay</button>
                   </>

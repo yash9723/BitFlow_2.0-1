@@ -16,6 +16,15 @@ export function webglOk(): boolean {
     return !!(c.getContext("webgl2") || c.getContext("webgl"));
   } catch { return false; }
 }
+/** Whether 3D is drawn by the processor, without a graphics card: a lab can live with that, an ornament shouldn't cost it. */
+export function softwareGl(): boolean {
+  try {
+    const g = document.createElement("canvas").getContext("webgl2"), info = g?.getExtension("WEBGL_debug_renderer_info");
+    const name = g && info ? String(g.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+    g?.getExtension("WEBGL_lose_context")?.loseContext();
+    return /swiftshader|llvmpipe|software|basic render/i.test(name);
+  } catch { return false; }
+}
 export const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** Where the camera sits: turned `az` degrees around the vertical axis, raised `el` degrees, `dist` units from `target`. */

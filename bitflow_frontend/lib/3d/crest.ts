@@ -14,7 +14,7 @@ import { THREE, makeStage, type Handle } from "@/lib/3d/stage";
 import { studio } from "./studio";
 import { materialOf, type Material } from "@/lib/rank/materials";
 
-export interface Crest { sway(on: boolean): void; tilt(x: number, y: number): void; melt(to: number, onCast?: () => void): void; destroy(): void }
+export interface Crest { sway(on: boolean): void; tilt(x: number, y: number): void; /** `atOnce`: straight to the finished metal, also in the middle of a melt. */ melt(to: number, onCast?: () => void, atOnce?: boolean): void; destroy(): void }
 export const MELT_MS = 2900;
 
 const AROUND = 180, TEX = 1024, BUMP = 0.9;
@@ -223,14 +223,15 @@ export function makeCrest(host: HTMLElement, tier: number, o: { onLost?: () => v
         const liquid = smooth(0.16, 0.42, x) * (1 - smooth(0.5, 0.68, x));
         const wobble = 0.5 + 0.5 * Math.sin(melting / 140);
         wafer.morphTargetInfluences = [liquid * wobble, liquid * (1 - wobble)];
-        if (x >= 0.38 && painted < ALL.length) {   // molten: the face isn't showing, so repaint it, one picture a frame
+        while (x >= 0.38 && painted < ALL.length) {   // molten: the face isn't showing, so repaint it, one picture a frame
           const p = ALL[painted++];
           paint(p, next!); maps[p].needsUpdate = true;
+          if (x < 1) break;
         }
         if (!swapped && x >= 0.46) {
           swapped = true;
           dress(materialOf(next!));
-          throwSparks();
+          if (x < 1) throwSparks();
           onCast?.();
         }
         const testing = smooth(0.74, 0.96, x);
@@ -283,7 +284,11 @@ export function makeCrest(host: HTMLElement, tier: number, o: { onLost?: () => v
   return {
     sway(on) { swaying = on; handle.request(); },
     tilt(x, y) { lean.tx = x; lean.ty = y; handle.request(); },
-    melt(to, cast) { next = to; onCast = cast; painted = 0; swapped = false; melting = 0; handle.request(); },
+    melt(to, cast, atOnce = false) {
+      if (next !== to) { painted = 0; swapped = false; melting = 0; }
+      next = to; onCast = cast; if (atOnce) melting = MELT_MS;
+      handle.request();
+    },
     destroy() { env?.dispose(); handle.destroy(); },
   };
 }
