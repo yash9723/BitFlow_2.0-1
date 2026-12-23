@@ -28,7 +28,15 @@ test("a bench runs, explains bad wires, takes new parts and records signals", as
   await expect(page.getByText(/2 signals/)).toBeVisible({ timeout: 30_000 });
 
   // A part dragged onto the table, wired by hand, wrongly and then right.
-  await page.getByRole("button", { name: "+ Buzzer" }).dragTo(page.locator("canvas[data-engine]"), { targetPosition: { x: 90, y: 340 } });
+  // (Step by step: dragTo scrolls to its target after pressing, which ends the drag before it starts.)
+  const buzzer = page.getByRole("button", { name: "+ Buzzer" });
+  await buzzer.evaluate((el) => el.scrollIntoView({ block: "end" }));   // so the bench is in view above it
+  const b = (await buzzer.boundingBox())!;
+  await page.mouse.move(b.x + 20, b.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(b.x + 30, b.y - 20, { steps: 4 });
+  await page.mouse.move(b.x + 80, b.y - 180, { steps: 8 });
+  await page.mouse.up();
   await expect(page.getByText(/Buzzer: buzz isn't wired/)).toBeVisible();
   await page.locator("#pin-buzzer-buzz").selectOption("vga_vs");
   await expect(page.getByText("Every wire makes sense.")).toBeVisible();
