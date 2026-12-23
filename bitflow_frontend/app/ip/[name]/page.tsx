@@ -16,6 +16,7 @@ import { getSessionUser } from "@/lib/auth-utils";
 import { compareSemver, type Badge } from "@/lib/ip";
 import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
 import { ownerShown } from "@/lib/repo";
+import { CLI } from "@/lib/site";
 import type { ModuleInfo } from "@/lib/studio/tbgen";
 
 export const dynamic = "force-dynamic";
@@ -69,7 +70,7 @@ export default async function IpBlockPage({ params, searchParams }: Props) {
 
         <section className="border border-rim rounded-xl bg-pit p-4 space-y-2">
           <h2 className="text-[11px] uppercase tracking-wider text-ghost">Use it</h2>
-          <pre className="bg-void border border-rim rounded p-2 text-[12px] font-mono text-pale overflow-x-auto">{`node cli/bitflow.mjs add ${p.name}@${v.version}`}</pre>
+          <pre className="bg-void border border-rim rounded p-2 text-[12px] font-mono text-pale overflow-x-auto">{`${CLI} add ${p.name}@${v.version}`}</pre>
           <IpImport name={p.name} version={v.version} />
         </section>
 

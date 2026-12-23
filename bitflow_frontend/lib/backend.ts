@@ -61,8 +61,8 @@ export function backendUrls(): string[] {
 
 // 502/503 come from the host while an instance deploys or fails to wake: another instance can
 // take the request. A 504 or any other answer is final; a 504 may be a long simulation, and
-// running it again elsewhere would double the work.
-const TRY_NEXT = new Set([502, 503]);
+// running it again elsewhere would double the work. A 401 means that instance has the wrong key, so ask another.
+const TRY_NEXT = new Set([401, 502, 503]);
 
 /** Instances in the order to try them: weighted random draws without replacement. */
 function tryOrder(entries: PoolEntry[]): string[] {
