@@ -1,5 +1,5 @@
 /**
- * lib/sumo/house.ts — BitFlow's own robots: someone to fight from the first day, in every class and without an account. They
+ * lib/sumo/house.ts â€” BitFlow's own robots: someone to fight from the first day, in every class and without an account. They
  * hold no places. house.json has their gates, never their Verilog, and is made by a script that isn't in this repository;
  * raise RULES in ring.ts when a robot here changes, because everyone's results against it are kept.
  */

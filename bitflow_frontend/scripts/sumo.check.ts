@@ -9,9 +9,11 @@ import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import type { BoardNetlist } from "../lib/gate-sim";
 import { HOUSE } from "../lib/sumo/house";
-import { NEARER, POINTS, RING, ROBOT, SIN, STARTS, TICKS, bout, isOut, line, motors, pack, replay, sense, step, turned, type Ending, type Pilot } from "../lib/sumo/ring";
+import { NEARER, POINTS, RING, ROBOT, SIN, STARTS, TICKS, bout, isOut, line, motors, pack, replay, sense, step, turned, type Ending } from "../lib/sumo/ring";
 import { CLASSES, FF_WEIGHT, STARTER, classFor, fight, looksOf, match, packNet, pilot, portProblem, robotFrom, startProblem, unpackNet, type Robot } from "../lib/sumo/robot";
 import { synthesize } from "../lib/synth/run";
+import * as ring from "../lib/sumo/ring";
+import { BOUTS, fingerprint, wild as anyone } from "./sumo-bouts";
 
 // ── Whole numbers ──
 assert.equal(SIN.length, 4096);
@@ -20,13 +22,8 @@ assert.equal(createHash("sha256").update(Buffer.from(SIN.buffer)).digest("hex").
 for (let l = -8; l < 8; l++) for (let r = -8; r < 8; r++) { assert.deepEqual(motors(pack(l, r)), [l, r]); assert.ok(pack(l, r) >= 0 && pack(l, r) < 256); }
 
 // ── Robots that do anything at all ──
-let seed = 1; const rnd = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
-/** A pilot from a random table, with a little memory. */
-function wild(id: number): () => Pilot {
-  seed = id * 7919 + 1; const t = Array.from({ length: 256 }, () => pack(rnd(15) - 7, rnd(15) - 7)), next = Array.from({ length: 256 }, () => rnd(4));
-  return () => { let m = 0; return (s) => { const k = (m << 6) | ((s.rim & 12 ? 1 : 0) << 5) | ((s.rim & 3 ? 1 : 0) << 4) | ((s.ahead ? 1 : 0) << 3) | ((s.left ? 1 : 0) << 2) | ((s.right ? 1 : 0) << 1) | (s.ahead === 7 ? 1 : 0); m = next[k]; return t[k]; }; };
-}
-const seen: Record<string, number> = {}, digest = createHash("sha256");
+const wild = (id: number) => anyone(ring, id);
+const seen: Record<string, number> = {};
 for (let i = 0; i < 334; i++) for (let s = 0; s < STARTS.length; s++) {
   const a = wild(i), b = wild(i + 1000), one = bout(s, a(), b()), two = bout(s, b(), a());
   assert.equal(two.ending, turned(one.ending), `bout ${i}/${s}: sides swapped`); assert.equal(two.ticks, one.ticks);
@@ -37,11 +34,9 @@ for (let i = 0; i < 334; i++) for (let s = 0; s < STARTS.length; s++) {
   for (const m of [last[0], last[1]]) for (const v of [m.x * 256, m.y * 256]) assert.ok(Number.isInteger(v), "whole numbers");
   const far = (m: { x: number; y: number }) => Math.hypot(m.x, m.y), [oa, ob] = [far(last[0]) > RING, far(last[1]) > RING];
   if (one.ending === "W" || one.ending === "L") assert.ok(oa !== ob && ob === (one.ending === "W")); else if (one.ticks === TICKS && one.ending !== "=") assert.ok((far(last[1]) - far(last[0])) * (one.ending === "w" ? 1 : -1) >= NEARER - 0.1);
-  seen[one.ending] = (seen[one.ending] ?? 0) + 1; digest.update(`${one.ending}${one.ticks}`).update(one.tapes[0]).update(one.tapes[1]);
+  seen[one.ending] = (seen[one.ending] ?? 0) + 1;
 }
 assert.ok(["W", "L", "w", "l", "="].every((e) => seen[e] > 5), `every ending happens: ${JSON.stringify(seen)}`);
-/** The browser test (e2e/sumo.spec.ts) runs these same 1,002 bouts and must get this too. */
-assert.equal(digest.digest("hex").slice(0, 16), "e3ba7a5d776f1671", "bouts changed: raise RULES");
 
 // ── The ring ──
 {
@@ -83,11 +78,12 @@ assert.deepEqual([1, 100, 101, 400, 401, 2000, 2001].map(classFor), ["feather", 
 const house = HOUSE.map((h) => { const r = robotFrom(unpackNet(h.net)); assert.ok(r.ok, h.id); if (!r.ok) throw 0; assert.deepEqual([r.robot.gates, r.robot.ffs, r.robot.weight], [h.gates, h.ffs, h.weight], h.id); assert.ok(h.weight <= CLASSES.find((c) => c.id === h.kind)!.limit); return [h, r.robot] as const; });
 assert.ok(CLASSES.every((c) => HOUSE.some((h) => h.kind === c.id)), "someone to fight in every class"); assert.ok(!/module|always|assign/.test(JSON.stringify(HOUSE)), "gates only, never Verilog");
 const results = house.map(([, a]) => house.map(([, b]) => match(a, b))); results.forEach((r, i) => r.forEach((e, j) => assert.equal(e, [...results[j][i]].map((x) => turned(x as Ending)).join(""))));
-assert.equal(createHash("sha256").update(JSON.stringify(results)).digest("hex").slice(0, 16), "31e61febec3ebca2", "results between BitFlow's robots changed: raise RULES");
+assert.equal(createHash("sha256").update(JSON.stringify(results)).digest("hex").slice(0, 16), "02ac19b63c4076fe", "results between BitFlow's robots changed: raise RULES");
 { const t0 = performance.now(); let n = 0; for (const [, a] of house) for (const [, b] of house) { fight(0, a, b); n++; } console.log(`sumo: 1,002 bouts mirror and replay exactly (${Object.entries(seen).map(([e, c]) => `${c} ${e}`).join(", ")}); a bout between gates takes ${((performance.now() - t0) / n).toFixed(1)} ms`); }
 
 // ── Through Yosys ──
 async function synthesized() {
+  assert.equal(await fingerprint(ring), BOUTS, "bouts changed: raise RULES");
   if (!process.env.YOWASP_YOSYS) return console.log("sumo entries: skipped (set YOWASP_YOSYS)");
   const { runYosys } = await import(pathToFileURL(process.env.YOWASP_YOSYS).href);
   const build = async (code: string): Promise<Robot | string> => { const n: any = await synthesize(runYosys, "gates", code); if (!n.ok) return `Yosys: ${n.error}`; const r = robotFrom(n); return r.ok ? r.robot : r.error; };

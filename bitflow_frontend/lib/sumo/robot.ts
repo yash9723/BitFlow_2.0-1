@@ -30,18 +30,22 @@ export const isClass = (s: unknown): s is ClassId => CLASSES.some((c) => c.id ==
 export const classFor = (weight: number): ClassId | null => CLASSES.find((c) => weight <= c.limit)?.id ?? null;
 
 /** Where a learner starts: it looks around, charges, and backs away from the edge. */
-export const STARTER = `// Your robot. A hundred times a second it looks, and sets its two wheels
-// from -7 (full speed back) to 7 (full speed forward).
+export const STARTER = `// Your robot looks a hundred times a second, and
+// sets two wheels: -7 (back) to 7 (forward).
 module sumo (
-  input                   clk, rst,
-  input             [3:0] rim,                 // white edge under a corner: front left, front right, back left, back right
-  input             [2:0] left, ahead, right,  // the other robot: 0 not seen, 1 far, up to 7 touching
+  input clk, rst,
+  input [3:0] rim,                 // the edge
+  input [2:0] left, ahead, right,  // the other robot
   output reg signed [3:0] motor_l, motor_r
 );
   always @* begin
-    if (rim[3] || rim[2])  begin motor_l = -7; motor_r = -4; end   // the edge is in front: back away, turning
-    else if (ahead != 0)   begin motor_l =  7; motor_r =  7; end   // there it is: push
-    else                   begin motor_l =  3; motor_r = -3; end   // look around
+    if (rim[3] || rim[2]) begin  // edge in front:
+      motor_l = -7; motor_r = -4;  // back away
+    end else if (ahead != 0) begin // push
+      motor_l = 7;  motor_r = 7;
+    end else begin                 // look around
+      motor_l = 3;  motor_r = -3;
+    end
   end
 endmodule
 `;

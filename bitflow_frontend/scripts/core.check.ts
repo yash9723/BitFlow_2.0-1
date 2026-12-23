@@ -86,7 +86,7 @@ assert.deepEqual(PARTS.find((p) => p.name === "branch")!.ports.filter((p) => !(p
 }
 { // a whole CPU that does nothing: the first instruction it should have written back gives it away
   const ports: Record<string, number> = { clk: 1, rst: 1, imem_addr: 32, imem_data: 32, dmem_addr: 32, dmem_wdata: 32, dmem_we: 1, dmem_rdata: 32, wb_en: 1, wb_rd: 5, wb_data: 32 }, zero = () => 0;
-  const dead = { set: {}, get: {}, gates: 0, ffs: 0, slow: false, settle() {}, clock() {} } as Sim;
+  const dead = { set: {}, get: {}, gates: 0, ffs: 0, slow: false, settle() {}, clock() {}, reset() {} } as Sim;
   for (const p of Object.keys(ports)) { dead.set[p] = zero; dead.get[p] = zero; }
   const m = new Machine(assemble("addi x1, x0, 1\nhalt").words, new NetlistCore(dead));
   m.step();
