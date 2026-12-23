@@ -41,7 +41,7 @@ export function read(src: string, p: Pick<Puzzle, "inputs" | "kind" | "width">):
   const widths = widthsOf(p);
   try {
     const expr = parseExpr(line), other = identifiers(expr).find((n) => !(n in widths));
-    if (other === "y") return { ok: false, error: "y can't use itself today: it's a wire." };
+    if (other === "y") return { ok: false, error: "y can't use itself here: it's a wire." };
     if (other) return { ok: false, error: `There's no ${other}. Use ${Object.keys(widths).join(", ")}.` };
     widthOf(expr, widths);
     return { ok: true, expr, gates: gates(expr, widths) };

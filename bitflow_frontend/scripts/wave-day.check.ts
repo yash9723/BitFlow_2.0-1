@@ -57,7 +57,7 @@ const wireDay = puzzle(1), regDay = puzzle(4), err = (src: string, p: Puzzle) =>
 assert.deepEqual(widthsOf(regDay), { ...Object.fromEntries(regDay.inputs.map((i) => [i.name, i.width])), y: 1 });
 for (const same of ["a & ~b", "assign y = a & ~b;", " y = a&~b ", "(a) & ~(b)"]) { const v = judge(1, same); assert.ok(v.ok && v.right === CYCLES, same); }
 assert.ok(read("y == a", { ...regDay, inputs: [{ name: "a", width: 1, wave: [] }] }).ok, "== isn't mistaken for y =");
-for (const [src, p, why] of [["", wireDay, /Write an expression/], ["a & q", wireDay, /There's no q\. Use a, b\./], ["y & a", wireDay, /y can't use itself today/], ["a &", wireDay, /ends too early/], ["{a, b}", wireDay, /Only ~ &/], ["a << 1", wireDay, /Only ~ &/], ["a[3]", wireDay, /past its width/], ["a".padEnd(130, "&a"), wireDay, /under 120/], ["((((((", wireDay, /ends too early/]] as const) assert.match(err(src, p), why, src);
+for (const [src, p, why] of [["", wireDay, /Write an expression/], ["a & q", wireDay, /There's no q\. Use a, b\./], ["y & a", wireDay, /y can't use itself here/], ["a &", wireDay, /ends too early/], ["{a, b}", wireDay, /Only ~ &/], ["a << 1", wireDay, /Only ~ &/], ["a[3]", wireDay, /past its width/], ["a".padEnd(130, "&a"), wireDay, /under 120/], ["((((((", wireDay, /ends too early/]] as const) assert.match(err(src, p), why, src);
 
 // ── Days ──
 const at = (s: string) => Date.parse(s);
