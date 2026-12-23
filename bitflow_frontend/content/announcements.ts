@@ -92,4 +92,17 @@ The site also has one menu on every page, and a new Problems page lists everythi
 
 Everything in the Board Lab also has a new 3D look. And a fix: a register written as \`reg [7:0] a = 40\` now really starts at 40 on the virtual boards, as it does on a real FPGA.`,
   },
+  {
+    id: "open-the-chip",
+    kind: "feature",
+    publishedAt: "2026-12-23T15:27:00Z",
+    title: "Open the chip and watch your design run inside",
+    body: `Run any Board Lab lesson or bench, press Open the chip, and the lid lifts off. Inside is your own Verilog, placed and wired on the layout of a real FPGA, the iCE40, and still running. Cells light up as their values change.
+
+- Pick a cell or a wire to see its value, what it works out, and the line of your code it came from
+- See the slowest path: the reason your clock can't go any faster
+- Zoom from the whole chip down to a single cell, or go full screen
+
+The placing and wiring is done in your browser by nextpnr, a tool used for real boards. The first time, it downloads about 10 MB.`,
+  },
 ];
