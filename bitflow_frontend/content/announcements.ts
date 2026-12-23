@@ -78,4 +78,18 @@ Chapters now have step-through animations, live circuits you can play with, K-ma
 
 The site also has one menu on every page, and a new Problems page lists everything in one place, with search and filters.`,
   },
+  {
+    id: "the-bench",
+    kind: "feature",
+    publishedAt: "2026-12-23T09:57:00Z",
+    title: "The Bench: a screen, a speaker and a robot for your Verilog",
+    body: `The Board Lab has a new bench. Open Board Lab, then The Bench, put parts on the table, wire them to your own ports and press run. Your circuit draws every pixel on the screen, plays every note and turns the robot's wheels.
+
+- Nine parts to wire up: screen, speaker, buzzer, servo, shift register, keypad, knob, LED matrix and robot
+- Clear messages when a wire can't work, and a logic analyser to clip on when something looks odd
+- Save your bench, or share a link that runs for anyone who opens it
+- Six new lessons: first pixel, bouncing ball, Pong, play a tune, drive the robot and follow the line
+
+Everything in the Board Lab also has a new 3D look. And a fix: a register written as \`reg [7:0] a = 40\` now really starts at 40 on the virtual boards, as it does on a real FPGA.`,
+  },
 ];
