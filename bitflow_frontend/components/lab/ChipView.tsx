@@ -67,8 +67,9 @@ export default function ChipView({ handle, design, clockHz, onLine, onClose, ins
   }, [handle, redraw]);
 
   /** What lies over the canvas: the buttons, the card about a selection (on the right, or below on a phone) and the small bench. */
-  const margin = useCallback((card: boolean): [number, number, number, number] => { const { w } = s.current; return w < 640 ? [92, 40, card ? 190 : 118, 10] : [52, card ? 316 : 60, 40, 14]; }, []);
-  const go = useCallback((b: Box, instant = false, card = !!view.current.picked) => { const st = s.current; if (!st.w) return; const cam = fitCamera(b, st.w, st.h, margin(card)); if (instant) { st.cam = cam; st.goal = null; } else st.goal = cam; redraw(); }, [redraw, margin]);
+  const margin = useCallback((card: boolean): [number, number, number, number] => { const { w } = s.current; return w < 640 ? [92, 40, card ? 190 : 118, 10] : [52, card ? 316 : 78, card ? 24 : 78, 14]; }, []);
+  const go = useCallback((b: Box, instant = false, card = !!view.current.picked) => { const st = s.current; if (!st.w) return; const all = chipBox(design), name = st.w < 640 ? 0 : 50, [t, r, u, l] = margin(card);   // `name`: room for the names of the pins along an edge
+    const cam = fitCamera(b, st.w, st.h, [t + (b.y0 <= 0 ? name : 0), r + (b.x1 >= all.x1 ? name : 0), u + (b.y1 >= all.y1 ? name : 0), l + (b.x0 <= 0 ? name : 0)]); if (instant) { st.cam = cam; st.goal = null; } else st.goal = cam; redraw(); }, [redraw, margin, design]);
   const zoom = useCallback((f: number, x = s.current.w / 2, y = s.current.h / 2) => {
     const st = s.current, k = Math.max(0.12, Math.min(14, st.cam.k * f)); st.goal = null; st.moved = true;
     st.cam = { k, x: st.cam.x + x / st.cam.k - x / k, y: st.cam.y + y / st.cam.k - y / k }; redraw();

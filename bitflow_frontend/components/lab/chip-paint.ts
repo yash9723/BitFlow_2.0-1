@@ -23,11 +23,12 @@ const mix = (c: number[][], level: number, heat: number) => { const v = c[0].map
 const STEPS = 5, clamp = (v: number) => Math.max(0, Math.min(1, v));
 
 export const chipBox = (d: ChipDesign): Box => ({ x0: 0, y0: 0, x1: d.chip.width * TILE, y1: d.chip.height * TILE });
-/** The part of the chip this design uses. */
+/** The part of the chip this design uses, out to the pins where it comes near them. */
 export function usedBox(d: ChipDesign): Box {
   const xs = d.cells.map((c) => c.x), ys = d.cells.map((c) => d.chip.height - 1 - c.y);
   if (!xs.length) return chipBox(d);
-  return { x0: (Math.min(...xs) - 0.7) * TILE, x1: (Math.max(...xs) + 1.7) * TILE, y0: (Math.min(...ys) - 0.7) * TILE, y1: (Math.max(...ys) + 1.7) * TILE };
+  const whole = chipBox(d), lo = (v: number) => (v < 4 ? 0 : (v - 0.7) * TILE), hi = (v: number, end: number) => (end - (v + 1) * TILE < 4 * TILE ? end : (v + 1.7) * TILE);
+  return { x0: lo(Math.min(...xs)), x1: hi(Math.max(...xs), whole.x1), y0: lo(Math.min(...ys)), y1: hi(Math.max(...ys), whole.y1) };
 }
 /** A camera that shows a box whole, in what the canvas has left after `margin` (what lies over it): top, right, bottom, left. */
 export function fitCamera(b: Box, w: number, h: number, [t, r, u, l] = [0, 0, 0, 0]): Camera {
