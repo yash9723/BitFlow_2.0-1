@@ -2,7 +2,7 @@
  * POST /api/share { title?, designCode, testbenchCode, files?, kind?, designLanguage?, testbenchLanguage?, public?, projectId? }
  * — save a Sandbox design as a read-only link, /s/<id>. Signed-in users only; anyone with the link
  * can view and fork it. Sandbox code only: graded-problem solutions are never shared here.
- * kind "circuit": designCode is a drawn circuit's JSON. Under-18s need a parent's consent to share.
+ * kind "circuit" or "bench": designCode is a drawn circuit's or a bench's JSON. Under-18s need a parent's consent to share.
  * projectId (one of your saved projects): sharing that project again updates its link, so the URL stays
  * the same, and a project forked from a share keeps the credit. The body is checked by lib/share.ts.
  */
@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
 import { rateLimit } from "@/lib/rate-limit";
 import { guardianPending } from "@/lib/privacy";
-import { parseCircuit } from "@/lib/studio/circuit-json";
+import { checkJson, kindOf } from "@/lib/project-kinds";
 import { parseShare } from "@/lib/share";
 import { isRepo, repoPath } from "@/lib/repo";
 import { recordActivity } from "@/lib/social-server";
@@ -32,9 +32,9 @@ export async function POST(request: Request) {
   if (!success) return NextResponse.json({ error: "Too many share links. Please wait a moment." }, { status: 429 });
 
   const body = await request.json().catch(() => ({}));
-  const circuit = body?.kind === "circuit" && typeof body.designCode === "string" ? parseCircuit(body.designCode) : null;
-  if (typeof circuit === "string") return NextResponse.json({ error: circuit }, { status: 400 });
-  const parsed = parseShare(body, circuit?.module);
+  const json = typeof body?.designCode === "string" ? checkJson(kindOf(body.kind), body.designCode) : null;
+  if (json && "error" in json) return NextResponse.json({ error: json.error }, { status: 400 });
+  const parsed = parseShare(body, json?.title);
   if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: parsed.status });
   const c = parsed.content;
 

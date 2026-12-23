@@ -11,7 +11,7 @@ import { reducedMotion } from "@/lib/3d/stage";
 import { VIEWS, type ViewId } from "@/lib/lab/boards3d";
 import { BOARD_HALF, REACH, SIZE, fits, isModule, type ModuleKind, type Placed } from "@/lib/lab/layout";
 import { SOCKETS, SOCKET_Y, buildBasys3, buildLab, buildTang, loadModel, socketAt } from "./boards";
-import { TOP, canvasTexture, glowTexture, makeKit, noParts, type Parts } from "./kit";
+import { BTN_X, DIGIT_X, DISPLAY_Z, FRONT, LED_X, LED_Z, SW_X, TOP, canvasTexture, glowTexture, makeKit, noParts, type Parts } from "./kit";
 import { MODULES, onMat, type Module } from "./modules";
 
 /** A wire from a part's pin to a port of the design (or some of its bits). */
@@ -75,8 +75,8 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
 
   // The bench: a cutting mat that fades into the dark
   const desk = new THREE.Mesh(new THREE.PlaneGeometry(64, 64), new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0, transparent: true, map: canvasTexture(2048, 2048, (g) => {
-    g.fillStyle = "#1a201f"; g.fillRect(0, 0, 2048, 2048);
-    for (let i = 0; i <= 128; i++) { const major = i % 4 === 0; g.strokeStyle = major ? "rgba(140,190,170,.16)" : "rgba(140,190,170,.055)"; g.lineWidth = major ? 1.6 : 1; g.beginPath(); g.moveTo(i * 16, 0); g.lineTo(i * 16, 2048); g.moveTo(0, i * 16); g.lineTo(2048, i * 16); g.stroke(); }
+    g.fillStyle = "#161b1a"; g.fillRect(0, 0, 2048, 2048);
+    for (let i = 0; i <= 128; i++) { const major = i % 4 === 0; g.strokeStyle = major ? "rgba(140,190,170,.1)" : "rgba(140,190,170,.035)"; g.lineWidth = major ? 1.6 : 1; g.beginPath(); g.moveTo(i * 16, 0); g.lineTo(i * 16, 2048); g.moveTo(0, i * 16); g.lineTo(2048, i * 16); g.stroke(); }
     const fade = g.createRadialGradient(1024, 960, 300, 1024, 960, 760); fade.addColorStop(0, "rgba(0,0,0,1)"); fade.addColorStop(1, "rgba(0,0,0,0)");
     g.globalCompositeOperation = "destination-in"; g.fillStyle = fade; g.fillRect(0, 0, 2048, 2048);
   }) }));
@@ -180,11 +180,17 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
   const hidden = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
   const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 0.02, 1)), new THREE.LineBasicMaterial({ color: "#2bff88" })); outline.visible = false; scene.add(outline);
   const pinAt = (part: string, pin: string) => { const s = spots.get(part), p = s?.module.pins[pin]; return p ? p.clone().add(s!.group.position) : null; };
+  /** Where to clip a probe for a port that goes to a part on the board. */
+  const onBoard = (port: string): THREE.Vector3 | null => {
+    const digit = /^(?:hex|seg)([0-3])$/.exec(port);
+    return digit ? new THREE.Vector3(DIGIT_X(+digit[1]) + 0.3, 0.5, DISPLAY_Z + 0.75) : port === "led" ? new THREE.Vector3(LED_X(0) + 0.3, 0.2, LED_Z) : port === "rgb" ? new THREE.Vector3(-0.2, 0.2, LED_Z) : port === "btn" ? new THREE.Vector3(BTN_X(0) + 0.5, 0.35, FRONT - 0.4) : port === "sw" ? new THREE.Vector3(SW_X(0) + 0.35, 0.3, FRONT - 0.45) : port === "tx" || port === "rx" ? new THREE.Vector3(-5.2, 0.4, -1.5) : null;
+  };
   const socket = (port: string) => { const i = ports.indexOf(port); if (i < 0 || i >= SOCKETS) return null; const [x, z] = socketAt(slot(i)); return new THREE.Vector3(x, SOCKET_Y, z); };
   /** Ports spread along the header, so their labels can be read. */
-  const slot = (i: number) => { const step = Math.max(1, Math.min(4, Math.floor((SOCKETS - 1) / Math.max(1, ports.length - 1)))); return Math.round((SOCKETS - 1 - (ports.length - 1) * step) / 2) + i * step; };
+  const spread = () => Math.max(1, Math.min(4, Math.floor((SOCKETS - 1) / Math.max(1, ports.length - 1))));
+  const slot = (i: number) => Math.round((SOCKETS - 1 - (ports.length - 1) * spread()) / 2) + i * spread();
   const tube = (a: THREE.Vector3, b: THREE.Vector3, colour: string, r: number, lift = 1) => {
-    const h = (0.55 + a.distanceTo(b) * 0.13) * lift, up = (v: THREE.Vector3, dy: number) => v.clone().setY(v.y + dy);
+    const h = (0.3 + a.distanceTo(b) * 0.09) * lift, up = (v: THREE.Vector3, dy: number) => v.clone().setY(v.y + dy);
     const mid = a.clone().lerp(b, 0.5).setY(Math.max(a.y, b.y) + h);
     const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, up(a, h * 0.55), mid, up(b, h * 0.55), b]), 40, r, 8), new THREE.MeshPhysicalMaterial({ color: colour, roughness: 0.45, clearcoat: 0.4 }));
     m.castShadow = true; return m;
@@ -201,7 +207,7 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
   const reclip = () => {
     dispose(clips); clips.clear();
     probes.forEach((p) => {
-      const at = "port" in p.at ? socket(p.at.port) : pinAt(p.at.part, p.at.pin); if (!at) return;
+      const at = "port" in p.at ? socket(p.at.port) ?? onBoard(p.at.port) : pinAt(p.at.part, p.at.pin); if (!at) return;
       const mat = new THREE.MeshPhysicalMaterial({ color: p.colour, roughness: 0.35, clearcoat: 0.6 }), g = new THREE.Group(); g.position.copy(at).setY(at.y + 0.3); g.rotation.z = 0.35; g.rotation.x = -0.25;
       const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.62, 6, 16), mat), tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.24, 14), new THREE.MeshStandardMaterial({ color: "#ccd0d4", metalness: 1, roughness: 0.25 }));
       body.position.y = 0.42; tip.position.y = -0.02; tip.rotation.x = Math.PI; body.castShadow = tip.castShadow = true; g.add(body, tip); clips.add(g);
@@ -213,10 +219,11 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
     if (view !== "lab") return;
     ports.slice(0, SOCKETS).forEach((name, i) => {
       const [x, z] = socketAt(slot(i)), hit = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.6, 0.5), hidden); hit.position.set(x, TOP + 0.35, z); hit.userData = { kind: "socket", port: name };
-      // Label-maker tape along the header's front face, slanted so it reads from above.
-      const text = canvasTexture(256, 56, (g) => { g.fillStyle = "#f2efe4"; g.fillRect(0, 0, 256, 56); g.fillStyle = "#15171a"; g.font = `700 ${name.length > 7 ? 34 : 40}px ui-monospace, monospace`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(name, 128, 30, 244); });
-      const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.19), new THREE.MeshStandardMaterial({ map: text, roughness: 0.7 }));
-      tag.position.set(x, SOCKET_Y + 0.02, z - 0.5); tag.rotation.set(-Math.PI / 2 + 0.25, 0, 0); tag.rotation.order = "YXZ"; if (ports.length > 11) { tag.rotation.y = 0.9; tag.position.z = z - 0.62; }
+      // Label-maker tape on the header's front face.
+      const w = Math.min(1.15, spread() * 0.326 - 0.05), px = Math.round(w * 260);
+      const text = canvasTexture(px, 78, (g) => { g.fillStyle = "#f4f1e6"; g.fillRect(0, 0, px, 78); g.fillStyle = "#15171a"; g.font = "700 50px ui-monospace, monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(name, px / 2, 42, px - 14); });
+      const tag = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.3), new THREE.MeshStandardMaterial({ map: text, roughness: 0.7 }));
+      tag.position.set(x, TOP + 0.3, z + 0.176);
       tape.add(hit, tag);
     });
   };

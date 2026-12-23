@@ -20,7 +20,7 @@ export default async function RepoImage({ params }: { params: { username: string
               owner: { select: { id: true, username: true, publicProfile: true, bannedAt: true, ...PRIVACY_SELECT } } },
   });
   const shown = s && isRepo(s) && ownerShown(s.owner) && (await visibility("design", s.id, s.owner, null)) === "shown" ? s : null;
-  const code = shown && shown.kind !== "circuit" ? shown.designCode.split("\n").slice(0, 9).map((l) => l.slice(0, 64)) : [];
+  const code = shown && shown.kind === "sandbox" ? shown.designCode.split("\n").slice(0, 9).map((l) => l.slice(0, 64)) : [];
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", padding: 72, background: "#07080a", color: "#e8e9ee" }}>

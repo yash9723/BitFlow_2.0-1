@@ -22,7 +22,7 @@ export default function ProjectCard({ d, viewerId, topicHref }: { d: Project; vi
   return (
     <li className="relative h-full rounded-lg border border-rim bg-shaft p-4 hover:border-phosphor/50 transition-colors">
       <div className="text-[10px] uppercase tracking-[0.14em] text-phosphor">
-        {repo ? "Repo · " : ""}{d.kind === "circuit" ? "Circuit" : (LANG[d.designLang] ?? d.designLang) + (d.tbLang === "python" ? " · cocotb" : "")}
+        {repo ? "Repo · " : ""}{d.kind === "circuit" ? "Circuit" : d.kind === "bench" ? "Bench" : (LANG[d.designLang] ?? d.designLang) + (d.tbLang === "python" ? " · cocotb" : "")}
       </div>
       <Link href={shareHref(d)} className="mt-1 block font-semibold break-words after:absolute after:inset-0">{repo ? `${d.owner.username}/${d.slug}` : d.title}</Link>
       {repo && d.description && <p className="mt-1 text-[11.5px] text-ghost line-clamp-2">{d.description}</p>}

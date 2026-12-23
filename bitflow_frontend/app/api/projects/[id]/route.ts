@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
 import { rateLimit } from "@/lib/rate-limit";
 import { MAX_VERSIONS, contentOf, projectContent, projectName, versionAction } from "@/lib/projects";
-import { parseCircuit } from "@/lib/studio/circuit-json";
+import { checkJson } from "@/lib/project-kinds";
 
 export const dynamic = "force-dynamic";
 
@@ -47,10 +47,8 @@ export async function PATCH(request: Request, { params }: { params: { id: string
 
   const checked = projectContent(body);
   if ("error" in checked) return NextResponse.json({ error: checked.error }, { status: checked.status });
-  if (project.kind === "circuit") {
-    const problem = parseCircuit(checked.content.designCode);
-    if (typeof problem === "string") return NextResponse.json({ error: problem }, { status: 400 });
-  }
+  const json = checkJson(project.kind, checked.content.designCode);
+  if (json && "error" in json) return NextResponse.json({ error: json.error }, { status: 400 });
   const message = typeof body.message === "string" && body.message.trim() ? body.message.trim().slice(0, 120) : null;
   const latest = await prisma.projectVersion.findFirst({ where: { projectId: project.id }, orderBy: { createdAt: "desc" } });
   const action = versionAction(latest ? { ...contentOf(latest), createdAt: latest.createdAt, message: latest.message } : null, checked.content, message);

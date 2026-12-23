@@ -114,7 +114,7 @@ export function makeKit(scene: THREE.Object3D, glowTex: THREE.Texture) {
   };
   /** A round LED standing on the board, `r` across; returns a setter for its colour's red, green and blue (0–1). */
   const lamp = (body: THREE.ColorRepresentation, x: number, z: number, r: number) => {
-    const mat = new THREE.MeshPhysicalMaterial({ color: body, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.06, emissive: new THREE.Color(0, 0, 0), emissiveIntensity: 1.5 });
+    const mat = new THREE.MeshPhysicalMaterial({ color: body, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.06, emissive: new THREE.Color(0, 0, 0), emissiveIntensity: 0.85, toneMapped: false });
     const y = TOP, dome = r * 0.75;
     add(new THREE.CylinderGeometry(r * 1.14, r * 1.14, 0.07, 32), mat, x, y + 0.1, z);
     add(new THREE.CylinderGeometry(r, r, dome, 32), mat, x, y + 0.13 + dome / 2, z);

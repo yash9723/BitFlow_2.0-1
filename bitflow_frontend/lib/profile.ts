@@ -189,7 +189,7 @@ export async function profileStats(userId: string): Promise<ProfileData | null> 
       const counts = `${repo && d.stars ? ` · ★ ${d.stars}` : ""}${d.forks ? ` · ${d.forks} fork${d.forks === 1 ? "" : "s"}` : ""}`;
       return { ref: `s:${d.id}`, kind: repo ? "repo" as const : "design" as const, title: repo ? d.slug! : d.title,
                href: repo ? repoPath(user.username, d.slug!) : `/s/${d.id}`,
-               detail: (repo && d.description ? d.description : d.kind === "circuit" ? "Circuit" : "Design") + counts };
+               detail: (repo && d.description ? d.description : d.kind === "circuit" ? "Circuit" : d.kind === "bench" ? "Bench" : "Design") + counts };
     }),
   ];
   const byRef = new Map(work.map((w) => [w.ref, w]));

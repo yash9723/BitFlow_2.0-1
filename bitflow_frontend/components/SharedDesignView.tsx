@@ -1,7 +1,7 @@
 /**
  * components/SharedDesignView.tsx — a shared design, read-only: the body of /s/[id] and of a repo page
  * /u/[username]/[repo] (lib/repo.ts). A repo adds its description, topics, stars and README.md. Anyone can fork
- * it into their projects; a shared circuit opens in the circuit editor. The owner can rename it, list it on
+ * it into their projects; a shared circuit opens in the circuit editor, and a shared bench runs right on the page. The owner can rename it, list it on
  * /explore and publish it as a repo; Verilog designs can be embedded (/embed/[id]). Under-18s appear as
  * "Student xxxx". Who may see it at all is decided by the page (lib/repo-server.ts).
  */
@@ -19,6 +19,7 @@ import SiteHeader from "@/components/SiteHeader";
 import StarButton from "@/components/StarButton";
 import ShareButtons from "@/components/ShareButtons";
 import OpenSharedCircuit from "@/components/studio/OpenSharedCircuit";
+import LabBench from "@/components/lab/LabBench";
 import { avatarFor, encodeAvatar } from "@/lib/avatar";
 import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
 import { isRepo, ownerShown, parseTopics, readmeOf, repoPath, slugify } from "@/lib/repo";
@@ -26,6 +27,7 @@ import { fileNames, parseFiles, runsInBrowser } from "@/lib/share";
 import { visibility } from "@/lib/repo-server";
 import { generateVerilog } from "@/lib/studio/circuit";
 import { parseCircuit } from "@/lib/studio/circuit-json";
+import { parseBench } from "@/lib/lab/bench";
 
 export const OWNER_SELECT = { select: { id: true, username: true, avatar: true, publicProfile: true, bannedAt: true, indexable: true, ...PRIVACY_SELECT } } as const;
 export const SHARE_SELECT = {
@@ -74,12 +76,14 @@ export default async function SharedDesignView({ s, me, notice }: { s: Share; me
   const isOwner = me?.id === s.owner.id;
   const starred = repo && me ? !!(await prisma.star.findUnique({ where: { userId_kind_ref: { userId: me.id, kind: "repo", ref: s.id } }, select: { userId: true } })) : false;
   const circuit = s.kind === "circuit" ? parseCircuit(s.designCode) : null;
+  const bench = s.kind === "bench" ? parseBench(s.designCode) : null;
   let verilog = "";
   if (circuit && typeof circuit !== "string") { try { verilog = generateVerilog(circuit); } catch { /* still openable: the editor reports what's wrong */ } }
   const names = fileNames(s.designLang, s.tbLang);
 
   const kindLine = s.kind === "circuit"
     ? "Shared circuit"
+    : s.kind === "bench" ? "Shared bench"
     : `${repo ? "Repo" : "Shared design"} · ${LANG[s.designLang] ?? s.designLang}${s.tbLang !== s.designLang ? ` + ${LANG[s.tbLang] ?? s.tbLang} testbench` : ""}`;
 
   return (
@@ -100,6 +104,7 @@ export default async function SharedDesignView({ s, me, notice }: { s: Share; me
               {repo ? <UserLink username={s.owner.username} className="hover:text-phosphor">{name}</UserLink> : <span>by {name}</span>}
               <span>· {day(repo ? s.publishedAt! : s.createdAt)}{edited}</span>
               {typeof circuit === "object" && circuit && <span>· {circuit.parts.length} parts</span>}
+              {typeof bench === "object" && bench && <span>· {bench.parts.length} {bench.parts.length === 1 ? "part" : "parts"} on the bench</span>}
               {s.forks > 0 && <span>· forked {s.forks} {s.forks === 1 ? "time" : "times"}</span>}
             </p>
             {topics.length > 0 && repo && (
@@ -121,7 +126,7 @@ export default async function SharedDesignView({ s, me, notice }: { s: Share; me
             {repo && <ShareButtons path={repoPath(s.owner.username, s.slug!)} text={`${s.owner.username}/${s.slug} on BitFlow`} />}
             {s.kind === "circuit"
               ? typeof circuit !== "string" && <OpenSharedCircuit json={s.designCode} />
-              : <ForkButton shareId={s.id} designCode={s.designCode} testbenchCode={s.testbenchCode} files={files}
+              : s.kind === "bench" ? null : <ForkButton shareId={s.id} designCode={s.designCode} testbenchCode={s.testbenchCode} files={files}
                             designLanguage={s.designLang} testbenchLanguage={s.tbLang} />}
             {me && !isOwner && <ReportButton kind="design" refId={s.id} />}
           </div>
@@ -132,7 +137,9 @@ export default async function SharedDesignView({ s, me, notice }: { s: Share; me
             <Readme md={readme} />
           </section>
         )}
-        {s.kind === "circuit"
+        {s.kind === "bench"
+          ? typeof bench === "string" ? <p className="text-[13px] text-danger">{bench}</p> : <LabBench shared={s.designCode} />
+          : s.kind === "circuit"
           ? typeof circuit === "string" ? <p className="text-[13px] text-danger">{circuit}</p> : <Code name={`${circuit!.module}.v`} code={verilog} />
           : (
             <div className="grid lg:grid-cols-2 gap-4">

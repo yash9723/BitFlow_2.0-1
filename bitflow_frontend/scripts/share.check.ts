@@ -51,6 +51,8 @@ assert.ok(runsInBrowser({ kind: "sandbox", designLang: "verilog", tbLang: "veril
 assert.ok(!runsInBrowser({ kind: "sandbox", designLang: "vhdl", tbLang: "vhdl" }), "VHDL runs on the server");
 assert.ok(!runsInBrowser({ kind: "sandbox", designLang: "verilog", tbLang: "python" }), "cocotb runs on the server");
 assert.ok(!runsInBrowser({ kind: "circuit", designLang: "verilog", tbLang: "verilog" }));
+assert.ok(!runsInBrowser({ kind: "bench", designLang: "verilog", tbLang: "verilog" }), "a bench isn't a testbench run");
+assert.equal(ok({ designCode: "{}", testbenchCode: "", kind: "bench" }, "Robot").kind, "bench"); assert.equal(ok({ designCode: "x", testbenchCode: "", kind: "nonsense" }).kind, "sandbox");
 const snip = embedSnippet("https://bitflowvlsi.tech", "k3Fq9xZp", 'A "quoted" <b>title</b> & more');
 assert.match(snip, /^<iframe src="https:\/\/bitflowvlsi\.tech\/embed\/k3Fq9xZp"/);
 assert.doesNotMatch(snip.match(/title="([^"]*)"/)![1], /[<>&]/, "title attribute escaped");

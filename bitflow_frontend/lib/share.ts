@@ -4,6 +4,7 @@
  * Self-check: scripts/share.check.ts.
  */
 import { fileNameProblem, type ProjectFile } from "./project-files";
+import { kindOf, type Kind } from "./project-kinds";
 
 export const MAX_SOURCE_CHARS = 128 * 1024;   // per file
 export const MAX_FILES = 12;                  // extra design files
@@ -16,7 +17,7 @@ export interface ShareContent {
   designCode: string;
   testbenchCode: string;
   files: ProjectFile[];
-  kind: "sandbox" | "circuit";
+  kind: Kind;
   designLang: DesignLang;
   tbLang: TbLang;
   public: boolean;
@@ -30,9 +31,9 @@ export const firstUnit = (code: string) =>
 
 /**
  * A share's body checked: code present and under the size limit, extra files with names the Sandbox
- * allows, known languages. `circuitTitle` names a drawn circuit (kind "circuit"); its JSON is checked by the route.
+ * allows, known languages. `jsonTitle` names a circuit or a bench; its JSON is checked by the route.
  */
-export function parseShare(body: unknown, circuitTitle?: string): { content: ShareContent } | { error: string; status: number } {
+export function parseShare(body: unknown, jsonTitle?: string): { content: ShareContent } | { error: string; status: number } {
   const b = (body ?? {}) as Record<string, unknown>;
   const { designCode, testbenchCode } = b;
   if (typeof designCode !== "string" || !designCode.trim() || typeof testbenchCode !== "string") {
@@ -50,14 +51,14 @@ export function parseShare(body: unknown, circuitTitle?: string): { content: Sha
   }
   if (files.length > MAX_FILES) return { error: `At most ${MAX_FILES} extra files can be shared.`, status: 413 };
 
-  const kind = b.kind === "circuit" ? "circuit" : "sandbox";
+  const kind = kindOf(b.kind);
   const designLang: DesignLang = b.designLanguage === "vhdl" ? "vhdl" : "verilog";
   const tbLang: TbLang = b.testbenchLanguage === "vhdl" ? "vhdl" : b.testbenchLanguage === "python" ? "python" : "verilog";
-  if (kind === "circuit" && (designLang !== "verilog" || tbLang !== "verilog")) return { error: "A circuit is shared as Verilog.", status: 400 };
+  if (kind !== "sandbox" && (designLang !== "verilog" || tbLang !== "verilog")) return { error: "Circuits and benches are shared as Verilog.", status: 400 };
   if (tbLang === "vhdl" && designLang !== "vhdl") return { error: "A VHDL testbench needs a VHDL design.", status: 400 };
   if (files.length && designLang !== "verilog") return { error: "Extra design files are for Verilog projects.", status: 400 };
 
-  const title = (typeof b.title === "string" && b.title.trim() ? b.title.trim() : circuitTitle ?? firstUnit(designCode) ?? "Untitled design").slice(0, 80);
+  const title = (typeof b.title === "string" && b.title.trim() ? b.title.trim() : jsonTitle ?? firstUnit(designCode) ?? "Untitled design").slice(0, 80);
   const projectId = typeof b.projectId === "string" && /^[\w-]{1,64}$/.test(b.projectId) ? b.projectId : null;
   return { content: { title, designCode, testbenchCode, files, kind, designLang, tbLang, public: b.public === true, projectId } };
 }
