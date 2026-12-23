@@ -35,6 +35,8 @@ const Chip = ({ children, tone = "text-ghost border-rim" }: { children: React.Re
 
 const PRIMARY = "inline-flex items-center gap-2 rounded-lg bg-phosphor px-4 py-2 font-term text-[13px] font-bold uppercase tracking-wider text-void transition-[background-color,transform] duration-150 ease-out hover:bg-phosphor/85 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor";
 
+const WAVE = <Link href="/wave" className="text-[12px] text-ghost hover:text-phosphor transition-colors">Wave of the Day, in two minutes</Link>;
+
 /** The lead card. */
 function UpNext({ daily, resume }: { daily: DailyInfo | null | undefined; resume: ResumeState }) {
   const u = upNext(daily, resume);
@@ -64,6 +66,7 @@ function UpNext({ daily, resume }: { daily: DailyInfo | null | undefined; resume
         <div className="mt-auto pt-5 flex flex-wrap items-center gap-4">
           <Link href={d.href} className={PRIMARY}>Solve it</Link>
           <Link href="/leaderboard" className="text-[12px] text-ghost hover:text-phosphor transition-colors">Leaderboard</Link>
+          {WAVE}
         </div>
       </Panel>
     );
@@ -79,8 +82,9 @@ function UpNext({ daily, resume }: { daily: DailyInfo | null | undefined; resume
       <h3 className="mt-3 font-serif text-2xl md:text-[28px] leading-tight text-bright text-balance">{t.title}</h3>
       <p className="mt-2 text-[13px] text-pale">{t.detail}</p>
       {t.pct !== null && <PixelBar value={t.pct} max={100} tone="violet" height={5} segments={20} className="mt-3 max-w-md" label={`${t.detail}: ${t.pct}%`} />}
-      <div className="mt-auto pt-5">
+      <div className="mt-auto pt-5 flex flex-wrap items-center gap-4">
         <Link href={t.href} className={PRIMARY}>Continue</Link>
+        {WAVE}
       </div>
     </Panel>
   );

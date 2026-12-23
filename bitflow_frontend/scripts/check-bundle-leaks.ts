@@ -11,6 +11,7 @@ import benchFile from "@/lib/bench/tasks.enc.json";
 import { BENCHES } from "@/lib/lab/benches";
 import { LESSONS } from "@/lib/lab/lessons";
 import { STARTER } from "@/lib/sumo/robot";
+import { PUZZLES } from "@/lib/wave/puzzles";
 
 const ROOT = join(__dirname, "..", ".next", "static");
 
@@ -74,6 +75,8 @@ for (const file of files(ROOT)) {
   for (const [id, line] of HEIST) if (text.includes(line)) problems.push(`${file}: Silicon Heist answer material (${id})`);
   for (const [slug, line] of LAB) if (text.includes(line)) problems.push(`${file}: Board Lab solution (${slug}): ${line}`);
   for (const [robot, line] of SUMO) if (text.includes(line)) problems.push(`${file}: a sumo robot's Verilog (${robot})`);
+  // Wave of the Day: sixteen cycles of an output, as the list stores them. Its answers are too short to look for (`a & b` is everywhere).
+  PUZZLES.forEach((p, i) => { if (text.includes(p[4])) problems.push(`${file}: wave ${i + 1}'s output`); });
 }
 
 if (scanned === 0) {
@@ -84,4 +87,4 @@ if (problems.length) {
   console.error(problems.join("\n"));
   process.exit(1);
 }
-console.log(`check-leaks: ${scanned} client files clean (${SECRETS.length} secret values, ${HEIST.length} Heist answer lines and ${LAB.length} Board Lab solution and ${SUMO.length} sumo robot lines checked)`);
+console.log(`check-leaks: ${scanned} client files clean (${SECRETS.length} secret values, ${HEIST.length} Heist answer lines and ${LAB.length} Board Lab solution ${SUMO.length} sumo robot lines and ${PUZZLES.length} waves checked)`);

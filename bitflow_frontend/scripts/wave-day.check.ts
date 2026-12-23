@@ -12,8 +12,8 @@ import { bits, blind, cheapest } from "./wave-solver";
 
 // ── The new operators, as Verilog has them ──
 const W = { a: 4, b: 4, s: 1 }, val = (src: string, v: Record<string, number>) => Number(evaluate(parseExpr(src), W, v));
-for (const [src, v, want] of [["s ? a : b", { a: 3, b: 9, s: 1 }, 3], ["s ? a : b", { a: 3, b: 9, s: 0 }, 9], ["a == 3 ? 1 : a == 4 ? 2 : 7", { a: 4 }, 2], ["s | a == 3 ? 5 : 6", { s: 0, a: 3 }, 5], ["^a", { a: 7 }, 1], ["^a", { a: 5 }, 0], ["&a", { a: 15 }, 1], ["&a", { a: 14 }, 0], ["|a", { a: 0 }, 0], ["|a", { a: 8 }, 1], ["|(a & b)", { a: 6, b: 4 }, 1], ["a & ^b", { a: 3, b: 1 }, 1], ["~s ? 1 : 2", { s: 0 }, 1], ["s ? a + b : 0", { s: 1, a: 9, b: 9 }, 18]] as const) assert.equal(val(src, { a: 0, b: 0, s: 0, ...v }), want, src);
-for (const bad of ["s ? a", "s ? a :", "? a : b", "a ?", "s ? : b"]) assert.throws(() => parseExpr(bad), undefined, bad);
+for (const [src, v, want] of [["s ? a : b", { a: 3, b: 9, s: 1 }, 3], ["s ? a : b", { a: 3, b: 9, s: 0 }, 9], ["a == 3 ? 1 : a == 4 ? 2 : 7", { a: 4 }, 2], ["s | a == 3 ? 5 : 6", { s: 0, a: 3 }, 5], ["^a", { a: 7 }, 1], ["^a", { a: 5 }, 0], ["&a", { a: 15 }, 1], ["&a", { a: 14 }, 0], ["|a", { a: 0 }, 0], ["|a", { a: 8 }, 1], ["|(a & b)", { a: 6, b: 4 }, 1], ["a & ^b", { a: 3, b: 1 }, 1], ["~s ? 1 : 2", { s: 0 }, 1], ["s ? a + b : 0", { s: 1, a: 9, b: 9 }, 18]] as const) assert.equal(val(src, v), want, src);
+for (const bad of ["s ? a", "s ? a :", "? a : b", "a ?", "s ? : b"]) assert.throws(() => parseExpr(bad), Error, bad);
 
 // ── Prices ──
 const cost = (src: string) => gates(parseExpr(src), W);
@@ -45,7 +45,8 @@ PUZZLES.forEach(([, line, , , y], i) => {
   const n = i + 1, p = puzzle(n), want = [...y].map((c) => parseInt(c, 16));
   for (const guess of ["0", "1", p.inputs[0].name, `~${p.inputs[0].name}`]) {
     const v = judge(n, guess); assert.ok(v.ok); if (!v.ok) continue;
-    const got = wave((read(guess, p) as { expr: never }).expr, p), miss = got.findIndex((x, t) => x !== want[t]);
+    const r = read(guess, p); if (!r.ok) throw new Error(r.error);
+    const got = wave(r.expr, p), miss = got.findIndex((x, t) => x !== want[t]);
     assert.equal(v.right, miss < 0 ? CYCLES : miss); assert.deepEqual(v.y, want.slice(0, Math.max(GIVEN, v.right + 1)), "y up to the first wrong cycle and no further");
   }
   const sent = JSON.stringify(p); assert.ok(!sent.includes(line) || line.length < 4, `puzzle ${n} is sent without its answer`); assert.deepEqual(p.shown, want.slice(0, GIVEN)); assert.ok(!sent.includes(JSON.stringify(want)));
