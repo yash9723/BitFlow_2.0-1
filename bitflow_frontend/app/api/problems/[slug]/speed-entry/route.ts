@@ -13,7 +13,8 @@
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { asicOnBackend, designAsVerilog } from "@/lib/backend";
+import { designAsVerilog } from "@/lib/backend";
+import { GRADED_BY, layoutTarget } from "@/lib/grading";
 import { BOARD_ENGINE, isJobId, layoutConfigured, layoutFetch, layoutVerdict } from "@/lib/layout";
 import { MAX_RUNS, nextPeriod, speedScore, type Base, type Run } from "@/lib/speed";
 import { rateLimit } from "@/lib/rate-limit";
@@ -22,7 +23,8 @@ import { reportError } from "@/lib/error-log";
 
 export const dynamic = "force-dynamic";
 
-interface Sweep { top: string; clock: string; runs: Run[] }
+/** What is laid out (lib/grading.ts layoutTarget; no wrapper in sweeps from before it existed) and the rungs so far. */
+interface Sweep { top: string; clock: string; wrapper?: string; runs: Run[] }
 
 const FIELDS = { id: true, designCode: true, language: true, layoutState: true, layoutClean: true, layoutPeriodNs: true, layoutSlackNs: true,
                  layoutEngine: true, speedJobId: true, speedState: true, speedMessage: true, speedRuns: true, speedMhz: true, speedPeriodNs: true } as const;
@@ -44,13 +46,13 @@ function view(r: Row, extra: Record<string, unknown> = {}) {
 }
 
 async function latestAccepted(userId: string, slug: string) {
-  const q = await prisma.question.findUnique({ where: { slug }, select: { id: true, problemType: true, archived: true } });
+  const q = await prisma.question.findUnique({ where: { slug }, select: { id: true, problemType: true, archived: true, ...GRADED_BY } });
   if (!q || q.archived) return { error: NextResponse.json({ error: "Problem not found." }, { status: 404 }) };
   if (q.problemType !== "design") return { error: NextResponse.json({ error: "Only design problems have an after-layout board." }, { status: 400 }) };
   const sub = await prisma.submission.findFirst({
     where: { userId, problemId: q.id, accepted: true, submissionType: "SUBMIT" }, orderBy: { createdAt: "desc" }, select: FIELDS,
   });
-  return { sub: sub as Row | null };
+  return { q, sub: sub as Row | null };
 }
 
 /** Ask the layout service for a layout at `periodNs`: its job id, busy (try again later), or an error. */
@@ -59,7 +61,7 @@ async function submitRung(sub: Row, sweep: Sweep, periodNs: number, userId: stri
   if ("error" in converted) return { error: converted.error };
   const res = await layoutFetch("/jobs", userId, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ verilog: converted.verilog, top: sweep.top, clock: sweep.clock, period_ns: periodNs, platform: "sky130hd" }),
+    body: JSON.stringify({ verilog: converted.verilog + (sweep.wrapper ?? ""), top: sweep.top, clock: sweep.clock, period_ns: periodNs, platform: "sky130hd" }),
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 429 || res.status === 503) return { busy: true };
@@ -131,7 +133,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
   const user = await getSessionUser();
   if (!user) return signInRequired();
   if (!layoutConfigured()) return NextResponse.json({ error: "Chip layout isn't available yet." }, { status: 503 });
-  const { sub, error } = await latestAccepted(user.id, params.slug);
+  const { q, sub, error } = await latestAccepted(user.id, params.slug);
   if (error) return error;
   if (!sub) return NextResponse.json({ error: "Solve the problem first." }, { status: 400 });
   const base = baseOf(sub);
@@ -143,11 +145,11 @@ export async function POST(request: Request, { params }: { params: { slug: strin
   try {
     const converted = await designAsVerilog(sub.designCode, sub.language);
     if ("error" in converted) return NextResponse.json({ error: converted.error }, { status: 422 });
-    const asic = await asicOnBackend({ design_v: converted.verilog, testbench_v: null, period_ns: base.periodNs, clock: null });
-    const top = asic.data?.top, clock = asic.data?.timing?.clock;
-    if (asic.status !== 200 || !asic.data?.ok || typeof top !== "string") return NextResponse.json({ error: asic.data?.error || "Synthesis failed." }, { status: 422 });
+    const target = await layoutTarget(q, converted.verilog, base.periodNs);
+    if ("error" in target) return NextResponse.json({ error: target.error }, { status: 422 });
+    const { top, clock, wrapper } = target;
     if (!clock) return NextResponse.json({ error: "This design has no clock, so there's no clock speed to measure." }, { status: 400 });
-    return NextResponse.json(view(await advance(sub, { top, clock, runs: [] }, base, user.id, sub.speedJobId)));
+    return NextResponse.json(view(await advance(sub, { top, clock, wrapper, runs: [] }, base, user.id, sub.speedJobId)));
   } catch (err) {
     await reportError("[speed-entry] start failed:", err);
     return NextResponse.json({ error: "The layout service didn't answer. Try again in a minute." }, { status: 502 });
