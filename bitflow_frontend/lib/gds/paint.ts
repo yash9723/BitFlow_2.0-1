@@ -41,8 +41,8 @@ export function copiesIn(gds: Gds, V: Mat, W: number, H: number, lod: number): {
   return { open, tiny };
 }
 
-export function paintLayer(ctx: CanvasRenderingContext2D, cache: Map<string, Path2D>, open: Copy[], l: LayerInfo) {
-  ctx.globalAlpha = ALPHA[l.group];
+export function paintLayer(ctx: CanvasRenderingContext2D, cache: Map<string, Path2D>, open: readonly Copy[], l: LayerInfo, alpha = 1) {
+  ctx.globalAlpha = ALPHA[l.group] * alpha;
   ctx.fillStyle = l.colour; ctx.strokeStyle = l.colour;
   for (const { cell, m } of open) {
     if (!cell.layers[l.key]) continue;

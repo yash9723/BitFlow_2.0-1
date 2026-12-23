@@ -6,7 +6,7 @@ import { H, W, makeFilm, type Film } from "@/lib/reveal/draw";
 import { record, videoKind } from "@/lib/reveal/record";
 import type { ParsedVcd } from "@/lib/vcd-parser";
 
-export default function ChipReveal({ url, name, code, wave, facts }: { /** The GDS. */ url: string; name: string; code: string; wave: ParsedVcd | null; facts: { area: number | null; slack: number | null; periodNs: number } }) {
+export default function ChipReveal({ url, name, code, wave, facts }: { /** The GDS. */ url: string; name: string; code: string; wave: ParsedVcd | null; facts: { area: number | null; slack: number | null; periodNs: number | null } }) {
   const canvas = useRef<HTMLCanvasElement>(null), stop = useRef<AbortController | null>(null), film = useRef<Film | null>(null);
   const [state, setState] = useState<"idle" | "loading" | "recording" | "done">("idle"), [t, setT] = useState(0), [error, setError] = useState<string | null>(null), [file, setFile] = useState<{ url: string; ext: string; mb: string } | null>(null);
   useEffect(() => () => stop.current?.abort(), []);

@@ -15,7 +15,7 @@ const PALETTE = ["#4db8ff", "#e879f9", "#f5a524", "#34d399", "#a78bfa", "#f4a3a5
 
 export interface RevealInput {
   name: string; code: string; gds: Gds; wave: ParsedVcd | null;
-  facts: { area: number | null; slack: number | null; periodNs: number };
+  facts: { area: number | null; slack: number | null; /** null: the design has no clock. */ periodNs: number | null };
   fonts: { sans: string; mono: string };
 }
 export interface Placed { type: string; box: Box }
@@ -24,14 +24,15 @@ export interface Scene { id: SceneId; from: number; to: number }
 
 /** Cells that carry no logic: taps, fillers, decoupling. */
 const SUPPORT = /^(tap|fill|decap|diode|conb)/;
+const kindOf = (cell: string) => /sky130_fd_sc_\w+?__([a-z0-9]+)/.exec(cell)?.[1];
 /** The design's own standard cells, by kind ("nand2"), and the support cells around them. */
 export function placedCells(gds: Gds): { logic: Placed[]; support: Box[] } {
   const logic: Placed[] = [], support: Box[] = [];
   for (const r of gds.cells[gds.top].refs) {
-    const m = /sky130_fd_sc_\w+?__([a-z0-9]+)/.exec(r.cell), cell = gds.cells[r.cell];
-    if (!m || !cell) continue;
+    const kind = kindOf(r.cell), cell = gds.cells[r.cell];
+    if (!kind || !cell) continue;
     const box = boxThrough(r.m, cell.box);
-    if (SUPPORT.test(m[1])) support.push(box); else logic.push({ type: m[1], box });
+    if (SUPPORT.test(kind)) support.push(box); else logic.push({ type: kind, box });
   }
   return { logic, support };
 }
@@ -40,6 +41,13 @@ export const kindsOf = (logic: readonly Placed[]) => {
   for (const c of logic) n.set(c.type, (n.get(c.type) ?? 0) + 1);
   return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 };
+/** Where the camera goes in: the middle of the busiest part, `reach` µm around a cell. */
+export function busiest(logic: readonly Placed[], reach: number): [number, number] | null {
+  const mid = logic.map(({ box: b }) => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2] as [number, number]), step = Math.max(1, Math.floor(mid.length / 400));
+  let best: [number, number][] = [];
+  for (let i = 0; i < mid.length; i += step) { const near = mid.filter((p) => Math.abs(p[0] - mid[i][0]) < reach && Math.abs(p[1] - mid[i][1]) < reach); if (near.length > best.length) best = near; }
+  return best.length ? [best.reduce((n, p) => n + p[0], 0) / best.length, best.reduce((n, p) => n + p[1], 0) / best.length] : null;
+}
 export function scenes(hasWave: boolean): Scene[] {
   let at = 0;
   return ([["code", 3.6], ["cells", 3], ["place", 3.4], ["metal", 5.4], ...(hasWave ? [["wave", 3.4]] : []), ["end", 3.2]] as [SceneId, number][])
@@ -68,6 +76,8 @@ export function makeFilm(d: RevealInput): Film {
   // The layout, once per step of the metal scene, at the size of the closest zoom.
   const ZOOM = 2.4, cache = new Map<string, Path2D>(), cw = Math.ceil(chipW * ZOOM), ch = Math.ceil(chipH * ZOOM);
   const V: Mat = [S * ZOOM, 0, 0, -S * ZOOM, -x0 * S * ZOOM, y1 * S * ZOOM], { open } = copiesIn(d.gds, V, cw, ch, 0);
+  const isQuiet = (name: string) => SUPPORT.test(kindOf(name) ?? ""), quiet = open.filter((c) => isQuiet(c.cell.name)), own = open.filter((c) => !isQuiet(c.cell.name));
+  const spot = busiest(logic, Math.min(W / S / ZOOM / 2, H / S / ZOOM / 2)) ?? [(x0 + x1) / 2, (y0 + y1) / 2], aim = { x: left + (spot[0] - x0) * S, y: top + (y1 - spot[1]) * S };
   const keys = new Set<string>(); for (const c of Object.values(d.gds.cells)) for (const k of Object.keys(c.layers)) keys.add(k);
   const shown = [...keys].map(layerInfo).filter((l) => l.on && l.group !== "outline" && l.group !== "other").sort((a, b) => a.order - b.order);
   const steps: { label: string; about: string; image: HTMLCanvasElement }[] = [];
@@ -75,7 +85,8 @@ export function makeFilm(d: RevealInput): Film {
   const step = (label: string, about: string, layers: typeof shown) => {
     if (!layers.length) return;
     const image = Object.assign(document.createElement("canvas"), { width: cw, height: ch }), g = image.getContext("2d")!;
-    for (const l of layers) paintLayer(g, cache, open, l);
+    // the fillers between the design's own cells stay in the background
+    for (const [copies, a] of [[quiet, 0.3], [own, 1]] as const) for (const l of layers) paintLayer(g, cache, copies, l, a);
     steps.push({ label, about, image });
   };
   const firstMetal = shown.findIndex((l) => isMetal(l.name)), base = firstMetal < 0 ? shown : shown.slice(0, firstMetal);
@@ -122,7 +133,7 @@ export function makeFilm(d: RevealInput): Film {
       });
     },
     cells(g, p) {
-      title(g, `${logic.length.toLocaleString("en-US")} standard cells`, "what synthesis made of it", out(p * 5));
+      title(g, `${logic.length.toLocaleString("en-US")} standard cells`, "what your code became", out(p * 5));
       kinds.slice(0, 8).forEach(([k, n], i) => {
         const a = out(p * 6 - i * 0.25), x = 56 + (i % 4) * 292, y = 150 + Math.floor(i / 4) * 62;
         g.globalAlpha = a; g.fillStyle = colour.get(k)!; g.fillRect(x, y - 18, 22, 22); g.fillStyle = INK; g.font = mono(20); g.fillText(k, x + 34, y); g.fillStyle = SOFT; g.fillText(`× ${n}`, x + 34 + g.measureText(k).width + 12, y);
@@ -132,10 +143,11 @@ export function makeFilm(d: RevealInput): Film {
     place(g, p) { drawCells(g, clamp((p - 0.06) / 0.8)); title(g, "Placed", "every cell where the layout put it", out(p * 5)); },
     metal(g, p) {
       const n = steps.length, at = p * n, z = 1 + (ZOOM - 1) * ease(Math.sin(clamp((p - 0.12) / 0.86) * Math.PI)) * 0.92, now = Math.min(n - 1, Math.floor(at));
-      g.save(); g.translate(W / 2, H / 2); g.scale(z, z); g.rotate(0.03 * Math.sin(p * Math.PI)); g.translate(-W / 2, -H / 2);
+      const f = (z - 1) / (ZOOM - 1);
+      g.save(); g.translate(W / 2, H / 2 + 30 * f); g.scale(z, z); g.rotate(0.03 * Math.sin(p * Math.PI)); g.translate(-(W / 2 + (aim.x - W / 2) * f), -(H / 2 + (aim.y - H / 2) * f));
       steps.forEach((s, i) => { const a = ease((at - i) * 2.2); if (a > 0) { g.globalAlpha = a; g.drawImage(s.image, left, top - (1 - a) * 26, chipW, chipH); } });
       g.restore(); g.globalAlpha = 1;
-      const shade = g.createLinearGradient(0, 0, 0, 130); shade.addColorStop(0, BG); shade.addColorStop(1, "rgba(5,8,11,0)"); g.fillStyle = shade; g.fillRect(0, 0, W, 130);
+      const shade = g.createLinearGradient(0, 0, 0, 165); shade.addColorStop(0, BG); shade.addColorStop(0.68, "rgba(5,8,11,.94)"); shade.addColorStop(1, "rgba(5,8,11,0)"); g.fillStyle = shade; g.fillRect(0, 0, W, 165);
       if (steps[now]) title(g, steps[now].label, steps[now].about, 1);
     },
     wave(g, p) {
@@ -157,7 +169,7 @@ export function makeFilm(d: RevealInput): Film {
     end(g, p) {
       g.globalAlpha = 0.16 * out(p * 3); for (const s of steps) g.drawImage(s.image, W / 2 - chipW * 0.75, H / 2 - chipH * 0.75, chipW * 1.5, chipH * 1.5);
       const f = d.facts, say: [string, string][] = [[f.area == null ? "—" : `${Math.round(f.area).toLocaleString("en-US")} µm²`, "of standard cells"], [logic.length.toLocaleString("en-US"), "cells"],
-        ...(f.slack != null && f.slack >= 0 ? [[`${Math.round(1000 / f.periodNs).toLocaleString("en-US")} MHz`, "met after routing"] as [string, string]] : [])];
+        ...(f.periodNs && f.slack != null && f.slack >= 0 ? [[`${Math.round(1000 / f.periodNs).toLocaleString("en-US")} MHz`, "met after routing"] as [string, string]] : [])];
       g.textAlign = "center"; g.globalAlpha = out(p * 4); g.fillStyle = INK; g.font = sans(Math.min(84, 1500 / Math.max(8, d.name.length)), 700); g.fillText(d.name, W / 2, 270);
       say.forEach(([big, small], i) => { const x = W / 2 + (i - (say.length - 1) / 2) * 300; g.globalAlpha = out(p * 5 - 0.5 - i * 0.3); g.fillStyle = GREEN; g.font = sans(38); g.fillText(big, x, 392); g.fillStyle = SOFT; g.font = sans(19, 400); g.fillText(small, x, 424); });
       g.globalAlpha = out(p * 4 - 1.2); g.fillStyle = SOFT; g.font = sans(20, 400); g.fillText("Laid out on SkyWater 130 nm with open tools", W / 2, 540); g.fillStyle = INK; g.font = sans(26); g.fillText("bitflowvlsi.com", W / 2, 584); g.textAlign = "left"; g.globalAlpha = 1;

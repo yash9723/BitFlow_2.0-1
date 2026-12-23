@@ -245,7 +245,7 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
           {fixSheet}
           {pictures}
           {kept[GDS_FILE] && <ChipReveal key={job.id} url={kept[GDS_FILE]} name={made.current.top} code={made.current.designCode} wave={made.current.designCode === designCode ? wave : null}
-                                         facts={{ area: r.logic_area_um2 ?? r.area_um2, slack, periodNs: job.periodNs ?? periodNs }} />}
+                                         facts={{ area: r.logic_area_um2 ?? r.area_um2, slack, periodNs: job.clock ? job.periodNs ?? periodNs : null }} />}
           {job.files?.includes("6_final.gds") && (
             <p className="font-mono text-[11px] text-ghost">
               {kept[GDS_FILE] ? <a href={kept[GDS_FILE]} download={`${top}.gds`} className="text-bright hover:underline">Download the GDS</a> : kept[GDS_FILE] === "" ? "The GDS couldn't be loaded" : "The GDS is loading"}{" "}

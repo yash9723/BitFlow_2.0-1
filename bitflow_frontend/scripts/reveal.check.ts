@@ -1,7 +1,7 @@
 /** scripts/reveal.check.ts — the Chip Reveal's facts (lib/reveal/draw.ts): which cells count, their kinds, which waves are shown, and scenes without gaps. */
 import assert from "node:assert/strict";
 import type { Gds } from "../lib/gds/parse";
-import { kindsOf, placedCells, scenes, wavesOf } from "../lib/reveal/draw";
+import { busiest, kindsOf, placedCells, scenes, wavesOf } from "../lib/reveal/draw";
 
 const cell = (name: string) => ({ name, layers: {}, refs: [], labels: [], box: [0, 0, 2, 3] as [number, number, number, number] });
 const at = (c: string, x: number) => ({ cell: c, m: [1, 0, 0, 1, x, 5] as [number, number, number, number, number, number] });
@@ -11,6 +11,9 @@ gds.cells.top = { ...cell("top"), refs: [at(n("nand2_1"), 0), at(n("nand2_4"), 1
 const { logic, support } = placedCells(gds);
 assert.deepEqual(kindsOf(logic), [["nand2", 2], ["dfxtp", 1]], "drive strengths are one kind; taps, fill and vias aren't cells of the design");
 assert.equal(support.length, 3); assert.deepEqual(logic[1].box, [10, 5, 12, 8], "where the layout put it");
+
+assert.equal(busiest([], 5), null);
+assert.deepEqual(busiest([0, 1, 2, 90].map((x) => ({ type: "a", box: [x, 0, x + 2, 2] as [number, number, number, number] })), 5), [2, 1], "the crowd, not the loner");
 
 for (const w of [true, false]) {
   const s = scenes(w); assert.equal(s[0].from, 0); s.slice(1).forEach((x, i) => assert.equal(x.from, s[i].to)); assert.equal(s.some((x) => x.id === "wave"), w);
