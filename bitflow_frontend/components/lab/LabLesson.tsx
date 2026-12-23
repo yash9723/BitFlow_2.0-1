@@ -1,26 +1,26 @@
 "use client";
 /**
  * components/lab/LabLesson.tsx — one Board Lab lesson: the editor, the design running live on
- * the 3D board (synthesized in the browser, lib/gate-sim at the lesson's clock rate), grading
+ * the 3D board (synthesized in the browser, run by lib/lab/engine.ts in a worker at the lesson's clock rate), grading
  * against the lesson's goals (lib/lab/run.ts grade), and building it for a real board for /flash.
  */
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { GateSim, toNumber, type BoardNetlist } from "@/lib/gate-sim";
+import { toNumber, type BoardNetlist } from "@/lib/gate-sim";
 import { synthesizeDesign, synthToolsLoaded, bitstreamToolsLoaded, buildBitstreamInBrowser } from "@/lib/synth/client";
-import { UartReceiver, UartTransmitter } from "@/lib/uart";
-import { isHex, isSeg, segmentsOf } from "@/lib/board-io";
 import { BOARDS, buildsInBrowser, type BoardId } from "@/lib/synth/boards";
 import { FLASH } from "@/lib/flash";
 import { downloadBlob } from "@/lib/api";
 import { putBitstream } from "@/lib/bitstream-handoff";
 import { LESSONS, lessonBySlug, lessonIndex } from "@/lib/lab/lessons";
-import { UART_CYCLES, boardDesign, grade, missingParts, simHz, simParams, withParams, type GoalResult } from "@/lib/lab/run";
+import { boardDesign, grade, missingParts, simHz, simParams, withParams, type GoalResult } from "@/lib/lab/run";
 import { doneLessons, loadDraft, markDone, saveDraft } from "@/lib/lab/progress";
 import { useCelebrate } from "@/components/pixel/CelebrationProvider";
 import { EMPTY_VIEW, type Addon, type BoardHandle, type BoardView } from "./Board3D";
-import { KEY_FACES, Keypad, ServoMeter, ShiftRegister595 } from "@/lib/lab/peripherals";
+import { autoWire } from "@/lib/lab/parts";
+import { KEY_FACES } from "@/lib/lab/peripherals";
+import { useLab, type LabView } from "@/hooks/useLab";
 import { VIEWS, viewFor, type ViewId } from "@/lib/lab/boards3d";
 import { rich } from "./rich";
 import { useAuth } from "@/hooks/useAuth";
@@ -46,7 +46,7 @@ type Flash = { kind: "idle" } | { kind: "building" } | { kind: "error"; text: st
 
 const fmt = (name: string, width: number, v: number) =>
   /^hex/.test(name) ? v.toString(16).toUpperCase() : width > 1 ? `${width}'b${v.toString(2).padStart(width, "0")}` : String(v);
-const hzText = (hz: number) => (hz >= 1000 ? `${hz / 1000} kHz` : `${hz} Hz`);
+const hzText = (hz: number) => (hz >= 1e6 ? `${+(hz / 1e6).toFixed(2)} MHz` : hz >= 1000 ? `${hz / 1000} kHz` : `${hz} Hz`);
 
 export default function LabLesson({ slug }: { slug: string }) {
   const lesson = lessonBySlug(slug)!;
@@ -70,18 +70,18 @@ export default function LabLesson({ slug }: { slug: string }) {
 
   const boardRef = useRef<BoardHandle>(null);
   const net = useRef<{ code: string; net: BoardNetlist } | null>(null);
-  const sim = useRef<GateSim | null>(null);
+  const loaded = useRef(false);
   const inputsRef = useRef(inputs);
-  const clock = useRef(0);
   const timeRef = useRef<HTMLSpanElement>(null);
-  const io = useRef({ toDesign: new UartTransmitter(UART_CYCLES), fromDesign: new UartReceiver(UART_CYCLES) });
   const logged = useRef<Record<string, { value: number; at: number }>>({});
-  const extras = useRef({ keypad: new Keypad(), sr: new ShiftRegister595(), servo: new ServoMeter() });
+  const widths = useRef<Record<string, number>>({});
   const audio = useRef<{ ctx: AudioContext; osc: OscillatorNode; gain: GainNode } | null>(null);
   const [sound, setSound] = useState(false);
   const soundRef = useRef(false);
   const [typedLine, setTypedLine] = useState("");
   const [keysDown, setKeysDown] = useState<boolean[]>(Array(16).fill(false));
+  /** How much of the lesson's clock this device manages, when that's clearly less than all of it. */
+  const [speed, setSpeed] = useState(1);
   // The waveform tab: every port but the clock, recorded only while the tab is open.
   const trace = useRef<Trace | null>(null);
   const [waveOpen, setWaveOpen] = useState(false);
@@ -140,134 +140,70 @@ export default function LabLesson({ slug }: { slug: string }) {
     return net.current.net;
   }, [code, lesson]);
 
-  const drive = (s: GateSim, name: string, value: number[]) => { if (name in s.ports) s.set(name, value); };
+  const onView = (m: LabView) => {
+    const v = m.views as { leds?: number[]; rgb?: number[]; digits?: number[][]; serial?: { text: string }; buzzer?: number; servo?: number | null; sr?: number; keypad?: boolean[] };
+    const buzz = v.buzzer ?? 0;
+    boardRef.current?.update({
+      leds: v.leds ?? EMPTY_VIEW.leds, rgb: v.rgb ?? EMPTY_VIEW.rgb, digits: v.digits ?? EMPTY_VIEW.digits, ...inputsRef.current,
+      extra: { buzz, servo: v.servo ?? null, sr: Array.from({ length: 8 }, (_, i) => ((v.sr ?? 0) >> i) & 1), keys: v.keypad ?? Array(16).fill(false) },
+    });
+    const a = audio.current;
+    if (a) {
+      a.gain.gain.setTargetAtTime(soundRef.current && buzz > 20 ? 0.04 : 0, a.ctx.currentTime, 0.01);
+      if (buzz > 20) a.osc.frequency.setTargetAtTime(buzz, a.ctx.currentTime, 0.01);
+    }
+    if (timeRef.current) timeRef.current.textContent = `${(m.cycles / hz).toFixed(1)} s`;
+    setSpeed((s) => { const now = m.speed > 0.9 ? 1 : Math.round(m.speed * 20) / 20; return s === now ? s : now; });
+    if (v.serial?.text) setSerial((t) => (t + v.serial!.text.replace(/\r/g, "")).slice(-2000));
+
+    // The pin log: each output's value as it changes.
+    const now = performance.now(), lines: string[] = [];
+    for (const [name, value] of Object.entries(m.values)) {
+      if (name === "tx") continue;
+      const prev = logged.current[name];
+      if (prev && (prev.value === value || now - prev.at < LOG_GAP_MS)) continue;
+      logged.current[name] = { value, at: now };
+      if (prev) lines.push(`${(m.cycles / hz).toFixed(2).padStart(7)} s  ${name} = ${fmt(name, widths.current[name] ?? 1, value)}`);
+    }
+    if (lines.length) setLog((l) => [...l, ...lines].slice(-LOG_LINES));
+  };
+  const lab = useLab({
+    onView,
+    onTrace: ({ trace: t }) => { trace.current = t; setWaveEmpty(!t.steps.length); if (t.steps.length) setWave(traceToParsed(t)); },
+    onError: (text) => { loaded.current = false; setReady(false); setStatus({ kind: "error", text }); },
+  });
+  const recordAll = useCallback(() => {
+    const refs = Object.keys(widths.current).filter((n) => n !== "clk");
+    lab.post({ t: "record", refs: waveOpenRef.current ? refs : [], depth: WAVE_CYCLES, trigger: null });
+  }, [lab]);
 
   /** Load the design onto the board: registers at 0, inputs as they are now. */
   const power = useCallback(async () => {
     const n = await synthesize();
     if (!n) return;
-    try {
-      const s = new GateSim(n);
-      drive(s, "rx", [1]);
-      drive(s, "col", [1, 1, 1, 1]);   // keypad columns are pulled up
-      extras.current = { keypad: extras.current.keypad, sr: new ShiftRegister595(), servo: new ServoMeter() };
-      drive(s, "btn", inputsRef.current.btn);
-      drive(s, "sw", inputsRef.current.sw);
-      sim.current = s;
-      clock.current = 0;
-      io.current = { toDesign: new UartTransmitter(UART_CYCLES), fromDesign: new UartReceiver(UART_CYCLES) };
-      logged.current = {};
-      trace.current = null;
-      setWave(null);
-      setLog([]); setSerial("");
-      setReady(true); setRunning(true);
-    } catch (e) {
-      setStatus({ kind: "error", text: (e as Error).message });
-    }
-  }, [synthesize]);
-
-  // Run: the cycles owed since the last frame, with lights shown at the share of cycles they were on.
-  useEffect(() => {
-    if (!ready) return;
-    let raf = 0, last = performance.now(), owed = 0;
-    const tick = (now: number) => {
-      const s = sim.current;
-      if (!s) return;
-      const clocked = running && "clk" in s.ports;
-      let n = 0;
-      if (clocked) { owed += ((now - last) * hz) / 1000; n = Math.min(Math.floor(owed), Math.ceil(hz / 15)); owed = Math.min(owed - n, hz / 15); }
-      last = now;
-      const outs = Object.entries(s.ports).filter(([, p]) => p.direction !== "input");
-      const digitPorts = outs.filter(([name, p]) => isSeg({ name, width: p.bits.length }) || isHex({ name, width: p.bits.length }));
-      const leds = Array(6).fill(0), rgb = [0, 0, 0], digits = EMPTY_VIEW.digits.map((d) => d.map(() => 0));
-      let received = "";
-      const ex = extras.current, hasKeys = "row" in s.ports && "col" in s.ports, hasSr = "sr_clk" in s.ports;
-      const hasServo = "servo" in s.ports, hasBuzz = "buzz" in s.ports;
-      let buzzEdges = 0, buzzLast = hasBuzz ? s.get("buzz")[0] : 0;
-      if (waveOpenRef.current && !trace.current) {
-        trace.current = { probes: Object.entries(s.ports).filter(([name]) => name !== "clk").map(([name, p]) => ({ name, width: p.bits.length })), steps: [] };
-      }
-      const rec = waveOpenRef.current ? trace.current : null;
-      const sample = () => {
-        if ("led" in s.ports) s.get("led").forEach((b, i) => { if (i < 6) leds[i] += b; });
-        if ("rgb" in s.ports) { const [b, g, r] = s.get("rgb"); rgb[0] += r; rgb[1] += g; rgb[2] += b; }
-        for (const [name, p] of digitPorts) {
-          const d = Number(/(\d+)$/.exec(name)?.[1] ?? 0);
-          if (d < 4) segmentsOf({ name, width: p.bits.length }, s.get(name)).forEach((b, k) => { if (k < 8) digits[d][k] += b; });
-        }
-      };
-      try {
-        for (let i = 0; i < n; i++) {
-          drive(s, "rx", [io.current.toDesign.next()]);
-          if (hasKeys) { const c = ex.keypad.cols(toNumber(s.get("row"))); drive(s, "col", [0, 1, 2, 3].map((b) => (c >> b) & 1)); }
-          s.set("clk", [1]); s.set("clk", [0]);
-          if (hasSr) ex.sr.step(s.get("sr_data")[0], s.get("sr_clk")[0], s.get("sr_latch")[0]);
-          if (hasServo) ex.servo.sample(s.get("servo")[0]);
-          if (hasBuzz) { const b = s.get("buzz")[0]; if (b && !buzzLast) buzzEdges++; buzzLast = b; }
-          if ("tx" in s.ports) {
-            const r = io.current.fromDesign.sample(s.get("tx")[0]);
-            if (r !== null) received += r === "error" ? "�" : String.fromCharCode(r);
-          }
-          sample();
-          rec?.steps.push(rec.probes.map((p) => toNumber(s.get(p.name))));
-        }
-        if (rec && !("clk" in s.ports)) {   // no clock: one step per change of the ports (a switch flipped)
-          const row = rec.probes.map((p) => toNumber(s.get(p.name)));
-          if (row.join() !== rec.steps.at(-1)?.join()) rec.steps.push(row);
-        }
-        if (rec && rec.steps.length > WAVE_CYCLES) rec.steps.splice(0, rec.steps.length - WAVE_CYCLES);
-        if (n === 0) sample();
-      } catch (e) {
-        setRunning(false);
-        setStatus({ kind: "error", text: (e as Error).message });
-        return;
-      }
-      clock.current += n;
-      const k = Math.max(n, 1);
-      const buzzHz = n > 0 ? (buzzEdges * hz) / n : 0;
-      const v: BoardView = {
-        leds: leds.map((x) => x / k), rgb: rgb.map((x) => x / k), digits: digits.map((d) => d.map((x) => x / k)), ...inputsRef.current,
-        extra: { buzz: buzzHz, servo: ex.servo.angle(hz), sr: Array.from({ length: 8 }, (_, i) => (ex.sr.out >> i) & 1), keys: Array.from({ length: 16 }, (_, i) => ex.keypad.pressed.has(i)) },
-      };
-      const a = audio.current;
-      if (a) {
-        a.gain.gain.setTargetAtTime(soundRef.current && buzzHz > 20 ? 0.04 : 0, a.ctx.currentTime, 0.01);
-        if (buzzHz > 20) a.osc.frequency.setTargetAtTime(buzzHz, a.ctx.currentTime, 0.01);
-      }
-      boardRef.current?.update(v);
-      if (timeRef.current) timeRef.current.textContent = `${(clock.current / hz).toFixed(1)} s`;
-      if (received) setSerial((t) => (t + received.replace(/\r/g, "")).slice(-2000));
-
-      // The pin log: each output's value as it changes.
-      const lines: string[] = [];
-      for (const [name, p] of outs) {
-        if (name === "tx") continue;
-        const value = toNumber(s.get(name)), prev = logged.current[name];
-        if (prev && (prev.value === value || now - prev.at < LOG_GAP_MS)) continue;
-        logged.current[name] = { value, at: now };
-        if (prev) lines.push(`${(clock.current / hz).toFixed(2).padStart(7)} s  ${name} = ${fmt(name, p.bits.length, value)}`);
-      }
-      if (lines.length) setLog((l) => [...l, ...lines].slice(-LOG_LINES));
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [ready, running, hz]);
+    widths.current = Object.fromEntries(Object.entries(n.ports).map(([name, p]) => [name, p.bits.length]));
+    logged.current = {}; trace.current = null;
+    setWave(null); setLog([]); setSerial(""); setSpeed(1);
+    lab.post({ t: "load", net: n, hz, parts: autoWire(n.ports) });
+    loaded.current = true;
+    for (const [part, name] of [["buttons", "btn"], ["switches", "sw"]] as const) lab.post({ t: "send", part, message: toNumber(inputsRef.current[name]) });
+    recordAll();
+    setReady(true); setRunning(true);
+  }, [synthesize, lab, hz, recordAll]);
 
   const setInput = useCallback((name: "btn" | "sw", i: number, value: number) => {
     const next = { ...inputsRef.current, [name]: inputsRef.current[name].map((b, k) => (k === i ? value : b)) };
     inputsRef.current = next;
     setInputs(next);
-    if (!sim.current) boardRef.current?.update({ ...EMPTY_VIEW, ...next });
-    try { if (sim.current) drive(sim.current, name, next[name]); } catch (e) { setStatus({ kind: "error", text: (e as Error).message }); }
-  }, []);
+    if (loaded.current) lab.post({ t: "send", part: name === "btn" ? "buttons" : "switches", message: toNumber(next[name]) });
+    else boardRef.current?.update({ ...EMPTY_VIEW, ...next });
+  }, [lab]);
   const onButton = useCallback((i: number, down: boolean) => setInput("btn", i, down ? 1 : 0), [setInput]);
   const onSwitch = useCallback((i: number) => setInput("sw", i, 1 - inputsRef.current.sw[i]), [setInput]);
   const onKey = useCallback((k: number, down: boolean) => {
-    const pressed = extras.current.keypad.pressed;
-    if (down) pressed.add(k); else pressed.delete(k);
-    setKeysDown(Array.from({ length: 16 }, (_, i) => pressed.has(i)));
-  }, []);
+    lab.send("keypad", { key: k, down });
+    setKeysDown((d) => (d[k] === down ? d : d.map((x, i) => (i === k ? down : x))));
+  }, [lab]);
   /** Sound needs a click to start (browsers' autoplay rule): the toggle is that click. */
   const toggleSound = () => {
     if (!audio.current) {
@@ -283,7 +219,7 @@ export default function LabLesson({ slug }: { slug: string }) {
   useEffect(() => () => { audio.current?.ctx.close(); }, []);
   const sendLine = () => {
     if (!typedLine) return;
-    io.current.toDesign.send(new TextEncoder().encode(`${typedLine}\n`));
+    lab.send("serial", `${typedLine}\n`);
     setSerial((t) => `${t}> ${typedLine}\n`);
     setTypedLine("");
   };
@@ -322,13 +258,9 @@ export default function LabLesson({ slug }: { slug: string }) {
   const toggleWave = (open: boolean) => {
     setWaveOpen(open);
     waveOpenRef.current = open;
-    if (!open) trace.current = null;   // a gap in the recording would read as a flat signal
+    if (loaded.current) recordAll();   // closing stops it: a gap in the recording would read as a flat signal
   };
-  const captureWave = () => {
-    const captured = !!trace.current?.steps.length;
-    setWaveEmpty(!captured);
-    if (captured) setWave(traceToParsed(trace.current!));
-  };
+  const captureWave = () => lab.post({ t: "capture" });
 
   const passed = results?.every((g) => g.ok) ?? false;
   const next = LESSONS[lessonIndex(slug) + 1];
@@ -374,12 +306,12 @@ export default function LabLesson({ slug }: { slug: string }) {
               {status.kind === "building" ? "Synthesizing…" : ready ? "Reload the design" : "Run on the board"}
             </button>
             {ready && hasClock && (
-              <button className={`${btnCls} ${running ? "border-warn/50 text-warn" : "border-rim text-pale"}`} onClick={() => setRunning((r) => !r)}>
+              <button className={`${btnCls} ${running ? "border-warn/50 text-warn" : "border-rim text-pale"}`} onClick={() => { setRunning(!running); lab.post({ t: "run", on: !running }); }}>
                 {running ? "Pause" : "Resume"}
               </button>
             )}
             <span className="ml-auto font-mono text-[10px] text-dim">
-              {ready ? <>{hasClock ? `clock ${hzText(hz)} · ` : ""}<span ref={timeRef}>0.0 s</span></> : "drag to turn · scroll to zoom"}
+              {ready ? <>{hasClock ? `clock ${hzText(hz)}${speed < 1 ? `, running at ${Math.round(speed * 100)}%` : ""} · ` : ""}<span ref={timeRef}>0.0 s</span></> : "drag to turn · scroll to zoom"}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-1 px-3 py-1.5 border-b border-rim" role="radiogroup" aria-label="Board to show">
