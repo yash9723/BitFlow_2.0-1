@@ -18,6 +18,9 @@ def test_request_checks():
     assert any("include" in e for e in bad('`include "x.v"\n' + COUNTER))
     assert any("$readmemh" in e for e in bad(COUNTER.replace("endmodule", 'initial $readmemh("/etc/passwd", q);\nendmodule')))
     assert bad("// `include in a comment is fine\n" + COUNTER) == []
+    hidden = 'module x; localparam A = "/*"; endmodule\n`include "/etc/passwd"\nmodule y; localparam B = "*/"; endmodule\n'
+    assert any("include" in e for e in bad(hidden + COUNTER)), "a comment mark in a string hides nothing"
+    assert any("macro" in e for e in bad("`define R readmemh\n" + COUNTER.replace("endmodule", "initial $`R(\"f\", q);\nendmodule")))
     assert any("no module" in e for e in bad(COUNTER, top="nope"))
     assert any("identifier" in e for e in bad(COUNTER, top="x; touch y"))
     assert any("no port" in e for e in bad(COUNTER, clock="clk2"))

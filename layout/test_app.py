@@ -1,8 +1,11 @@
 """layout/test_app.py: checks for app.py's request handling and LibreLane job outcome, no Docker needed
 (python layout/test_app.py, or pytest; needs the service's requirements)."""
 import json
+import os
 import pathlib
 import tempfile
+import threading
+import time
 
 from fastapi import HTTPException
 
@@ -108,6 +111,83 @@ def test_stopped_run_is_failed():
         assert len(calls) == 2 and st["state"] == "failed", st
         assert "Placement ran out of room" in st["message"] and st["results"]["problems"][0]["fixes"]
         assert not (run / "final").exists()
+
+
+def test_one_job_per_container():
+    """RUNNER=direct: a second job waits while the first is wanted, then gets a new container; a poll can wait for news."""
+    def post(user, code=COUNTER):
+        try:
+            r = app.submit(app.JobIn(verilog=code, top="counter", clock="clk", period_ns=10), {"sub": user})
+            return (r.status_code, r.background.func) if isinstance(r, app.JSONResponse) else r
+        except HTTPException as e:
+            return e.status_code
+
+    with tempfile.TemporaryDirectory() as t:
+        app.JOBS, app.DIRECT = pathlib.Path(t), True
+        app._q.put = lambda _: None
+        app.ENGINE, app.ENGINE_KEY = "librelane", "ll|1"
+        app._active.clear()
+        app._only.clear()
+        try:
+            other, fresh = COUNTER + "// v2\n", (503, os._exit)
+            jid = post("alice")["id"]
+            assert post("alice")["id"] == jid, "the same inputs are the same job"
+            assert post("bob", other) == 429 and post("alice", other) == 429, "busy"
+            app._only["seen"] -= app.ABANDONED_S + 1
+            assert post("bob", other) == fresh, "nobody waits for it any more"
+
+            t0 = time.time()
+            threading.Timer(0.7, lambda: app.write_status(jid, state="running", stage="routing")).start()
+            assert app.status(jid, {"sub": "alice"}, wait=20)["stage"] == "routing" and 0.5 < time.time() - t0 < 5, "answers at the news"
+            assert time.time() - app._only["seen"] < 2 and post("bob", other) == 429, "asking keeps it"
+
+            app.write_status(jid, state="done")
+            assert app.status(jid, {"sub": "alice"}, wait=20)["state"] == "done", "a finished job answers at once"
+            assert post("bob", other) == 429 and post("alice", other) == fresh, "time to load the pictures, unless it's their own next one"
+            app._only["seen"] -= app.GRACE_S + 1
+            assert post("bob", other) == fresh
+            app.write_status(jid, state="failed")
+            assert post("alice") == fresh, "never a second job, not even the same one after a failure"
+        finally:
+            app.DIRECT = False
+            app._only.clear()
+
+
+def test_run_here():
+    """RUNNER=direct: folders by their own names, the tools don't see the service's settings, and a timeout ends all of them."""
+    if os.name == "nt":
+        return
+    with tempfile.TemporaryDirectory() as t:
+        d = pathlib.Path(t)
+        app.WORK_LINK, os.environ["JWT_PUBLIC_KEY"] = str(d / "link"), "k"
+        (d / "a").mkdir()
+        (d / "a" / "f").write_text("hello")
+        assert app._run_here([f"{d}/a:/run:ro"], "cat /run/f; echo x/run/f; echo [$JWT_PUBLIC_KEY]", 5) == (0, "hellox/run/f\n[]\n")
+        assert app._run_here([f"{d}/a:/work"], f"cat {d}/link/f; exit 3", 5) == (3, "hello")
+        t0 = time.time()
+        assert app._run_here([], f"(sleep 3; touch {d}/late) & sleep 30", 1) == (124, "") and time.time() - t0 < 3
+        time.sleep(3)
+        assert not (d / "late").exists(), "a tool outlived its time"
+
+
+def test_token():
+    """Only the site's layout tokens."""
+    import jwt
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    key, other = ec.generate_private_key(ec.SECP256R1()), ec.generate_private_key(ec.SECP256R1())
+    app.PUBLIC_KEY = key.public_key().public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo).decode()
+
+    def tries(token):
+        try:
+            return app.auth(type("C", (), {"credentials": token}))["sub"]
+        except HTTPException as e:
+            return e.status_code
+    good = {"purpose": "layout", "sub": "u1", "exp": time.time() + 60}
+    assert tries(jwt.encode(good, key, "ES256")) == "u1"
+    for bad in (jwt.encode(good, other, "ES256"), jwt.encode(good, None, "none"), jwt.encode(good, "secret" * 8, "HS256"), "x.y.z", "",
+                *(jwt.encode(good | c, key, "ES256") for c in ({"purpose": "simulate"}, {"aud": "bitflow-pair"}, {"exp": time.time() - 5}))):
+        assert tries(bad) == 401, bad
 
 
 if __name__ == "__main__":

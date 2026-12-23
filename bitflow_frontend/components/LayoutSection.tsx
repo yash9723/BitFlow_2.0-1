@@ -1,9 +1,10 @@
 "use client";
 /**
  * components/LayoutSection.tsx — "Place and route": the design as a real chip layout, from Verilog to GDS
- * (POST /api/layout → layout service, OpenROAD-flow-scripts on SkyWater 130 nm). Inside the ASIC panel,
- * after its pre-layout estimates. Submits once, polls the job every 2 s, then shows the layout pictures
- * OpenROAD drew, the area, timing after routing and DRC count, and a GDS download.
+ * (POST /api/layout → layout service, LibreLane on SkyWater 130 nm). Inside the ASIC panel, after its pre-layout
+ * estimates. There is one machine: while it has someone else's layout this waits and asks again. Then it follows the job,
+ * shows the area, timing after routing and checks, and keeps the pictures and the GDS in this page, because the machine
+ * forgets them as soon as the next layout starts.
  */
 import ChipViewer from "@/components/ChipViewer";
 import dynamic from "next/dynamic";
@@ -59,42 +60,71 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState("final_all.webp");
   const timer = useRef<ReturnType<typeof setTimeout>>();
+  const [waiting, setWaiting] = useState<string | null>(null);     // why it isn't our turn yet
+  const [kept, setKept] = useState<Record<string, string>>({});    // file -> its copy in this page, "" when it couldn't be loaded
+  const urls = useRef<string[]>([]), turn = useRef(0);             // `turn`: a newer layout, or a closed page, makes the old one's answers stale
+  const forget = () => { turn.current++; clearTimeout(timer.current); urls.current.forEach((u) => URL.revokeObjectURL(u)); urls.current = []; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the page goes
+  useEffect(() => forget, []);
 
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const keep = (j: Job, mine: number) => Promise.all((j.files ?? []).map(async (name) => {
+    const load = () => fetch(`/api/layout/${j.id}/files/${name}`).then((res) => (res.ok ? res.blob() : null)).catch(() => null);
+    const blob = (await load()) ?? (await load());
+    if (turn.current !== mine) return;
+    const url = blob ? URL.createObjectURL(blob) : "";
+    if (url) urls.current.push(url);
+    setKept((k) => ({ ...k, [name]: url }));
+  }));
 
   // designCode/top/periodNs are this render's: the values the layout was started with
-  const poll = (id: string) => {
+  // the server answers when something changes, so ask again at once; a missed answer is only given up on after a few tries
+  const poll = (id: string, misses = 0) => {
+    const mine = turn.current;
     timer.current = setTimeout(async () => {
       const res = await fetch(`/api/layout/${id}`).catch(() => null);
       const data = res ? await res.json().catch(() => null) : null;
-      if (!res?.ok || !data) { setError(data?.error ?? "Lost touch with the layout service."); return; }
+      if (turn.current !== mine) return;
+      if (!res?.ok || !data) {
+        if (res?.status !== 404 && misses < 4) return poll(id, misses + 1);
+        setJob(null); setError(data?.error ?? "Lost touch with the layout service."); return;
+      }
       setJob(data);
-      if (data.state === "queued" || data.state === "running") poll(id);
-      else if (data.state === "done" && data.results) onDone?.({ results: data.results, designCode, top, periodNs: data.periodNs ?? periodNs });
-    }, 2000);
+      if (data.state === "queued" || data.state === "running") return poll(id);
+      void keep(data, mine);
+      if (data.state === "done" && data.results) onDone?.({ results: data.results, designCode, top, periodNs: data.periodNs ?? periodNs });
+    }, misses ? 3000 : 300);
   };
 
   // fix-sheet changes: flow settings, and the clock period when a fix slows the clock (kept until Reset)
   const [changes, setChanges] = useState<{ ov: Record<string, string>; periodNs: number | null }>({ ov: {}, periodNs: null });
   const [srcOpen, setSrcOpen] = useState<string | null>(null);     // which number's source is shown (SourceView)
 
-  const start = async (next = changes) => {
-    clearTimeout(timer.current);
+  const [starting, setStarting] = useState(false);
+  const stopWaiting = () => { forget(); setWaiting(null); setStarting(false); };
+
+  const start = async (next = changes, again = false) => {
+    forget();
+    const mine = turn.current;
+    setKept({});
     setChanges(next);
     setSrcOpen(null);
-    setError(null); setJob(null); setView("final_all.webp"); onDone?.(null);
+    setError(null); setStarting(true);
+    if (!again) { setWaiting(null); setJob(null); setView("final_all.webp"); onDone?.(null); }
     const res = await fetch("/api/layout", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ designCode, top, clock: clock ?? "", periodNs: next.periodNs ?? periodNs, language,
                              ...(Object.keys(next.ov).length ? { overrides: next.ov } : {}) }),
     }).catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : {};
+    if (turn.current !== mine) return;
+    if (data.busy) { setWaiting(data.error); timer.current = setTimeout(() => start(next, true), 8000); return; }
+    setWaiting(null); setStarting(false);
     if (!res?.ok) { setError(data.error ?? "The layout couldn't start."); return; }
     setJob({ id: data.id, state: data.state, stage: null, message: null, results: null });
     poll(data.id);
   };
 
-  const busy = job?.state === "queued" || job?.state === "running";
+  const busy = starting || job?.state === "queued" || job?.state === "running";
   const r = job?.results;
   // the pictures: KLayout's views of a LibreLane run (layout/render_views.py, each stage it reached), else the files
   // the flow drew (ORFS's six, LibreLane's one PNG); all zoomable
@@ -106,6 +136,8 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
   if (job?.files?.includes(GDS_FILE)) pics.push({ file: GDS_FILE, label: "Interactive", um: null,
     blurb: "The routed GDS itself: zoom into any cell, switch layers, point at a cell for its name, and cut a cross-section to see the metal stack." });
   const pic = pics.find((p) => p.file === view) ?? pics[0];
+  const notYet = (file: string) => (kept[file] === "" ? <p className="font-mono text-[11px] text-warn">This picture couldn&apos;t be loaded. Run the layout again to see it.</p>
+    : <p className="flex items-center gap-2 font-mono text-[11px] text-ghost"><PixelSpinner size={10} /> Loading the picture…</p>);
   const pictures = pic && job ? (
     <div className="space-y-1.5">
       <div role="tablist" aria-label="Layout views" className="flex flex-wrap gap-1">
@@ -116,8 +148,8 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
       </div>
       {pic.blurb && <p className="font-mono text-[11px] text-ghost">{pic.blurb}</p>}
       {pic.file === GDS_FILE
-        ? <GdsViewer url={`/api/layout/${job.id}/files/${GDS_FILE}`} name={top} />
-        : <ChipViewer src={`/api/layout/${job.id}/files/${pic.file}`} alt={`${top}: ${pic.label} view of the layout`} widthUm={pic.um} />}
+        ? kept[GDS_FILE] ? <GdsViewer url={kept[GDS_FILE]} name={top} /> : notYet(GDS_FILE)
+        : kept[pic.file] ? <ChipViewer src={kept[pic.file]} alt={`${top}: ${pic.label} view of the layout`} widthUm={pic.um} /> : notYet(pic.file)}
     </div>
   ) : null;
   const slack = r ? r.slack_ns ?? r.wns_ns : null;
@@ -142,12 +174,12 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
         <div>
           <h3 className="font-mono text-[10px] uppercase tracking-widest text-dim">Place and route · real chip layout</h3>
           <p className="font-mono text-[11px] text-ghost">
-            OpenROAD places every cell and routes every wire on SkyWater 130 nm, then checks timing with real wire delays. About a minute.
+            OpenROAD places every cell and routes every wire on SkyWater 130 nm, then checks timing with real wire delays. A small design takes about a minute and a half.
           </p>
         </div>
         <button onClick={() => start()} disabled={busy}
                 className="sig-press shrink-0 px-3 py-1.5 rounded-lg bg-phosphor text-void font-mono text-[11px] font-semibold disabled:opacity-50">
-          {busy ? "Laying out…" : job?.state === "done" ? "Run again" : `Lay out ${top}`}
+          {waiting ? "Waiting…" : busy ? "Laying out…" : job?.state === "done" ? "Run again" : `Lay out ${top}`}
         </button>
       </div>
 
@@ -155,8 +187,10 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
 
       {busy && (
         <div role="status" className="space-y-1.5 font-term text-[11px]">
-          {job?.state === "queued"
-            ? <p className="text-ghost flex items-center gap-2"><PixelSpinner size={10} /> In the queue{job.position ? ` (position ${job.position})` : ""}…</p>
+          {waiting
+            ? <p className="flex flex-wrap items-center gap-2 text-ghost"><PixelSpinner size={10} /> {waiting} It starts by itself. <button onClick={stopWaiting} className="underline hover:text-bright">Stop waiting</button></p>
+            : !job || job.state === "queued"
+            ? <p className="text-ghost flex items-center gap-2"><PixelSpinner size={10} /> Getting the machine ready…</p>
             : <ol className="flex flex-wrap gap-1.5" aria-label="Flow stages">
                 {STAGES.map((s, i) => (
                   <li key={s} className={`px-2 py-0.5 rounded border ${i < stageIdx ? "border-phosphor/40 text-phosphor" : i === stageIdx ? "border-info/60 text-info" : "border-rim text-dim"}`}>
@@ -206,9 +240,10 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
           {fixSheet}
           {pictures}
           {job.files?.includes("6_final.gds") && (
-            <a href={`/api/layout/${job.id}/files/6_final.gds`} className="inline-block font-mono text-[11px] text-bright hover:underline">
-              Download the GDS (open it in KLayout)
-            </a>
+            <p className="font-mono text-[11px] text-ghost">
+              {kept[GDS_FILE] ? <a href={kept[GDS_FILE]} download={`${top}.gds`} className="text-bright hover:underline">Download the GDS</a> : kept[GDS_FILE] === "" ? "The GDS couldn't be loaded" : "The GDS is loading"}{" "}
+              (open it in KLayout). This layout is kept only while the page is open.
+            </p>
           )}
         </div>
         </SourceCtx.Provider>

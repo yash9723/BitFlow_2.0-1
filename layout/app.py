@@ -17,6 +17,11 @@ Settings (env): JWT_PUBLIC_KEY, ORFS_IMAGE (pin a digest), JOBS_DIR, WORKERS, MA
 JOB_MEMORY, JOB_CPUS, KEEP_DAYS, LIBS_DIR (slow/fast corner libraries for sign-off timing).
 ENGINE=librelane runs LibreLane's Classic flow instead (LIBRELANE_IMAGE, PDK_DIR holding sky130A, LEC_TIMEOUT_S): same
 API and result keys, read by flow.read_librelane, failures explained by LanEx (layout/lanex).
+
+RUNNER=direct is for Google Cloud Run (layout/cloudrun), where a container can't start containers: the service runs inside
+the LibreLane image and starts the tools itself. The container is the sandbox then, so it takes ONE job in its life. A
+second one ends it (make_room) and gets a new container. The machine only has a processor while a request is open, which
+is what GET /jobs/{id}?wait= is for: a job nobody waits for stands still, costs nothing, and gives way after ABANDONED_S.
 """
 from __future__ import annotations
 
@@ -24,8 +29,10 @@ import json
 import logging
 import os
 import queue
+import re
 import shlex
 import shutil
+import signal
 import subprocess
 import threading
 import time
@@ -33,9 +40,10 @@ from pathlib import Path
 
 import jwt
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
 
 import flow
 
@@ -60,6 +68,10 @@ LL_IMAGE = os.environ.get("LIBRELANE_IMAGE", "ghcr.io/librelane/librelane:3.0.4"
 PDK_DIR = Path(os.environ.get("PDK_DIR", "/opt/bitflow-layout/pdk"))          # holds sky130A, the open_pdks build for LL_IMAGE
 LEC_TIMEOUT_S = int(os.environ.get("LEC_TIMEOUT_S", "120"))
 LL_CHECKS = "ll-1"
+DIRECT = os.environ.get("RUNNER") == "direct"
+MAX_WAIT_S = 25          # one waiting poll; the site's own time limit is longer (lib/layout.ts)
+ABANDONED_S = 90         # a running job nobody has asked about for this long: the tab is gone. A hidden tab asks once a minute.
+GRACE_S = 30             # how long a finished job keeps the container for its own learner to load the pictures
 KEEP_RUNS = os.environ.get("KEEP_RUNS") == "1"      # calibration only: keep the tool run folders
 ENGINE_KEY = f"{LL_IMAGE}|{LL_CHECKS}" if ENGINE == "librelane" else f"{IMAGE}|{CHECKS_VERSION}"   # in the job id
 
@@ -72,9 +84,12 @@ STAGES = [("1_", "synthesis"), ("2_", "floorplan"), ("3_", "placement"), ("4_", 
 
 app = FastAPI(title="BitFlow layout", docs_url=None, redoc_url=None)
 _bearer = HTTPBearer()
+WORK_LINK = "/tmp/work"                                       # where the image's /work points
+NO_NETWORK = shlex.split(os.environ.get("NO_NETWORK", ""))     # a prefix that takes the network away, where there is one
 _q: "queue.Queue[str]" = queue.Queue()
 _lock = threading.Lock()
 _active: dict[str, str] = {}      # user -> job id while queued or running
+_only: dict = {}                  # RUNNER=direct: this container's one job, {"id", "user", "seen"}
 
 
 def auth(c: HTTPAuthorizationCredentials = Depends(_bearer)) -> dict:
@@ -85,7 +100,7 @@ def auth(c: HTTPAuthorizationCredentials = Depends(_bearer)) -> dict:
         claims = jwt.decode(c.credentials, PUBLIC_KEY, algorithms=["ES256"], options={"verify_aud": False})
     except jwt.InvalidTokenError:
         raise HTTPException(401, "Invalid or expired token.")
-    if claims.get("aud"):
+    if claims.get("aud") or claims.get("purpose") != "layout":
         raise HTTPException(401, "This token can't use the layout service.")
     return claims
 
@@ -131,6 +146,26 @@ def write_status(jid: str, **kv) -> dict:
     return st
 
 
+def seen(jid: str) -> None:
+    if _only.get("id") == jid:
+        _only["seen"] = time.time()
+
+
+def make_room(user: str) -> JSONResponse | None:
+    """RUNNER=direct: None if this container hasn't had its job yet. Otherwise it's busy (429), or nobody needs it any
+    more: it answers 503 and ends, and the same request sent again gets a new one."""
+    if not _only:
+        return None
+    running = (read_status(_only["id"]) or {}).get("state") in ("queued", "running")
+    quiet = time.time() - _only["seen"]
+    if running and quiet < ABANDONED_S:
+        raise HTTPException(429, "You already have a layout running. Wait for it to finish." if user == _only["user"]
+                            else "Someone else's layout is running. There is one machine, so yours has to wait.")
+    if not running and user != _only["user"] and quiet < GRACE_S:
+        raise HTTPException(429, "Someone else's layout has just finished. Yours can start in a moment.")
+    return JSONResponse({"detail": "Starting a clean machine. Ask again."}, 503, background=BackgroundTask(os._exit, 0))
+
+
 class JobIn(BaseModel):
     verilog: str = Field(..., max_length=flow.MAX_VERILOG_BYTES)
     top: str
@@ -170,7 +205,9 @@ def submit(body: JobIn, claims: dict = Depends(auth)):
         if st and st["state"] in ("queued", "running", "done"):
             if user not in prev:      # same inputs from another user: share the cached run, and let them read it
                 write_status(jid, owners=prev + [user])
-            return {"id": jid, "state": st["state"], "cached": st["state"] == "done"}
+            return {"id": jid, "state": st["state"], "cached": True}      # nothing new was started
+        if DIRECT and (answer := make_room(user)):
+            return answer
         if user in _active:
             raise HTTPException(429, "You already have a layout running. Wait for it to finish.")
         if _q.qsize() >= MAX_QUEUE:
@@ -186,13 +223,22 @@ def submit(body: JobIn, claims: dict = Depends(auth)):
                      top=body.top, clock=clock, period_ns=body.period_ns, platform=body.platform, overrides=ov,
                      owners=prev + [user] if user not in prev else prev)   # a failed try's submitters keep access to the retry
         _active[user] = jid
+        if DIRECT:
+            _only.update(id=jid, user=user, seen=time.time())
         _q.put(jid)
     return {"id": jid, "state": "queued", "cached": False}
 
 
 @app.get("/jobs/{jid}")
-def status(jid: str, claims: dict = Depends(auth)):
+def status(jid: str, claims: dict = Depends(auth), wait: float = 0):
+    """`wait`: hold the answer for up to that many seconds, until the job's state or stage changes."""
     st = owned_status(jid, claims)
+    before, until = (st["state"], st.get("stage")), time.time() + min(wait, MAX_WAIT_S)
+    seen(jid)
+    while st["state"] in ("queued", "running") and (st["state"], st.get("stage")) == before and time.time() < until:
+        time.sleep(0.5)
+        st = owned_status(jid, claims)
+    seen(jid)
     st.pop("owners", None)      # other users' ids are not this user's business
     if st["state"] == "queued":
         st["position"] = list(_q.queue).index(jid) + 1 if jid in _q.queue else None
@@ -205,6 +251,7 @@ def file(jid: str, name: str, claims: dict = Depends(auth)):
     if name not in FILES:
         raise HTTPException(404)
     owned_status(jid, claims)
+    seen(jid)
     p = JOBS / jid / "out" / name
     if not p.exists():
         raise HTTPException(404)
@@ -217,6 +264,8 @@ def _run(name: str, image: str, mounts: list[str], script: str, timeout: int, tm
          env: dict | None = None) -> tuple[int, str]:
     """Run `script` in a locked-down container (no network, non-root, no capabilities, read-only image, limits);
     (exit code, stdout). On timeout the container is killed by name and the code is 124."""
+    if DIRECT:
+        return _run_here(mounts, script, timeout, env)
     cmd = ["docker", "run", "--rm", "--name", name, "--network", "none", "--user", UID, "--cap-drop", "ALL",
            "--security-opt", "no-new-privileges", "--read-only", "--tmpfs", f"/tmp:rw,size={tmp}", "-e", "HOME=/tmp",
            "--memory", MEMORY, "--memory-swap", MEMORY, "--cpus", CPUS, "--pids-limit", str(pids),
@@ -227,6 +276,28 @@ def _run(name: str, image: str, mounts: list[str], script: str, timeout: int, tm
         return p.returncode, p.stdout
     except subprocess.TimeoutExpired:
         subprocess.run(["docker", "kill", name], capture_output=True)
+        return 124, ""
+
+
+def _run_here(mounts: list[str], script: str, timeout: int, env: dict | None = None) -> tuple[int, str]:
+    """RUNNER=direct: the same script on this machine, with the folders under their own paths. /work is a link in the image
+    (config files name it), so it is set once: a container has one job. The tools don't get the service's own settings."""
+    for m in mounts:
+        src, dst = m.split(":")[:2]
+        if dst == "/work":
+            if not os.path.lexists(WORK_LINK):
+                os.symlink(src, WORK_LINK)
+        elif src != dst:
+            script = re.sub(rf"(?<![\w/.-]){re.escape(dst)}(?=[/\s]|$)", lambda _: src, script)
+    mine = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "LD_LIBRARY_PATH", "JWT_PUBLIC_KEY")}
+    p = subprocess.Popen([*NO_NETWORK, "bash", "-c", script], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                         errors="replace", env=mine | {"HOME": "/tmp"} | (env or {}), start_new_session=True)
+    try:
+        out = p.communicate(timeout=timeout)[0]
+        return p.returncode, out
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)      # the tools it started too, not just the shell
+        p.wait()
         return 124, ""
 
 

@@ -7,21 +7,22 @@
  *         next one (lib/speed.ts nextPeriod), until the ladder says done. Closing the tab only pauses it: the next GET
  *         carries on. A rung that couldn't start (the service busy) is retried on the next GET.
  *
- * Code comes from the stored submission, never from the request. Starting counts against the Sandbox layout limit
- * (6 per 10 minutes); the follow-up rungs are bounded by MAX_RUNS instead. Writes are guarded on the job id that was
+ * Code comes from the stored submission, never from the request. Every rung counts as a
+ * layout (lib/layout-start.ts), up to MAX_RUNS of them. Writes are guarded on the job id that was
  * read, so two open tabs can't both move the sweep on.
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { designAsVerilog } from "@/lib/backend";
 import { GRADED_BY, layoutTarget } from "@/lib/grading";
-import { BOARD_ENGINE, isJobId, layoutConfigured, layoutFetch, layoutVerdict } from "@/lib/layout";
+import { BOARD_ENGINE, isJobId, layoutConfigured, layoutVerdict } from "@/lib/layout";
+import { layoutNews, startLayout } from "@/lib/layout-start";
 import { MAX_RUNS, nextPeriod, speedScore, type Base, type Run } from "@/lib/speed";
-import { rateLimit } from "@/lib/rate-limit";
 import { getSessionUser, signInRequired } from "@/lib/auth-utils";
 import { reportError } from "@/lib/error-log";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 /** What is laid out (lib/grading.ts layoutTarget; no wrapper in sweeps from before it existed) and the rungs so far. */
 interface Sweep { top: string; clock: string; wrapper?: string; runs: Run[] }
@@ -56,18 +57,11 @@ async function latestAccepted(userId: string, slug: string) {
 }
 
 /** Ask the layout service for a layout at `periodNs`: its job id, busy (try again later), or an error. */
-async function submitRung(sub: Row, sweep: Sweep, periodNs: number, userId: string): Promise<{ id: string } | { busy: true } | { error: string }> {
+async function submitRung(request: Request, sub: Row, sweep: Sweep, periodNs: number, userId: string): Promise<{ id: string } | { busy: true } | { error: string }> {
   const converted = await designAsVerilog(sub.designCode, sub.language);
   if ("error" in converted) return { error: converted.error };
-  const res = await layoutFetch("/jobs", userId, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ verilog: converted.verilog + (sweep.wrapper ?? ""), top: sweep.top, clock: sweep.clock, period_ns: periodNs, platform: "sky130hd" }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (res.status === 429 || res.status === 503) return { busy: true };
-  if (!res.ok || typeof data.id !== "string")
-    return { error: Array.isArray(data?.detail?.problems) ? data.detail.problems.join(" ") : data?.detail || "The layout couldn't start." };
-  return { id: data.id };
+  const s = await startLayout(request, userId, { verilog: converted.verilog + (sweep.wrapper ?? ""), top: sweep.top, clock: sweep.clock, period_ns: periodNs, platform: "sky130hd" });
+  return s.ok ? { id: s.id } : s.busy || s.status === 502 ? { busy: true } : { error: s.error };
 }
 
 /** Save, but only if no other request moved the sweep on since `expectJob` was read; returns the stored row. */
@@ -77,20 +71,20 @@ async function save(sub: Row, expectJob: string | null, data: Record<string, unk
 }
 
 /** Start the next rung, or finish the sweep with its score. */
-async function advance(sub: Row, sweep: Sweep, base: Base, userId: string, expectJob: string | null): Promise<Row> {
+async function advance(request: Request, sub: Row, sweep: Sweep, base: Base, userId: string, expectJob: string | null): Promise<Row> {
   const next = nextPeriod(base, sweep.runs);
   const finish = (message: string | null) => {
     const s = speedScore(base, sweep.runs);   // a stopped sweep keeps what its finished rungs earned
     return save(sub, expectJob, { speedState: "done", speedJobId: null, speedMessage: message, speedRuns: JSON.stringify(sweep), speedMhz: s.mhz, speedPeriodNs: s.periodNs });
   };
   if (next == null) return finish(null);
-  const started = await submitRung(sub, sweep, next, userId);
+  const started = await submitRung(request, sub, sweep, next, userId);
   if ("error" in started) return finish(`Stopped before ${next} ns: ${started.error}`);
   const run: Run = { periodNs: next, jobId: "id" in started ? started.id : null, pass: null, slackNs: null };
   return save(sub, expectJob, { speedState: "pending", speedMessage: null, speedJobId: run.jobId, speedRuns: JSON.stringify({ ...sweep, runs: [...sweep.runs, run] }) });
 }
 
-export async function GET(_req: Request, { params }: { params: { slug: string } }) {
+export async function GET(request: Request, { params }: { params: { slug: string } }) {
   const user = await getSessionUser();
   if (!user) return signInRequired();
   const { sub, error } = await latestAccepted(user.id, params.slug);
@@ -101,16 +95,16 @@ export async function GET(_req: Request, { params }: { params: { slug: string } 
 
   try {
     const cur = sweep.runs[sweep.runs.length - 1];
-    if (!cur || cur.pass !== null) return NextResponse.json(view(await advance(sub, sweep, base, user.id, sub.speedJobId)));
+    if (!cur || cur.pass !== null) return NextResponse.json(view(await advance(request, sub, sweep, base, user.id, sub.speedJobId)));
     if (!cur.jobId) {   // the service was busy when this rung was due, or its job expired: start it now
-      const started = await submitRung(sub, sweep, cur.periodNs, user.id);
+      const started = await submitRung(request, sub, sweep, cur.periodNs, user.id);
       if ("busy" in started) return NextResponse.json(view(sub, { waiting: true }));
       if ("error" in started) return NextResponse.json(view(await save(sub, sub.speedJobId, { speedState: "failed", speedMessage: started.error })));
       cur.jobId = started.id;
       return NextResponse.json(view(await save(sub, sub.speedJobId, { speedJobId: started.id, speedRuns: JSON.stringify(sweep) })));
     }
     if (!isJobId(cur.jobId)) return NextResponse.json(view(await save(sub, sub.speedJobId, { speedState: "failed", speedMessage: "The speed run lost its layout. Start it again." })));
-    const res = await layoutFetch(`/jobs/${cur.jobId}`, user.id);
+    const res = await layoutNews(cur.jobId, user.id);
     const job = await res.json().catch(() => ({}));
     if (res.status === 404) {   // the service forgot the job: run that rung again
       cur.jobId = null;
@@ -122,7 +116,7 @@ export async function GET(_req: Request, { params }: { params: { slug: string } 
     const v = job.state === "done" ? layoutVerdict(job.results) : null;
     cur.pass = !!v && v.clean && v.slack != null && v.slack >= 0;
     cur.slackNs = v?.slack ?? null;
-    return NextResponse.json(view(await advance(sub, sweep, base, user.id, sub.speedJobId)));
+    return NextResponse.json(view(await advance(request, sub, sweep, base, user.id, sub.speedJobId)));
   } catch (err) {
     await reportError("[speed-entry] poll failed:", err);
     return NextResponse.json(view(sub));   // service unreachable: still pending, ask again later
@@ -139,8 +133,6 @@ export async function POST(request: Request, { params }: { params: { slug: strin
   const base = baseOf(sub);
   if (!base) return NextResponse.json({ error: "Lay out your solution on the After layout tab first: the speed run starts from a clean layout." }, { status: 400 });
   if (sub.speedState === "pending") return NextResponse.json(view(sub));
-  const { success } = await rateLimit(request, { limit: 6, windowMs: 10 * 60_000, prefix: "layout", key: `user:${user.id}` });
-  if (!success) return NextResponse.json({ error: "Too many layouts. Please wait a few minutes." }, { status: 429 });
 
   try {
     const converted = await designAsVerilog(sub.designCode, sub.language);
@@ -149,7 +141,7 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     if ("error" in target) return NextResponse.json({ error: target.error }, { status: 422 });
     const { top, clock, wrapper } = target;
     if (!clock) return NextResponse.json({ error: "This design has no clock, so there's no clock speed to measure." }, { status: 400 });
-    return NextResponse.json(view(await advance(sub, { top, clock, wrapper, runs: [] }, base, user.id, sub.speedJobId)));
+    return NextResponse.json(view(await advance(request, sub, { top, clock, wrapper, runs: [] }, base, user.id, sub.speedJobId)));
   } catch (err) {
     await reportError("[speed-entry] start failed:", err);
     return NextResponse.json({ error: "The layout service didn't answer. Try again in a minute." }, { status: 502 });

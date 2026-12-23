@@ -1,0 +1,10 @@
+# gcloud builds submit layout --config layout/cloudrun/cloudbuild.yaml --substitutions _TAG=<commit>
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -f, cloudrun/Dockerfile, --build-arg, "TOOLS=${_REPO}/bitflow-layout-tools:3.0.4", -t, "${_REPO}/bitflow-layout:${_TAG}", .]
+images: ["${_REPO}/bitflow-layout:${_TAG}"]
+substitutions:
+  _REPO: us-east4-docker.pkg.dev/${PROJECT_ID}/cloud-run-source-deploy
+  _TAG: dev
+options: {dynamicSubstitutions: true}
+timeout: 1500s

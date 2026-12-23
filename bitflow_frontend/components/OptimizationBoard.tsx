@@ -204,7 +204,7 @@ function LayoutEntry({ slug, onDone }: { slug: string; onDone: () => void }) {
       const d: EntryState | null = r?.ok ? await r.json().catch(() => null) : null;
       if (stop) return;
       setEntry(d);
-      if (d?.state === "pending") timer = setTimeout(poll, 4000);
+      if (d?.state === "pending") timer = setTimeout(poll, 500);   // the server holds each answer until there is news
       else if (d?.state === "done") onDone();
     };
     poll();
@@ -235,7 +235,7 @@ function LayoutEntry({ slug, onDone }: { slug: string; onDone: () => void }) {
         <button onClick={start} disabled={busy}
                 className="px-2 py-0.5 border border-phosphor/60 text-phosphor hover:bg-phosphor/10 disabled:opacity-50">
           {busy ? "Starting…" : entry.state === "failed" ? "Try the layout again"
-            : entry.state === "done" ? "Lay out my latest solution again" : "Lay out my solution (about a minute)"}
+            : entry.state === "done" ? "Lay out my latest solution again" : "Lay out my solution (a minute or two)"}
         </button>
       )}
       {error && <p role="alert" className="text-danger">{error}</p>}
@@ -261,7 +261,7 @@ function SpeedEntry({ slug, onDone }: { slug: string; onDone: () => void }) {
       const d: SpeedState | null = r?.ok ? await r.json().catch(() => null) : null;
       if (stop) return;
       setS(d);
-      if (d?.state === "pending") timer = setTimeout(poll, 5000);
+      if (d?.state === "pending") timer = setTimeout(poll, d.waiting ? 8000 : 500);
       else if (d?.state === "done") onDone();
     };
     poll();

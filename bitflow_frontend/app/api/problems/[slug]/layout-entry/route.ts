@@ -7,18 +7,19 @@
  *   GET   the entry's state. While pending it asks the layout service and, once the job ends, stores the routed
  *         area, typical-corner slack and whether every sign-off check passed (lib/layout.ts layoutVerdict).
  *
- * Shares the Sandbox layout's limit (6 per 10 minutes per learner); the service runs one job per learner.
+ * Starts count like any other layout (lib/layout-start.ts).
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { designAsVerilog } from "@/lib/backend";
 import { GRADED_BY, layoutTarget } from "@/lib/grading";
-import { BOARD_ENGINE, BOARD_PERIOD_NS, engineOf, isJobId, layoutConfigured, layoutFetch, layoutVerdict } from "@/lib/layout";
-import { rateLimit } from "@/lib/rate-limit";
+import { BOARD_ENGINE, BOARD_PERIOD_NS, engineOf, isJobId, layoutConfigured, layoutVerdict } from "@/lib/layout";
+import { layoutNews, startLayout } from "@/lib/layout-start";
 import { getSessionUser, signInRequired } from "@/lib/auth-utils";
 import { reportError } from "@/lib/error-log";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 const ENTRY = { id: true, layoutJobId: true, layoutState: true, layoutMessage: true, layoutAreaUm2: true,
                 layoutSlackNs: true, layoutPeriodNs: true, layoutClean: true, layoutEngine: true, createdAt: true } as const;
@@ -52,9 +53,9 @@ export async function GET(_req: Request, { params }: { params: { slug: string } 
   if (sub.layoutState !== "pending" || !sub.layoutJobId || !isJobId(sub.layoutJobId)) return NextResponse.json({ ...view(sub), solved: true });
 
   try {
-    const res = await layoutFetch(`/jobs/${sub.layoutJobId}`, user.id);
+    const res = await layoutNews(sub.layoutJobId, user.id);
     const job = await res.json().catch(() => ({}));
-    if (res.status === 404) {    // the service keeps jobs for a week
+    if (res.status === 404) {    // the machine has gone on to someone else's job, or stopped
       const s = await prisma.submission.update({ where: { id: sub.id }, data: { layoutState: "failed", layoutMessage: "The layout expired before it was read. Lay it out again." }, select: ENTRY });
       return NextResponse.json({ ...view(s), solved: true });
     }
@@ -79,8 +80,6 @@ export async function POST(request: Request, { params }: { params: { slug: strin
   if (!sub) return NextResponse.json({ error: "Solve the problem first: the board lays out your accepted solution." }, { status: 400 });
   if (sub.layoutState === "pending") return NextResponse.json(view(sub));
   // a finished entry may be laid out again (e.g. after the scoring changes); the service caches identical jobs
-  const { success } = await rateLimit(request, { limit: 6, windowMs: 10 * 60_000, prefix: "layout", key: `user:${user.id}` });
-  if (!success) return NextResponse.json({ error: "Too many layouts. Please wait a few minutes." }, { status: 429 });
 
   const fail = async (message: string, status = 422) => {
     await prisma.submission.update({ where: { id: sub.id }, data: { layoutState: "failed", layoutMessage: message, layoutJobId: null } });
@@ -91,20 +90,16 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     if ("error" in converted) return fail(converted.error);
     const target = await layoutTarget(q, converted.verilog, BOARD_PERIOD_NS);
     if ("error" in target) return fail(target.error);
-    const res = await layoutFetch("/jobs", user.id, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ verilog: converted.verilog + target.wrapper, top: target.top, clock: target.clock ?? "", period_ns: BOARD_PERIOD_NS, platform: "sky130hd" }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.status === 429) return NextResponse.json({ error: data?.detail || "You already have a layout running. Wait for it to finish." }, { status: 429 });
-    if (!res.ok) {
-      const problems = data?.detail?.problems;
-      return fail(Array.isArray(problems) ? problems.join(" ") : data?.detail || "The layout couldn't start.", res.status);
+    const started = await startLayout(request, user.id, { verilog: converted.verilog + target.wrapper, top: target.top, clock: target.clock ?? "", period_ns: BOARD_PERIOD_NS, platform: "sky130hd" });
+    if (!started.ok) {
+      // only a design the service refuses fails the entry; a busy machine or a used-up limit leaves it as it was
+      if (started.status === 422) return fail(started.error);
+      return NextResponse.json({ error: started.busy ? `${started.error} Try again in a few minutes.` : started.error }, { status: started.status });
     }
     const s = await prisma.submission.update({
       where: { id: sub.id },
       // a new layout entry also clears the speed result: a speed score always belongs to the entry's current layout
-      data: { layoutJobId: data.id, layoutState: "pending", layoutMessage: null, layoutAreaUm2: null, layoutSlackNs: null, layoutPeriodNs: BOARD_PERIOD_NS, layoutClean: null,
+      data: { layoutJobId: started.id, layoutState: "pending", layoutMessage: null, layoutAreaUm2: null, layoutSlackNs: null, layoutPeriodNs: BOARD_PERIOD_NS, layoutClean: null,
               layoutEngine: null, speedJobId: null, speedState: null, speedMessage: null, speedRuns: null, speedMhz: null, speedPeriodNs: null },
       select: ENTRY,
     });

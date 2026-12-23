@@ -27,13 +27,14 @@ IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_$]{0,63}$")
 FORBIDDEN = [
     (re.compile(r"`\s*include\b"), "`include is not allowed: put every module in one file."),
     (re.compile(r"\$(readmem[bh]|fopen|fread|fscanf|fgets|system|dumpfile|writemem[bh])\b"), "File and system tasks ($readmemh, $fopen, $system…) are not allowed in a design for layout."),
+    (re.compile(r"\$\s*`"), "A system task's name can't come from a macro."),
     (re.compile(r"\(\*[^)]*\*\)"), "Attributes (* … *) are not allowed."),
 ]
 
 
 def strip_comments(src: str) -> str:
-    src = re.sub(r"/\*.*?\*/", " ", src, flags=re.S)
-    return re.sub(r"//[^\n]*", "", src)
+    """Comments out, strings kept whole: "/*" in a string doesn't start a comment, so it can't hide code from check_request."""
+    return re.sub(r'("(?:\\.|[^"\\\n])*")|/\*.*?\*/|//[^\n]*', lambda m: m.group(1) or " ", src, flags=re.S)
 
 
 def modules(src: str) -> list[str]:
