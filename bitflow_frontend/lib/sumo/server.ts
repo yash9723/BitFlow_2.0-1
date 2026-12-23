@@ -86,8 +86,14 @@ export async function playMissing(kind: ClassId, ms = FIGHT_MS): Promise<number>
     const a = robots.get(aId), b = robots.get(bId);
     if (a && b) rows.push({ aId, bId, endings: match(a, b) });
   }
-  // One at a time only if someone else entered at the same moment, or replaced a robot meanwhile.
-  await prisma.sumoMatch.createMany({ data: rows }).catch(async () => { for (const data of rows) await prisma.sumoMatch.create({ data }).catch(() => {}); });
+  // Someone who entered at the same moment may have kept some of these already, or replaced a robot: then only what's left.
+  for (let left = rows, tries = 0; left.length && tries < 3; tries++) {
+    try { await prisma.sumoMatch.createMany({ data: left }); break; } catch {
+      const [there, kept] = await Promise.all([prisma.sumoBot.findMany({ where, select: { id: true } }), prisma.sumoMatch.findMany({ where: { a: where }, select: { aId: true, bId: true } })]);
+      const alive = new Set(there.map((b) => b.id)), have = new Set(kept.map((m) => `${m.aId} ${m.bId}`));
+      left = left.filter((r) => alive.has(r.aId) && alive.has(r.bId) && !have.has(`${r.aId} ${r.bId}`));
+    }
+  }
   return rows.length;
 }
 
