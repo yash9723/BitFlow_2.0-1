@@ -27,7 +27,7 @@ assert.match(wrapped, /assign led = ~led_on;/, "Tang Nano LEDs are active low");
 assert.match(boardDesign(LESSONS[3].starter, LESSONS[3].ports, "tangnano9k"), /CLK_HZ = 27000000/, "the board's clock");
 assert.doesNotMatch(boardDesign(LESSONS[1].starter, LESSONS[1].ports, "icebreaker"), /led_on/, "iCEBreaker LEDs are active high");
 assert.deepEqual(missingParts(LESSONS[2].ports, "tangnano9k"), ["switches"]);
-assert.equal(LESSONS.length, 30);
+assert.equal(LESSONS.length, 36);
 assert.equal(new Set(LESSONS.map((l) => l.slug)).size, LESSONS.length, "slugs are unique");
 console.log("lab: unit checks passed");
 

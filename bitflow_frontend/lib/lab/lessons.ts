@@ -8,6 +8,7 @@
  */
 import { HEX_SEGS } from "../board-io";
 import type { LabLesson, Tester } from "./run";
+import { BENCH_LESSONS } from "./lessons-bench";
 import { PROJECT_LESSONS } from "./lessons-projects";
 
 const bin = (n: number, w: number) => n.toString(2).padStart(w, "0");
@@ -706,8 +707,8 @@ endmodule
   },
 ];
 
-/** The basics, then the practical projects (lib/lab/lessons-projects.ts), then the final project. */
-export const LESSONS: LabLesson[] = [...BASICS.slice(0, -1), ...PROJECT_LESSONS, BASICS[BASICS.length - 1]];
+/** The basics, then the practical projects (lib/lab/lessons-projects.ts) and their final one, then the parts beside the board (lib/lab/lessons-bench.ts). */
+export const LESSONS: LabLesson[] = [...BASICS.slice(0, -1), ...PROJECT_LESSONS, BASICS[BASICS.length - 1], ...BENCH_LESSONS];
 
 export const lessonBySlug = (slug: string) => LESSONS.find((l) => l.slug === slug) ?? null;
 export const lessonIndex = (slug: string) => LESSONS.findIndex((l) => l.slug === slug);

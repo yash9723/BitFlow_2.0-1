@@ -24,9 +24,11 @@ function KnobSlider({ send }: { send: (m: unknown) => void }) {
   return <label className="flex items-center gap-3 font-mono text-[11px] text-ghost">Knob <input type="range" min={0} max={255} value={v} onChange={(e) => { setV(+e.target.value); send(+e.target.value); }} className="w-40 accent-phosphor" /> <output className="w-8 text-pale">{v}</output></label>;
 }
 
-export default function PartControls({ parts, send, sound, focus, focused, screenNote }: {
+export default function PartControls({ parts, send, sound, focus, focused, screenNote, home }: {
   parts: Placed[]; send: (part: string, message: unknown) => void; sound: { on: boolean; toggle: () => void };
   focus: (id: string | null) => void; focused: string | null; screenNote: string | null;
+  /** Where "back at the start" is for the robot, when it isn't on the line. */
+  home?: { x: number; y: number; a: number };
 }) {
   const has = (k: string) => parts.find((p) => p.kind === k), screen = has("screen"), robot = has("robot"), keypad = has("keypad"), knob = has("knob");
   if (!screen && !robot && !keypad && !knob && !has("buzzer") && !has("speaker")) return null;
@@ -36,7 +38,7 @@ export default function PartControls({ parts, send, sound, focus, focused, scree
       <div className="flex flex-wrap items-center gap-2">
         {(has("buzzer") || has("speaker")) && <button onClick={sound.toggle} aria-pressed={sound.on} className={`${btn} ${sound.on ? "border-warn/60 text-warn" : "border-rim text-ghost"}`}>{sound.on ? "Sound on (click to mute)" : "Turn sound on"}</button>}
         {(screen ?? robot) && (() => { const p = (screen ?? robot)!; return <button onClick={() => focus(focused === p.id ? null : p.id)} aria-pressed={focused === p.id} className={`${btn} border-rim text-ghost hover:text-pale`}>{focused === p.id ? "Show the whole bench" : `Look at the ${p.kind}`}</button>; })()}
-        {robot && <button onClick={() => send(robot.id, { reset: true })} className={`${btn} border-rim text-ghost hover:text-pale`}>Put the robot back at the start</button>}
+        {robot && <button onClick={() => send(robot.id, home ?? { reset: true })} className={`${btn} border-rim text-ghost hover:text-pale`}>Put the robot back at the start</button>}
       </div>
       {screenNote && <p className="font-mono text-[11px] text-warn">{screenNote}</p>}
       {knob && <KnobSlider send={(m) => send(knob.id, m)} />}

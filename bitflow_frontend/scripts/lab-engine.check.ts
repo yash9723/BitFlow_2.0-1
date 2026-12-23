@@ -135,6 +135,10 @@ async function lessons() {
   const { runYosys } = (await import(pathToFileURL(process.env.YOWASP_YOSYS).href)) as { runYosys: RunYosys };
   const file = join(__dirname, "..", "private", "lab-solutions.ts");
   const SOLUTIONS: Record<string, string> = existsSync(file) ? (await import(pathToFileURL(file).href)).SOLUTIONS : {};
+  {  // reg x = <not 0> starts there, as it does on an FPGA
+    const r: any = await synthesize(runYosys, "board", "module lab(input clk, output [7:0] led, output reg [1:0] rgb); reg [7:0] a = 40; assign led = a; initial rgb = 2; always @(posedge clk) begin a <= a + 1; rgb <= rgb; end endmodule");
+    assert.ok(r.ok, r.error); const s = new BoardSim(r); assert.equal(s.get("led"), 40, "starts at 40"); s.tick(); assert.equal(s.get("led"), 41); assert.equal(s.get("rgb"), 2);
+  }
   let old = 0, now = 0, slow = 0;
   for (const l of LESSONS) for (const code of [l.starter, SOLUTIONS[l.slug]]) {
     if (!code) continue;

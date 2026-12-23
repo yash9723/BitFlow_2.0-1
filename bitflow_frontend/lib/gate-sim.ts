@@ -7,8 +7,8 @@
  * sync resets and memories into gates).
  *
  * Bits are Yosys net ids (always >= 2), so slots 0 and 1 hold the constants
- * "0" and "1"; "x"/"z" read as 0. Every net starts at 0, like a powered-up
- * FPGA with no initial values. Port values are arrays of bits, LSB first.
+ * "0" and "1"; "x"/"z" read as 0. Every net starts at 0; registers that start
+ * at 1 arrive here with inverters around them (zinit in lib/synth/yosys.ts). Port values are arrays of bits, LSB first.
  * Self-check: scripts/gate-sim.check.ts.
  */
 

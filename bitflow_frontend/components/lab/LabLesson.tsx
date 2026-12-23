@@ -14,7 +14,8 @@ import { FLASH } from "@/lib/flash";
 import { downloadBlob } from "@/lib/api";
 import { putBitstream } from "@/lib/bitstream-handoff";
 import { LESSONS, lessonBySlug, lessonIndex } from "@/lib/lab/lessons";
-import { boardDesign, grade, missingParts, simHz, simParams, withParams, type GoalResult } from "@/lib/lab/run";
+import { gradeLesson } from "@/lib/lab/grade-client";
+import { boardDesign, missingParts, simHz, simParams, withParams, type GoalResult } from "@/lib/lab/run";
 import { doneLessons, loadDraft, markDone, saveDraft } from "@/lib/lab/progress";
 import { useCelebrate } from "@/components/pixel/CelebrationProvider";
 import type { BoardHandle } from "./Board3D";
@@ -69,6 +70,7 @@ export default function LabLesson({ slug }: { slug: string }) {
   const [view, setView] = useState<ViewId>("lab");
   const [boardStatus, setBoardStatus] = useState<string | null>(null);
   const [flash, setFlash] = useState<Flash>({ kind: "idle" });
+  const [checking, setChecking] = useState(false);
 
   const boardRef = useRef<BoardHandle>(null);
   const net = useRef<{ code: string; net: BoardNetlist } | null>(null);
@@ -182,6 +184,7 @@ export default function LabLesson({ slug }: { slug: string }) {
     lab.post({ t: "load", net: n, hz, parts: autoWire(n.ports) });
     loaded.current = true;
     for (const [part, name] of [["buttons", "btn"], ["switches", "sw"]] as const) lab.post({ t: "send", part, message: toNumber(inputsRef.current[name]) });
+    if (lesson.robot) lab.post({ t: "send", part: "robot", message: lesson.robot });
     recordAll();
     setReady(true); setRunning(true);
   }, [synthesize, lab, hz, recordAll]);
@@ -207,7 +210,9 @@ export default function LabLesson({ slug }: { slug: string }) {
   const check = async () => {
     const n = await synthesize();
     if (!n) return;
-    const r = grade(lesson, n);
+    setChecking(true);
+    const r = await gradeLesson(slug, n);
+    setChecking(false);
     setResults(r);
     if (r.every((g) => g.ok)) {
       if (!done) celebrate({ kind: "win" });
@@ -337,7 +342,7 @@ export default function LabLesson({ slug }: { slug: string }) {
                       className={`${btnCls} ${inputs.btn[k] ? "border-phosphor/60 text-phosphor" : "border-rim text-ghost"}`}>BTN{k} (hold)</button>
             ))}
           </div>
-          <PartControls parts={parts} send={lab.send} sound={sound} screenNote={screenNote} focused={focused} focus={(id) => { setFocused(id); boardRef.current?.focus(id); }} />
+          <PartControls home={lesson.robot} parts={parts} send={lab.send} sound={sound} screenNote={screenNote} focused={focused} focus={(id) => { setFocused(id); boardRef.current?.focus(id); }} />
           {shown.credit && (
             <p className="px-3 pb-2 font-mono text-[9px] text-dim">3D model: {shown.credit}. <Link href="/lab/credits" className="hover:text-ghost underline">Credits</Link></p>
           )}
@@ -370,7 +375,7 @@ export default function LabLesson({ slug }: { slug: string }) {
             })}
           </ul>
           <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button className={`${btnCls} border-phosphor/60 text-phosphor hover:bg-phosphor/10`} onClick={check} disabled={status.kind === "building"}>Check my design</button>
+            <button className={`${btnCls} border-phosphor/60 text-phosphor hover:bg-phosphor/10`} onClick={check} disabled={status.kind === "building" || checking}>{checking ? "Trying it out…" : "Check my design"}</button>
             {passed && next && <Link href={`/lab/${next.slug}`} className="font-mono text-[11px] text-info hover:underline">Next: {next.title} →</Link>}
             {passed && !next && <Link href="/lab" className="font-mono text-[11px] text-info hover:underline">You finished the track. Back to the Lab →</Link>}
           </div>

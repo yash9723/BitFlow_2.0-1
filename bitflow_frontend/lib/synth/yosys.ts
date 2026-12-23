@@ -48,9 +48,13 @@ tee -q -o stat.json stat -json
 tee -q -o ltp.txt ltp -noff
 `;
 
+// zinit: a register that starts at 1 (reg [7:0] a = 40) becomes one that starts at 0 behind two inverters, because the
+// simulators start everything at 0. The simulator server's copy (api/routes/synthesize.py) leaves it out: the Core League
+// is graded there, and its rules say starting values don't count.
 export const BOARD_SCRIPT = `read_verilog -sv design.v
 synth -auto-top -flatten -noabc -nordff
 dffunmap
+zinit
 abc -g AND,NAND,OR,NOR,XOR,XNOR,MUX
 opt_clean
 write_json board.json

@@ -6,7 +6,8 @@
 import type { BoardNetlist } from "../gate-sim";
 import { UartReceiver, UartTransmitter } from "../uart";
 import { BOARDS, type BoardId } from "../synth/boards";
-import { BoardSim } from "./engine";
+import { BoardSim, LabEngine } from "./engine";
+import { autoWire } from "./parts";
 import { UART_CYCLES } from "./parts/basic";
 import { Keypad, ShiftRegister595 } from "./peripherals";
 
@@ -26,6 +27,8 @@ export interface LabLesson {
   ports: LabPorts;
   /** Simulated clock rate (Hz) and the parameter values it needs; default 1000 Hz, CLK_HZ = 1000. */
   sim?: { hz: number; params?: Record<string, number> };
+  /** Where the robot starts, when that isn't on the line: millimetres and radians on its mat. */
+  robot?: { x: number; y: number; a: number };
   /** Microcontroller models shown with the lesson (public/models/<id>.glb, components/lab/ModelShelf.tsx). */
   models?: string[];
   /** LED colours on the 3D board (LED 0 first), when they mean something. */
@@ -61,7 +64,7 @@ export class Tester {
   private failed = new Map<number, string>();
   private seen = new Set<number>();
 
-  constructor(net: BoardNetlist, readonly sim: Pick<BoardSim, "ports" | "set" | "get" | "tick"> = new BoardSim(net)) {
+  constructor(private net: BoardNetlist, readonly sim: Pick<BoardSim, "ports" | "set" | "get" | "tick"> = new BoardSim(net)) {
     for (const [name, high] of [["rx", 1], ["col", 0xf]] as const) if (this.has(name)) this.sim.set(name, high);   // a serial line and keypad columns rest high
   }
   has = (port: string) => port in this.sim.ports;
@@ -87,6 +90,8 @@ export class Tester {
       each?.(this.cycle);
     }
   }
+  /** The design again, from the start, with every part its ports ask for: a screen, a speaker, a robot. */
+  bench(hz: number) { return new LabEngine(this.net, hz, autoWire(this.net.ports)); }
   /** Hold a button down for `cycles`, then release it for as long. */
   press(port: string, value = 1, cycles = 50) { this.set(port, value); this.run(cycles); this.set(port, 0); this.run(cycles); }
   /** Record a goal's result; its first failure message is the one shown. */
@@ -95,8 +100,8 @@ export class Tester {
     if (!ok && !this.failed.has(goal)) this.failed.set(goal, message);
   }
   results(goals: number) {
-    // A goal the check never reached was skipped because an earlier one failed.
-    return Array.from({ length: goals }, (_, g) => ({ ok: this.seen.has(g) && !this.failed.has(g), message: this.failed.get(g) ?? (this.seen.has(g) ? null : "Fix the goals above first.") }));
+    // A goal the check never reached was skipped because another one failed.
+    return Array.from({ length: goals }, (_, g) => ({ ok: this.seen.has(g) && !this.failed.has(g), message: this.failed.get(g) ?? (this.seen.has(g) ? null : "Not checked yet: something else went wrong first.") }));
   }
 }
 
@@ -162,5 +167,8 @@ export function missingParts(ports: LabPorts, boardId: BoardId): string[] {
   if (names.includes("servo")) out.push("a servo");
   if (names.includes("sr_clk")) out.push("a shift register");
   if (names.includes("row")) out.push("a keypad");
+  if (names.includes("vga_hs")) out.push("a screen");
+  if (names.includes("audio")) out.push("a speaker");
+  if (names.includes("motor_l")) out.push("a robot");
   return out;
 }
