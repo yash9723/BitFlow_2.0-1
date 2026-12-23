@@ -60,6 +60,9 @@ export function tableText(table: number, inputs: number[]): { text: string; used
   return { text: n ? express(truth, "abcd".slice(0, n).split("")) : truth[0] ? "always 1" : "always 0", used };
 }
 
+/** Nothing in it depends on anything: every output is a fixed 0 or 1 (most lessons' starting code, for one). */
+export const isFixed = (d: Pick<ChipDesign, "cells">) => d.cells.every((c) => !c.ff && c.by === "table" && !tableText(c.table, c.inputs).used.length);
+
 /** The line that gives a signal its value, or the one that declares it. */
 export function lineOf(code: string, signal: string, declared: number | null): number | null {
   const base = signal.replace(/\[.*/, "").split(".").pop()!;

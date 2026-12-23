@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { BoardNetlist } from "../lib/gate-sim";
 import { BoardSim, LabEngine } from "../lib/lab/engine";
-import { CHIPS, lineOf, pinOf, tableText, type ChipDesign } from "../lib/lab/chip";
+import { CHIPS, isFixed, lineOf, pinOf, tableText, type ChipDesign } from "../lib/lab/chip";
 import { LESSONS } from "../lib/lab/lessons";
 import { placedDesign } from "../lib/lab/placed";
 import { grade, simParams, withParams } from "../lib/lab/run";
@@ -124,6 +124,8 @@ async function lessons() {
     const no = await placeChip(tools, "hx1k", big); assert.ok(!no.ok && no.tooBig && /needs about 1,60\d logic cells, and the iCE40 HX1K has 1,280/.test(no.error), `too big: ${!no.ok && no.error}`);
     const wide = await placeChip(tools, "hx1k", "module lab(input [99:0] a, output b); assign b = ^a; endmodule"); assert.ok(!wide.ok && wide.tooBig && /101 pins/.test(wide.error));
     const asked: string[] = [], yes = await placeChip({ ...tools, runYosys: () => { throw new Error("Yosys has done its part"); } }, "hx8k", big, (s) => asked.push(s), no.ok ? "" : no.tooBig); assert.deepEqual(asked.map((s) => s.slice(0, 7)), ["Placing"]); assert.ok(yes.ok && yes.design.chip === CHIPS.hx8k); if (yes.ok) walk(yes.design, "big");
+    const fixed = await placeChip(tools, "hx1k", "module lab(input [1:0] btn, output [5:0] led); assign led = 6'b000101; endmodule"), wired = await placeChip(tools, "hx1k", "module lab(input [1:0] btn, output [5:0] led); assign led = {5'b0, ^btn}; endmodule");
+    assert.ok(fixed.ok && isFixed(fixed.design) && wired.ok && !isFixed(wired.design), "a design with nothing to work out is told apart");
     const bad = await placeChip(tools, "hx1k", "module lab(input a, output b); assign b = c +; endmodule"); assert.ok(!bad.ok && !bad.tooBig && /ERROR/.test(bad.error));
   }
   console.log(`lab-placed wires: ${walked} walked from cell to cell, ${carries} by the carry; ${Math.round((100 * named) / all)}% of cells know their line`);

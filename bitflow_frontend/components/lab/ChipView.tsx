@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { reducedMotion } from "@/lib/3d/stage";
-import { CELL, TILE, tableText, type ChipDesign } from "@/lib/lab/chip";
+import { CELL, TILE, isFixed, tableText, type ChipDesign } from "@/lib/lab/chip";
 import { cellBox, chipBox, fitCamera, paintChip, usedBox, type Box, type Camera, type Look } from "./chip-paint";
 
 export interface ChipValues { level: Uint8Array; moved: Uint8Array }
@@ -138,6 +138,7 @@ export default function ChipView({ handle, design, clockHz, other, onLine, onClo
   const cell = picked?.kind === "cell" ? design.cells[picked.i] : null, net = picked ? design.nets[cell ? cell.net : (picked as { n: number }).n] : null, line = cell?.line ?? net?.line ?? null;
   const table = cell && cell.by === "table" ? tableText(cell.table, cell.inputs) : null;
   const inputName = (n: number) => { const x = design.nets[n]; return x?.signal || design.pads.find((p) => p.net === n)?.name || (x && x.from < 0 ? "the carry from the cell below" : "a wire"); };
+  const fixed = useMemo(() => isFixed(design), [design]);
   const headroom = design.mhz ? design.mhz * 1e6 / clockHz : null;
 
   return (
@@ -148,7 +149,7 @@ export default function ChipView({ handle, design, clockHz, other, onLine, onClo
 
       <div className="absolute inset-x-2 top-2 flex flex-wrap items-start gap-1.5 pointer-events-none [&>*]:pointer-events-auto">
         <button className={`${btn} border-phosphor/50 text-phosphor hover:bg-phosphor/10`} onClick={onClose}>Close the chip</button>
-        <select value="" onChange={(e) => e.target.value && visit(+e.target.value)} aria-label="Find a signal" className={`${soft} max-w-[11rem] sm:max-w-[9.5rem]`}><option value="">Find a signal…</option>{signals.map(([name, n]) => <option key={name} value={n}>{name}</option>)}</select>
+        {signals.length > 0 && <select value="" onChange={(e) => e.target.value && visit(+e.target.value)} aria-label="Find a signal" className={`${soft} max-w-[11rem] sm:max-w-[9.5rem]`}><option value="">Find a signal…</option>{signals.map(([name, n]) => <option key={name} value={n}>{name}</option>)}</select>}
         {design.path && <button className={`${btn} ${path ? "border-warn/60 text-warn" : "border-rim text-ghost hover:text-pale"}`} aria-pressed={path} onClick={() => { setPath(!path); if (!path) setPicked(null); }}>Slowest path</button>}
         <button className={`${soft} ml-auto`} aria-pressed={whole} onClick={() => setWhole(!whole)}>{whole ? "Smaller" : "Full screen"}</button>
       </div>
@@ -160,7 +161,7 @@ export default function ChipView({ handle, design, clockHz, other, onLine, onClo
 
       {!picked && !path && (
         <p className={`absolute bottom-2 right-2 ${inset ? "left-[8.75rem] sm:left-[12.75rem]" : "left-2"} rounded border border-rim bg-void/85 backdrop-blur-sm px-2.5 py-1.5 text-[11px] text-ghost leading-snug`}>
-          <b className="font-mono font-normal text-bright">{count(design.cells.length, "logic cell")}</b> of {design.chip.cells.toLocaleString("en")}, {count(design.ffs, "flip-flop")}: your design, where it was really placed on an {design.chip.name}, and running. Bright is 1. Pick a cell or a wire.{other && <> The {other} has a different chip, so on it your design would be laid out differently.</>}
+          <b className="font-mono font-normal text-bright">{count(design.cells.length, "logic cell")}</b> of {design.chip.cells.toLocaleString("en")}, {count(design.ffs, "flip-flop")}: your design, where it was really placed on an {design.chip.name}, and running. {fixed ? "Every output is a fixed 0 or 1, so the chip has nothing to work out yet. Use an input or a register and its cells show up here." : "Bright is 1. Pick a cell or a wire."}{other && <> The {other} has a different chip, so on it your design would be laid out differently.</>}
           {design.mhz && <span className="text-dim"> It could run at {design.mhz} MHz{headroom && headroom > 2 ? `, ${headroom >= 1e4 ? `${Math.round(headroom / 1000).toLocaleString("en")},000` : Math.round(headroom).toLocaleString("en")} times the clock here` : ""}.</span>}
         </p>
       )}
