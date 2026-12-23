@@ -105,4 +105,18 @@ Everything in the Board Lab also has a new 3D look. And a fix: a register writte
 
 The placing and wiring is done in your browser by nextpnr, a tool used for real boards. The first time, it downloads about 10 MB.`,
   },
+  {
+    id: "gate-sumo",
+    kind: "feature",
+    publishedAt: "2026-12-23T16:43:00Z",
+    title: "Gate Sumo: your Verilog, a robot and a ring",
+    body: `Two robots, one ring, and your circuit at the controls. Your robot feels the white edge, sees the other one and drives two wheels. Ten lines of Verilog are enough for a first win.
+
+- Practise against seven of BitFlow's own robots, right in your browser, without an account
+- Watch every bout in 3D, slow it down to a quarter speed, and see what each robot saw and did underneath
+- Enter it in Feather, Middle or Open. A robot weighs its logic gates, plus 6 for every flip-flop
+- Nobody else ever sees your code
+
+Our strongest robot has only 79 gates and no memory at all. Can you beat it?`,
+  },
 ];
