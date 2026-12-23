@@ -36,7 +36,7 @@ export default function TermsPage() {
         {SITE_NAME}&apos;s software, design, name and logo, and its lessons, problems, test benches and reference
         solutions, belong to {OPERATOR} or to the people who let us use them. You may use them on this site to learn
         and to teach. You may not copy, republish, sell or host them, or use them to build a competing service,
-        without our written permission.
+        without our written permission. You may reuse the starter code and templates we give you in your own designs.
       </p>
       <p>
         The {SITE_NAME} command-line tool and VS Code extension are under the MIT licence. Other people&apos;s work
