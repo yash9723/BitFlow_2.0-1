@@ -6,7 +6,7 @@
  */
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toNumber, type BoardNetlist } from "@/lib/gate-sim";
 import { synthesizeDesign, synthToolsLoaded, bitstreamToolsLoaded, buildBitstreamInBrowser } from "@/lib/synth/client";
 import { BOARDS, buildsInBrowser, type BoardId } from "@/lib/synth/boards";
@@ -17,10 +17,12 @@ import { LESSONS, lessonBySlug, lessonIndex } from "@/lib/lab/lessons";
 import { boardDesign, grade, missingParts, simHz, simParams, withParams, type GoalResult } from "@/lib/lab/run";
 import { doneLessons, loadDraft, markDone, saveDraft } from "@/lib/lab/progress";
 import { useCelebrate } from "@/components/pixel/CelebrationProvider";
-import { EMPTY_VIEW, type Addon, type BoardHandle, type BoardView } from "./Board3D";
-import { autoWire } from "@/lib/lab/parts";
-import { KEY_FACES } from "@/lib/lab/peripherals";
+import type { BoardHandle } from "./Board3D";
+import { PARTS, autoWire } from "@/lib/lab/parts";
+import { useBenchSound } from "@/hooks/useBenchSound";
 import { useLab, type LabView } from "@/hooks/useLab";
+import { arrange } from "@/lib/lab/layout";
+import PartControls from "./PartControls";
 import { VIEWS, viewFor, type ViewId } from "@/lib/lab/boards3d";
 import { rich } from "./rich";
 import { useAuth } from "@/hooks/useAuth";
@@ -75,13 +77,12 @@ export default function LabLesson({ slug }: { slug: string }) {
   const timeRef = useRef<HTMLSpanElement>(null);
   const logged = useRef<Record<string, { value: number; at: number }>>({});
   const widths = useRef<Record<string, number>>({});
-  const audio = useRef<{ ctx: AudioContext; osc: OscillatorNode; gain: GainNode } | null>(null);
-  const [sound, setSound] = useState(false);
-  const soundRef = useRef(false);
+  const sound = useBenchSound();
   const [typedLine, setTypedLine] = useState("");
-  const [keysDown, setKeysDown] = useState<boolean[]>(Array(16).fill(false));
   /** How much of the lesson's clock this device manages, when that's clearly less than all of it. */
   const [speed, setSpeed] = useState(1);
+  const [screenNote, setScreenNote] = useState<string | null>(null);
+  const [focused, setFocused] = useState<string | null>(null);
   // The waveform tab: every port but the clock, recorded only while the tab is open.
   const trace = useRef<Trace | null>(null);
   const [waveOpen, setWaveOpen] = useState(false);
@@ -141,20 +142,14 @@ export default function LabLesson({ slug }: { slug: string }) {
   }, [code, lesson]);
 
   const onView = (m: LabView) => {
-    const v = m.views as { leds?: number[]; rgb?: number[]; digits?: number[][]; serial?: { text: string }; buzzer?: number; servo?: number | null; sr?: number; keypad?: boolean[] };
-    const buzz = v.buzzer ?? 0;
-    boardRef.current?.update({
-      leds: v.leds ?? EMPTY_VIEW.leds, rgb: v.rgb ?? EMPTY_VIEW.rgb, digits: v.digits ?? EMPTY_VIEW.digits, ...inputsRef.current,
-      extra: { buzz, servo: v.servo ?? null, sr: Array.from({ length: 8 }, (_, i) => ((v.sr ?? 0) >> i) & 1), keys: v.keypad ?? Array(16).fill(false) },
-    });
-    const a = audio.current;
-    if (a) {
-      a.gain.gain.setTargetAtTime(soundRef.current && buzz > 20 ? 0.04 : 0, a.ctx.currentTime, 0.01);
-      if (buzz > 20) a.osc.frequency.setTargetAtTime(buzz, a.ctx.currentTime, 0.01);
-    }
+    const serial = (m.views.serial as { text: string } | undefined)?.text;
+    boardRef.current?.update({ ...m.views, buttons: toNumber(inputsRef.current.btn), switches: toNumber(inputsRef.current.sw) });
+    sound.play(m.views);
+    const note = (m.views.screen as { note: string | null } | undefined)?.note ?? null;
+    setScreenNote((n) => (n === note ? n : note));
     if (timeRef.current) timeRef.current.textContent = `${(m.cycles / hz).toFixed(1)} s`;
     setSpeed((s) => { const now = m.speed > 0.9 ? 1 : Math.round(m.speed * 20) / 20; return s === now ? s : now; });
-    if (v.serial?.text) setSerial((t) => (t + v.serial!.text.replace(/\r/g, "")).slice(-2000));
+    if (serial) setSerial((t) => (t + serial.replace(/\r/g, "")).slice(-2000));
 
     // The pin log: each output's value as it changes.
     const now = performance.now(), lines: string[] = [];
@@ -196,37 +191,18 @@ export default function LabLesson({ slug }: { slug: string }) {
     inputsRef.current = next;
     setInputs(next);
     if (loaded.current) lab.post({ t: "send", part: name === "btn" ? "buttons" : "switches", message: toNumber(next[name]) });
-    else boardRef.current?.update({ ...EMPTY_VIEW, ...next });
+    boardRef.current?.update({ buttons: toNumber(next.btn), switches: toNumber(next.sw) });
   }, [lab]);
   const onButton = useCallback((i: number, down: boolean) => setInput("btn", i, down ? 1 : 0), [setInput]);
   const onSwitch = useCallback((i: number) => setInput("sw", i, 1 - inputsRef.current.sw[i]), [setInput]);
-  const onKey = useCallback((k: number, down: boolean) => {
-    lab.send("keypad", { key: k, down });
-    setKeysDown((d) => (d[k] === down ? d : d.map((x, i) => (i === k ? down : x))));
-  }, [lab]);
-  /** Sound needs a click to start (browsers' autoplay rule): the toggle is that click. */
-  const toggleSound = () => {
-    if (!audio.current) {
-      const ctx = new AudioContext(), osc = ctx.createOscillator(), gain = ctx.createGain();
-      osc.type = "square"; gain.gain.value = 0;
-      osc.connect(gain).connect(ctx.destination); osc.start();
-      audio.current = { ctx, osc, gain };
-    }
-    soundRef.current = !soundRef.current;
-    setSound(soundRef.current);
-    if (soundRef.current) audio.current.ctx.resume();
-  };
-  useEffect(() => () => { audio.current?.ctx.close(); }, []);
   const sendLine = () => {
     if (!typedLine) return;
     lab.send("serial", `${typedLine}\n`);
     setSerial((t) => `${t}> ${typedLine}\n`);
     setTypedLine("");
   };
-  const addons: Addon[] = [
-    ...("buzz" in lesson.ports ? ["buzzer" as const] : []), ...("servo" in lesson.ports ? ["servo" as const] : []),
-    ...("sr_clk" in lesson.ports ? ["sr" as const] : []), ...("row" in lesson.ports ? ["keypad" as const] : []),
-  ];
+  /** The parts this lesson's ports ask for, beyond what's on the lab board. */
+  const parts = useMemo(() => arrange(autoWire(Object.fromEntries(Object.entries(lesson.ports).map(([n, [direction]]) => [n, { direction }]))).filter((p) => !PARTS[p.kind].onBoard)), [lesson]);
 
   const check = async () => {
     const n = await synthesize();
@@ -306,7 +282,7 @@ export default function LabLesson({ slug }: { slug: string }) {
               {status.kind === "building" ? "Synthesizing…" : ready ? "Reload the design" : "Run on the board"}
             </button>
             {ready && hasClock && (
-              <button className={`${btnCls} ${running ? "border-warn/50 text-warn" : "border-rim text-pale"}`} onClick={() => { setRunning(!running); lab.post({ t: "run", on: !running }); }}>
+              <button className={`${btnCls} ${running ? "border-warn/50 text-warn" : "border-rim text-pale"}`} onClick={() => { setRunning(!running); lab.post({ t: "run", on: !running }); if (running) sound.quiet(); }}>
                 {running ? "Pause" : "Resume"}
               </button>
             )}
@@ -323,7 +299,7 @@ export default function LabLesson({ slug }: { slug: string }) {
             ))}
           </div>
           <div className="relative h-[300px] sm:h-[360px] lg:h-[400px]">
-            <Board3D handle={boardRef} onButton={onButton} onSwitch={onSwitch} view={view} onStatus={setBoardStatus} addons={view === "lab" ? addons : []} onKey={onKey}
+            <Board3D handle={boardRef} onButton={onButton} onSwitch={onSwitch} view={view} onStatus={setBoardStatus} parts={parts} send={lab.send}
                      ledColors={view === "lab" ? lesson.ledColors : undefined} />
             {boardStatus && <p className="absolute top-2 left-3 font-mono text-[10px] text-info pointer-events-none">{boardStatus}</p>}
             {shown.showcase && (
@@ -361,6 +337,7 @@ export default function LabLesson({ slug }: { slug: string }) {
                       className={`${btnCls} ${inputs.btn[k] ? "border-phosphor/60 text-phosphor" : "border-rim text-ghost"}`}>BTN{k} (hold)</button>
             ))}
           </div>
+          <PartControls parts={parts} send={lab.send} sound={sound} screenNote={screenNote} focused={focused} focus={(id) => { setFocused(id); boardRef.current?.focus(id); }} />
           {shown.credit && (
             <p className="px-3 pb-2 font-mono text-[9px] text-dim">3D model: {shown.credit}. <Link href="/lab/credits" className="hover:text-ghost underline">Credits</Link></p>
           )}
@@ -423,25 +400,6 @@ export default function LabLesson({ slug }: { slug: string }) {
                   <button type="submit" disabled={!ready} className={`${btnCls} border-rim text-ghost hover:text-bright`}>Send</button>
                 </form>
               )}
-            </div>
-          )}
-          {"buzz" in lesson.ports && (
-            <button onClick={toggleSound} aria-pressed={sound} className={`${btnCls} ${sound ? "border-warn/60 text-warn" : "border-rim text-ghost"}`}>
-              {sound ? "Sound on (click to mute)" : "Turn sound on"}
-            </button>
-          )}
-          {"row" in lesson.ports && (
-            <div className="space-y-1">
-              <h2 className={heading}>Keypad (hold a key)</h2>
-              <div className="grid grid-cols-4 gap-1 w-40">
-                {KEY_FACES.map((f, k) => (
-                  <button key={k} aria-pressed={keysDown[k]}
-                          onPointerDown={() => onKey(k, true)} onPointerUp={() => onKey(k, false)} onPointerLeave={() => { if (keysDown[k]) onKey(k, false); }}
-                          onKeyDown={(e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); onKey(k, true); } }}
-                          onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") onKey(k, false); }}
-                          className={`h-8 rounded border font-mono text-[11px] select-none ${keysDown[k] ? "border-phosphor/60 text-phosphor bg-phosphor/10" : "border-rim text-pale"}`}>{f}</button>
-                ))}
-              </div>
             </div>
           )}
           <div className="space-y-2">

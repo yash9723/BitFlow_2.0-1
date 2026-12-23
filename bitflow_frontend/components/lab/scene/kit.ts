@@ -1,0 +1,194 @@
+/**
+ * components/lab/scene/kit.ts — what the Board Lab's boards and parts are made of (three.js): materials, circuit boards with
+ * their copper and printing, lamps that light the board under them. A kit builds into one group, so a part moves as a whole.
+ * Units: the lab board is 12 across; y is up, z towards the viewer. A board's top face is at y = TOP.
+ */
+import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+
+export const LED_X = (i: number) => 5.3 - i * 0.9;            // LED 0 on the right
+export const DIGIT_X = (d: number) => 4.65 - d * 1.15;         // digit 0 on the right
+export const SW_X = (i: number) => -1.9 - i * 1.0;             // switch 0 on the right of the group
+export const BTN_X = (i: number) => 4.9 - i * 1.5;
+export const FRONT = 2.45, LED_Z = 0.55, DISPLAY_Z = -1.95, CHIP_X = -3.4, CHIP_Z = -0.9, TOP = 0.08;
+export const GREEN = "#2bff88", TANG_LED = "#ffb030";
+/** Every board is drawn 12 units across. */
+export const WIDTH = 12;
+const FONT = "ui-monospace, SFMono-Regular, Consolas, monospace";
+
+/** Segments a–g in a digit's top-view coordinates: [x, z, horizontal]. */
+export const SEGS: [number, number, boolean][] = [
+  [0, -0.5, true], [0.27, -0.25, false], [0.27, 0.25, false], [0, 0.5, true], [-0.27, 0.25, false], [-0.27, -0.25, false], [0, 0, true],
+];
+
+export function canvasTexture(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, srgb = true) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  paint(c.getContext("2d")!);
+  const t = new THREE.CanvasTexture(c);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+export const glowTexture = () => canvasTexture(64, 64, (g) => {
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.25, "rgba(255,255,255,.45)"); r.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+});
+
+/** Text and outlines on a board's top face; `at` maps board units (x, z) to the canvas. */
+export function silk(w: number, d: number, paint: (text: (s: string, x: number, z: number, size?: number) => void, at: (x: number, z: number) => [number, number], g: CanvasRenderingContext2D) => void) {
+  const W = 1600, H = Math.round((1600 * d) / w);
+  return canvasTexture(W, H, (g) => {
+    const at = (x: number, z: number): [number, number] => [((x + w / 2) / w) * W, ((z + d / 2) / d) * H];
+    g.fillStyle = "rgba(225,240,230,.85)"; g.strokeStyle = "rgba(225,240,230,.5)"; g.lineWidth = 3;
+    g.textAlign = "center"; g.textBaseline = "middle";
+    paint((s, x, z, size = 24) => { g.font = `600 ${size}px ${FONT}`; g.fillText(s, ...at(x, z)); }, at, g);
+  });
+}
+export const chipLabel = (lines: [string, string]) => canvasTexture(256, 256, (g) => {
+  g.fillStyle = "#15181b"; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = "rgba(200,210,205,.75)"; g.textAlign = "center";
+  g.font = `700 38px ${FONT}`; g.fillText(lines[0], 128, 118);
+  g.font = `500 24px ${FONT}`; g.fillText(lines[1], 128, 158);
+  g.beginPath(); g.arc(40, 40, 12, 0, Math.PI * 2); g.fill();
+});
+
+/** What the engine's views drive on a board. */
+export interface Parts {
+  leds: ((b: number) => void)[];
+  rgb: ((r: number, g: number, b: number) => void) | null;
+  digits: ((b: number) => void)[][];
+  buttons: ((down: boolean) => void)[];
+  switches: ((on: boolean) => void)[];
+  pickable: THREE.Object3D[];
+}
+export const noParts = (): Parts => ({ leds: [], rgb: null, digits: [], buttons: [], switches: [], pickable: [] });
+
+/** Draws a board's face, in board units: its colour, and where it is bare metal. */
+export interface Ink {
+  text(s: string, x: number, z: number, size?: number): void;
+  /** Copper under the solder mask. */
+  trace(points: [number, number][], width?: number): void;
+  /** Bare gold-plated copper. */
+  pad(x: number, z: number, w: number, d?: number): void;
+  via(x: number, z: number, r?: number): void;
+  box(x: number, z: number, w: number, d: number): void;
+}
+
+export type Kit = ReturnType<typeof makeKit>;
+export function makeKit(scene: THREE.Object3D, glowTex: THREE.Texture) {
+  const std = (color: THREE.ColorRepresentation, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, ...extra });
+  /** Moulded plastic with a slight shine. */
+  const plastic = (color: THREE.ColorRepresentation, roughness = 0.42) => new THREE.MeshPhysicalMaterial({ color, roughness, clearcoat: 0.3, clearcoatRoughness: 0.4 });
+  const metal = (color: THREE.ColorRepresentation, roughness = 0.25) => std(color, { metalness: 1, roughness });
+  const shade = <T extends THREE.Mesh>(m: T) => { const mat = m.material as THREE.Material; m.castShadow = m.receiveShadow = !mat.transparent; return m; };
+  const add = <M extends THREE.Material>(geo: THREE.BufferGeometry, mat: M, x: number, y: number, z: number) => {
+    const m = shade(new THREE.Mesh(geo, mat)); m.position.set(x, y, z); scene.add(m); return m;
+  };
+  const rounded = (w: number, h: number, d: number, r = 0.05) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, h / 2, w / 2, d / 2));
+  /** One shape in many places, drawn at once. */
+  const many = (geo: THREE.BufferGeometry, mat: THREE.Material, at: [number, number, number][]) => {
+    const m = shade(new THREE.InstancedMesh(geo, mat, at.length)), m4 = new THREE.Matrix4();
+    at.forEach(([x, y, z], i) => m.setMatrixAt(i, m4.makeTranslation(x, y, z)));
+    m.computeBoundingSphere();
+    scene.add(m); return m;
+  };
+  const flatOnTop = <M extends THREE.Material>(w: number, d: number, mat: M, x: number, y: number, z: number) => {
+    const m = add(new THREE.PlaneGeometry(w, d), mat, x, y, z); m.rotation.x = -Math.PI / 2; m.castShadow = false; return m;
+  };
+  const glow = (color: THREE.ColorRepresentation, x: number, y: number, z: number, size: number) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }));
+    s.position.set(x, y, z); s.scale.set(size, size, 1); scene.add(s); return s;
+  };
+  /** The pool of light a lamp throws on the board under it. */
+  const spill = (color: THREE.ColorRepresentation, x: number, y: number, z: number, size: number) =>
+    flatOnTop(size, size, new THREE.MeshBasicMaterial({ map: glowTex, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }), x, y, z);
+  /** A small SMD LED: a lens that lights and a halo; returns its brightness setter. */
+  const smdLed = (color: string, x: number, y: number, z: number, w: number, d: number) => {
+    const col = new THREE.Color(color);
+    const mat = std(col.clone().multiplyScalar(0.25), { emissive: col, emissiveIntensity: 0, roughness: 0.3 });
+    add(new THREE.BoxGeometry(w, w * 0.45, d), mat, x, y + w * 0.22, z);
+    const halo = glow(col, x, y + w, z, w * 7), pool = spill(col, x, y + 0.006, z, w * 9);
+    return (b: number) => { mat.emissiveIntensity = b * 1.8; halo.material.opacity = b * 0.6; pool.material.opacity = b * 0.5; };
+  };
+  /** A round LED standing on the board, `r` across; returns a setter for its colour's red, green and blue (0–1). */
+  const lamp = (body: THREE.ColorRepresentation, x: number, z: number, r: number) => {
+    const mat = new THREE.MeshPhysicalMaterial({ color: body, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.06, emissive: new THREE.Color(0, 0, 0), emissiveIntensity: 1.5 });
+    const y = TOP, dome = r * 0.75;
+    add(new THREE.CylinderGeometry(r * 1.14, r * 1.14, 0.07, 32), mat, x, y + 0.1, z);
+    add(new THREE.CylinderGeometry(r, r, dome, 32), mat, x, y + 0.13 + dome / 2, z);
+    add(new THREE.SphereGeometry(r, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), mat, x, y + 0.13 + dome, z);
+    const halo = glow("#ffffff", x, y + 0.13 + dome, z, r * 7), pool = spill("#ffffff", x, y + 0.008, z, r * 11);
+    return (red: number, green: number, blue: number) => {
+      mat.emissive.setRGB(red, green, blue); halo.material.color.setRGB(red, green, blue); pool.material.color.setRGB(red, green, blue);
+      const b = Math.max(red, green, blue); halo.material.opacity = b * 0.7; pool.material.opacity = b * 0.55;
+    };
+  };
+  /** An invisible hit box over a part, so it can be clicked on a model whose meshes are merged. */
+  const hitBox = (x: number, y: number, z: number, w: number, h: number, d: number, data: object) => {
+    const m = add(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }), x, y, z);
+    m.userData = data;
+    return m;
+  };
+  /** A chip with gull-wing legs, `n` a side (two sides when `dual`), lettered like a real one. */
+  const chip = (x: number, z: number, size: number, n: number, label: [string, string]) => {
+    const legs = metal("#c9ccd1", 0.3), pitch = (size * 0.86) / (n - 1), leg = size * 0.09;
+    const o = Array.from({ length: n }, (_, k) => (k - (n - 1) / 2) * pitch), out = size / 2 + leg * 0.75;
+    many(new THREE.BoxGeometry(pitch * 0.45, 0.04, leg * 1.6), legs, o.flatMap((k) => [[x + k, TOP + 0.03, z - out], [x + k, TOP + 0.03, z + out]] as [number, number, number][]));
+    many(new THREE.BoxGeometry(leg * 1.6, 0.04, pitch * 0.45), legs, o.flatMap((k) => [[x - out, TOP + 0.03, z + k], [x + out, TOP + 0.03, z + k]] as [number, number, number][]));
+    add(rounded(size, 0.22, size, 0.04), plastic("#141619", 0.5), x, TOP + 0.15, z);
+    flatOnTop(size * 0.94, size * 0.94, new THREE.MeshStandardMaterial({ map: chipLabel(label), roughness: 0.55 }), x, TOP + 0.262, z);
+  };
+  /** A printed circuit board centred on the group, with drilled holes, copper and printing. */
+  const pcb = (w: number, d: number, mask: string, holes: [number, number][], draw: (ink: Ink) => void) => {
+    const S = Math.min(2048 / w, 190), W = Math.round(w * S), H = Math.round(d * S);
+    const colour = document.createElement("canvas"), surface = document.createElement("canvas");
+    colour.width = surface.width = W; colour.height = surface.height = H;
+    const c = colour.getContext("2d")!, s = surface.getContext("2d")!;     // surface: green is roughness, blue is metalness
+    const px = (x: number) => (x + w / 2) * S, pz = (z: number) => (z + d / 2) * S;
+    c.fillStyle = mask; c.fillRect(0, 0, W, H); s.fillStyle = "rgb(0,120,0)"; s.fillRect(0, 0, W, H);
+    for (const g of [c, s]) { g.textAlign = "center"; g.textBaseline = "middle"; g.lineCap = g.lineJoin = "round"; }
+    const gold = (path: (g: CanvasRenderingContext2D) => void) => { c.fillStyle = "#e3bd62"; s.fillStyle = "rgb(0,75,255)"; for (const g of [c, s]) { g.beginPath(); path(g); g.fill(); } };
+    draw({
+      text(t, x, z, size = 0.15) { c.fillStyle = "rgba(232,240,236,.9)"; c.font = `600 ${size * S}px ${FONT}`; c.fillText(t, px(x), pz(z)); },
+      trace(points, width = 0.035) {
+        const line = (g: CanvasRenderingContext2D) => { g.beginPath(); points.forEach(([x, z], i) => (i ? g.lineTo(px(x), pz(z)) : g.moveTo(px(x), pz(z)))); g.lineWidth = width * S; g.stroke(); };
+        c.strokeStyle = "rgba(150,255,205,.13)"; line(c); s.strokeStyle = "rgb(0,88,0)"; line(s);
+      },
+      pad(x, z, pw, pd = pw) { gold((g) => g.rect(px(x - pw / 2), pz(z - pd / 2), pw * S, pd * S)); },
+      via(x, z, r = 0.045) { gold((g) => g.arc(px(x), pz(z), r * S, 0, 7)); c.fillStyle = "#050706"; c.beginPath(); c.arc(px(x), pz(z), r * S * 0.45, 0, 7); c.fill(); },
+      box(x, z, bw, bd) { c.strokeStyle = "rgba(232,240,236,.55)"; c.lineWidth = 0.018 * S; c.strokeRect(px(x - bw / 2), pz(z - bd / 2), bw * S, bd * S); },
+    });
+    for (const [x, z] of holes) gold((g) => g.arc(px(x), pz(z), 0.27 * S, 0, 7));
+    const texture = (canvas: HTMLCanvasElement, srgb: boolean) => {
+      const t = new THREE.CanvasTexture(canvas);
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 8; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(1 / w, 1 / d); t.offset.set(0.5, 0.5);                    // an extruded shape's texture coordinates are its own x and y
+      return t;
+    };
+    const r = 0.22, shape = new THREE.Shape(), a = w / 2, b = d / 2;
+    shape.moveTo(-a + r, -b); shape.lineTo(a - r, -b); shape.absarc(a - r, -b + r, r, -Math.PI / 2, 0, false); shape.lineTo(a, b - r); shape.absarc(a - r, b - r, r, 0, Math.PI / 2, false);
+    shape.lineTo(-a + r, b); shape.absarc(-a + r, b - r, r, Math.PI / 2, Math.PI, false); shape.lineTo(-a, -b + r); shape.absarc(-a + r, -b + r, r, Math.PI, Math.PI * 1.5, false);
+    for (const [x, z] of holes) { const h = new THREE.Path(); h.absarc(x, -z, 0.17, 0, Math.PI * 2, true); shape.holes.push(h); }
+    const surfaceMap = texture(surface, false);
+    const face = new THREE.MeshPhysicalMaterial({ map: texture(colour, true), roughnessMap: surfaceMap, metalnessMap: surfaceMap, roughness: 1, metalness: 1, clearcoat: 0.25, clearcoatRoughness: 0.3 });
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.16, bevelEnabled: false, curveSegments: 10 });
+    geo.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, [face, std("#9a8b52", { roughness: 0.8 })]);
+    m.position.y = TOP - 0.16; m.castShadow = m.receiveShadow = true;
+    scene.add(m);
+    return m;
+  };
+  /** Little brown and black surface-mount parts, each on its pads: [x, z, turned, black]. */
+  const passives = (at: [number, number, boolean?, boolean?][]) => {
+    const end = metal("#d5d8dc", 0.35);
+    for (const [x, z, turned, black] of at) {
+      const l = 0.2, w = 0.1;
+      add(new THREE.BoxGeometry(turned ? w : l, 0.07, turned ? l : w), std(black ? "#17181a" : "#a58a62", { roughness: 0.6 }), x, TOP + 0.045, z);
+      many(new THREE.BoxGeometry(turned ? w + 0.01 : 0.05, 0.075, turned ? 0.05 : w + 0.01), end, turned ? [[x, TOP + 0.045, z - l / 2], [x, TOP + 0.045, z + l / 2]] : [[x - l / 2, TOP + 0.045, z], [x + l / 2, TOP + 0.045, z]]);
+    }
+  };
+  return { scene, std, plastic, metal, add, rounded, many, flatOnTop, glow, spill, smdLed, lamp, hitBox, chip, pcb, passives };
+}

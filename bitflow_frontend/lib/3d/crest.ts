@@ -11,6 +11,7 @@
  * blend, and the material's textures are repainted at the moment the metal glows too brightly to see them change.
  */
 import { THREE, makeStage, type Handle } from "@/lib/3d/stage";
+import { studio } from "./studio";
 import { materialOf, type Material } from "@/lib/rank/materials";
 
 export interface Crest { sway(on: boolean): void; tilt(x: number, y: number): void; melt(to: number, onCast?: () => void): void; destroy(): void }
@@ -131,26 +132,6 @@ const PICTURES = {
 };
 type Picture = keyof typeof PICTURES;
 const ALL: Picture[] = ["color", "bump", "coat"];
-
-/** The room the metal reflects: long softboxes around a dark studio, mostly behind the viewer, where the face looks. */
-function studio(renderer: THREE.WebGLRenderer): THREE.Texture {
-  const room = new THREE.Scene();
-  room.background = new THREE.Color(0x232a33);
-  const panel = (w: number, h: number, x: number, y: number, z: number, glow: number, tint = 0xffffff, roll = 0) => {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(glow), side: THREE.DoubleSide }));
-    p.position.set(x, y, z); p.lookAt(0, 0, 0); p.rotateZ(roll); room.add(p);
-  };
-  panel(9, 2.2, -1.5, 4.2, 6.5, 5, 0xffffff, 0.5);       // the key: a long box above the viewer's left shoulder
-  panel(1.1, 9, 4.6, 0.5, 6, 3.2, 0xdfeaff, 0.35);       // a tall strip to the right
-  panel(5, 0.7, -3.5, -3.4, 6.5, 1.6, 0xfff0dc, 0.2);    // a low warm one
-  panel(34, 16, 0, 0, 10, 0.42);                         // the dim wall behind them, wide enough that a turned face never goes black
-  panel(8, 3, 0, 9, 0, 4); panel(3, 8, -9, 0, 0, 2.4, 0xcfe0ff); panel(2, 8, 9, 0, -1, 3);
-  const gen = new THREE.PMREMGenerator(renderer);
-  const tex = gen.fromScene(room, 0.015).texture;
-  room.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material | undefined)?.dispose(); });
-  gen.dispose();
-  return tex;
-}
 
 const HEAT: [number, number, number, number][] = [[0, 0, 0, 0], [0.3, 0.16, 0.01, 0], [0.55, 0.8, 0.13, 0.01], [0.8, 1.35, 0.42, 0.05], [1, 1.9, 0.85, 0.2]];
 /** The colour of metal at a heat from 0 (cold) to 1 (white hot). */
