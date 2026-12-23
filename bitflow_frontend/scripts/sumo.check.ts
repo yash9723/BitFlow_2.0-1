@@ -78,7 +78,8 @@ assert.deepEqual([1, 100, 101, 400, 401, 2000, 2001].map(classFor), ["feather", 
 const house = HOUSE.map((h) => { const r = robotFrom(unpackNet(h.net)); assert.ok(r.ok, h.id); if (!r.ok) throw 0; assert.deepEqual([r.robot.gates, r.robot.ffs, r.robot.weight], [h.gates, h.ffs, h.weight], h.id); assert.ok(h.weight <= CLASSES.find((c) => c.id === h.kind)!.limit); return [h, r.robot] as const; });
 assert.ok(CLASSES.every((c) => HOUSE.some((h) => h.kind === c.id)), "someone to fight in every class"); assert.ok(!/module|always|assign/.test(JSON.stringify(HOUSE)), "gates only, never Verilog");
 const results = house.map(([, a]) => house.map(([, b]) => match(a, b))); results.forEach((r, i) => r.forEach((e, j) => assert.equal(e, [...results[j][i]].map((x) => turned(x as Ending)).join(""))));
-assert.equal(createHash("sha256").update(JSON.stringify(results)).digest("hex").slice(0, 16), "02ac19b63c4076fe", "results between BitFlow's robots changed: raise RULES");
+{ const y = HOUSE.findIndex((h) => h.id === "house-yokozuna"), sum = (e: string) => [...e].reduce((n, x) => n + POINTS[x as Ending], 0); results[y].forEach((e, j) => { if (j !== y) assert.ok(sum(e) > sum(results[j][y]), `Yokozuna beats ${HOUSE[j].name}`); }); assert.ok(HOUSE[y].gates === 79 && !HOUSE[y].ffs, "as its description says"); }
+assert.equal(createHash("sha256").update(JSON.stringify(results)).digest("hex").slice(0, 16), "4ade5789aeee7770", "results between BitFlow's robots changed: raise RULES");
 { const t0 = performance.now(); let n = 0; for (const [, a] of house) for (const [, b] of house) { fight(0, a, b); n++; } console.log(`sumo: 1,002 bouts mirror and replay exactly (${Object.entries(seen).map(([e, c]) => `${c} ${e}`).join(", ")}); a bout between gates takes ${((performance.now() - t0) / n).toFixed(1)} ms`); }
 
 // ── Through Yosys ──

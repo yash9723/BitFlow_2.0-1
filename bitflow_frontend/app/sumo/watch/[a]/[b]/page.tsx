@@ -14,7 +14,7 @@ export default async function WatchPage({ params }: { params: { a: string; b: st
   const user = await getSessionUser(), w = params.a === params.b ? null : await watch(params.a, params.b, user?.id ?? null);
   if (!w) notFound();
   return (
-    <main className="min-h-screen bg-void text-bright">
+    <main className="relative min-h-screen bg-void text-bright">
       <SiteHeader />
       <div className="mx-auto max-w-4xl px-4 pb-20 pt-10 sm:px-6">
         <p className="text-[14px]"><Link href="/sumo" className="text-info hover:underline">Gate Sumo</Link></p>

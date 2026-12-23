@@ -75,7 +75,7 @@ export default function SumoLab({ first, signedIn }: { first: Standings; signedI
   const weight = mine?.code === code ? mine.robot : null, shown = data.classes.find((c) => c.id === board)!, my = data.mine.find((m) => m.kind === board), about = CLASSES.find((c) => c.id === board)!;
   const rows = useMemo<RankRow[]>(() => shown.rows.map((r) => ({
     key: r.id, rank: r.rank, name: r.owner, you: r.you, profile: r.profile, avatar: r.avatar, photo: r.photo, move: null, value: r.score,
-    note: `${r.name}, ${gates(r.weight)}, ${r.won} won, ${r.lost} lost`, link: r.you ? { href: `/sumo/watch/${r.id}/${HOUSE.find((h) => h.kind === board)!.id}`, text: "Watch" } : { href: `/sumo/watch/${r.id}/${my?.id ?? HOUSE.find((h) => h.kind === board)!.id}`, text: my ? "Watch it against yours" : "Watch" },
+    note: `${r.name}, ${gates(r.weight)}, ${r.won} won, ${r.lost} lost`, link: r.you ? { href: `/sumo/watch/${r.id}/${HOUSE.find((h) => h.kind === board)!.id}`, text: "Watch" } : { href: `/sumo/watch/${r.id}/${my?.id ?? HOUSE.find((h) => h.kind === board)!.id}`, text: "Watch" },
   })), [shown, my, board]);
   const got = match && match.a.owner === "You" ? points(match.bouts.map((b) => b.ending)) : null;
 
@@ -152,7 +152,7 @@ export default function SumoLab({ first, signedIn }: { first: Standings; signedI
         </div>
         <p className="mt-2 text-[14px] text-ghost">{about.about} The score is the share of all possible points, against every other robot here and BitFlow&apos;s own.</p>
         {rows.length ? <div className="mt-8">
-          <Podium rows={rows.slice(0, 3).map((r, i) => ({ ...r, note: `${shown.rows[i].name}, ${gates(shown.rows[i].weight)}` }))} unit="%" />
+          <Podium rows={rows.slice(0, 3).map((r, i) => ({ ...r, note: shown.rows[i].name }))} unit="%" />
           {rows.length > 3 && <div className="mt-8"><RankBoard rows={rows.slice(3)} all={rows} offset={3} unit="%" label={`${about.name}, places from 4`} storageKey={`bitflow_rank_sumo_${board}`} /></div>}
         </div> : <p className="mt-6 rounded-xl border border-dashed border-rim p-8 text-[15px] text-pale">Nobody has entered {about.name} yet. The first robot in takes the top spot.</p>}
       </section>
