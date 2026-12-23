@@ -54,7 +54,7 @@ test("anyone can practise, and mistakes are explained", async ({ page }) => {
 
 test("a robot is entered, ranked and watched, and nobody gets its code", async ({ page, context }) => {
   test.setTimeout(240_000);
-  const { token, ids } = JSON.parse(execFileSync("npx", ["tsx", "e2e/sumo-setup.ts", stamp], { cwd: root, encoding: "utf8", shell: true }).trim().split("\n").pop()!) as { token: string; ids: string[] };
+  const { token, ids } = JSON.parse(execFileSync("npx", ["tsx", "e2e/sumo-setup.ts", stamp], { cwd: root, encoding: "utf8", shell: true, env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL ?? "file:./e2e.db" } }).trim().split("\n").pop()!) as { token: string; ids: string[] };
   const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3100";
   await quiet(page);
 

@@ -1,7 +1,7 @@
 /**
  * lib/studio/expr.ts — a small Verilog expression language for the FSM designer's
- * transition conditions and output values: identifiers, a[i] / a[h:l], numbers
- * (5, 4'b1010, 8'hff, 3'd5), ! ~ + - & | ^ && || == != < <= > >= and parentheses.
+ * transition conditions and output values, and for Wave of the Day (lib/wave): identifiers, a[i] / a[h:l], numbers
+ * (5, 4'b1010, 8'hff, 3'd5), ! ~ + - & | ^ && || == != < <= > >= ?: the reductions &a |a ^a, and parentheses.
  *
  * Evaluation follows Verilog's unsigned width rules (operands of + - & | ^ ~ are
  * extended to the context width; == and < compare at the wider operand's width),
@@ -13,14 +13,15 @@ export type Expr =
   | { k: "num"; v: bigint; w: number | null }            // w null: unsized (32 bits)
   | { k: "id"; name: string }
   | { k: "sel"; name: string; hi: number; lo: number }
-  | { k: "un"; op: "!" | "~"; e: Expr }
+  | { k: "un"; op: "!" | "~" | "&" | "|" | "^"; e: Expr }   // & | ^: a reduction, every bit into one
+  | { k: "cond"; c: Expr; a: Expr; b: Expr }
   | { k: "bin"; op: string; l: Expr; r: Expr };
 
 /** name -> width, for evaluation and checking. */
 export type Widths = Record<string, number>;
 export type Values = Record<string, bigint | number>;
 
-const TOKEN = /\s*(?:(\d*'[sS]?[bodhBODH][0-9a-fA-F_xXzZ]+)|(\d[\d_]*)|([A-Za-z_][A-Za-z0-9_$]*)|(&&|\|\||==|!=|<=|>=|[()[\]:!~&|^<>+-]))/y;
+const TOKEN = /\s*(?:(\d*'[sS]?[bodhBODH][0-9a-fA-F_xXzZ]+)|(\d[\d_]*)|([A-Za-z_][A-Za-z0-9_$]*)|(&&|\|\||==|!=|<=|>=|[()[\]:?!~&|^<>+-]))/y;
 
 /** Binding power of each binary operator (Verilog order). */
 const BP: Record<string, number> = { "||": 1, "&&": 2, "|": 3, "^": 4, "&": 5, "==": 6, "!=": 6, "<": 7, "<=": 7, ">": 7, ">=": 7, "+": 8, "-": 8 };
@@ -69,8 +70,8 @@ export function parseExpr(src: string): Expr {
   const primary = (): Expr => {
     const t = take();
     if (t === undefined) throw new Error("the expression ends too early");
-    if (t === "(") { const e = expr(0); take(")"); return e; }
-    if (t === "!" || t === "~") return { k: "un", op: t, e: primary() };
+    if (t === "(") { const e = cond(); take(")"); return e; }
+    if (t === "!" || t === "~" || t === "&" || t === "|" || t === "^") return { k: "un", op: t, e: primary() };
     if (/^\d/.test(t) || t.startsWith("'")) return parseNumber(t);
     if (/^[A-Za-z_]/.test(t)) {
       if (peek() !== "[") return { k: "id", name: t };
@@ -91,7 +92,14 @@ export function parseExpr(src: string): Expr {
     }
     return l;
   };
-  const e = expr(0);
+  /** a ? b : c, which binds loosest and groups to the right. */
+  const cond = (): Expr => {
+    const c = expr(0);
+    if (peek() !== "?") return c;
+    take("?"); const a = cond(); take(":");
+    return { k: "cond", c, a, b: cond() };
+  };
+  const e = cond();
   if (i < toks.length) throw new Error(`unexpected "${toks[i]}"`);
   return e;
 }
@@ -103,6 +111,7 @@ export function identifiers(e: Expr): string[] {
     case "id": case "sel": return [e.name];
     case "un": return identifiers(e.e);
     case "bin": return [...new Set([...identifiers(e.l), ...identifiers(e.r)])];
+    case "cond": return [...new Set([...identifiers(e.c), ...identifiers(e.a), ...identifiers(e.b)])];
   }
 }
 
@@ -123,7 +132,8 @@ export function widthOf(e: Expr, widths: Widths): number {
       if (e.hi >= w) throw new Error(`${e.name}[${e.hi}] is past its width (${w} bits)`);
       return e.hi - e.lo + 1;
     }
-    case "un": return e.op === "!" ? 1 : widthOf(e.e, widths);
+    case "un": { const w = widthOf(e.e, widths); return e.op === "~" ? w : 1; }
+    case "cond": widthOf(e.c, widths); return Math.max(widthOf(e.a, widths), widthOf(e.b, widths));
     case "bin":
       return ["+", "-", "&", "|", "^"].includes(e.op) ? Math.max(widthOf(e.l, widths), widthOf(e.r, widths)) : 1;
   }
@@ -137,9 +147,17 @@ function ev(e: Expr, ctx: number, widths: Widths, values: Values): bigint {
     case "id": return val(e.name);
     case "sel": return (val(e.name) >> BigInt(e.lo)) & mask(e.hi - e.lo + 1);
     case "un": {
-      if (e.op === "!") return ev(e.e, widthOf(e.e, widths), widths, values) === BigInt(0) ? BigInt(1) : BigInt(0);
+      if (e.op !== "~") {
+        const own = widthOf(e.e, widths), v = ev(e.e, own, widths, values);
+        if (e.op === "^") return BigInt(v.toString(2).replace(/0/g, "").length & 1);
+        return (e.op === "!" ? v === BigInt(0) : e.op === "&" ? v === mask(own) : v !== BigInt(0)) ? BigInt(1) : BigInt(0);
+      }
       const w = Math.max(ctx, widthOf(e.e, widths));
       return ~ev(e.e, w, widths, values) & mask(w);
+    }
+    case "cond": {
+      const w = Math.max(ctx, widthOf(e, widths));
+      return ev(ev(e.c, widthOf(e.c, widths), widths, values) !== BigInt(0) ? e.a : e.b, w, widths, values);
     }
     case "bin": {
       const { op, l, r } = e;
