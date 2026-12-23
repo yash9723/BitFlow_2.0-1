@@ -150,7 +150,7 @@ export default function ChipView({ handle, design, clockHz, other, onLine, onClo
       <div className="absolute inset-x-2 top-2 flex flex-wrap items-start gap-1.5 pointer-events-none [&>*]:pointer-events-auto">
         <button className={`${btn} border-phosphor/50 text-phosphor hover:bg-phosphor/10`} onClick={onClose}>Close the chip</button>
         {signals.length > 0 && <select value="" onChange={(e) => e.target.value && visit(+e.target.value)} aria-label="Find a signal" className={`${soft} max-w-[11rem] sm:max-w-[9.5rem]`}><option value="">Find a signal…</option>{signals.map(([name, n]) => <option key={name} value={n}>{name}</option>)}</select>}
-        {design.path && <button className={`${btn} ${path ? "border-warn/60 text-warn" : "border-rim text-ghost hover:text-pale"}`} aria-pressed={path} onClick={() => { setPath(!path); if (!path) setPicked(null); }}>Slowest path</button>}
+        {design.path && <button className={`${btn} ${path ? "border-warn/60 text-warn" : "border-rim text-ghost hover:text-pale"}`} aria-pressed={path} onClick={() => { setPath(!path); if (!path) { setPicked(null); s.current.moved = false; go(usedBox(design), false, true); } }}>Slowest path</button>}
         <button className={`${soft} ml-auto`} aria-pressed={whole} onClick={() => setWhole(!whole)}>{whole ? "Smaller" : "Full screen"}</button>
       </div>
       <div className="absolute right-2 top-[5.25rem] sm:top-11 flex flex-col items-stretch gap-1.5">
