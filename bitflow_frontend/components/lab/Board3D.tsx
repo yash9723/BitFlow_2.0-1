@@ -63,7 +63,7 @@ export default function Board3D({ handle, view = "lab", ledColors, parts = NONE,
         const die = document.createElement("canvas"), { width, height } = design.chip; die.height = 1024; die.width = Math.round((1024 * width) / height);
         const g = die.getContext("2d"), n = design.nets.length;
         if (g) paintChip(g, die.width, die.height, design, fitCamera(chipBox(design), die.width, die.height), { level: new Float32Array(n).map((_, i) => (i * 7919) % 3 ? 0.25 : 0.9), heat: new Float32Array(n), only: null, wires: true, path: null, hover: -1 });
-        await w.openChip(die);
+        await Promise.race([w.openChip(die), new Promise((r) => setTimeout(r, 6_000))]);   // the lid is only for show: a computer that can't draw it still gets in
         w.leaveChip();
       },
       closeChip: () => w?.closeChip(), at: (x, y) => w?.at(x, y) ?? null,

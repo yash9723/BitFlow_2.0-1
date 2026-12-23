@@ -123,7 +123,7 @@ async function lessons() {
     const big = "module lab(input clk, input a, output [5:0] led); reg [1599:0] s = 0; always @(posedge clk) s <= {s[1598:0], a ^ s[7] ^ s[1599]}; assign led = s[1599:1594]; endmodule";
     const no = await placeChip(tools, "hx1k", big); assert.ok(!no.ok && no.tooBig && /needs about 1,60\d logic cells, and the iCE40 HX1K has 1,280/.test(no.error), `too big: ${!no.ok && no.error}`);
     const wide = await placeChip(tools, "hx1k", "module lab(input [99:0] a, output b); assign b = ^a; endmodule"); assert.ok(!wide.ok && wide.tooBig && /101 pins/.test(wide.error));
-    const yes = await placeChip(tools, "hx8k", big); assert.ok(yes.ok && yes.design.chip === CHIPS.hx8k); if (yes.ok) walk(yes.design, "big");
+    const asked: string[] = [], yes = await placeChip({ ...tools, runYosys: () => { throw new Error("Yosys has done its part"); } }, "hx8k", big, (s) => asked.push(s), no.ok ? "" : no.tooBig); assert.deepEqual(asked.map((s) => s.slice(0, 7)), ["Placing"]); assert.ok(yes.ok && yes.design.chip === CHIPS.hx8k); if (yes.ok) walk(yes.design, "big");
     const bad = await placeChip(tools, "hx1k", "module lab(input a, output b); assign b = c +; endmodule"); assert.ok(!bad.ok && !bad.tooBig && /ERROR/.test(bad.error));
   }
   console.log(`lab-placed wires: ${walked} walked from cell to cell, ${carries} by the carry; ${Math.round((100 * named) / all)}% of cells know their line`);

@@ -5,7 +5,7 @@ import type { BoardHandle } from "@/components/lab/Board3D";
 import type { ChipDesign } from "@/lib/lab/chip";
 import { bitstreamToolsLoaded, placeOnChip } from "@/lib/synth/client";
 
-export type ChipState = { kind: "closed" } | { kind: "placing"; first: boolean } | { kind: "opening" } | { kind: "open"; design: ChipDesign } | { kind: "error"; text: string };
+export type ChipState = { kind: "closed" } | { kind: "placing"; step: string } | { kind: "opening" } | { kind: "open"; design: ChipDesign } | { kind: "error"; text: string };
 
 export function useChip({ source, run, board }: {
   /** The Verilog as it's simulated: clock parameters set. */
@@ -20,8 +20,8 @@ export function useChip({ source, run, board }: {
 
   const open = useCallback(async () => {
     const id = ++asked.current;
-    setState({ kind: "placing", first: !bitstreamToolsLoaded("icestick") });
-    const r = await placeOnChip(io.current.source());
+    setState({ kind: "placing", step: bitstreamToolsLoaded("icestick") ? "Starting" : "Getting the chip tools (about 10 MB, the first time only)" });
+    const r = await placeOnChip(io.current.source(), (step) => { if (id === asked.current) setState({ kind: "placing", step }); });
     if (id !== asked.current) return;                      // closed, or the design changed, while it was being placed
     if (!r.ok) { setState({ kind: "error", text: r.error }); return; }
     setState({ kind: "opening" });

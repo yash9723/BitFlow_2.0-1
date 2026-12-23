@@ -134,7 +134,7 @@ const BITSTREAM_FIRST_MS = 360_000;   // first build downloads the tools, a chip
 const BITSTREAM_MS       = 90_000;
 
 let fpga: { board: BoardId; worker: Worker; built: boolean } | null = null;
-const fpgaPending = new Map<number, (msg: { result?: any; failed?: string }) => void>();
+const fpgaPending = new Map<number, (msg: { result?: any; failed?: string; step?: string }) => void>();
 
 function stopFpga() {
   fpga?.worker.terminate();
@@ -154,18 +154,18 @@ export const buildBitstreamInBrowser = (board: BoardId, design: string, constrai
 export const exportPinsInBrowser = (board: BoardId, design: string, constraints?: string): Promise<ExportPins> =>
   runFpga(board, design, true, constraints);
 
-/** Place a design on an iCE40 for the chip view: the small chip, or the big one when it doesn't fit. Never throws. */
-export async function placeOnChip(design: string): Promise<ChipResult> {
-  const small: ChipResult = await runFpga("icestick", design, false, undefined, "hx1k");
-  return small.ok || !small.tooBig ? small : runFpga("tinyfpga-bx", design, false, undefined, "hx8k");   // the board whose chip data this one shares
+/** Place a design on an iCE40 for the chip view: the small chip, or the big one when it doesn't fit. Never throws. `onStep` is told what it's doing. */
+export async function placeOnChip(design: string, onStep?: (text: string) => void): Promise<ChipResult> {
+  const small: ChipResult = await runFpga("icestick", design, false, undefined, "hx1k", onStep);
+  return small.ok || !small.tooBig ? small : runFpga("tinyfpga-bx", design, false, undefined, "hx8k", onStep, small.tooBig);   // the board whose chip data this one shares
 }
 
-function runFpga(board: BoardId, design: string, exportOnly: boolean, constraints?: string, chip?: "hx1k" | "hx8k"): Promise<any> {
+function runFpga(board: BoardId, design: string, exportOnly: boolean, constraints?: string, chip?: "hx1k" | "hx8k", onStep?: (text: string) => void, mapped?: string): Promise<any> {
   if (!canRunHere()) return Promise.resolve({ ok: false, error: "This browser can't run the FPGA tools (WebAssembly workers are unavailable)." });
   if (fpga && fpga.board !== board) stopFpga();         // one chip database per worker
   if (!fpga) {
     const worker = new Worker(new URL("./fpga-worker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = (e) => { fpgaPending.get(e.data.id)?.(e.data); fpgaPending.delete(e.data.id); };
+    worker.onmessage = (e) => { fpgaPending.get(e.data.id)?.(e.data); if (!e.data.step) fpgaPending.delete(e.data.id); };
     worker.onerror   = () => stopFpga();
     fpga = { board, worker, built: false };
   }
@@ -175,12 +175,13 @@ function runFpga(board: BoardId, design: string, exportOnly: boolean, constraint
     const timer = setTimeout(() => { stopFpga(); resolve({ ok: false, error: "The build took too long. Try again, or try a smaller design." }); },
       current.built ? BITSTREAM_MS : BITSTREAM_FIRST_MS);
     fpgaPending.set(id, (msg) => {
+      if (msg.step) { onStep?.(msg.step); return; }
       clearTimeout(timer);
       if (msg.failed !== undefined) return resolve({ ok: false, error: `Couldn't load the FPGA tools (${msg.failed}). Check your connection and try again.` });
       current.built = true;
       resolve(msg.result!);
     });
-    current.worker.postMessage({ id, board, design, export: exportOnly, constraints, chip });
+    current.worker.postMessage({ id, board, design, export: exportOnly, constraints, chip, mapped });
   });
 }
 

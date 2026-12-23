@@ -274,6 +274,7 @@ export default function LabLesson({ slug }: { slug: string }) {
     if (v) setView(v);
   };
   const hasClock = "clk" in lesson.ports;
+  const inside = chip.state.kind === "open";   // the chip view covers the board, and its messages with it
   const flipped = BOARDS[board].ledsActiveLow || BOARDS[board].buttons.some((b) => b.activeLow);
   const btnCls = "px-3 py-1.5 rounded border font-mono text-[11px] select-none disabled:opacity-40";
   const heading = "font-mono text-[10px] text-dim uppercase tracking-widest";
@@ -317,16 +318,16 @@ export default function LabLesson({ slug }: { slug: string }) {
               </button>
             ))}
           </div>
-          <div className={`relative ${chip.state.kind === "open" ? "h-[480px] sm:h-[540px] lg:h-[600px]" : "h-[300px] sm:h-[360px] lg:h-[400px]"}`}>
-            <ChipStage state={chip.state} handle={chipRef} clockHz={hz} onClose={() => chip.close(true)}>
+          <div className={`relative ${inside ? "h-[480px] sm:h-[540px] lg:h-[600px]" : "h-[300px] sm:h-[360px] lg:h-[400px]"}`}>
+            <ChipStage state={chip.state} handle={chipRef} clockHz={hz} other={view === "lab" || view === "icezum" ? undefined : shown.name} onClose={() => chip.close(true)}>
             <Board3D handle={boardRef} onButton={onButton} onSwitch={onSwitch} view={view} onStatus={setBoardStatus} parts={parts} wires={wires} ports={header} send={lab.send}
                      ledColors={view === "lab" ? lesson.ledColors : undefined} />
             </ChipStage>
-            {boardStatus && <p className="absolute top-2 left-3 font-mono text-[10px] text-info pointer-events-none">{boardStatus}</p>}
-            {shown.showcase && (
+            {boardStatus && !inside && <p className="absolute top-2 left-3 font-mono text-[10px] text-info pointer-events-none">{boardStatus}</p>}
+            {shown.showcase && !inside && (
               <p className="absolute top-7 left-3 right-3 font-mono text-[10px] text-ghost pointer-events-none">{shown.showcase}</p>
             )}
-            {notShown.length > 0 && (
+            {notShown.length > 0 && !inside && (
               <p className="absolute top-2 right-3 max-w-[60%] text-right font-mono text-[10px] text-warn pointer-events-none">
                 The {shown.name} doesn&apos;t have {notShown.join(" or ")}: switch to the Lab board to see them.
               </p>

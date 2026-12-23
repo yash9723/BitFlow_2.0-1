@@ -17,9 +17,11 @@ type Picked = { kind: "cell"; i: number } | { kind: "net"; n: number };
 const btn = "px-2.5 py-1 rounded border font-mono text-[11px] bg-void/80 backdrop-blur-sm", soft = `${btn} border-rim text-ghost hover:text-pale`;
 const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 
-export default function ChipView({ handle, design, clockHz, onLine, onClose, inset }: {
+export default function ChipView({ handle, design, clockHz, other, onLine, onClose, inset }: {
   handle: MutableRefObject<ChipHandle | null>; design: ChipDesign; clockHz: number;
   onLine: (line: number) => void; onClose: () => void;
+  /** The board on show, when its real chip is another one. */
+  other?: string;
   /** Room kept free at the bottom left, for the small picture of the bench. */
   inset?: boolean;
 }) {
@@ -59,7 +61,7 @@ export default function ChipView({ handle, design, clockHz, onLine, onClose, ins
   }, [design]);
   const redraw = useCallback(() => { if (!s.current.frame) s.current.frame = requestAnimationFrame(draw); }, [draw]);
   useEffect(redraw, [redraw, only, path, wires]);
-  useEffect(() => { const st = s.current; return () => { cancelAnimationFrame(st.frame); st.frame = 0; }; }, []);
+  useEffect(() => { const st = s.current; canvas.current?.focus({ preventScroll: true }); return () => { cancelAnimationFrame(st.frame); st.frame = 0; }; }, []);
 
   useEffect(() => {
     handle.current = { update(v) { const st = s.current; st.last = v; for (let i = 0; i < st.level.length; i++) { st.level[i] = v.level[i] / 255; if (v.moved[i]) st.heat[i] = 1; } redraw(); } };
@@ -125,7 +127,7 @@ export default function ChipView({ handle, design, clockHz, onLine, onClose, ins
     const step = 60 / s.current.cam.k, pan: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
     if (e.key === "+" || e.key === "=") zoom(1.3); else if (e.key === "-") zoom(1 / 1.3); else if (e.key === "0") { s.current.moved = false; go(usedBox(design)); }
     else if (pan[e.key]) { const st = s.current; st.goal = null; st.moved = true; st.cam = { ...st.cam, x: st.cam.x + pan[e.key][0], y: st.cam.y + pan[e.key][1] }; redraw(); }
-    else if (e.key === "Escape" && picked) setPicked(null); else return;
+    else if (e.key === "Escape" && (picked || path || whole)) { if (picked) setPicked(null); else if (path) setPath(false); else setWhole(false); } else return;
     e.preventDefault(); e.stopPropagation();
   };
 
@@ -146,7 +148,7 @@ export default function ChipView({ handle, design, clockHz, onLine, onClose, ins
 
       <div className="absolute inset-x-2 top-2 flex flex-wrap items-start gap-1.5 pointer-events-none [&>*]:pointer-events-auto">
         <button className={`${btn} border-phosphor/50 text-phosphor hover:bg-phosphor/10`} onClick={onClose}>Close the chip</button>
-        <select value="" onChange={(e) => e.target.value && visit(+e.target.value)} aria-label="Find a signal" className={`${soft} max-w-[9.5rem]`}><option value="">Find a signal…</option>{signals.map(([name, n]) => <option key={name} value={n}>{name}</option>)}</select>
+        <select value="" onChange={(e) => e.target.value && visit(+e.target.value)} aria-label="Find a signal" className={`${soft} max-w-[11rem] sm:max-w-[9.5rem]`}><option value="">Find a signal…</option>{signals.map(([name, n]) => <option key={name} value={n}>{name}</option>)}</select>
         {design.path && <button className={`${btn} ${path ? "border-warn/60 text-warn" : "border-rim text-ghost hover:text-pale"}`} aria-pressed={path} onClick={() => { setPath(!path); if (!path) setPicked(null); }}>Slowest path</button>}
         <button className={`${soft} ml-auto`} aria-pressed={whole} onClick={() => setWhole(!whole)}>{whole ? "Smaller" : "Full screen"}</button>
       </div>
@@ -158,7 +160,7 @@ export default function ChipView({ handle, design, clockHz, onLine, onClose, ins
 
       {!picked && !path && (
         <p className={`absolute bottom-2 right-2 ${inset ? "left-[8.75rem] sm:left-[12.75rem]" : "left-2"} rounded border border-rim bg-void/85 backdrop-blur-sm px-2.5 py-1.5 text-[11px] text-ghost leading-snug`}>
-          <b className="font-mono font-normal text-bright">{count(design.cells.length, "logic cell")}</b> of {design.chip.cells.toLocaleString("en")}, {count(design.ffs, "flip-flop")}: your design, where it was really placed on an {design.chip.name}, and running. Bright is 1. Click a cell or a wire.
+          <b className="font-mono font-normal text-bright">{count(design.cells.length, "logic cell")}</b> of {design.chip.cells.toLocaleString("en")}, {count(design.ffs, "flip-flop")}: your design, where it was really placed on an {design.chip.name}, and running. Bright is 1. Pick a cell or a wire.{other && <> The {other} has a different chip, so on it your design would be laid out differently.</>}
           {design.mhz && <span className="text-dim"> It could run at {design.mhz} MHz{headroom && headroom > 2 ? `, ${headroom >= 1e4 ? `${Math.round(headroom / 1000).toLocaleString("en")},000` : Math.round(headroom).toLocaleString("en")} times the clock here` : ""}.</span>}
         </p>
       )}
@@ -168,12 +170,12 @@ export default function ChipView({ handle, design, clockHz, onLine, onClose, ins
           <p>The longest way from one flip-flop to the next: from <b className="text-pale">{design.path.from}</b> to <b className="text-pale">{design.path.to}</b>, through {count(design.path.cells.length, "cell")}. The clock can&apos;t tick faster than this.</p>
           <p className="font-mono text-[10.5px] text-dim">{design.path.steps.filter((x) => x.kind === "routing").reduce((a, x) => a + x.ns, 0).toFixed(1)} ns in wires, {design.path.steps.filter((x) => x.kind === "logic").reduce((a, x) => a + x.ns, 0).toFixed(1)} ns in cells</p>
         </> : <>
-          <div className="flex items-start justify-between gap-2"><p className="font-mono text-[12.5px] text-bright break-all">{cell ? cell.signal : inputName((picked as { n: number }).n)}</p><button onClick={() => setPicked(null)} aria-label="Close" className="text-dim hover:text-pale px-1">×</button></div>
-          <p>Now: <span ref={now} className="font-mono text-phosphor">0</span></p>
+          <div className="flex items-start justify-between gap-2"><p className="font-mono text-[12.5px] text-bright break-all">{cell ? cell.signal : inputName((picked as { n: number }).n)}</p><button onClick={() => setPicked(null)} aria-label="Close" className="text-dim hover:text-pale min-w-6 min-h-6 -mt-1 -mr-1">×</button></div>
+          <p aria-live="off">Now: <span ref={now} className="font-mono text-phosphor">0</span></p>
           {cell ? <>
             {table && <p>{cell.ff ? "A flip-flop. At each clock edge it takes" : "Works out"} <code className="font-mono text-pale">{table.text}</code></p>}
             {!table && <p>The carry of an adder or comparison, on its way up the column.</p>}
-            {table && table.used.length > 0 && <ul className="font-mono text-[11px]">{table.used.map((i, k) => <li key={i} className="flex gap-1.5"><span className="text-dim">{"abcd"[k]}</span><button className="text-info hover:underline text-left break-all" onClick={() => visit(cell.inputs[i])}>{inputName(cell.inputs[i])}</button></li>)}</ul>}
+            {table && table.used.length > 0 && <ul className="font-mono text-[11px]">{table.used.map((i, k) => <li key={i} className="flex items-center gap-1.5"><span className="text-dim">{"abcd"[k]}</span><button className="text-info hover:underline text-left break-all min-h-6 min-w-6" onClick={() => visit(cell.inputs[i])}>{inputName(cell.inputs[i])}</button></li>)}</ul>}
             <p className="text-dim">Column {cell.x}, row {cell.y}, cell {cell.z}{cell.carry && table ? ", with a carry" : ""}. {net ? `Feeds ${count(net.to.length, "cell")}.` : ""}</p>
           </> : <p className="text-dim">A wire{net && net.from < 0 ? " from a pin of the chip" : ""}, feeding {count(net?.to.length ?? 0, "cell")}.</p>}
           {line !== null && <button className={`${btn} border-info/40 text-info hover:bg-info/10`} onClick={() => { setWhole(false); onLine(line); }}>Go to line {line}</button>}

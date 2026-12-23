@@ -1,6 +1,6 @@
 /**
  * e2e/lab-bench.spec.ts — the Bench (/lab/bench): it runs a ready-made bench, says what's wrong with a wire, takes a new part
- * by drag and drop, records with the logic analyser, and a saved bench opens live for whoever gets its link.
+ * by drag and drop, records with the logic analyser, opens its chip, and a saved bench opens live for whoever gets its link.
  * CI draws 3D without a graphics card, so nothing here depends on what the canvas shows.
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -52,6 +52,31 @@ test("a bench runs, explains bad wires, takes new parts and records signals", as
   await expect(page.getByText(/hs listens, and so does vga_hs/)).toBeVisible();
   await expect(page.getByText(/your design has no port called vga_rgb/)).toBeVisible();
   await expect(page.getByText("Changed since it was loaded")).toBeVisible();
+});
+
+test("the chip opens on the design inside it, still running, and closes again", async ({ page }) => {
+  test.setTimeout(300_000);   // Yosys and nextpnr, downloaded and run
+  await quiet(page);
+  await page.goto("/lab/bench");
+  await run(page);
+  await page.getByRole("button", { name: "Open the chip" }).click();
+  const chip = page.getByTestId("chip-view");
+  await expect(chip).toBeVisible({ timeout: 180_000 });
+  await expect(chip.getByText(/\d+ logic cells of 1,280, \d+ flip-flops: your design, where it was really placed on an iCE40 HX1K/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+
+  // A signal: what it is now, what its cell works out, and its line in the editor.
+  await chip.getByLabel("Find a signal").selectOption({ label: "t[3]" });
+  await expect(chip.getByText(/^Now: (0|1|switching)/)).toBeVisible();
+  await expect(chip.getByText(/A flip-flop\. At each clock edge it takes/)).toBeVisible();
+  await chip.getByRole("button", { name: /Go to line \d+/ }).click();
+  await chip.getByRole("button", { name: "Slowest path" }).click();
+  await expect(chip.getByText(/The longest way from one flip-flop to the next/)).toBeVisible();
+
+  await chip.getByRole("button", { name: "Close the chip" }).click();
+  await expect(chip).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open the chip" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
 });
 
 test("a saved bench is shared, runs for a guest, and can be kept", async ({ page, browser }) => {

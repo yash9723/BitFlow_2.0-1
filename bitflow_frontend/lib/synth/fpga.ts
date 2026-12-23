@@ -122,7 +122,8 @@ export async function buildBitstream(tools: FpgaTools, boardId: BoardId, design:
   };
 }
 
-export type ChipResult = { ok: true; design: ChipDesign } | { ok: false; error: string; tooBig?: boolean };
+/** `tooBig`: what Yosys made of it, to place on a bigger chip without doing that again. */
+export type ChipResult = { ok: true; design: ChipDesign } | { ok: false; error: string; tooBig?: string };
 /** How many logic cells a mapped design takes, near enough: a table, a flip-flop it alone feeds and a carry can share one. */
 function cellsNeeded(top: any): number {
   const cells = Object.values<any>(top?.cells ?? {}), uses = new Map<unknown, number>(), tables = new Set<unknown>(), carried = new Set<unknown>();
@@ -136,15 +137,17 @@ function cellsNeeded(top: any): number {
 const PINS: Record<ChipKind["id"], number> = { hx1k: 95, hx8k: 206 };
 const PACKAGE: Record<ChipKind["id"], string[]> = { hx1k: ["--hx1k", "--package", "tq144"], hx8k: ["--hx8k", "--package", "ct256"] };
 
-/** Place and route a design for the Board Lab's chip view: any pins will do, and memories become flip-flops so that every cell can be shown. */
-export async function placeChip(tools: Pick<FpgaTools, "runYosys" | "runNextpnr">, chip: ChipKind["id"], design: string): Promise<ChipResult> {
-  const synth = await tool(tools.runYosys, ["-q", "-p", "read_verilog -sv design.v; hierarchy -auto-top; synth_ice40 -nobram -json top.json"], { "design.v": design }, (l) => /ERROR/.test(l));
-  if (!synth.ok) return synth;
-  const json = decode(synth.files["top.json"]), top: any = Object.values<any>(JSON.parse(json).modules).find((m) => m.attributes?.top);
+/** Place and route a design for the Board Lab's chip view: any pins will do, and memories become flip-flops so that every cell can be shown. `mapped`: a `tooBig` from a smaller chip. */
+export async function placeChip(tools: Pick<FpgaTools, "runYosys" | "runNextpnr">, chip: ChipKind["id"], design: string, step: (text: string) => void = () => {}, mapped = ""): Promise<ChipResult> {
+  if (!mapped) step("Turning your Verilog into logic cells");
+  const synth = mapped ? null : await tool(tools.runYosys, ["-q", "-p", "read_verilog -sv design.v; hierarchy -auto-top; synth_ice40 -nobram -json top.json"], { "design.v": design }, (l) => /ERROR/.test(l));
+  if (synth && !synth.ok) return synth;
+  const json = synth ? decode(synth.files["top.json"]) : mapped, top: any = Object.values<any>(JSON.parse(json).modules).find((m) => m.attributes?.top);
   const ports = Object.fromEntries(Object.entries<any>(top?.ports ?? {}).map(([n, p]) => [n, { direction: String(p.direction), width: p.bits.length as number }]));
   // Counted first: nextpnr doesn't say a design is too big, it crashes. A chip can't be packed to the last cell either.
   const need = cellsNeeded(top), pins = Object.values(ports).reduce((s, p) => s + p.width, 0), full = Math.floor(CHIPS[chip].cells * 0.95);
-  if (need > full || pins > PINS[chip]) return { ok: false, tooBig: true, error: need > full ? `This design needs about ${need.toLocaleString("en")} logic cells, and the ${CHIPS[chip].name} has ${CHIPS[chip].cells.toLocaleString("en")}.` : `This design has ${pins} pins, and the ${CHIPS[chip].name} has ${PINS[chip]}.` };
+  if (need > full || pins > PINS[chip]) return { ok: false, tooBig: json, error: need > full ? `This design needs about ${need.toLocaleString("en")} logic cells, and the ${CHIPS[chip].name} has ${CHIPS[chip].cells.toLocaleString("en")}.` : `This design has ${pins} pins, and the ${CHIPS[chip].name} has ${PINS[chip]}.` };
+  step(`Placing and wiring about ${need.toLocaleString("en")} logic cells on an ${CHIPS[chip].name}`);
   const pnr = await tool(tools.runNextpnr, [...PACKAGE[chip], "--json", "top.json", "--write", "placed.json", "--report", "report.json", "--seed", "1", "--timing-allow-fail", "--pcf-allow-unconstrained", "-q"], { "top.json": json }, (l) => l.startsWith("ERROR"));
   if (!pnr.ok) return pnr;
   try {

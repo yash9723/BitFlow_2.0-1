@@ -93,7 +93,7 @@ async function tools(boardId: BoardId): Promise<FpgaTools | { runYosys: RunYosys
 
 let loaded: ReturnType<typeof tools> | null = null;
 
-self.onmessage = async (e: MessageEvent<{ id: number; board: BoardId; design: string; export?: boolean; constraints?: string; chip?: "hx1k" | "hx8k" }>) => {
+self.onmessage = async (e: MessageEvent<{ id: number; board: BoardId; design: string; export?: boolean; constraints?: string; chip?: "hx1k" | "hx8k"; mapped?: string }>) => {
   const { id, board, design, constraints } = e.data;
   try {
     loaded ??= tools(board);
@@ -102,7 +102,7 @@ self.onmessage = async (e: MessageEvent<{ id: number; board: BoardId; design: st
       self.postMessage({ id, result: await portsForExport(t.runYosys, board, design, constraints) });
       return;
     }
-    if (e.data.chip) { self.postMessage({ id, result: await placeChip(t, e.data.chip, design) }); return; }
+    if (e.data.chip) { self.postMessage({ id, result: await placeChip(t, e.data.chip, design, (step) => self.postMessage({ id, step }), e.data.mapped) }); return; }
     const result = await buildBitstream(t, board, design, constraints);
     self.postMessage({ id, result }, result.ok ? [result.bin.buffer] : []);
   } catch (err) {
