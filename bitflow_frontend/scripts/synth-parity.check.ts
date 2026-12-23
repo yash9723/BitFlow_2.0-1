@@ -10,7 +10,8 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { boardOnBackend, metricsOnBackend, synthesizeOnBackend } from "@/lib/backend";
-import { synthesize, type RunYosys } from "@/lib/synth/run";
+import { metrics, synthesize, type RunYosys } from "@/lib/synth/run";
+import type { GradedModule } from "@/lib/synth/yosys";
 
 async function main() {
   const refs: Record<string, string> = JSON.parse(readFileSync(process.argv[2], "utf8"));
@@ -36,6 +37,20 @@ async function main() {
     try { return (await call()).data; } catch { return (await call()).data; }
   };
 
+  // The scores of a named module (what a submission is ranked by), instead of the top Yosys picks.
+  const named = async (slug: string, design: string, graded: GradedModule) => {
+    const [local, server] = [await metrics(runYosys, design, graded), await backend(() => metricsOnBackend(design, graded))];
+    same(slug, "named top", local.ok && graded.top, server.top ?? false);
+    if (!local.ok || !server.ok) return;
+    for (const k of ["ffBits", "depth"] as const) same(slug, `named ${k}`, local[k], server[k]);
+    close(slug, "named gates", local.gates, server.gates);
+  };
+  const counter = `module mod_n #(parameter N = 1)(input clk, input rst, output reg [3:0] q);
+    always @(posedge clk) if (rst || q == N - 1) q <= 0; else q <= q + 1; endmodule
+    module a(input x, output y); assign y = ~x; endmodule
+    module b(input x, output y); a u(x, y); endmodule`;
+  await named("mod_n", counter, { top: "mod_n", parameters: { N: 6 } });
+
   let n = 0;
   for (const [slug, design] of Object.entries(refs)) {
     const [local, server, serverMetrics, localBoard, serverBoard] = [
@@ -54,6 +69,7 @@ async function main() {
     } else if (!local.ok && !server.ok) {
       same(slug, "synth error", local.error, server.error);
     }
+    if (server.ok) await named(slug, design, { top: server.top, parameters: {} });
     same(slug, "board ok", localBoard.ok, serverBoard.ok);
     if (localBoard.ok && serverBoard.ok && JSON.stringify(localBoard) !== JSON.stringify(serverBoard)) {
       same(slug, "board ports", localBoard.ports, serverBoard.ports);

@@ -910,10 +910,63 @@ class TestRtl:
 @needs_yosys
 class TestMetrics:
 
-    def _m(self, client, design):
-        r = client.post("/metrics", json={"design_v": design})
+    def _m(self, client, design, **graded):
+        r = client.post("/metrics", json={"design_v": design, **graded})
         assert r.status_code == 200, r.text
         return r.json()
+
+    DUT = ("module mul(input clk, input [7:0] a, input [7:0] b, output reg [7:0] y); always @(posedge clk) y <= a * b; endmodule\n"
+           "module dut(input clk, input [7:0] a, input [7:0] b, output [7:0] y); mul m(clk, a, b, y); endmodule\n")
+    OTHERS = ("module n0(input a, output y); assign y = ~a; endmodule\n"
+              "module n1(input a, output y); n0 u(a, y); endmodule\n"
+              "module n2(input a, output y); n1 u(a, y); endmodule\n"
+              "(* top *) module n3(input a, output y); n2 u(a, y); endmodule\n")
+    MOD_N = ("module mod_n #(parameter N = {n})(input clk, input rst, output reg [3:0] q);\n"
+             "  always @(posedge clk) if (rst || q == N - 1) q <= 0; else q <= q + 1;\nendmodule\n")
+
+    def test_measures_the_module_asked_for(self, client):
+        alone = self._m(client, self.DUT, top="dut")
+        assert alone["ok"] and alone["top"] == "dut" and alone["ffBits"] == 8 and alone["gates"] > 100, alone
+        # Not exactly equal: other modules renumber Yosys's internal names, which moves ABC by a gate or two.
+        for source in (self.DUT + self.OTHERS, self.OTHERS + self.DUT):
+            d = self._m(client, source, top="dut")
+            assert d["ffBits"] == 8 and d["gates"] == pytest.approx(alone["gates"], rel=0.05), (d, alone)
+
+    def test_parameters_are_the_ones_asked_for(self, client):
+        six = self._m(client, self.MOD_N.format(n=6), top="mod_n", parameters={"N": 6})
+        assert six["ok"], six
+        assert self._m(client, self.MOD_N.format(n=1), top="mod_n", parameters={"N": 6}) == six
+        assert self._m(client, self.MOD_N.format(n=6), top="mod_n", parameters={"N": 1}) != six
+
+    @pytest.mark.parametrize("body", [
+        "reg [7:0] t; always @* n.a = a; assign y = n.y; endmodule\nmodule n; reg [7:0] a; wire [7:0] y; assign y = a + 1; endmodule",
+        "n u(a); assign y = u.y; endmodule\nmodule n(input [7:0] a); wire [7:0] y; assign y = a + 1; endmodule",
+    ])
+    def test_a_design_that_reaches_into_other_modules_gives_no_scores(self, client, body):
+        d = self._m(client, f"module dut(input [7:0] a, output [7:0] y); {body}\n", top="dut")
+        assert d["ok"] is False and "gates" not in d, d
+
+    @pytest.mark.parametrize("body", [
+        "genvar i; generate for (i = 0; i < 2; i = i + 1) begin : g wire [7:0] t; assign t = a + i; end endgenerate assign y = g[1].t;",
+        "typedef struct packed { logic [7:0] p; } s_t; s_t s; assign s.p = a + 1; assign y = s.p;",
+        "assign t = a[0]; assign y = {8{t}} ^ {a[0], a[7:1]};",
+    ])
+    def test_names_inside_the_module_are_fine(self, client, body):
+        d = self._m(client, f"module dut(input [7:0] a, output [7:0] y); {body} endmodule\n", top="dut")
+        assert d["ok"] and d["gates"] > 0, d
+
+    @pytest.mark.parametrize("graded", [{"top": "nope"},{"top": "mod_n", "parameters": {"NOPE": 1}}])
+    def test_unknown_module_or_parameter_gives_no_scores(self, client, graded):
+        d = self._m(client, self.MOD_N.format(n=6), **graded)
+        assert d["ok"] is False and "gates" not in d, d
+
+    @pytest.mark.parametrize("graded", [
+        {"top": ""}, {"top": "a b"}, {"top": "a; shell id"}, {"top": "a\nshell id"}, {"top": "a\n"}, {"top": "-auto-top"}, {"top": "\\a"},
+        {"top": "a" * 200}, {"top": "a", "parameters": {"N 1\nshell id": 1}}, {"top": "a", "parameters": {"N": "1 a\nshell id"}},
+        {"top": "a", "parameters": {"N": -1}}, {"top": "a", "parameters": {"N": 2 ** 32}},
+    ])
+    def test_names_must_be_plain_identifiers(self, client, graded):
+        assert client.post("/metrics", json={"design_v": self.DUT, **graded}).status_code == 422, graded
 
     def test_and_gate(self, client):
         d = self._m(client, "module g(input a, input b, output y); assign y = a & b; endmodule")

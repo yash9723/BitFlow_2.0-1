@@ -19,7 +19,7 @@ import os
 import re
 import subprocess
 import time
-from typing import Literal
+from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
@@ -282,9 +282,10 @@ metrics_router = APIRouter(prefix="/metrics", tags=["Synthesis"])
 
 # Gate-level synthesis to a fixed library of 2-input gates and muxes, so counts
 # are comparable between designs; ltp -noff = longest path between registers/ports.
+# lib/synth/yosys.ts metricsScript is the browser's copy (keep them in step).
 METRICS_SCRIPT = """\
 read_verilog -sv design.v
-synth -auto-top -flatten -noabc
+{elaborate} -noabc
 abc -g AND,NAND,OR,NOR,XOR,XNOR,MUX
 opt_clean
 tee -q -o stat.json stat -json
@@ -303,14 +304,14 @@ def gate_metrics(stat: dict, ltp_text: str) -> dict:
     return {"gates": gates, "ffBits": ff_bits, "depth": max(depths, default=0)}
 
 
-def _run_script(design_v: str, script: str, finish) -> dict:
+def _run_script(design_v: str, script: str, finish, options: tuple[str, ...] = ()) -> dict:
     """Run a Yosys script on design.v; finish(tmpdir) builds the result from its output files."""
     tmpdir, _ = create_workspace()
     try:
         _write(tmpdir, "design.v", design_v)
         _write(tmpdir, "run.ys", script)
         try:
-            rc, out = _run_limited(["yosys", "-q", "-s", "run.ys"], cwd=tmpdir, timeout=SYNTH_TIMEOUT_SECONDS)
+            rc, out = _run_limited(["yosys", "-q", *options, "-s", "run.ys"], cwd=tmpdir, timeout=SYNTH_TIMEOUT_SECONDS)
         except subprocess.TimeoutExpired:
             return {"ok": False, "error": f"Synthesis timed out after {SYNTH_TIMEOUT_SECONDS}s."}
         except FileNotFoundError:
@@ -323,19 +324,37 @@ def _run_script(design_v: str, script: str, finish) -> dict:
         cleanup_workspace(tmpdir)
 
 
-def _metrics_sync(design_v: str) -> dict:
+# Both go into a Yosys script, so only plain identifiers and plain 32-bit numbers.
+Identifier = Annotated[str, Field(max_length=128, pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")]
+ParameterValue = Annotated[int, Field(ge=0, lt=2 ** 32)]
+
+# `yosys -e`: a path (a.b) it can't resolve inside the graded module is an error, not a warning.
+SELF_CONTAINED = ("-e", r"Identifier .[^.]*[.].* is implicitly declared")
+
+
+class MetricsRequest(SynthesizeRequest):
+    top:        Optional[Identifier] = Field(None, description="Measure this module, the graded one (default: the top Yosys picks). Echoed in the reply.")
+    parameters: dict[Identifier, ParameterValue] = Field(default_factory=dict, max_length=32, description="Parameter values `top` is graded with.")
+
+
+def _metrics_sync(body: MetricsRequest) -> dict:
+    top = body.top
+    elaborate = "synth -auto-top -flatten" if not top else "\n".join(
+        [f"hierarchy -top {top}", *(f"chparam -set {p} {v} {top}" for p, v in body.parameters.items()), f"synth -top {top} -flatten"])
+
     def finish(tmpdir: str) -> dict:
         stat = json.loads(_read(os.path.join(tmpdir, "stat.json")) or "{}")
         from api.routes.asic import sky130_area   # lazy: asic.py is the heavier module
-        return {"ok": True, **gate_metrics(stat, _read(os.path.join(tmpdir, "ltp.txt"))), "areaUm2": sky130_area(tmpdir)}
-    return _run_script(design_v, METRICS_SCRIPT, finish)
+        return {"ok": True, **({"top": top} if top else {}), **gate_metrics(stat, _read(os.path.join(tmpdir, "ltp.txt"))),
+                "areaUm2": sky130_area(tmpdir, elaborate)}
+    return _run_script(body.design_v, METRICS_SCRIPT.format(elaborate=elaborate), finish, SELF_CONTAINED if top else ())
 
 
 @metrics_router.post("", dependencies=[Depends(verify_jwt)], summary="Gate count, flip-flop bits and logic depth")
-async def metrics(body: SynthesizeRequest) -> Response:
+async def metrics(body: MetricsRequest) -> Response:
     check_source_size(body.design_v, settings.max_source_bytes, "design_v")
-    return await cached_call("metrics", {"d": body.design_v}, light,
-                             lambda: asyncio.to_thread(_metrics_sync, body.design_v), lambda r: r.get("ok") is True)
+    return await cached_call("metrics", {"d": body.design_v, "t": body.top, "p": body.parameters}, light,
+                             lambda: asyncio.to_thread(_metrics_sync, body), lambda r: r.get("ok") is True)
 
 
 # =============================================================================
