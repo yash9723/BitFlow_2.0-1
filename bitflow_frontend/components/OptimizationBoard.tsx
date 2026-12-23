@@ -5,6 +5,7 @@
  * Used by ProblemStatement and ArenaSolverClient.
  */
 
+import { askAgain } from "@/lib/layout-poll";
 import { useEffect, useState } from "react";
 
 type Entry = { rank: number; username: string; gates: number; depth: number; ffBits: number; mhz: number | null; area: number | null;
@@ -200,11 +201,12 @@ function LayoutEntry({ slug, onDone }: { slug: string; onDone: () => void }) {
   useEffect(() => {
     let stop = false, timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
+      const asked = performance.now();
       const r = await fetch(url).catch(() => null);
       const d: EntryState | null = r?.ok ? await r.json().catch(() => null) : null;
       if (stop) return;
       setEntry(d);
-      if (d?.state === "pending") timer = setTimeout(poll, 500);   // the server holds each answer until there is news
+      if (d?.state === "pending") timer = askAgain(asked, poll);
       else if (d?.state === "done") onDone();
     };
     poll();
@@ -257,11 +259,12 @@ function SpeedEntry({ slug, onDone }: { slug: string; onDone: () => void }) {
   useEffect(() => {
     let stop = false, timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
+      const asked = performance.now();
       const r = await fetch(url).catch(() => null);
       const d: SpeedState | null = r?.ok ? await r.json().catch(() => null) : null;
       if (stop) return;
       setS(d);
-      if (d?.state === "pending") timer = setTimeout(poll, d.waiting ? 8000 : 500);
+      if (d?.state === "pending") timer = d.waiting ? setTimeout(poll, 8000) : askAgain(asked, poll);
       else if (d?.state === "done") onDone();
     };
     poll();

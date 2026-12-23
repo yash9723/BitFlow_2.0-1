@@ -11,6 +11,7 @@ import dynamic from "next/dynamic";
 import { PathSchematic, PathTable, type Path } from "@/components/CriticalPath";
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { PixelSpinner } from "@/components/pixel/PixelLoader";
+import { askAgain } from "@/lib/layout-poll";
 import type { ParsedVcd } from "@/lib/vcd-parser";
 
 export interface Results {
@@ -83,21 +84,19 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
 
   // designCode/top/periodNs are this render's: the values the layout was started with
   // the server answers when something changes, so ask again at once; a missed answer is only given up on after a few tries
-  const poll = (id: string, misses = 0) => {
-    const mine = turn.current;
-    timer.current = setTimeout(async () => {
-      const res = await fetch(`/api/layout/${id}`).catch(() => null);
-      const data = res ? await res.json().catch(() => null) : null;
-      if (turn.current !== mine) return;
-      if (!res?.ok || !data) {
-        if (res?.status !== 404 && misses < 4) return poll(id, misses + 1);
-        setJob(null); setError(data?.error ?? "Lost touch with the layout service."); return;
-      }
-      setJob(data);
-      if (data.state === "queued" || data.state === "running") return poll(id);
-      void keep(data, mine);
-      if (data.state === "done" && data.results) onDone?.({ results: data.results, designCode, top, periodNs: data.periodNs ?? periodNs });
-    }, misses ? 3000 : 300);
+  const poll = async (id: string, misses = 0) => {
+    const mine = turn.current, asked = performance.now();
+    const res = await fetch(`/api/layout/${id}`).catch(() => null);
+    const data = res ? await res.json().catch(() => null) : null;
+    if (turn.current !== mine) return;
+    if (!res?.ok || !data) {
+      if (res?.status !== 404 && misses < 4) { timer.current = setTimeout(() => poll(id, misses + 1), 3000); return; }
+      setJob(null); setError(data?.error ?? "Lost touch with the layout service."); return;
+    }
+    setJob(data);
+    if (data.state === "queued" || data.state === "running") { timer.current = askAgain(asked, () => poll(id)); return; }
+    void keep(data, mine);
+    if (data.state === "done" && data.results) onDone?.({ results: data.results, designCode, top, periodNs: data.periodNs ?? periodNs });
   };
 
   // fix-sheet changes: flow settings, and the clock period when a fix slows the clock (kept until Reset)
@@ -127,7 +126,7 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
     setWaiting(null); setStarting(false);
     if (!res?.ok) { setError(data.error ?? "The layout couldn't start."); return; }
     setJob({ id: data.id, state: data.state, stage: null, message: null, results: null });
-    poll(data.id);
+    void poll(data.id);
   };
 
   const busy = starting || job?.state === "queued" || job?.state === "running";
