@@ -20,6 +20,8 @@ test("a bench runs, explains bad wires, takes new parts and records signals", as
   await run(page);
   await expect(page.getByText(/\d+ gates · \d+ flip-flops/)).toBeVisible();
   await expect(page.getByText("Every wire makes sense.")).toBeVisible();
+  // Nothing sticks out below: this page scrolls inside <body>, and a taller <html> can be jumped to but not left.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBe(0);
 
   // The analyser: probes come with this bench; capture and read the waveform.
   await page.getByRole("button", { name: "Get it out" }).click();

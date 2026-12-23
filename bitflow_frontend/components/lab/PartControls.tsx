@@ -33,7 +33,7 @@ export default function PartControls({ parts, send, sound, focus, focused, scree
   const has = (k: string) => parts.find((p) => p.kind === k), screen = has("screen"), robot = has("robot"), keypad = has("keypad"), knob = has("knob");
   if (!screen && !robot && !keypad && !knob && !has("buzzer") && !has("speaker")) return null;
   return (
-    <div className="space-y-3 px-3 py-2 border-t border-rim">
+    <div className="relative space-y-3 px-3 py-2 border-t border-rim">{/* relative: the hidden heading would otherwise stretch the page */}
       <h2 className="sr-only">Parts</h2>
       <div className="flex flex-wrap items-center gap-2">
         {(has("buzzer") || has("speaker")) && <button onClick={sound.toggle} aria-pressed={sound.on} className={`${btn} ${sound.on ? "border-warn/60 text-warn" : "border-rim text-ghost"}`}>{sound.on ? "Sound on (click to mute)" : "Turn sound on"}</button>}
