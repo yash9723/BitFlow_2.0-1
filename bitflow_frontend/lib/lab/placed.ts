@@ -2,7 +2,7 @@
  * lib/lab/placed.ts — the inside of the chip: a design placed on an iCE40 by nextpnr, turned back into a netlist the lab's
  * engine can run, with where every logic cell really is. What lights up in the chip view is this circuit, not a drawing.
  *
- * An iCE40 logic cell is a 4-input table, a carry gate and a flip-flop. A table becomes multiplexers, the rest one gate each.
+ * An iCE40 logic cell is a 4-input table, a carry gate and a flip-flop. A table becomes the few gates it amounts to.
  * Pure. Self-check: scripts/lab-placed.check.ts (every lesson, against the design before placement).
  */
 import type { Bit, BoardNetlist } from "../gate-sim";
@@ -18,6 +18,28 @@ export interface PlacedDesign {
   unknown: string[];
 }
 type Ports = Record<string, { direction: string; width: number }>;
+
+// A table as a 16-bit number, bit k its answer to inputs k. VAR[i]: the table that is just input i; off/on: with input i held at 0 or 1.
+const ALL = 0xffff, VAR = [0xaaaa, 0xcccc, 0xf0f0, 0xff00];
+const off = (f: number, i: number) => { const v = f & ~VAR[i] & ALL; return v | ((v << (1 << i)) & ALL); };
+const on = (f: number, i: number) => { const v = f & VAR[i]; return v | (v >> (1 << i)); };
+const known = new Map<number, { cost: number; by: number }>();
+/** The input to take out first for the fewest steps, and how many there are. */
+function best(f: number): { cost: number; by: number } {
+  const had = known.get(f);
+  if (had) return had;
+  let r = { cost: Infinity, by: 0 };
+  if (f === 0 || f === ALL || VAR.includes(f)) r = { cost: 0, by: 0 };
+  else if (VAR.includes(~f & ALL)) r = { cost: 1, by: 0 };
+  else for (let i = 0; i < 4; i++) {
+    const lo = off(f, i), hi = on(f, i);
+    if (lo === hi) continue;
+    const flat = (g: number) => g === 0 || g === ALL, cost = flat(lo) ? 1 + best(hi).cost : flat(hi) || hi === (~lo & ALL) ? 1 + best(lo).cost : 3 + best(lo).cost + best(hi).cost;
+    if (cost < r.cost) r = { cost, by: i };
+  }
+  known.set(f, r);
+  return r;
+}
 
 const BEL = /X(\d+)\/Y(\d+)\/lc(\d)/;
 const num = (v: unknown) => (typeof v === "string" ? parseInt(v, 2) : Number(v ?? 0));
@@ -39,18 +61,28 @@ export function placedDesign(json: any, ports: Ports): PlacedDesign {
   const same = new Map<Bit, Bit>();
   const join = (from: Bit, to: Bit) => { same.set(to, from); };
   const wire = (b: Bit): Bit => { let at = b; while (same.has(at)) at = same.get(at)!; return at; };
-  // Constants are folded and equal multiplexers shared, so a table that ignores an input doesn't come to depend on it: with
-  // that input wired back from its own output, it would look like a loop.
   const shared = new Map<string, Bit>();
-  const mux = (a: Bit, b: Bit, s: Bit): Bit => {
-    if (a === b || s === "0") return a;
-    if (s === "1") return b;
-    if (a === "0" && b === "1") return s;
-    const key = `${a},${b},${s}`, had = shared.get(key);
+  const once = (type: string, conn: Record<string, Bit>): Bit => {
+    const key = `${type} ${Object.values(conn).join()}`, had = shared.get(key);
     if (had !== undefined) return had;
-    const y = gate("$_MUX_", { A: a, B: b, S: s });
+    const y = gate(type, conn);
     shared.set(key, y);
     return y;
+  };
+  const mux = (a: Bit, b: Bit, s: Bit): Bit => (a === b || s === "0" ? a : s === "1" ? b : a === "0" && b === "1" ? s : once("$_MUX_", { A: a, B: b, S: s }));
+  /** The gates of a table. Only the inputs it depends on are touched: one it ignores may be wired back from its own output. */
+  const build = (f: number, pins: Bit[]): Bit => {
+    if (f === 0) return "0";
+    if (f === ALL) return "1";
+    const lone = VAR.findIndex((v) => f === v || f === (~v & ALL));
+    if (lone >= 0) return f === VAR[lone] ? pins[lone] : once("$_NOT_", { A: pins[lone] });
+    const { by } = best(f), s = pins[by], lo = off(f, by), hi = on(f, by);
+    if (lo === 0) return once("$_AND_", { A: s, B: build(hi, pins) });
+    if (lo === ALL) return once("$_ORNOT_", { A: build(hi, pins), B: s });
+    if (hi === 0) return once("$_ANDNOT_", { A: build(lo, pins), B: s });
+    if (hi === ALL) return once("$_OR_", { A: s, B: build(lo, pins) });
+    if (hi === (~lo & ALL)) return once("$_XOR_", { A: s, B: build(lo, pins) });
+    return once("$_MUX_", { A: build(lo, pins), B: build(hi, pins), S: s });
   };
 
   // The carry wire is fixed in the chip: a cell's carry-in is the carry-out of the cell below it (lc0's comes from lc7 of the
@@ -66,9 +98,7 @@ export function placedDesign(json: any, ports: Ports): PlacedDesign {
       const at = place(c), inputs = ["I0", "I1", "I2", "I3"].map(pin), table = num(p.LUT_INIT), ff = !!num(p.DFF_ENABLE), carry = !!num(p.CARRY_ENABLE);
       const o = pin("O"), lo = pin("LO"), co = pin("COUT"), below = at ? carryOut.get(level({ ...at, z: at.z - 1 })) : undefined;
       const cin: Bit = num(p.CIN_CONST) ? (num(p.CIN_SET) ? "1" : "0") : pin("CIN") ?? below ?? "0";
-      let row: Bit[] = Array.from({ length: 16 }, (_, k) => String((table >> k) & 1));
-      for (const i of inputs) row = Array.from({ length: row.length / 2 }, (_, k) => mux(row[2 * k], row[2 * k + 1], i ?? "0"));
-      const f = row[0];
+      const pins = inputs.map((i) => i ?? "0"), f = build(pins.reduce<number>((g, i, k) => (i === "0" ? off(g, k) : i === "1" ? on(g, k) : g), table), pins);
       if (carry && co !== null) {
         const a = inputs[1] ?? "0", b = inputs[2] ?? "0", either = gate("$_OR_", { A: a, B: b });
         join(gate("$_OR_", { A: gate("$_AND_", { A: a, B: b }), B: gate("$_AND_", { A: either, B: cin }) }), co);

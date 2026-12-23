@@ -38,7 +38,7 @@ export function buildLab(kit: Kit, colours: string): Parts {
     text("USB", -5.05, -1.36, 0.12); text("27 MHz", -1.5, -2.02, 0.1); text("PWR", -5.55, -0.42, 0.1);
     for (let i = 0; i < 5; i++) { pad(-0.9 + i * 0.28, 3.2, 0.16); text(["TCK", "TMS", "TDI", "TDO", "GND"][i], -0.9 + i * 0.28, 3.01, 0.07); }
   });
-  chip(CHIP_X, CHIP_Z, 1.95, 22, ["BITFLOW", "LAB FPGA"]);
+  p.chip = chip(CHIP_X, CHIP_Z, 1.95, 22, ["BITFLOW", "LAB FPGA"]);
   passives([[-4.75, -1.9], [-4.75, -1.65], [-2.05, -1.9, true], [-1.85, 0.45, true], [-4.85, -0.1, true], [-4.85, 0.25, true, true], [-3.9, 0.62, false], [-3.45, 0.62, false], [-3.0, 0.62, false], [-0.35, -2.75], [-0.35, -2.5],
     ...Array.from({ length: 6 }, (_, i) => [LED_X(i) + 0.42, LED_Z - 0.02, true, true] as [number, number, boolean, boolean]), [0.05, 0.15, true, true], [-1.15, 0.6, true, true], [-1.15, 0.25, true, true]]);
   const steel = metal("#d3d7db", 0.22);

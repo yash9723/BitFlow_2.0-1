@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { BoardNetlist } from "../lib/gate-sim";
 import { BoardSim, LabEngine } from "../lib/lab/engine";
-import { CHIPS, lineOf, pinOf, type ChipDesign } from "../lib/lab/chip";
+import { CHIPS, lineOf, pinOf, tableText, type ChipDesign } from "../lib/lab/chip";
 import { LESSONS } from "../lib/lab/lessons";
 import { placedDesign } from "../lib/lab/placed";
 import { grade, simParams, withParams } from "../lib/lab/run";
@@ -54,6 +54,16 @@ import { synthesize } from "../lib/synth/run";
   e.run(1); w = e.watched()!; assert.equal(w.moved[0], 1, "counted afresh each time"); e.watch([]); assert.equal(e.watched(), null);
   const code = "module lab (input clk, output [3:0] led);\n  reg [7:0] count = 0;  // count = 1\n  wire more = count == 3;\n  always @(posedge clk)\n    if (more) count <= 0; else count[0] <= 1;\n  assign led = count[3:0];\nendmodule";
   assert.deepEqual(["count[4]", "more", "led[2]", "u1.count", "nothing"].map((s) => lineOf(code, s, 9)), [5, 3, 6, 5, 9]);
+}
+
+// ── What a table works out: the text, read back, is the table ──
+{
+  const rnd = (n: number) => (n * 48271) % 2147483647, some = new Set<number>([0, 0xffff, 0x8000, 0xfffe, 0x6996, 0x9669, 0xcaca, 0xacac, 0xaaaa, 0x5555, 0xff00, 0xe8e8]); for (let k = 0, s = 5; k < 3000; k++) some.add((s = rnd(s)) & 0xffff);
+  for (const t of some) for (const inputs of [[1, 2, 3, 4], [1, -1, 3, 4], [-2, 7, -1, 9], [-1, -1, -1, 4], [-1, -2, -1, -1]]) {
+    const { text, used } = tableText(t, inputs), js = text.replace("always ", ""), f = new Function(..."abcd".slice(0, used.length), `return ((${js}) & 1)`) as (...v: number[]) => number;
+    for (let k = 0; k < 16; k++) { if (inputs.some((n, i) => (n === -1 && (k >> i) & 1) || (n === -2 && !((k >> i) & 1)))) continue; assert.equal(f(...used.map((i) => (k >> i) & 1)), (t >> k) & 1, `table ${t.toString(16)} with ${inputs}: ${text} at ${k}`); }
+  }
+  const say = (t: number, inputs = [1, 2, 3, -1]) => tableText(t, inputs).text; assert.equal(say(0x6666), "a ^ b"); assert.equal(say(0x9696), "a ^ b ^ c"); assert.equal(say(0x0606), "~c & (a ^ b)"); assert.equal(say(0x8000, [1, 2, 3, 4]), "a & b & c & d"); assert.equal(say(0x7f80, [1, 2, 3, 4]), "d ^ (a & b & c)"); assert.equal(say(0x6669, [1, 2, 3, 4]).length < 30, true, say(0x6669, [1, 2, 3, 4])); assert.equal(say(0xcaca), "c ? b : a"); assert.equal(say(0x8888), "a & b"); assert.equal(say(0x5555), "~a"); assert.equal(say(0, [-1, -1, -1, -1]), "always 0");
 }
 
 /** Can you walk along the drawn lines from one pin to another? */

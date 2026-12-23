@@ -7,6 +7,7 @@
  * right, horizontal ones along the top. y grows downwards, so row 0 of the chip is at the bottom.
  */
 import type { Bit, BoardNetlist } from "../gate-sim";
+import { minimizeSop, sopText, type Cell } from "../studio/logic-min";
 import { placedDesign, type ChipCell } from "./placed";
 
 export const TILE = 64;
@@ -16,7 +17,7 @@ export const CHIPS: Record<ChipKind["id"], ChipKind> = {
   hx1k: { id: "hx1k", name: "iCE40 HX1K", width: 14, height: 18, cells: 1280, ramColumns: [3, 10] },
   hx8k: { id: "hx8k", name: "iCE40 HX8K", width: 34, height: 34, cells: 7680, ramColumns: [8, 25] },
 };
-/** `net`: which of the design's nets (an index into the watched values) the thing shows, or -1. */
+/** `net`: which of the design's nets (an index into the watched values) the thing shows; -1: always 0, -2: always 1. */
 export interface ViewCell { name: string; signal: string; line: number | null; x: number; y: number; z: number; table: number; ff: boolean; carry: boolean; inputs: number[]; net: number;
   /** What drives its net: its table (or flip-flop), or only its carry gate, up the column. */
   by: "table" | "carry" }
@@ -31,6 +32,32 @@ export interface ChipDesign {
   cells: ViewCell[]; pads: ViewPad[]; nets: ViewNet[];
   mhz: number | null; path: SlowPath | null;
   ffs: number;
+}
+
+/** A truth table (row = inputs, the first one the highest bit) the way a person would write it: one input at a time taken out of it. */
+function express(truth: number[], names: string[]): string {
+  const n = names.length, wrap = (s: string) => (/^~?\w+$|^~?\([^()]*\)$/.test(s) ? s : `(${s})`);
+  if (truth.every((v) => v === truth[0])) return truth[0] ? "1" : "0";
+  const found: string[] = [sopText(minimizeSop(n, truth as Cell[]), names)];
+  for (let v = 0; v < n; v++) {
+    const bit = 1 << (n - 1 - v), rest = names.filter((_, k) => k !== v), lo = truth.filter((_, r) => !(r & bit)), hi = truth.filter((_, r) => r & bit), name = names[v];
+    const zero = (f: number[]) => f.every((x) => !x), one = (f: number[]) => f.every((x) => x), sub = (f: number[]) => express(f, rest);
+    if (one(hi) && zero(lo)) return name;
+    if (zero(hi) && one(lo)) return `~${name}`;
+    if (zero(lo)) found.push(`${name} & ${wrap(sub(hi))}`); else if (one(lo)) found.push(`~${name} | ${wrap(sub(hi))}`);
+    else if (zero(hi)) found.push(`~${name} & ${wrap(sub(lo))}`); else if (one(hi)) found.push(`${name} | ${wrap(sub(lo))}`);
+    else if (hi.every((x, r) => x !== lo[r])) found.push(`${name} ^ ${wrap(sub(lo))}`);
+    else if (n < 4 || found[0].length > 24) found.push(`${name} ? ${wrap(sub(hi))} : ${wrap(sub(lo))}`);
+  }
+  const tidy = (s: string) => { let was = ""; while (was !== s) { was = s; s = s.replace(/^((?:~?\w+ ([&|^]) )+)\(((?:~?\w+ \2 )+~?\w+)\)$/, "$1$3"); } return s; };          // a & (b & c) is a & b & c
+  return found.map(tidy).sort((a, b) => a.length - b.length || Number(/\?/.test(a)) - Number(/\?/.test(b)) || a.localeCompare(b))[0];
+}
+/** What a cell's table works out, with its inputs as letters: "a ^ b", "c ? a : b", "(a ^ b) & ~c". `used`: which inputs matter, lettered in order. */
+export function tableText(table: number, inputs: number[]): { text: string; used: number[] } {
+  const wired = [0, 1, 2, 3].filter((i) => inputs[i] >= 0), fixed = [0, 1, 2, 3].reduce((s, i) => s | (inputs[i] === -2 ? 1 << i : 0), 0), out = (k: number) => (table >> (k | fixed)) & 1;
+  const rows = Array.from({ length: 1 << wired.length }, (_, r) => wired.reduce((s, i, j) => s | (((r >> j) & 1) << i), 0)), used = wired.filter((i) => rows.some((k) => out(k) !== out(k ^ (1 << i)))), n = used.length;
+  const truth = Array.from({ length: 1 << n }, (_, r) => out(used.reduce((s, i, j) => s | (((r >> (n - 1 - j)) & 1) << i), 0)));
+  return { text: n ? express(truth, "abcd".slice(0, n).split("")) : truth[0] ? "always 1" : "always 0", used };
 }
 
 /** The line that gives a signal its value, or the one that declares it. */
@@ -60,7 +87,7 @@ export function chipDesign(json: any, report: any, ports: Record<string, { direc
 
   // ── Nets: one number each, in the order they're met ──
   const index = new Map<Bit, number>(), bits: Bit[] = [];
-  const netOf = (b: Bit | null) => { if (b === null || typeof b !== "number") return -1; let i = index.get(b); if (i === undefined) { i = bits.length; index.set(b, i); bits.push(b); } return i; };
+  const netOf = (b: Bit | null) => { if (typeof b !== "number") return b === "1" ? -2 : -1; let i = index.get(b); if (i === undefined) { i = bits.length; index.set(b, i); bits.push(b); } return i; };
   /** The best name the source has for a net: declared there, whole, and short. */
   const names = new Map<Bit, { name: string; line: number | null }>();
   for (const [name, n] of Object.entries<any>(mod.netnames ?? {})) {

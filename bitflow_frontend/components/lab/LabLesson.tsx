@@ -24,6 +24,10 @@ import { useBenchSound } from "@/hooks/useBenchSound";
 import { useLab, type LabView } from "@/hooks/useLab";
 import { headerPorts } from "@/lib/lab/bench";
 import { arrange } from "@/lib/lab/layout";
+import ChipStage, { OpenChip } from "./ChipStage";
+import { useChip } from "@/hooks/useChip";
+import type { ChipDesign } from "@/lib/lab/chip";
+import type { ChipHandle } from "./ChipView";
 import PartControls from "./PartControls";
 import { VIEWS, viewFor, type ViewId } from "@/lib/lab/boards3d";
 import { rich } from "./rich";
@@ -77,6 +81,7 @@ export default function LabLesson({ slug }: { slug: string }) {
   const [checking, setChecking] = useState(false);
 
   const boardRef = useRef<BoardHandle>(null);
+  const chipRef = useRef<ChipHandle | null>(null);
   const net = useRef<{ code: string; net: BoardNetlist } | null>(null);
   const loaded = useRef(false);
   const inputsRef = useRef(inputs);
@@ -151,6 +156,7 @@ export default function LabLesson({ slug }: { slug: string }) {
     const serial = (m.views.serial as { text: string } | undefined)?.text;
     boardRef.current?.update({ ...m.views, buttons: toNumber(inputsRef.current.btn), switches: toNumber(inputsRef.current.sw) });
     sound.play(m.views);
+    if (m.chip) chipRef.current?.update(m.chip);
     const note = (m.views.screen as { note: string | null } | undefined)?.note ?? null;
     setScreenNote((n) => (n === note ? n : note));
     if (timeRef.current) timeRef.current.textContent = `${(m.cycles / hz).toFixed(1)} s`;
@@ -178,20 +184,20 @@ export default function LabLesson({ slug }: { slug: string }) {
     lab.post({ t: "record", refs: waveOpenRef.current ? refs : [], depth: WAVE_CYCLES, trigger: null });
   }, [lab]);
 
-  /** Load the design onto the board: registers at 0, inputs as they are now. */
-  const power = useCallback(async () => {
-    const n = await synthesize();
-    if (!n) return;
-    widths.current = Object.fromEntries(Object.entries(n.ports).map(([name, p]) => [name, p.bits.length]));
+  /** Load a design onto the board: registers as they start, inputs as they are now. `chip`: the one that was placed, watched net by net. */
+  const load = useCallback((n: BoardNetlist, chip?: ChipDesign) => {
+    widths.current = Object.fromEntries(Object.entries(n.ports).filter(([name]) => !chip?.watch.includes(name)).map(([name, p]) => [name, p.bits.length]));
     logged.current = {}; trace.current = null;
     setWave(null); setLog([]); setSerial(""); setSpeed(1);
-    lab.post({ t: "load", net: n, hz, parts: autoWire(n.ports) });
+    lab.post({ t: "load", net: n, hz, parts: autoWire(n.ports), watch: chip?.watch });
     loaded.current = true;
     for (const [part, name] of [["buttons", "btn"], ["switches", "sw"]] as const) lab.post({ t: "send", part, message: toNumber(inputsRef.current[name]) });
     if (lesson.robot) lab.post({ t: "send", part: "robot", message: lesson.robot });
     recordAll();
     setReady(true); setRunning(true);
-  }, [synthesize, lab, hz, recordAll, lesson.robot]);
+  }, [lab, hz, recordAll, lesson.robot]);
+  const chip = useChip({ board: boardRef, source: () => withParams(net.current?.code ?? code, simParams(lesson)), run: (d) => { if (d) load(d.net, d); else if (net.current) load(net.current.net); } });
+  const power = async () => { const n = await synthesize(); if (n) { chip.close(false); load(n); } };
 
   const setInput = useCallback((name: "btn" | "sw", i: number, value: number) => {
     const next = { ...inputsRef.current, [name]: inputsRef.current[name].map((b, k) => (k === i ? value : b)) };
@@ -283,7 +289,7 @@ export default function LabLesson({ slug }: { slug: string }) {
             <button className="font-mono text-[10px] text-ghost hover:text-bright" onClick={() => edit(lesson.starter)} title="Throw away your changes">Start over</button>
           </div>
           <div className="h-[380px] lg:h-[470px]">
-            <Editor value={code} onChange={edit} language="verilog" lint />
+            <Editor value={code} onChange={edit} language="verilog" lint revealLines />
           </div>
         </section>
 
@@ -298,6 +304,7 @@ export default function LabLesson({ slug }: { slug: string }) {
                 {running ? "Pause" : "Resume"}
               </button>
             )}
+            <OpenChip state={chip.state} ready={ready} onOpen={chip.open} className={btnCls} />
             <span className="ml-auto font-mono text-[10px] text-dim">
               {ready ? <>{hasClock ? `clock ${hzText(hz)}${speed < 1 ? `, running at ${Math.round(speed * 100)}%` : ""} · ` : ""}<span ref={timeRef}>0.0 s</span></> : "drag to turn · scroll to zoom"}
             </span>
@@ -310,9 +317,11 @@ export default function LabLesson({ slug }: { slug: string }) {
               </button>
             ))}
           </div>
-          <div className="relative h-[300px] sm:h-[360px] lg:h-[400px]">
+          <div className={`relative ${chip.state.kind === "open" ? "h-[480px] sm:h-[540px] lg:h-[600px]" : "h-[300px] sm:h-[360px] lg:h-[400px]"}`}>
+            <ChipStage state={chip.state} handle={chipRef} clockHz={hz} onClose={() => chip.close(true)}>
             <Board3D handle={boardRef} onButton={onButton} onSwitch={onSwitch} view={view} onStatus={setBoardStatus} parts={parts} wires={wires} ports={header} send={lab.send}
                      ledColors={view === "lab" ? lesson.ledColors : undefined} />
+            </ChipStage>
             {boardStatus && <p className="absolute top-2 left-3 font-mono text-[10px] text-info pointer-events-none">{boardStatus}</p>}
             {shown.showcase && (
               <p className="absolute top-7 left-3 right-3 font-mono text-[10px] text-ghost pointer-events-none">{shown.showcase}</p>

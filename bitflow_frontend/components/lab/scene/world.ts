@@ -40,6 +40,11 @@ export interface World {
   update(views: Record<string, unknown>): void;
   /** Fly to one part, or back out to everything (null). */
   focus(id: string | null): void;
+  /** Fly to the chip and take its lid off, with this picture on the die; resolves when that's done. */
+  openChip(die: HTMLCanvasElement): Promise<void>;
+  /** The chip view has taken over: show the whole bench again (small, in its corner), lid still off. */
+  leaveChip(): void;
+  closeChip(): void;
   /** The point of the bench under a point of the page. */
   at(clientX: number, clientY: number): { x: number; z: number } | null;
   destroy(): void;
@@ -101,9 +106,12 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
   // ── Camera: frames what's on the bench ──
   const goal = { pos: new THREE.Vector3(), target: new THREE.Vector3(), on: false };
   let focused: string | null = null, touched = false;
+  /** The lid: how far off it is, where it's going, and who to tell. `near`: the camera is at the chip. */
+  const lid = { t: 0, to: 0, near: false, done: null as (() => void) | null };
   const spots = new Map<string, { at: Placed; group: THREE.Group; module: Module }>();
   const extent = () => {
     const box = new THREE.Box3();
+    if (lid.near && parts.chip) { const { x, z, size } = parts.chip, r = size * 0.62; return box.set(new THREE.Vector3(x - r, 0, z - r), new THREE.Vector3(x + r, 0.4, z + r)); }
     if (focused && spots.has(focused)) { const { at } = spots.get(focused)!, [w, d] = SIZE[at.kind as ModuleKind]; return box.set(new THREE.Vector3(at.x - w / 2, 0, at.z - d / 2), new THREE.Vector3(at.x + w / 2, at.kind === "screen" ? 4.6 : 0.6, at.z + d / 2)); }
     box.set(new THREE.Vector3(-BOARD_HALF.x, 0, view === "lab" ? -BOARD_HALF.z : -2.6), new THREE.Vector3(BOARD_HALF.x, 0.5, view === "lab" ? BOARD_HALF.z : 2.6));
     if (view === "basys3") { box.min.z = -4.6; box.max.z = 4.6; }
@@ -125,7 +133,7 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
   };
   const frameAll = (instant: boolean) => {
     const near = focused && spots.get(focused)?.at.kind === "screen";
-    const p = place(near ? new THREE.Vector3(0, 0.42, 1) : new THREE.Vector3(0, spots.size ? 0.95 : 1.12, 1));
+    const p = place(near ? new THREE.Vector3(0, 0.42, 1) : lid.near ? new THREE.Vector3(0.12, 1.9, 1) : new THREE.Vector3(0, spots.size ? 0.95 : 1.12, 1));
     goal.pos.copy(p.pos); goal.target.copy(p.target); goal.on = true;
     if (instant || reducedMotion()) { camera.position.copy(p.pos); controls.target.copy(p.target); goal.on = false; controls.update(); }
     request();
@@ -144,8 +152,14 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
       if (camera.position.distanceTo(goal.pos) < 0.02) { goal.on = false; last = 0; }
       controls.update();
     }
+    const lifting = lid.t !== lid.to;
+    if (lifting) {
+      const s = Math.sign(lid.to - lid.t); lid.t = reducedMotion() ? lid.to : Math.max(0, Math.min(1, lid.t + (s * dt) / 0.75));
+      parts.chip?.lift(lid.t * lid.t * (3 - 2 * lid.t)); renderer.shadowMap.needsUpdate = true;
+    }
+    if (lid.done && !goal.on && lid.t === lid.to) { lid.done(); lid.done = null; }
     renderer.render(scene, camera);
-    if (goal.on) request(); else last = 0;
+    if (goal.on || lifting) request(); else last = 0;
   }
   const resize = () => {
     const w = el.clientWidth, h = el.clientHeight;
@@ -343,6 +357,13 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
       lastViews = { ...lastViews, ...views };
       if (change) { showBoard(views); if (shadow) moved(); else request(); }
     },
+    openChip(die) {
+      if (!parts.chip) return Promise.resolve();
+      parts.chip.lift(0.0001, die); lid.to = 1; lid.near = true; touched = false; frameAll(false);
+      return new Promise((done) => { lid.done = done; request(); });
+    },
+    leaveChip() { lid.near = false; touched = false; frameAll(true); },
+    closeChip() { lid.done?.(); lid.done = null; lid.to = 0; lid.near = false; touched = false; frameAll(false); },
     focus(id) { focused = id && spots.has(id) ? id : null; touched = false; frameAll(false); },
     at(x, y) { const p = floor(x, y); return p && { x: p.x, z: p.z }; },
     destroy() {

@@ -61,6 +61,8 @@ export interface Parts {
   digits: ((b: number) => void)[][];
   buttons: ((down: boolean) => void)[];
   switches: ((on: boolean) => void)[];
+  /** The chip, when its lid comes off. */
+  chip?: { x: number; z: number; size: number; lift(t: number, die?: HTMLCanvasElement): void };
   pickable: THREE.Object3D[];
 }
 export const noParts = (): Parts => ({ leds: [], rgb: null, digits: [], buttons: [], switches: [], pickable: [] });
@@ -137,8 +139,30 @@ export function makeKit(scene: THREE.Object3D, glowTex: THREE.Texture) {
     const o = Array.from({ length: n }, (_, k) => (k - (n - 1) / 2) * pitch), out = size / 2 + leg * 0.75;
     many(new THREE.BoxGeometry(pitch * 0.45, 0.04, leg * 1.6), legs, o.flatMap((k) => [[x + k, TOP + 0.03, z - out], [x + k, TOP + 0.03, z + out]] as [number, number, number][]));
     many(new THREE.BoxGeometry(leg * 1.6, 0.04, pitch * 0.45), legs, o.flatMap((k) => [[x - out, TOP + 0.03, z + k], [x + out, TOP + 0.03, z + k]] as [number, number, number][]));
-    add(rounded(size, 0.22, size, 0.04), plastic("#141619", 0.5), x, TOP + 0.15, z);
-    flatOnTop(size * 0.94, size * 0.94, new THREE.MeshStandardMaterial({ map: chipLabel(label), roughness: 0.55 }), x, TOP + 0.262, z);
+    // The package is a base and a lid; under the lid the die sits on its gold paddle, tied to the legs by bond wires.
+    const lid = new THREE.Group(); lid.position.set(x, TOP + 0.15, z); scene.add(lid);
+    const body = shade(new THREE.Mesh(rounded(size, 0.22, size, 0.04), plastic("#141619", 0.5))), name = new THREE.Mesh(new THREE.PlaneGeometry(size * 0.94, size * 0.94), new THREE.MeshStandardMaterial({ map: chipLabel(label), roughness: 0.55 }));
+    name.rotation.x = -Math.PI / 2; name.position.y = 0.112; name.receiveShadow = true; lid.add(body, name);
+    let inside: THREE.Group | null = null;
+    /** t: 0 shut, 1 lifted off and set aside. `die`: a picture of what's in there, needed the first time it opens. */
+    return { x, z, size, lift(t: number, die?: HTMLCanvasElement) {
+      if (die) {
+        inside?.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); const mat = m.material as THREE.MeshStandardMaterial | undefined; mat?.map?.dispose(); mat?.dispose(); }); inside?.removeFromParent();
+        inside = new THREE.Group(); inside.position.set(x, TOP + 0.05, z); scene.add(inside);
+        const ratio = die.width / die.height, h = size * 0.56, w = h * ratio, map = new THREE.CanvasTexture(die); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+        const part = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number, flat = false) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; if (flat) m.rotation.x = -Math.PI / 2; m.receiveShadow = true; inside!.add(m); return m; };
+        part(rounded(size * 0.98, 0.05, size * 0.98, 0.03), plastic("#101215", 0.6), 0); part(rounded(size * 0.72, 0.02, size * 0.72, 0.01), metal("#d9b65c", 0.35), 0.03);
+        part(rounded(w * 1.06, 0.05, h * 1.05, 0.01), new THREE.MeshPhysicalMaterial({ color: "#39424a", metalness: 0.7, roughness: 0.2, iridescence: 1, iridescenceIOR: 1.6 }), 0.06);
+        part(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, toneMapped: false }), 0.087, true);
+        const gold = metal("#f0cf7a", 0.25), per = 11;
+        for (let side = 0; side < 4; side++) for (let k = 0; k < per; k++) {
+          const u = (k / (per - 1) - 0.5) * 0.9, a = side % 2 ? [side === 1 ? w / 2 : -w / 2, u * h] : [u * w, side ? h / 2 : -h / 2], e = side % 2 ? [side === 1 ? size * 0.46 : -size * 0.46, u * size * 0.86] : [u * size * 0.86, side ? size * 0.46 : -size * 0.46];
+          part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(a[0], 0.09, a[1]), new THREE.Vector3(a[0] * 0.7 + e[0] * 0.3, 0.2, a[1] * 0.7 + e[1] * 0.3), new THREE.Vector3(e[0], 0.04, e[1])]), 14, 0.008, 5), gold, 0);
+        }
+      }
+      if (inside) inside.visible = t > 0;
+      lid.position.set(x - size * 0.95 * t, TOP + 0.15 + Math.sin(Math.min(1, t) * Math.PI * 0.62) * 1.35, z - size * 0.35 * t); lid.rotation.set(0, 0.5 * t, 0.55 * t);
+    } };
   };
   /** A printed circuit board centred on the group, with drilled holes, copper and printing. */
   const pcb = (w: number, d: number, mask: string, holes: [number, number][], draw: (ink: Ink) => void) => {

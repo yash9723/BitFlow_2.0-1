@@ -23,7 +23,11 @@ import { UART_CYCLES, withParams } from "@/lib/lab/run";
 import { traceToParsed } from "@/lib/studio/circuit-analysis";
 import { synthToolsLoaded, synthesizeDesign } from "@/lib/synth/client";
 import type { ParsedVcd } from "@/lib/vcd-parser";
+import { useChip } from "@/hooks/useChip";
+import type { ChipDesign } from "@/lib/lab/chip";
 import type { BoardHandle, Probe, Wire } from "./Board3D";
+import ChipStage, { OpenChip } from "./ChipStage";
+import type { ChipHandle } from "./ChipView";
 import PartControls from "./PartControls";
 
 const Editor = dynamic(() => import("@/components/Editor"), { ssr: false, loading: () => <div className="h-full bg-pit" /> });
@@ -65,6 +69,7 @@ export default function LabBench({ shared }: { shared?: string }) {
   const [wave, setWave] = useState<{ vcd: ParsedVcd; at?: { time: number } } | null>(null);
   const [armed, setArmed] = useState(false);
 
+  const chipRef = useRef<ChipHandle | null>(null), placed = useRef<ChipDesign | null>(null);   // the placed design, while the chip is open
   const board = useRef<BoardHandle>(null), net = useRef<{ key: string; net: BoardNetlist } | null>(null), clock = useRef<HTMLSpanElement>(null);
   const benchRef = useRef(bench); benchRef.current = bench;
   const hz = useRef(bench.hz);   // the clock of the design running now
@@ -92,6 +97,7 @@ export default function LabBench({ shared }: { shared?: string }) {
   const onView = (m: LabView) => {
     board.current?.update({ ...m.views, buttons: toNumber(inputsRef.current.btn), switches: toNumber(inputsRef.current.sw) });
     sound.play(m.views);
+    if (m.chip) chipRef.current?.update(m.chip);
     if (clock.current) clock.current.textContent = `${(m.cycles / hz.current).toFixed(1)} s`;
     setSpeed((s) => { const now = m.speed > 0.9 ? 1 : Math.max(0.01, Math.round(m.speed * 20) / 20); return s === now ? s : now; });
     const text = (m.views.serial as { text: string } | undefined)?.text; if (text) setSerial((t) => (t + text.replace(/\r/g, "")).slice(-2000));
@@ -108,22 +114,25 @@ export default function LabBench({ shared }: { shared?: string }) {
   const load = useCallback((n: BoardNetlist) => {
     const b = benchRef.current;
     hz.current = b.hz; setLoads((k) => k + 1);
-    post({ t: "load", net: n, hz: b.hz, parts: setupOf(b, n.ports) });
+    post({ t: "load", net: placed.current?.net ?? n, hz: b.hz, parts: setupOf(b, n.ports), watch: placed.current?.watch });
     post({ t: "send", part: "buttons", message: toNumber(inputsRef.current.btn) }); post({ t: "send", part: "switches", message: toNumber(inputsRef.current.sw) });
   }, [post]);
+  const source = (b: Bench) => withParams(b.code, { CLK_HZ: b.hz, BAUD: Math.round(b.hz / UART_CYCLES) });
+  const chip = useChip({ board, source: () => source(benchRef.current), run: (d) => { placed.current = d; if (net.current) load(net.current.net); } }), { close: closeChip } = chip;
   const run = useCallback(async () => {
     const { code, hz } = benchRef.current, key = `${hz}\n${code}`;
     setMessage(null);
     if (net.current?.key !== key) {
       setStatus({ kind: "building" });
-      const r = await synthesizeDesign("board", withParams(code, { CLK_HZ: hz, BAUD: Math.round(hz / UART_CYCLES) }));
+      const r = await synthesizeDesign("board", source(benchRef.current));
       if (!r?.ok) { setStatus({ kind: "error", text: r?.error ?? "Synthesis failed." }); return; }
       net.current = { key, net: r as BoardNetlist };
       setPorts((r as BoardNetlist).ports);
     }
     setStatus({ kind: "idle" }); setSerial(""); setRunning(true); setSpeed(1);
+    closeChip(false); placed.current = null;
     load(net.current.net); setLoadedCode(key);
-  }, [load]);
+  }, [load, closeChip]);
   // Rewired while running: the same design, started again with the new wires. Moving a part changes nothing.
   const wiring = JSON.stringify(bench.parts.map((p) => [p.id, p.kind, p.pins]));
   const live = loadedCode !== null, last = useRef(wiring);
@@ -163,6 +172,7 @@ export default function LabBench({ shared }: { shared?: string }) {
   const openBench = (json: string) => {
     const b = parseBench(json);
     if (typeof b === "string") return b;
+    closeChip(false); placed.current = null;
     setBench(b); setSelected(null); setFocused(null); setWave(null); setLoadedCode(null); setStatus({ kind: "idle" }); post({ t: "run", on: false }); sound.quiet();
     return null;
   };
@@ -194,20 +204,23 @@ export default function LabBench({ shared }: { shared?: string }) {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <section className="flex flex-col rounded-lg border border-rim bg-pit/40 overflow-hidden min-w-0 h-[420px] order-last lg:order-none lg:h-auto lg:min-h-[640px]" aria-label="Verilog">
           <div className="px-3 min-h-11 flex items-center justify-between border-b border-rim"><h2 className={heading}>bench.v</h2><span className="font-mono text-[10px] text-dim">{gates && live ? `${gates.gates} gates · ${gates.ffs} flip-flops` : ""}</span></div>
-          <div className="flex-1 min-h-0"><Editor value={bench.code} onChange={(code) => change({ code })} language="verilog" lint /></div>
+          <div className="flex-1 min-h-0"><Editor value={bench.code} onChange={(code) => change({ code })} language="verilog" lint revealLines /></div>
         </section>
 
         <section className="flex flex-col rounded-lg border border-rim bg-pit/40 overflow-hidden min-w-0" aria-label="Bench">
           <div className="flex flex-wrap items-center gap-2 px-3 min-h-11 py-1.5 border-b border-rim">
             <button className={`${btn} border-phosphor/50 text-phosphor hover:bg-phosphor/10`} onClick={run} disabled={status.kind === "building"}>{status.kind === "building" ? "Synthesizing…" : live ? "Reload the design" : "Run the bench"}</button>
             {live && gates?.clocked && <button className={`${btn} ${running ? "border-warn/50 text-warn" : "border-rim text-pale"}`} onClick={() => { setRunning(!running); post({ t: "run", on: !running }); if (running) sound.quiet(); }}>{running ? "Pause" : "Resume"}</button>}
+            <OpenChip state={chip.state} ready={live && !stale} onOpen={chip.open} className={btn} />
             {stale && status.kind !== "building" && <span className="font-mono text-[10px] text-info">Changed since it was loaded</span>}
             <span className="ml-auto font-mono text-[10px] text-dim">{live ? <>{speed < 1 ? <span className="text-warn">running at {Math.round(speed * 100)}% speed · </span> : ""}<span ref={clock}>0.0 s</span></> : "drag to turn · scroll to zoom"}</span>
           </div>
-          <div className="relative h-[340px] sm:h-[440px] lg:h-[520px]" onDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
+          <div className={`relative ${chip.state.kind === "open" ? "h-[480px] sm:h-[560px] lg:h-[640px]" : "h-[340px] sm:h-[440px] lg:h-[520px]"}`} onDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
                onDrop={(e) => { const kind = e.dataTransfer.getData(DRAG) as ModuleKind; if (!MODULE_KINDS.includes(kind)) return; e.preventDefault(); add(kind, board.current?.at(e.clientX, e.clientY) ?? undefined); }}>
+            <ChipStage state={chip.state} handle={chipRef} clockHz={hz.current} onClose={() => chip.close(true)}>
             <Board3D handle={board} parts={bench.parts} wires={wires} ports={header} probes={clips} selected={selected} send={lab.send} onButton={onButton} onSwitch={onSwitch} onStatus={setBoardStatus}
                      onMove={(id, x, z) => setBench((b) => ({ ...b, parts: b.parts.map((p) => (p.id === id ? { ...p, x, z } : p)) }))} onSelect={setSelected} onPin={onPin} onWire={wire} />
+            </ChipStage>
             <div className="absolute inset-x-3 top-2 space-y-1 pointer-events-none font-mono text-[10px]">
               {boardStatus && <p className="text-info">{boardStatus}</p>}
               {clipping && <p className="text-warn">Clip mode: click a pin on a part to measure it.</p>}

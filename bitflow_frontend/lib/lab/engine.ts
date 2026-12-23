@@ -83,6 +83,9 @@ export class LabEngine {
   private phase = 0;
   private looks = 0;
   private watching: Watch | null = null;
+  /** Watched wires are looked at about 12,000 times a second at most: 200 looks for every picture. */
+  private every = 1;
+  private skipped = 0;
 
   constructor(net: BoardNetlist, readonly hz: number, setup: PartSetup[]) {
     this.sim = new BoardSim(net);
@@ -130,7 +133,7 @@ export class LabEngine {
       for (let k = 0; k < before.length; k++) before[k]();
       sim.tick();
       for (let k = 0; k < after.length; k++) after[k]();
-      if (++this.phase >= stride) { this.phase = 0; this.looks++; for (let k = 0; k < lights.length; k++) lights[k](); this.watching?.look(); }
+      if (++this.phase >= stride) { this.phase = 0; this.looks++; for (let k = 0; k < lights.length; k++) lights[k](); if (this.watching && ++this.skipped >= this.every) { this.skipped = 0; this.watching.look(); } }
       if (rec) rec.cycle();
     }
     this.cycles += n;
@@ -143,7 +146,10 @@ export class LabEngine {
     return Object.fromEntries([...this.parts].map(([id, p]) => [id, p.view(looks)]));
   }
   /** Keep an eye on every bit of these outputs, for the chip view; none: stop. */
-  watch(ports: string[]) { this.watching = ports.length ? new Watch(ports.map((p) => this.sim.reader(p)), ports.length * 32) : null; }
+  watch(ports: string[]) {
+    this.every = Math.max(1, Math.floor(this.hz / this.stride / 12_000)) | 1;   // odd, like stride
+    this.watching = ports.length ? new Watch(ports.map((p) => this.sim.reader(p)), ports.length * 32) : null;
+  }
   /** How each watched bit has been since the last call. */
   watched() { return this.watching?.take() ?? null; }
   send(id: string, message: unknown) { this.parts.get(id)?.send?.(message); if (!this.sim.clock) this.look(); }
