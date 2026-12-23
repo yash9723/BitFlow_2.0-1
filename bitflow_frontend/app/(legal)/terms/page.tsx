@@ -12,7 +12,7 @@ export default function TermsPage() {
   return (
     <>
       <h1>Terms of use</h1>
-      <p className="text-ghost text-[12px]">Last updated 19 October 2026</p>
+      <p className="text-ghost text-[12px]">Last updated 23 December 2026</p>
 
       <p>
         These terms cover your use of {SITE_NAME}, run by {OPERATOR}. By creating an account or using the site you
@@ -28,8 +28,20 @@ export default function TermsPage() {
       <h2>Your code</h2>
       <p>
         You own the code you write. You give us permission to store it, compile and simulate it, and show it back to
-        you, to teachers of classes you join, and to anyone you send a share link to. Lesson text, problems, test
-        benches and reference solutions belong to {OPERATOR}; don&apos;t copy or republish them in bulk.
+        you, to teachers of classes you join, and to anyone you send a share link to.
+      </p>
+
+      <h2>Who owns {SITE_NAME}</h2>
+      <p>
+        {SITE_NAME}&apos;s software, design, name and logo, and its lessons, problems, test benches and reference
+        solutions, belong to {OPERATOR} or to the people who let us use them. You may use them on this site to learn
+        and to teach. You may not copy, republish, sell or host them, or use them to build a competing service,
+        without our written permission.
+      </p>
+      <p>
+        The {SITE_NAME} command-line tool and VS Code extension are under the MIT licence. Other people&apos;s work
+        in {SITE_NAME} keeps its own licence; the <Link href="/about">About page</Link> and
+        the <Link href="/lab/credits">Board Lab credits</Link> name the main ones.
       </p>
 
       <h2>Fair use</h2>
@@ -45,7 +57,7 @@ export default function TermsPage() {
 
       <h2>No warranty</h2>
       <p>
-        {SITE_NAME} is provided free and &quot;as is&quot;. Simulation and synthesis results are for education and
+        Unless you have a signed licence with us, {SITE_NAME} is provided free and &quot;as is&quot;. Simulation and synthesis results are for education and
         may differ from real tools or devices. We don&apos;t guarantee the service will always be available or that
         your data can never be lost, so keep copies of work that matters. To the extent the law allows, we aren&apos;t
         liable for indirect losses from using the site.

@@ -1,0 +1,18 @@
+BitFlow
+Copyright (c) 2026 NAVIEL Advanced Engineering & Technology. All rights reserved.
+
+This repository is private and confidential. You may not use, copy, change, share,
+host or sell any part of it without written permission from the owner.
+
+The parts below are not covered by this notice. Their own licences apply:
+
+  cli/, extensions/vscode/                    MIT
+  bitflow_frontend/components/iso/            MIT (Ryan), where its LICENSE says so
+  bitflow_frontend/lib/pixelfx/               MIT (Patch), where its LICENSE says so
+  bitflow_frontend/lib/ascii-chips/           MIT (drewdi), for the ascii-animals parts
+  bitflow_frontend/public/iverilog/           GPL-2.0-or-later (Icarus Verilog)
+  bitflow_frontend/public/vendor/             see the NOTICE.txt in each folder
+  bitflow_frontend/public/models/             see CREDITS.json
+  layout/lanex/                               Apache-2.0 (LanEx)
+  Departure Mono font                         SIL Open Font License 1.1
+  Packages installed by npm and pip           see each package
