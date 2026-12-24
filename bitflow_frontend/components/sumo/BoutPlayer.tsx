@@ -1,11 +1,11 @@
 "use client";
 /**
- * components/sumo/BoutPlayer.tsx — watch two robots: the ring in 3D (or from above without WebGL), the three bouts, play,
+ * components/sumo/BoutPlayer.tsx — watch two robots: the ring in 3D (or from above without a graphics card), the three bouts, play,
  * speed and a time line, and underneath what each robot saw and did, drawn like a logic analyser. Everything is worked out
  * here from the motor commands (lib/sumo/ring.ts replay).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { reducedMotion, webglOk } from "@/lib/3d/stage";
+import { reducedMotion, softwareGl, webglOk } from "@/lib/3d/stage";
 import { HZ, RIM, RING, STARTS, TOP, replay, type Ending } from "@/lib/sumo/ring";
 import type { Film, Show } from "./ring3d";
 
@@ -85,7 +85,7 @@ export default function BoutPlayer({ a, b, bouts, autoPlay = false, bare = false
     let dead = false, raf = 0, then = 0;
     const loop = (now: number) => { if (dead) return; tick(Math.min(0.1, then ? (now - then) / 1000 : 0.016)); then = now; raf = requestAnimationFrame(loop); };
     const plain = () => { void import("./flat").then((m) => { if (dead) return; show.current?.destroy(); show.current = m.makeFlat(el); show.current.colours(at.current.film ? colours.current[0] : "", colours.current[1]); setFlat(true); raf = requestAnimationFrame(loop); paint(); }); };
-    if (!webglOk()) plain();
+    if (!webglOk() || softwareGl()) plain();   // without a graphics card the 3D ring takes the whole page's time
     else void import("./ring3d").then((m) => { if (dead) return; const r = m.makeRing(el, { tick, onLost: plain }); show.current = r; go.current = r.play; r.colours(...colours.current); paint(); r.play(); }).catch(plain);
     const io = new IntersectionObserver(([e]) => { at.current.seen = e.isIntersecting; if (e.isIntersecting) go.current?.(); }); io.observe(el);
     return () => { dead = true; cancelAnimationFrame(raf); io.disconnect(); show.current?.destroy(); show.current = null; go.current = null; };
