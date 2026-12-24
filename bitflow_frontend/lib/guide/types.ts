@@ -18,7 +18,7 @@ export interface Step {
   /**
    * What the reader does there. Left out: only look. `press` is a key; `edit` replaces some code in whichever editor has it. The test
    * types the values given here ({name} and {email} become new ones), and people type their own. `code` is an answer the reader works
-   * out: the test has its own, so it isn't sent to browsers.
+   * out: the test has its own (e2e/guide/<chapter>.code.ts), so it isn't sent to browsers.
    */
   do?: "click" | { fill: string } | { choose: string } | { press: string } | { edit: [from: string, to: string] } | "code";
   /** The browser's own box that follows: part of what it says, and what the test types in it. */
@@ -43,6 +43,8 @@ export interface Task {
   words?: string;
   /** Needs the simulation server. GitHub's run has it; a run on a PC without it skips the task. */
   server?: true;
+  /** Needs something to be there first, such as a class to join: e2e/guide/<chapter>.setup.ts makes it, given the task and the learner's name. */
+  setup?: true;
   steps: Step[];
   /** What can go wrong, in the reader's words. */
   trouble?: { q: string; a: string }[];
