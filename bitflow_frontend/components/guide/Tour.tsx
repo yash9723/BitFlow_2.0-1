@@ -15,12 +15,13 @@ export const TOUR_KEY = "bf_guide_tour";
 const BUTTON = "rounded-md border border-rim px-3 py-1.5 text-[13px] text-pale hover:border-ghost hover:text-bright focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor";
 
 type Box = { x: number; y: number; w: number; h: number };
-/** Where the card goes: beside the control, never on it. When there's only something to look at, in the far corner, out of the way. */
+/** Where the card goes: beside the control, never on it. When there's only something to look at, in the far corner, out of the way, if that's clear of it. */
 function place(b: Box | null, w: number, h: number, look: boolean) {
   const vw = window.innerWidth, vh = window.innerHeight, gap = 16, edge = 12, fit = (v: number, max: number) => Math.max(edge, Math.min(max - edge, v));
   const x = b ? fit(b.x + b.w / 2 - w / 2, vw - w) : vw - w - edge, y = b ? fit(b.y, vh - h) : vh - h - edge;
   const corner = { left: b && b.x + b.w / 2 > vw / 2 ? edge : Math.max(edge, vw - w - edge), top: b && b.y + b.h / 2 > vh / 2 ? edge : vh - h - edge };
-  if (!b || look) return b ? corner : { left: x, top: y };
+  if (!b) return { left: x, top: y };
+  if (look && (corner.left >= b.x + b.w || corner.left + w <= b.x || corner.top >= b.y + b.h || corner.top + h <= b.y)) return corner;
   if (b.y + b.h + gap + h <= vh - edge) return { left: x, top: b.y + b.h + gap };
   if (b.y - gap - h >= edge) return { left: x, top: b.y - gap - h };
   if (b.x + b.w + gap + w <= vw - edge) return { left: b.x + b.w + gap, top: y };
@@ -28,16 +29,20 @@ function place(b: Box | null, w: number, h: number, look: boolean) {
   return corner;
 }
 
+/** Where someone is, for this tab. `acted`: they've done the step, and the page may be loading again because of it. */
+const save = (id: string, at: number, acted: boolean) => { try { sessionStorage.setItem(TOUR_KEY, JSON.stringify({ id, at, acted })); } catch { /* the tour just starts again */ } };
+
 export default function Tour({ id, onClose }: { id: string; onClose: () => void }) {
   const [slug, taskId] = id.split("."), task = CHAPTERS.find((c) => c.slug === slug)?.tasks.find((t) => t.id === taskId);
-  const [at, setAt] = useState(() => { try { const s = JSON.parse(sessionStorage.getItem(TOUR_KEY) ?? "{}"); return s.id === id ? Number(s.at) || 0 : 0; } catch { return 0; } });
-  const [box, setBox] = useState<Box | null>(null), [acted, setActed] = useState(false), moved = useRef(-1), card = useRef<HTMLDivElement>(null);
+  const [was] = useState(() => { try { const s = JSON.parse(sessionStorage.getItem(TOUR_KEY) ?? "{}"); return s.id === id ? { at: Number(s.at) || 0, acted: !!s.acted } : { at: 0, acted: false }; } catch { return { at: 0, acted: false }; } });
+  const [at, setAt] = useState(was.at), [acted, setActed] = useState(was.acted);
+  const [box, setBox] = useState<Box | null>(null), moved = useRef(-1), card = useRef<HTMLDivElement>(null);
   const step = task?.steps[at], last = !!task && at === task.steps.length - 1, finished = last && acted;
   const signIn = usePathname() === "/login" && !task?.page.startsWith("/login"), typing = step?.do === "code" || (typeof step?.do === "object" && ("fill" in step.do || "edit" in step.do));
   const target = signIn ? undefined : finished && step?.see ? step.see : step?.at;      // pressing a button can rename it, so then follow what it became
   const go = useCallback((n: number) => { setAt(n); setActed(false); }, []);
 
-  useEffect(() => { try { sessionStorage.setItem(TOUR_KEY, JSON.stringify({ id, at })); } catch { /* the tour just starts again */ } }, [id, at]);
+  useEffect(() => save(id, at, acted), [id, at, acted]);
   const [tall, setTall] = useState(220);
   useLayoutEffect(() => { if (card.current) setTall(card.current.offsetHeight); }, [at, finished, signIn, !box]);
   useEffect(() => { card.current?.focus({ preventScroll: true }); }, []);
@@ -49,7 +54,11 @@ export default function Tour({ id, onClose }: { id: string; onClose: () => void 
     const look = (t: number) => {
       raf = requestAnimationFrame(look); if (t - seen < 120) return; seen = t;
       const el = findTarget(target); if (!el) { setBox(null); return; }
-      if (moved.current !== at) { moved.current = at; el.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+      if (moved.current !== at) {
+        moved.current = at; const margin = el.style.scrollMarginTop, big = el.getBoundingClientRect().height + 2 * ((card.current?.offsetHeight ?? 220) + 28) > window.innerHeight;
+        el.style.scrollMarginTop = "72px";      // a big one goes to the top, below the site's bar, so the card has room under it
+        el.scrollIntoView({ block: big ? "start" : "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); el.style.scrollMarginTop = margin;
+      }
       const r = el.getBoundingClientRect(); setBox((b) => (b && Math.abs(b.x - r.x) + Math.abs(b.y - r.y) + Math.abs(b.w - r.width) + Math.abs(b.h - r.height) < 1 ? b : { x: r.x, y: r.y, w: r.width, h: r.height }));
     };
     raf = requestAnimationFrame(look); return () => cancelAnimationFrame(raf);
@@ -58,10 +67,13 @@ export default function Tour({ id, onClose }: { id: string; onClose: () => void 
   // What the person does, wherever they do it from (Ctrl+Enter counts as Run): the step is done when what it promises is there.
   useEffect(() => {
     const spot = step?.at; if (!step?.do || !spot) return;
-    const on = (e: Event) => { if (findTarget(spot)?.contains(e.target as Node)) setActed(true); };
-    for (const k of ["click", "input", "change"]) document.addEventListener(k, on, true);
-    return () => { for (const k of ["click", "input", "change"]) document.removeEventListener(k, on, true); };
-  }, [step]);
+    const on = (e: Event) => {
+      if (e.type === "keydown" && !(typeof step.do === "object" && "press" in step.do && (e as KeyboardEvent).key === step.do.press)) return;
+      if (findTarget(spot)?.contains(e.target as Node)) { save(id, at, true); setActed(true); }      // saved at once: a search loads the page again
+    };
+    const kinds = ["click", "input", "change", "keydown"]; for (const k of kinds) document.addEventListener(k, on, true);
+    return () => { for (const k of kinds) document.removeEventListener(k, on, true); };
+  }, [step, id, at]);
   useEffect(() => {
     if (!step?.do || last || (typing && !step.see)) return;      // someone typing says themselves when they've finished
     const was = step.see ? !!findTarget(step.see) : false;

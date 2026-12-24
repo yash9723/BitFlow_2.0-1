@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import { expect, test, type BrowserContext, type Dialog, type Locator, type Page } from "@playwright/test";
 import { CHAPTERS } from "../content/guide";
 import { findTarget } from "../lib/guide/find";
-import { shotOf, tourOf, type Step, type Target, type Task } from "../lib/guide/types";
+import { GRADED, shotOf, tourOf, type Step, type Target, type Task } from "../lib/guide/types";
 
 const root = join(__dirname, ".."), base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3100", SHOTS = process.env.GUIDE_SHOTS === "1", LIST = join(root, "content/guide/shots.json"), OUT = process.env.GUIDE_OUT;      // GUIDE_OUT=<folder>: pictures for looking at, not for the site
 const quiet = (page: Page) => page.addInitScript(() => { try { localStorage.setItem("bitflow_analytics_consent", "denied"); } catch { /* none */ } });
@@ -137,7 +137,8 @@ test("the guide's search finds tasks by other words for them, and says so when t
   await box.fill("make tea"); await expect(results).toContainText("Nothing about that yet");
 });
 
-if (process.env.GUIDE_TOURS === "all") for (const chapter of CHAPTERS) for (const task of chapter.tasks) test(`tour: ${chapter.title}: ${task.title}`, async ({ page, context }) => {
+// Every tour before a release (GUIDE_TOURS=all). Always this one: its search loads the page again in the middle.
+for (const chapter of CHAPTERS) for (const task of chapter.tasks) if (process.env.GUIDE_TOURS === "all" || task.id === "use-a-block") test(`tour: ${chapter.title}: ${task.title}`, async ({ page, context }) => {
   test.skip(!!task.server && !(await simulator()), "needs the simulation server"); await quiet(page);
   await begin(context, chapter.slug, task); await page.goto(tourOf(chapter.slug, task)); const card = page.getByRole("dialog", { name: `Guide: ${task.title}` }), ring = page.locator("[data-guide-tour] > [aria-hidden]"), fresh = `guide_${stamp}_${made++}`;
   for (const [i, step] of task.steps.entries()) await test.step(`${i + 1}. ${step.say}`, async () => {
@@ -146,5 +147,8 @@ if (process.env.GUIDE_TOURS === "all") for (const chapter of CHAPTERS) for (cons
     if (step.do && !step.untested) await perform(page, step, fresh, () => codeFor(chapter.slug, `${task.id}.${i + 1}`));
     if (!last && (!step.do || step.untested || (typing && !step.see))) await card.getByRole("button", { name: /^(Next|Skip this step)$/ }).click();
   });
-  await card.getByRole("button", { name: "Done" }).click(); await expect(card).toHaveCount(0);
+  // A tour that ends on a contest or an assessment closes by itself there.
+  const end = task.steps.at(-1)!; if (end.do && end.see && !end.untested) await expect(locate(page, end.see)).toBeVisible({ timeout: 60_000 });
+  if (!GRADED.test(new URL(page.url()).pathname)) await card.getByRole("button", { name: "Done" }).click();
+  await expect(card).toHaveCount(0);
 });
