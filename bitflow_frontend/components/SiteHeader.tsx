@@ -46,6 +46,7 @@ const MORE_LINKS: { href: string; label: string }[] = [
   { href: "/heist", label: "Silicon Heist" },
   { href: "/sumo", label: "Gate Sumo" },
   { href: "/wave", label: "Wave of the Day" },
+  { href: "/chip", label: "Living Chip" },
   { href: "/flash", label: "Flash a board" },
   { href: "/academy/roadmap", label: "VLSI roadmap" },
   { href: "/articles", label: "Articles" },

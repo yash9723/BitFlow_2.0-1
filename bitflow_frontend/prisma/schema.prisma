@@ -97,6 +97,7 @@ model User {
   coreEntries         CoreEntry[]
   benchRuns           BenchRun[]
   sumoBots            SumoBot[]
+  chipTile            ChipTile?
   league              UserLeague?
   pushSubscriptions   PushSubscription[]
   heistSolves         HeistSolve[]
@@ -883,7 +884,7 @@ model RepoCommentReport {
 // reviews it. Kept when the admin keeps the item (dismissedAt), so the same people can't hide it again at once.
 model ContentReport {
   id          String    @id @default(cuid())
-  kind        String // "design" (a SharedDesign id) | "user" (a User id)
+  kind        String // "design" (a SharedDesign id) | "user" (a User id) | "tile" (a ChipTile id)
   ref         String
   userId      String // who reported it
   reason      String? // 200 characters
@@ -1218,6 +1219,24 @@ model BenchRun {
 /// A robot in the sumo ring (lib/sumo/server.ts): the newest of its learner's in each weight class. code and net (its
 /// gates, packed by lib/sumo/robot.ts) are its owner's: no one else is ever sent them. house: JSON { house robot: endings },
 /// its matches against BitFlow's own robots. rules: lib/sumo/ring.ts RULES they were fought under.
+// A learner's tile on the Living Chip (lib/chip/server.ts): one each, a new one takes its place.
+model ChipTile {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  slot      Int      @unique // where on the chip (lib/chip/rules.ts spot)
+  name      String
+  code      String
+  codeHash  String
+  tile      String // the finished layout's cells and wiring: JSON, gzip, base64 (lib/chip/tile.ts)
+  weight    Int // gates, with 6 for each flip-flop
+  cells     Int
+  areaUm2   Float?
+  slackNs   Float?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
 model SumoBot {
   id        String   @id @default(cuid())
   userId    String

@@ -20,6 +20,10 @@ export const STUDIO_TOOLS: StudioTool[] = [
     blurb: "Two minutes, one waveform, one line of Verilog. Work out which circuit made the output, in six tries and as few gates as you can. A new one every day, no account needed.",
   },
   {
+    href: "/chip", title: "The Living Chip", icon: "▦",
+    blurb: "One shared chip where every tile is somebody's design, laid out for real and running live. Zoom in until you can watch single logic cells switch, then add a tile of your own.",
+  },
+  {
     href: "/bench", title: "BitFlow Bench", icon: "≟",
     blurb: "How well do AI models write, test and debug Verilog? Forty tasks that are published nowhere, graded by simulation. Run any model yourself and add it to the board.",
   },

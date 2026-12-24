@@ -1,5 +1,5 @@
 /**
- * POST /api/report { kind: "design" | "user", ref, reason? } — report a shared design or repo (ref = its id) or a
+ * POST /api/report { kind: "design" | "user" | "tile", ref, reason? } — report a shared design or repo (ref = its id) or a
  * public profile (ref = the username). One report per person per item; REPORTS_TO_HIDE open ones hide it until
  * an admin reviews it (lib/repo.ts, lib/repo-server.ts, /admin#reports). Not your own work.
  */
@@ -21,7 +21,9 @@ export async function POST(request: Request) {
   if (!isReportKind(body?.kind) || typeof body?.ref !== "string" || body.ref.length > 64) {
     return NextResponse.json({ error: "kind and ref are required." }, { status: 400 });
   }
-  const target = body.kind === "design"
+  const target = body.kind === "tile"
+    ? await prisma.chipTile.findUnique({ where: { id: body.ref }, select: { id: true, userId: true } }).then((t) => t && { id: t.id, ownerId: t.userId })
+    : body.kind === "design"
     ? await prisma.sharedDesign.findUnique({ where: { id: body.ref }, select: { id: true, ownerId: true } })
     : await prisma.user.findUnique({ where: { username: body.ref }, select: { id: true, publicProfile: true } }).then((u) => u?.publicProfile ? { id: u.id, ownerId: u.id } : null);
   if (!target) return NextResponse.json({ error: "Not found." }, { status: 404 });

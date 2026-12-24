@@ -2,6 +2,7 @@
  * e2e/layout-setup.ts — run by e2e/layout.spec.ts against the e2e database. Usage: npx tsx e2e/layout-setup.ts <stamp>
  * makes two signed-in learners, the second with today's layouts used up, and prints { token, full };
  * npx tsx e2e/layout-setup.ts <stamp> count  prints how many layouts this month's counter holds, and the first learner's today.
+ * npx tsx e2e/layout-setup.ts <stamp> minor  makes the first learner 14.
  */
 import { prisma } from "@/lib/prisma";
 import { DAILY_LAYOUTS } from "@/lib/layout-start";
@@ -13,6 +14,9 @@ import { CONSENT_VERSION } from "@/lib/privacy";
     const month = await prisma.pageView.aggregate({ _sum: { count: true }, where: { path: "/events#layout", day: { startsWith: new Date().toISOString().slice(0, 7) } } });
     const me = await prisma.user.findUniqueOrThrow({ where: { username: `layout_${stamp}` }, select: { id: true } });
     console.log(JSON.stringify({ month: month._sum.count ?? 0, mine: (await prisma.rateLimit.findUnique({ where: { key: dayKey(me.id) } }))?.count ?? 0 }));
+  } else if (cmd === "minor") {
+    await prisma.user.update({ where: { username: `layout_${stamp}` }, data: { birthYear: new Date().getFullYear() - 14 } });
+    console.log("{}");
   } else {
     const person = async (username: string) => {
       const token = `e2e-${username}-${Math.random().toString(36).slice(2)}`;

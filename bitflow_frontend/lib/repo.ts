@@ -87,5 +87,5 @@ export const repoPath = (username: string, slug: string) => `/u/${username}/${sl
 export const readmeOf = (files: { name: string; content: string }[]) =>
   files.find((f) => f.name.toLowerCase() === "readme.md")?.content ?? null;
 
-export type ReportKind = "design" | "user";
-export const isReportKind = (k: unknown): k is ReportKind => k === "design" || k === "user";
+export type ReportKind = "design" | "user" | "tile";
+export const isReportKind = (k: unknown): k is ReportKind => k === "design" || k === "user" || k === "tile";

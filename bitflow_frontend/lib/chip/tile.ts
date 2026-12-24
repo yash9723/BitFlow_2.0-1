@@ -71,9 +71,9 @@ export function parseFn(src: string): Fn {
   const f = or(); if (i !== t.length) throw new Error(`Bad function ${src}`); return f;
 }
 
-/** The clock tree: the buffers and inverters between the clk pin and the registers, and for each of their nets whether it's clk (0) or clk upside down (1). */
-export function clockTree(tile: Tile): { cells: Set<number>; nets: Map<number, 0 | 1> } {
-  const nets = new Map<number, 0 | 1>([[tile.ports.clk[0], 0]]), cells = new Set<number>();
+/** The buffers and inverters a pin's signal passes through on its way (for clk, the clock tree), and for each of their nets whether it's the pin's value (0) or its opposite (1). */
+export function treeOf(tile: Tile, pin: "clk" | "rst"): { cells: Set<number>; nets: Map<number, 0 | 1> } {
+  const nets = new Map<number, 0 | 1>([[tile.ports[pin][0], 0]]), cells = new Set<number>();
   for (let grew = true; grew;) {
     grew = false;
     tile.cells.forEach(([kind, , , , ...n], i) => {
@@ -89,7 +89,7 @@ export function clockTree(tile: Tile): { cells: Set<number>; nets: Map<number, 0
 
 /** The tile as gates, without its clock tree (every register runs on clk itself): every cell output keeps its own net number, so a changed net is a flashing cell. */
 export function toNet(tile: Tile): BoardNetlist {
-  const clock = clockTree(tile), clk = tile.ports.clk[0];
+  const clock = treeOf(tile, "clk"), reset = treeOf(tile, "rst").nets, clk = tile.ports.clk[0], rst = tile.ports.rst[0];
   let next = tile.nets + 2; const cells: BoardNetlist["cells"] = [], bit = (n: number): Bit => (n === 0 ? "0" : n === 1 ? "1" : n);
   const build = (f: Fn, pin: (v: string) => Bit, y?: number): Bit => {
     if (f.op === "const") return y === undefined ? (String(f.v) as Bit) : (cells.push({ type: "$_BUF_", conn: { A: [String(f.v)], Y: [y] } }), y);
@@ -109,8 +109,9 @@ export function toNet(tile: Tile): BoardNetlist {
       if (on === undefined) throw new Error("Every register on a tile must be clocked by clk.");
       if ((on === 1) !== low(c.ff.clocked_on)) throw new Error("A tile's registers use the rising edge of clk.");
       if (r && s) throw new Error("A register with both a set and a reset can't be on a tile.");
-      const by = r ?? s;
-      cells.push(by ? { type: `$_DFF_P${low(by) ? "N" : "P"}${s ? 1 : 0}_`, conn: { D: [d], C: [clk], R: [pin.get(name(by))!], Q: [q] } } : { type: "$_DFF_P_", conn: { D: [d], C: [clk], Q: [q] } });
+      // A set or clear that is rst through buffers runs on rst itself: the same value, and the fast simulator can use it.
+      const by = r ?? s, net = by && nets[pins.indexOf(name(by))], turned = net === undefined || net === "" ? undefined : reset.get(net), active = by ? (low(by) ? 0 : 1) ^ (turned ?? 0) : 0;
+      cells.push(by ? { type: `$_DFF_P${active ? "P" : "N"}${s ? 1 : 0}_`, conn: { D: [d], C: [clk], R: [turned === undefined ? pin.get(name(by))! : rst], Q: [q] } } : { type: "$_DFF_P_", conn: { D: [d], C: [clk], Q: [q] } });
       for (const [o, f] of Object.entries(c.o)) build(parseFn(f), (v) => (v === c.ff!.q[1] ? build({ op: "!", a: { op: "var", v: "q" } }, () => q) : get(v)), nets[pins.indexOf(o)]);
     } else for (const [o, f] of Object.entries(c.o)) build(parseFn(f), (v) => pin.get(v)!, nets[pins.indexOf(o)]);
   });

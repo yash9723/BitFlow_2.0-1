@@ -5,7 +5,7 @@
  */
 import { useState } from "react";
 
-export default function ReportButton({ kind, refId }: { kind: "design" | "user"; refId: string }) {
+export default function ReportButton({ kind, refId }: { kind: "design" | "user" | "tile"; refId: string }) {
   const [done, setDone] = useState(false);
   const report = async () => {
     const reason = window.prompt("What's wrong with it? (spam, offensive, copied work, profile photo...)");
