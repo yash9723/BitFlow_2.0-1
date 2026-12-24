@@ -9,6 +9,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { staffGate } from "@/lib/auth-utils";
+import { nameFor } from "@/lib/chip/server";
+import { PRIVACY_SELECT } from "@/lib/privacy";
 import { audit } from "@/lib/privacy-server";
 import { REPORTS_TO_HIDE, isReportKind } from "@/lib/repo";
 
@@ -36,13 +38,13 @@ export async function GET() {
   const [designs, users, tiles] = await Promise.all([
     prisma.sharedDesign.findMany({ where: { id: { in: designIds } }, select: { id: true, title: true, owner: { select: { username: true } } } }),
     prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, username: true } }),
-    prisma.chipTile.findMany({ where: { id: { in: tileIds } }, select: { id: true, name: true, user: { select: { username: true } } } }),
+    prisma.chipTile.findMany({ where: { id: { in: tileIds } }, select: { id: true, name: true, user: { select: { id: true, username: true, ...PRIVACY_SELECT } } } }),
   ]);
   const d = new Map(designs.map((x) => [x.id, x])), u = new Map(users.map((x) => [x.id, x])), t = new Map(tiles.map((x) => [x.id, x]));
   return NextResponse.json({
     hideAt: REPORTS_TO_HIDE,
     reports: list.map((g) => g.kind === "tile"
-      ? { ...g, title: t.get(g.ref)?.name ?? "(deleted)", owner: t.get(g.ref)?.user.username ?? null, href: t.has(g.ref) ? `/chip?tile=${g.ref}` : null }
+      ? { ...g, title: t.has(g.ref) ? nameFor(t.get(g.ref)!.name, t.get(g.ref)!.user, null) : "(deleted)", owner: t.get(g.ref)?.user.username ?? null, href: t.has(g.ref) ? `/chip?tile=${g.ref}` : null }
       : g.kind === "design"
       ? { ...g, title: d.get(g.ref)?.title ?? "(deleted)", owner: d.get(g.ref)?.owner.username ?? null, href: `/s/${g.ref}` }
       : { ...g, title: u.get(g.ref)?.username ?? "(deleted)", owner: u.get(g.ref)?.username ?? null, href: u.get(g.ref) ? `/u/${u.get(g.ref)!.username}` : null }),

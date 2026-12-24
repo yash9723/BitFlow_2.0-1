@@ -5,13 +5,14 @@
  *   chip(viewer)                         every tile on show, BitFlow's first
  *
  * A tile's cells come from the layout machine, never from the browser, and only if every sign-off check passed and they behave
- * like the code. Names follow the public-boards rule: under-18s show as "Student xxxx".
+ * like the code. Names follow the public-boards rule: under-18s show as "Student xxxx", and so do
+ * their tiles, whatever they called them.
  */
 import { createHash } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { boardOnBackend } from "@/lib/backend";
 import { tileId } from "@/lib/chip/id";
-import { CHECKED_MS, MAX_WEIGHT, PERIOD_NS, TOP, checkTile, codeProblem, nameProblem } from "@/lib/chip/rules";
+import { CHECKED_MS, PERIOD_NS, TOP, checkTile, codeProblem, nameProblem } from "@/lib/chip/rules";
 import { TILE_UM, readTile, toNet, type Tile } from "@/lib/chip/tile";
 import { compile } from "@/lib/core/compile";
 import type { BoardNetlist } from "@/lib/gate-sim";
@@ -28,6 +29,8 @@ export interface HouseTile { id: string; name: string; note: string; weight: num
 export const house = HOUSE as HouseTile[];
 /** ponytail: one answer holds the whole chip; past this many tiles, send only the ones in view. */
 export const MAX_SHOWN = 200;
+/** Real cells: a design at the size limit becomes about 700, clock tree and buffers included. */
+const MAX_CELLS = 1000;
 
 export const pack = (tile: Tile) => gzipSync(JSON.stringify(tile), { level: 9 }).toString("base64");
 export const unpack = (text: string): Tile => JSON.parse(gunzipSync(Buffer.from(text, "base64")).toString("utf8"));
@@ -87,7 +90,7 @@ export async function finish(jobId: string, userId: string, name: string, code: 
   const g = await gatesOf(code);
   if (!g.ok) return g;
   let tile: Tile; try { tile = readTile(nl, def); } catch (e) { return no(422, e instanceof Error ? e.message : "The layout couldn't be read."); }
-  if (tile.cells.length > MAX_WEIGHT || differs(tile, g.net) !== null) return no(422, "The finished layout doesn't behave like this code. Lay it out again.");
+  if (tile.cells.length > MAX_CELLS || differs(tile, g.net) !== null) return no(422, "The finished layout doesn't behave like this code. Lay it out again.");
 
   const data = { name, code, codeHash: hash(code), tile: pack(tile), weight: g.weight, cells: tile.cells.length, areaUm2: verdict.area, slackNs: verdict.slack }, id = tileId(userId);
   // The same place and the same id as the learner's last tile, so open reports follow them to a new one; ones staff closed don't.
@@ -101,6 +104,8 @@ export async function finish(jobId: string, userId: string, name: string, code: 
   }
 }
 
+/** A tile's name as others see it: what an under-18 typed is shown to nobody else, staff included. */
+export const nameFor = (name: string, owner: Parameters<typeof publicName>[0], viewerId: string | null) => (owner.id !== viewerId && isMinor(owner) ? `${publicName(owner, viewerId)}'s tile` : name);
 export const remove = (userId: string) => prisma.chipTile.deleteMany({ where: { userId } });
 
 export interface OnChip { id: string; slot: number; name: string; note: string | null; owner: string; profile: string | null; house: boolean; you: boolean; /** Off the chip for everyone but its owner and staff, until staff have looked at its reports. */ hidden: boolean; weight: number; cells: number; areaUm2: number | null; tile: string }
@@ -116,7 +121,7 @@ export async function chip(viewer: Viewer): Promise<{ tiles: OnChip[]; mine: { n
     tiles: [
       ...house.map((h, slot) => ({ id: h.id, slot, name: h.name, note: h.note, owner: "BitFlow", profile: null, house: true, you: false, hidden: false, weight: h.weight, cells: h.cells, areaUm2: h.areaUm2, tile: h.tile })),
       ...rows.filter((r) => r.userId === viewerId || staff || !off(r)).map((r) => ({
-        id: r.id, slot: r.slot, name: r.name, note: null, owner: publicName(r.user, viewerId), profile: r.user.publicProfile && !isMinor(r.user) ? r.user.username : null,
+        id: r.id, slot: r.slot, name: nameFor(r.name, r.user, viewerId), note: null, owner: publicName(r.user, viewerId), profile: r.user.publicProfile && !isMinor(r.user) ? r.user.username : null,
         house: false, you: r.userId === viewerId, hidden: off(r), weight: r.weight, cells: r.cells, areaUm2: r.areaUm2, tile: r.tile,
       })),
     ],

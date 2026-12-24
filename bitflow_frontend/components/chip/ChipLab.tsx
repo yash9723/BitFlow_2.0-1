@@ -31,7 +31,7 @@ async function load(): Promise<Data> {
 const formula = (kind: string) => Object.entries(CELLS[kind].o).map(([o, f]) => `${o} = ${CELLS[kind].ff ? (/_N|!/.test(f) ? "the stored bit, inverted" : "the stored bit") : f}`);
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export default function ChipLab({ signedIn, first }: { signedIn: boolean; first: string | null }) {
+export default function ChipLab({ signedIn, minor, first }: { signedIn: boolean; minor: boolean; first: string | null }) {
   const [data, setData] = useState<Data | null>(null), [failed, setFailed] = useState(false), [picked, setPicked] = useState<string | null>(null), [cell, setCell] = useState<number | null>(null), [input, setInput] = useState<number | null>(null), [live, setLive] = useState<Live | null>(null);
   const view = useRef<HTMLDivElement>(null);
   const pick = useCallback((id: string | null) => { setPicked(id); setCell(null); setInput(null); setLive(null); }, []);
@@ -89,13 +89,13 @@ export default function ChipLab({ signedIn, first }: { signedIn: boolean; first:
           {data?.tiles.map((t) => <li key={t.id} className="border-b border-rim/50"><button type="button" aria-pressed={t.id === picked} onClick={() => show(t.id)} className={`flex w-full items-baseline justify-between gap-3 py-2.5 text-left text-[15px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor ${t.id === picked ? "text-phosphor" : "text-bright hover:text-phosphor"}`}><span className="min-w-0 truncate">{t.name}</span><span className="shrink-0 text-[13px] text-ghost">{t.you ? "you" : t.owner}, <span className="tabular-nums">{n(t.cells)}</span> cells</span></button></li>)}
         </ul>
       </section>
-      <AddTile signedIn={signedIn} mine={data?.mine ?? null} onAdded={async (id) => { await refresh(); show(id); }} onGone={async () => { pick(null); await refresh(); }} />
+      <AddTile signedIn={signedIn} minor={minor} mine={data?.mine ?? null} onAdded={async (id) => { await refresh(); show(id); }} onGone={async () => { pick(null); await refresh(); }} />
     </>
   );
 }
 
 const BUSY = "Someone else's chip is on the machine. Yours is next in line; keep this page open.";
-function AddTile({ signedIn, mine, onAdded, onGone }: { signedIn: boolean; mine: Data["mine"]; onAdded: (id: string) => Promise<void>; onGone: () => Promise<void> }) {
+function AddTile({ signedIn, minor, mine, onAdded, onGone }: { signedIn: boolean; minor: boolean; mine: Data["mine"]; onAdded: (id: string) => Promise<void>; onGone: () => Promise<void> }) {
   const [name, setName] = useState(""), [code, setCode] = useState(STARTER), [step, setStep] = useState<string | null>(null), [error, setError] = useState<string | null>(null), [good, setGood] = useState<string | null>(null);
   const run = useRef(0), touched = useRef(false);
   useEffect(() => { try { const d = JSON.parse(localStorage.getItem(DRAFT) ?? "null"); if (typeof d?.code === "string") { touched.current = true; setCode(d.code); setName(String(d.name ?? "")); } } catch { /* storage is off */ } return () => { run.current++; }; }, []);      // eslint-disable-line react-hooks/exhaustive-deps -- `run` is a counter, not a node
@@ -161,7 +161,7 @@ function AddTile({ signedIn, mine, onAdded, onGone }: { signedIn: boolean; mine:
       </div>
       <ul className="space-y-2.5 self-start text-[14px] text-pale lg:mt-11">
         <li>One tile each. A new one takes the old one&apos;s place.</li>
-        <li>Your code isn&apos;t shown. The tile&apos;s name, your username, its cells and how they&apos;re wired are, so someone could work out what your circuit does.</li>
+        <li>Your code isn&apos;t shown. {minor ? "Only you see the name you give it; everyone else sees “Student” with a short code. Its cells and how they’re wired are shown" : "The tile’s name, your username, its cells and how they’re wired are"}, so someone could work out what your circuit does.</li>
         <li>Registers start at 0, or at whatever you give them while rst is 1. All of them run on the rising edge of clk.</li>
         <li>It counts as one of your 10 chip layouts a day.</li>
       </ul>

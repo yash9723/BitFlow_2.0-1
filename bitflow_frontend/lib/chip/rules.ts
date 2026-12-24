@@ -8,8 +8,8 @@ import { PORTS } from "@/lib/chip/tile";
 import { FF_WEIGHT, startProblem } from "@/lib/sumo/robot";
 
 export const TOP = "tile", MAX_CODE_CHARS = 20_000, MAX_NAME = 24;
-/** Gates, with 6 for a flip-flop. This many fill about two thirds of a tile and take about five minutes to lay out. */
-export const MAX_WEIGHT = 1000;
+/** Gates, with 6 for a flip-flop. Pure logic is the worst case: 967 gates of it (layout/tiles/dense.v) filled 85% of a tile, so 800 leave room. */
+export const MAX_WEIGHT = 800;
 /** 50 MHz: easy for anything this small, so a tile is judged on fitting, not on speed. */
 export const PERIOD_NS = 20;
 

@@ -65,8 +65,8 @@ export default function PrivacyPage() {
           robot&apos;s weight and results, and replays of its bouts: how it moved and what its sensors and motors did, never its
           code. Students under 18 appear as &quot;Student&quot; with a short code.</li>
         <li><strong>Living Chip:</strong> the Living Chip is optional. If you add a tile, we keep its code, its finished layout and
-          when you added it. Everyone can see the tile&apos;s name, your username (or &quot;Student&quot; with a short code if
-          you&apos;re under 18), its cells and how they are wired. Your code is not shown, but someone could work out what your
+          when you added it. Everyone can see the tile&apos;s name, your username, its cells and how they are wired. If
+          you&apos;re under 18, others see &quot;Student&quot; with a short code instead of both names. Your code is not shown, but someone could work out what your
           circuit does. You can remove your tile at any time, and anyone can report one.</li>
         <li><strong>Public profile (off by default, never for under-18s):</strong> if you switch it on, anyone can see your stats,
           badges and certificates at its link, together with the bio, links, pinned work, banner, status and README you choose

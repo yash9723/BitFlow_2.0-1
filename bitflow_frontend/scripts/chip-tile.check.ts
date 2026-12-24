@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { STARTER, checkTile, codeProblem, nameProblem, spot } from "@/lib/chip/rules";
+import { MAX_WEIGHT, STARTER, checkTile, codeProblem, nameProblem, spot } from "@/lib/chip/rules";
 import { runTile } from "@/lib/chip/run";
 import { differs, house, unpack } from "@/lib/chip/server";
 import { CELLS, parseFn, pinsOf, readTile, toNet, treeOf, type Tile, type TileCell } from "@/lib/chip/tile";
@@ -56,7 +56,7 @@ assert.equal(codeProblem(STARTER), null); assert.match(codeProblem("module other
 assert.equal(house.length, 12); assert.equal(new Set(house.map((h) => h.id)).size, 12);
 const tiles = house.map((h) => ({ h, tile: unpack(h.tile) }));
 for (const { h, tile } of tiles) {
-  assert.ok(!("code" in h) && h.cells === tile.cells.length && h.weight <= 1000, h.id);
+  assert.ok(!("code" in h) && h.cells === tile.cells.length && h.weight <= MAX_WEIGHT, h.id);
   const run = runTile(tile), net = toNet(tile), plain = new GateSim(net), outNet = tile.cells.map((c) => c.slice(4)[pinsOf(c[0]).indexOf(Object.keys(CELLS[c[0]].o)[0])] as number), names = outNet.map((_, i) => `w${i}`);
   for (const [i, n] of names.entries()) net.ports[n] = { direction: "output", bits: [outNet[i] < 2 ? String(outNet[i]) : outNet[i]] };
   const all = new GateSim(net), clock = new Set(run.clock), was = new Map<number, number>(); void plain;
@@ -79,7 +79,7 @@ async function synthesized() {
   const mod = (body: string, ports = "input clk, rst, input [7:0] in, output reg [7:0] out") => `module tile (${ports}); ${body} endmodule`;
   for (const [what, code, why] of [
     ["the falling edge", mod("always @(negedge clk) out <= in;"), /rising edge/], ["clk as data", mod("always @(posedge clk) out <= in; ", "input clk, rst, input [7:0] in, output reg [7:0] out").replace("out <= in", "out <= in ^ {8{clk}}"), /rising edge/],
-    ["a reset from an input", mod("always @(posedge clk or posedge in[0]) if (in[0]) out <= 0; else out <= in;"), /Only rst/], ["too big", mod("reg [199:0] s; always @(posedge clk) begin s <= {s[191:0], in}; out <= s[199:192]; end"), /holds 1,000/],
+    ["a reset from an input", mod("always @(posedge clk or posedge in[0]) if (in[0]) out <= 0; else out <= in;"), /Only rst/], ["too big", mod("reg [199:0] s; always @(posedge clk) begin s <= {s[191:0], in}; out <= s[199:192]; end"), /holds 800/],
     ["another port", mod("always @(posedge clk) out <= in + x;", "input clk, rst, x, input [7:0] in, output reg [7:0] out"), /Take away x/], ["a narrow output", mod("always @(posedge clk) out <= in[3:0];", "input clk, rst, input [7:0] in, output reg [3:0] out"), /out must be an output of 8 bits/], ["no reset pin", mod("always @(posedge clk) out <= in;", "input clk, input [7:0] in, output reg [7:0] out"), /an input called rst/],
   ] as [string, string, RegExp][]) { const c = checkTile(await gates(code)); assert.ok(!c.ok, what); if (!c.ok) assert.match(c.error, why, what); }
   await assert.rejects(gates(mod("always @* if (rst) out = in;")), /latch/);

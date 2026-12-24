@@ -53,7 +53,7 @@ test("anyone can go inside a tile, and a design that can't fit is stopped early"
 
   await setCode(page, "module tile (input clk, rst, input [7:0] in, output reg [7:0] out);\n  reg [199:0] s;\n  always @(posedge clk) begin s <= {s[191:0], in}; out <= s[199:192]; end\nendmodule\n");
   await page.getByRole("button", { name: "Check the size" }).click();
-  await expect(page.getByText(/weighs 1,248 gates and a tile holds 1,000/)).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText(/weighs 1,248 gates and a tile holds 800/)).toBeVisible({ timeout: 120_000 });
   await setCode(page, CODE.replace("posedge", "negedge"));
   await page.getByRole("button", { name: "Check the size" }).click();
   await expect(page.getByText(/must run on the rising edge of clk/)).toBeVisible({ timeout: 60_000 });
@@ -84,8 +84,8 @@ test("a learner's tile goes on the chip, keeps its code to itself, and comes off
     let seen = await others(), mine = seen.tiles.find((t) => t.name === `Echo ${stamp}`)!;
     expect([mine.owner, mine.you]).toEqual([`layout_${stamp}`, false]); expect(seen.text).not.toContain(SECRET);
     // Under 18: no name.
-    db("minor"); seen = await others(); mine = seen.tiles.find((t) => t.name === `Echo ${stamp}`)!;
-    expect(mine.owner).toMatch(/^Student /); expect(mine.profile).toBeNull(); expect(seen.text).not.toContain(`layout_${stamp}`);
+    db("minor"); seen = await others(); mine = seen.tiles.find((t) => t.id === mine.id)!;
+    expect(mine.owner).toMatch(/^Student /); expect(mine.name).toBe(`${mine.owner}'s tile`); expect(seen.text).not.toContain(`Echo ${stamp}`); expect(mine.profile).toBeNull(); expect(seen.text).not.toContain(`layout_${stamp}`);
 
     // Someone else can report it but not take it off, and has no layouts left today.
     const other = await browser.newContext(); await other.addCookies([{ name: "bitflow_session", value: full, url: base }]);
@@ -99,7 +99,7 @@ test("a learner's tile goes on the chip, keeps its code to itself, and comes off
     // Three reports hide it from everyone but its owner and staff, and a new tile in its place doesn't shed them.
     db("hide", mine.id); expect((await others()).tiles.some((t) => t.id === mine.id)).toBe(false);
     const staff = (await (await other.request.get(`${base}/api/chip`)).json()).tiles.find((t: { id: string }) => t.id === mine.id); expect(staff.hidden).toBe(true);
-    const queue = (await (await other.request.get(`${base}/api/admin/reports`)).json()).reports.find((r: { ref: string }) => r.ref === mine.id); expect([queue.kind, queue.title, queue.href]).toEqual(["tile", `Echo ${stamp}`, `/chip?tile=${mine.id}`]);
+    const queue = (await (await other.request.get(`${base}/api/admin/reports`)).json()).reports.find((r: { ref: string }) => r.ref === mine.id); expect([queue.kind, queue.title, queue.href]).toEqual(["tile", mine.name, `/chip?tile=${mine.id}`]);
     page.on("dialog", (d) => void d.accept());
     await page.getByRole("button", { name: "Take it off" }).click();
     await expect(page.getByText("Your tile is off the chip.")).toBeVisible();
