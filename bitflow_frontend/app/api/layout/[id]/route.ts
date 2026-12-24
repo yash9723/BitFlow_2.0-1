@@ -3,7 +3,7 @@
  * something changes or after about 20 seconds, so ask again at once.
  */
 import { NextResponse } from "next/server";
-import { isJobId } from "@/lib/layout";
+import { LAYOUT_FILES, isJobId } from "@/lib/layout";
 import { layoutNews } from "@/lib/layout-start";
 import { getSessionUser, signInRequired } from "@/lib/auth-utils";
 
@@ -20,7 +20,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     if (!res.ok) return NextResponse.json({ error: res.status === 404 ? "The machine has let this layout go. Run it again." : data?.detail || "The layout service didn't answer." }, { status: res.status });
     // Only what the page shows: not the service's internal fields.
     const { id, state, stage, message, results, position, files, period_ns, clock, top } = data;
-    return NextResponse.json({ id, state, stage, message, results, position, files, periodNs: period_ns, clock, top });
+    return NextResponse.json({ id, state, stage, message, results, position, files: Array.isArray(files) ? files.filter((f) => (LAYOUT_FILES as readonly string[]).includes(f)) : files, periodNs: period_ns, clock, top });
   } catch {
     return NextResponse.json({ error: "The layout service didn't answer." }, { status: 502 });
   }

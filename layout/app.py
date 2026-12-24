@@ -79,6 +79,7 @@ FILES = {
     "final_all.webp": "image/webp", "final_placement.webp": "image/webp", "final_routing.webp": "image/webp",
     "final_clocks.webp": "image/webp", "final_worst_path.webp": "image/webp", "final_congestion.webp": "image/webp",
     "final_all.png": "image/png", "6_final.gds": "application/octet-stream",
+    "final.nl.v": "text/plain", "final.def": "text/plain",      # the finished cells, their wiring and places (the Living Chip)
 } | {f"view_{v}.png": "image/png" for v in ("final", "floorplan", "pdn", "placement", "cts", "routing")}   # render_views.py
 STAGES = [("1_", "synthesis"), ("2_", "floorplan"), ("3_", "placement"), ("4_", "clock tree"), ("5_", "routing"), ("6_", "finishing")]
 
@@ -478,7 +479,8 @@ def run_job_ll(jid: str, req: dict, t0: float):
     out = d / "out"
     out.mkdir(exist_ok=True)
     pics = sorted(run.glob(f"*-klayout-render/{top}.png"))
-    for src, name in ((run / "final" / "gds" / f"{top}.gds", "6_final.gds"), (pics[-1] if pics else None, "final_all.png")):
+    for src, name in ((run / "final" / "gds" / f"{top}.gds", "6_final.gds"), (pics[-1] if pics else None, "final_all.png"),
+                      (run / "final" / "nl" / f"{top}.nl.v", "final.nl.v"), (run / "final" / "def" / f"{top}.def", "final.def")):
         if src and src.exists():
             shutil.copy(src, out / name)
     results = flow.read_librelane(run) | {
