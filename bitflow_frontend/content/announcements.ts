@@ -188,6 +188,21 @@ You're signed in, so you go straight to your dashboard. To see it yourself, open
 If you're under 18, a picture shows "Student" with a short code, just like the page does.`,
   },
   {
+    id: "user-guide",
+    kind: "feature",
+    publishedAt: "2026-12-24T18:45:00Z",
+    title: "A user guide that points at the real buttons",
+    body: `There's now a guide to using BitFlow. It starts with your first half hour here and the whole Sandbox, and more chapters are on the way.
+
+- Read any task step by step, with pictures, or press "Show me on the page" and it points at the real buttons while you do it
+- Press ? at the top of a page to see what the guide has about it
+- Ctrl+K finds tasks too: try "share a design"
+
+Our tests follow the same steps before every release, so when a button moves, we know which page of the guide to fix.
+
+Practice problems are easier to read as well: tables, code and bold text are drawn properly now, where you used to see the raw marks. You'll find the guide at /guide, and in the menu.`,
+  },
+  {
     id: "how-the-chip-works",
     kind: "feature",
     publishedAt: "2026-12-24T16:44:00Z",
