@@ -147,4 +147,18 @@ It takes about two minutes and needs no account. Signed in, solving the day's wa
 
 The after-layout leaderboards work again too.`,
   },
+  {
+    id: "living-chip",
+    kind: "feature",
+    publishedAt: "2026-12-24T07:18:00Z",
+    title: "The Living Chip: one chip, and everyone gets a tile",
+    body: `There's a new chip on BitFlow, and it's running. Every tile on it is somebody's Verilog, placed and wired for real on SkyWater 130 nm. The cells you see lighting up are the ones in the finished layout, simulated in your browser as you watch.
+
+- Zoom from the whole chip down to a single logic cell. Click one to see what it does, its value and what it's wired to
+- Set a tile's inputs yourself, or step it one clock cycle at a time
+- Twelve of our own designs are there to start: a tiny processor, a prime finder, Rule 110, a serial port that says hello
+- Add yours: a clock, a reset, 8 inputs, 8 outputs and up to 800 gates. Laying it out takes two to five minutes
+
+Looking around needs no account.`,
+  },
 ];
