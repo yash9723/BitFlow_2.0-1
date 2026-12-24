@@ -31,6 +31,26 @@ for (const c of CHAPTERS) {
     }
   }
 }
+/** Pages with no task yet, and why. A new page needs a task or a line here. */
+const NO_TASK: [page: RegExp, why: string][] = [
+  [/^\/(privacy|terms|about|socials|contact|announcements|lab\/credits)$/, "pages to read, with nothing to do"],
+  [/^\/admin(\/|$)/, "only for our own team"],
+  [/^\/(tokens|checks\/|bench|embed\/|import)/, "for developers: the next part of the guide"],
+  [/^\/core\/teach$/, "for teachers, who the guide isn't for yet"],
+  [/^\/(email\/confirm|unsubscribe|reset-password|guardian\/)/, "opened from a link we send; Settings and privacy says what happens there"],
+  [/^\/guide\//, "the guide itself"],
+  [/^\/(settings|studio|learn\/roadmap)$/, "a way in to pages that have tasks"],
+  [/^\/(achievements|notifications)$/, "opened by a task in XP, streaks and leagues, and in Profile and community"],
+  [/^\/(skills|interview\/mock\/|replay\/)/, "answers count against a clock there, or did: told in words in Interviews and credentials"],
+  [/^\/(c|s|u|verify)\//, "somebody's own page: tasks lead to it from the profile, Explore and the Sandbox"],
+];
+const pages: string[] = []; (function walk(dir: string, at: string) { for (const d of readdirSync(dir, { withFileTypes: true })) if (d.isDirectory() && d.name !== "api") walk(join(dir, d.name), /^\(/.test(d.name) ? at : `${at}/${d.name}`); else if (d.name === "page.tsx") pages.push(at || "/"); })(join(root, "app"), "");
+const covered = new Set(CHAPTERS.flatMap((c) => c.tasks.map((t) => t.page.split("?")[0]))), bare = pages.filter((p) => { if (p.includes("/[") && covered.has(p.slice(0, p.indexOf("/[")))) return false;      // one of a list that has a task
+  const re = new RegExp(`^${p.replace(/\[[^\]]+\]/g, "[^/]+")}$`); return ![...covered].some((c) => re.test(c)) && !NO_TASK.some(([r]) => r.test(p)); });
+if (process.env.GUIDE_PAGES) { console.log("no task:", bare.join(" ")); process.exit(0); }
+for (const [r, why] of NO_TASK) assert.ok(pages.some((p) => r.test(p)), `no page is left out because "${why}" any more`);
+assert.deepEqual(bare, [], "pages with no task in the guide and no reason in NO_TASK");
+
 for (const src of wanted) { const file = join(root, "public", src); assert.ok(existsSync(file), `no picture at public${src}: run e2e/guide.spec.ts with GUIDE_SHOTS=1`); assert.equal(sizes[src]?.length, 2, `${src} has no size in shots.json`); assert.ok(statSync(file).size < 90_000, `${src} is too heavy`); }
 for (const dir of readdirSync(join(root, "public/guide"))) for (const f of readdirSync(join(root, "public/guide", dir))) assert.ok(wanted.has(`/guide/${dir}/${f}`), `public/guide/${dir}/${f} isn't used`);
 for (const src of Object.keys(sizes)) assert.ok(wanted.has(src), `shots.json has ${src}, which isn't used`);
@@ -50,12 +70,6 @@ const CODE: Record<string, [file: string, find: RegExp, times?: number]> = {
 const rows = LIMITS.flatMap((g) => g.rows); assert.deepEqual(rows.map((r) => r.id).sort(), Object.keys(CODE).sort(), "every limit in the guide says where its code is");
 for (const r of rows) { const [file, find, times = 1] = CODE[r.id], m = find.exec(readFileSync(join(root, file), "utf8")); assert.ok(m, `${r.id}: ${file} no longer has ${find}`); assert.equal(Number(/[\d,]+/.exec(r.limit)![0].replace(/,/g, "")), Math.round(Number(m[1].replace(/_/g, "")) * times), `the guide says ${r.what}: ${r.limit}`); }
 assert.deepEqual(WORDS.map((w) => w[0].toLowerCase()), WORDS.map((w) => w[0].toLowerCase()).sort(), "words are in alphabetical order");
-
-/** Pages with no task yet, and why. A new page needs a task or a line here. */
-const NO_TASK: [page: RegExp, why: string][] = [];
-const pages: string[] = []; (function walk(dir: string, at: string) { for (const d of readdirSync(dir, { withFileTypes: true })) if (d.isDirectory() && d.name !== "api") walk(join(dir, d.name), /^\(/.test(d.name) ? at : `${at}/${d.name}`); else if (d.name === "page.tsx") pages.push(at || "/"); })(join(root, "app"), "");
-const covered = new Set(CHAPTERS.flatMap((c) => c.tasks.map((t) => t.page.split("?")[0]))), bare = pages.filter((p) => { const re = new RegExp(`^${p.replace(/\[[^\]]+\]/g, "[^/]+")}$`); return ![...covered].some((c) => re.test(c)) && !NO_TASK.some(([r]) => r.test(p)); });
-if (process.env.GUIDE_PAGES) console.log("no task:", bare.join(" ")); else assert.deepEqual(bare, [], "pages with no task in the guide and no reason in NO_TASK");
 
 (async () => {
   const dir = join(root, "public/iverilog"), load = async (n: string) => (await import(pathToFileURL(join(dir, `${n}.js`)).href)).default as Factory;

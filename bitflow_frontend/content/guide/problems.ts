@@ -24,7 +24,7 @@ const chapter: Chapter = {
       id: "get-unstuck", title: "Get a hint when you're stuck", page: "/problems/edge-detector", who: "learner", words: "hints help tutor ai stuck clue report wrong problem",
       steps: [
         { say: "On the left, scroll to the end of the problem. Most problems have one to three **Hints** there, and the later ones say more.", at: { role: "heading", name: "Hints" }, shot: true },
-        { say: "Press the first one. Hints are free, so they don't cost XP. If it still looks locked, reload the page, and it's open.", at: { role: "button", name: "Hint 1" }, do: "click" },
+        { say: "Press the first one. Hints are free, so they don't cost XP.", at: { role: "button", name: "Hint 1" }, do: "click", see: { text: "Hint 1", exact: true } },
         { say: "Still stuck? Press **Tutor** at the top.", at: { role: "button", name: "Tutor" }, do: "click", see: { role: "button", name: "Give me a hint" }, shot: "after" },
         { say: "The tutor is an AI that can see the problem and your code. Press **Give me a hint**, or type your own question. It helps you find the next step, but it's told not to write the answer.", at: { role: "button", name: "Give me a hint" } },
       ],
