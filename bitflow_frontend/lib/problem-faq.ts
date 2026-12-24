@@ -4,7 +4,7 @@
 
 export type ProblemFaqInput = {
   title: string;
-  statement: string;          // markdown headings already stripped
+  statement: string;          // from plainStatement
   category: string;
   tags: string[];
   constraints: string[];
@@ -12,6 +12,9 @@ export type ProblemFaqInput = {
 };
 
 export type Faq = { q: string; a: string }[];
+
+/** A statement as sentences: no tables, code blocks, headings or formatting marks. */
+export const plainStatement = (md: string) => md.replace(/^```[\s\S]*?^```/gm, "").replace(/^(\|.*|#{1,3} .*|\*\*[^*\n]+\*\*:?)[ \t]*$/gm, "").replace(/\*\*|`/g, "").replace(/\n{3,}/g, "\n\n").trim();
 
 /** The statement's opening, cut at a sentence end near `max` characters. */
 function opening(text: string, max = 300): string {

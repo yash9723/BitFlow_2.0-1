@@ -28,3 +28,8 @@ test("everything a visitor is invited to open is open", async ({ page, request }
   for (const need of ["/chip", "/sumo", "/core", "/wave", "/lab/bench", "/learn", "/problems"]) expect(links).toContain(need);
   for (const href of links) { const r = await request.get(href); expect(r.status(), href).toBe(200); expect(new URL(r.url()).pathname, href).not.toBe("/login"); }
 });
+
+test("a visitor reads a problem as text and tables, with no formatting marks", async ({ page }) => {
+  await page.goto("/problems/the-first-wire"); await expect(page.getByRole("heading", { name: "The First Wire" })).toHaveCount(1);
+  await expect(page.getByRole("cell", { name: "Input signal" })).toBeVisible(); expect(await page.locator("main").innerText()).not.toMatch(/\*\*|`|\|---/);
+});

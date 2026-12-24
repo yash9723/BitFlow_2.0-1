@@ -1,6 +1,9 @@
 /** scripts/problem-faq.check.ts — the guest problem-page FAQ (npx tsx scripts/problem-faq.check.ts). */
 import assert from "node:assert/strict";
-import { problemFaq } from "../lib/problem-faq";
+import { plainStatement, problemFaq } from "../lib/problem-faq";
+
+// a statement as sentences: no tables, code, headings or marks
+assert.equal(plainStatement("## Mux\nPick **one** of `a`, `b`.\n\n**Truth Table**\n\n| s | y |\n|---|---|\n| 0 | a |\n\n```verilog\nassign y = a;\n```\nThat is all."), "Pick one of a, b.\n\nThat is all.");
 
 const base = { title: "Mux", statement: "Build a 2:1 mux.", category: "Combinational", tags: ["mux", "combinational"] };
 

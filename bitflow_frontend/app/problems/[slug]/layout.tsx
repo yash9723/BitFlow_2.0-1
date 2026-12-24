@@ -7,11 +7,12 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import AuthGate from "@/components/AuthGate";
 import SiteHeader from "@/components/SiteHeader";
+import Readme from "@/components/Readme";
 import ReportIssueLink from "@/components/feedback/ReportIssueLink";
 import { getSessionUser } from "@/lib/auth-utils";
 import { prisma } from "@/lib/prisma";
 import { GATED, SITE_URL, breadcrumbs, jsonLd, pageMeta } from "@/lib/site";
-import { problemFaq } from "@/lib/problem-faq";
+import { plainStatement, problemFaq } from "@/lib/problem-faq";
 
 const listOf = (json: string): string[] => { try { const v = JSON.parse(json); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } };
 const examplesOf = (json: string): { input?: string; output?: string; explanation?: string }[] => { try { const v = JSON.parse(json); return Array.isArray(v) ? v : []; } catch { return []; } };
@@ -37,7 +38,9 @@ export default async function Layout({ children, params }: { children: React.Rea
   });
   if (!q || !readable(q)) return <AuthGate>{children}</AuthGate>;   // sends the visitor to sign in
 
-  const statement = q.statement.replace(/^#{1,3}\s*/gm, "").trim();
+  // The page has the title already; and one version without formatting marks, for the questions and the search data.
+  const text = q.statement.trim().replace(/^#{1,3} (.*)\n+/, (line, title: string) => (title.trim() === q.title ? "" : line));
+  const statement = plainStatement(text);
   const constraints = listOf(q.constraints);
   const examples = examplesOf(q.examples);
   const faq = problemFaq({ title: q.title, statement, category: q.category, tags: listOf(q.tags), constraints, examples });
@@ -79,7 +82,7 @@ export default async function Layout({ children, params }: { children: React.Rea
 
         <section className="space-y-3">
           <h2 className="font-display text-lg">Problem</h2>
-          <div className="whitespace-pre-wrap text-[14px] text-ghost leading-relaxed">{statement}</div>
+          <div className="space-y-1 [&_code]:text-[13px] [&_li]:text-[14px] [&_li]:[font-family:inherit] [&_p]:text-[14px] [&_p]:[font-family:inherit] [&_pre_code]:text-[12.5px] [&_table]:text-[13px]"><Readme md={text} /></div>
         </section>
 
         {constraints.length > 0 && (
