@@ -16,8 +16,8 @@ export interface Step {
   do?: "click" | { fill: string } | { choose: string };
   /** What's there afterwards. The tour waits for it, and the test insists on it. */
   see?: Target;
-  /** Take a picture before the step is done. */
-  shot?: boolean;
+  /** Take a picture before the step is done, or of what it leads to (`see`). */
+  shot?: true | "after";
 }
 export interface Task {
   id: string;

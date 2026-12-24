@@ -16,7 +16,7 @@ const chapter: Chapter = {
         { say: "On a laptop there isn't much room for it. Open the settings with the gear at the top.", at: { role: "button", name: "Editor and Sandbox settings" }, do: "click", see: { role: "button", name: "Output focus" } },
         { say: "Press **Output focus** to give the waveform most of the screen. **Balanced** puts it back.", at: { role: "button", name: "Output focus" }, do: "click", shot: true },
         { say: "Close the settings.", at: { role: "button", name: "Close settings" }, do: "click" },
-        { say: "Press the line button beside **count** to draw the counter as a staircase. You can see it climb, hold still while `en` is 0, and wrap round to 0.", at: { role: "button", name: "Plot count as a line" }, do: "click", see: { role: "button", name: "Show count as values" }, shot: true },
+        { say: "Press the line button beside **count** to draw the counter as a staircase. You can see it climb, hold still while `en` is 0, and wrap round to 0.", at: { role: "button", name: "Plot count as a line" }, do: "click", see: { role: "button", name: "Show count as values" }, shot: "after" },
       ],
       trouble: [
         { q: "The output is red and there's no waveform.", a: "Your code didn't compile. The first red line says which line to look at. Fix that one first, because later errors often come from it." },

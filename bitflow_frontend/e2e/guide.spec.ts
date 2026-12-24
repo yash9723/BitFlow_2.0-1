@@ -19,6 +19,7 @@ const learner = () => (token ??= JSON.parse(execFileSync("npx", ["tsx", "e2e/lay
 
 /** The control with a ring round it and the page about it, as WebP. Only written when it looks different. */
 async function photograph(page: Page, at: Locator, src: string) {
+  await expect(page.locator("[role=status]:visible", { hasText: /Loading/ })).toHaveCount(0, { timeout: 60_000 }); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(400);
   await at.scrollIntoViewIfNeeded(); const r = (await at.boundingBox())!, v = page.viewportSize()!, w = Math.min(v.width, Math.max(860, r.width + 120)), h = Math.min(v.height, Math.max(400, r.height + 160));
   const clip = { x: Math.max(0, Math.min(v.width - w, r.x + r.width / 2 - w / 2)), y: Math.max(0, Math.min(v.height - h, r.y + r.height / 2 - h / 2)), width: w, height: h };
   await page.evaluate((r) => { const d = document.createElement("div"); d.id = "guide-ring"; d.style.cssText = `position:fixed;z-index:9999;pointer-events:none;left:${r.x - 7}px;top:${r.y - 7}px;width:${r.width + 14}px;height:${r.height + 14}px;border:3px solid #ff4d8d;border-radius:10px;box-shadow:0 0 0 4px rgba(255,77,141,.25)`; document.body.append(d); }, r);
@@ -41,9 +42,10 @@ for (const chapter of CHAPTERS) test.describe(chapter.title, () => {
     for (const [i, step] of task.steps.entries()) await test.step(`${i + 1}. ${step.say}`, async () => {
       const at = locate(page, step.at); await expect(at).toBeVisible({ timeout: 60_000 });
       expect(await at.evaluate((el, [find, target]) => { const found = (0, eval)(`(${find})`)(target) as Element | null; return !!found && (found === el || found.contains(el) || el.contains(found)); }, [findTarget.toString(), step.at] as const), "the tour points at the same thing").toBe(true);
-      if (SHOTS && step.shot) await photograph(page, at, shotOf(chapter.slug, task.id, i));
+      if (SHOTS && step.shot === true) await photograph(page, at, shotOf(chapter.slug, task.id, i));
       if (step.do === "click") await at.click(); else if (step.do && "fill" in step.do) await at.fill(step.do.fill); else if (step.do) await at.selectOption(step.do.choose);
       if (step.see) await expect(locate(page, step.see)).toBeVisible({ timeout: 90_000 });
+      if (SHOTS && step.shot === "after") await photograph(page, locate(page, step.see ?? step.at), shotOf(chapter.slug, task.id, i));
     });
   });
 });
