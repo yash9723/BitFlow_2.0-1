@@ -5,13 +5,29 @@ const KINDS: [mime: string, ext: string][] = [["video/mp4;codecs=avc1.640028", "
 /** What this browser can save: MP4 where it can, or null. */
 export const videoKind = () => (typeof MediaRecorder === "undefined" || !("captureStream" in HTMLCanvasElement.prototype) ? null : KINDS.find(([m]) => MediaRecorder.isTypeSupported(m)) ?? null);
 
+/** The first recording in a page loses its first seconds while the browser's encoder starts (2.8 s measured for MP4): spend that on one nobody keeps. */
+function warmUp(canvas: HTMLCanvasElement, options: MediaRecorderOptions): Promise<void> {
+  return new Promise((done) => {
+    const stream = canvas.captureStream(30), rec = new MediaRecorder(stream, options), ctx = canvas.getContext("2d")!;
+    let n = 0;
+    // a stream only has frames while its canvas changes, so one pixel does
+    const paint = setInterval(() => { ctx.fillStyle = n++ % 2 ? "#05080b" : "#05080c"; ctx.fillRect(0, 0, 1, 1); }, 30);
+    const end = () => { clearInterval(paint); clearTimeout(late); if (rec.state !== "inactive") rec.stop(); stream.getTracks().forEach((t) => t.stop()); done(); }, late = setTimeout(end, 6000);
+    rec.ondataavailable = (e) => { if (e.data.size > 2000) end(); }; rec.onerror = end;
+    rec.start(200);
+  });
+}
+
 /** Plays the film once on `canvas` while recording it. A hidden tab isn't drawn, so leaving it stops the recording. */
-export function record(canvas: HTMLCanvasElement, film: Film, onTime: (t: number) => void, signal: AbortSignal): Promise<{ blob: Blob; ext: string }> {
+export async function record(canvas: HTMLCanvasElement, film: Film, onTime: (t: number) => void, signal: AbortSignal): Promise<{ blob: Blob; ext: string }> {
+  const kind = videoKind(), ctx = canvas.getContext("2d");
+  if (!kind || !ctx) throw new Error("This browser can't save video. Chrome, Edge, Firefox and Safari can.");
+  const options = { mimeType: kind[0], videoBitsPerSecond: 10_000_000 };
+  film.draw(ctx, 0);
+  await warmUp(canvas, options);
+  if (signal.aborted) throw new DOMException("Stopped", "AbortError");
   return new Promise((resolve, reject) => {
-    const kind = videoKind(), ctx = canvas.getContext("2d");
-    if (!kind || !ctx) return reject(new Error("This browser can't save video. Chrome, Edge, Firefox and Safari can."));
-    film.draw(ctx, 0);
-    const rec = new MediaRecorder(canvas.captureStream(30), { mimeType: kind[0], videoBitsPerSecond: 10_000_000 }), parts: Blob[] = [];
+    const rec = new MediaRecorder(canvas.captureStream(30), options), parts: Blob[] = [];
     let failed: Error | null = null, raf = 0;
     const stop = (e: Error | null) => { failed ??= e; cancelAnimationFrame(raf); if (rec.state !== "inactive") rec.stop(); };
     const hidden = () => { if (document.hidden) stop(new Error("The recording stopped because the tab was hidden. Keep it in view for the twenty seconds.")); };

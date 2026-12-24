@@ -87,6 +87,7 @@ export function makeFilm(d: RevealInput): Film {
     const image = Object.assign(document.createElement("canvas"), { width: cw, height: ch }), g = image.getContext("2d")!;
     // the fillers between the design's own cells stay in the background
     for (const [copies, a] of [[quiet, 0.3], [own, 1]] as const) for (const l of layers) paintLayer(g, cache, copies, l, a);
+    g.getImageData(0, 0, 1, 1);      // paint it now: browsers put that off until it is shown, and it would stall the film there
     steps.push({ label, about, image });
   };
   const firstMetal = shown.findIndex((l) => isMetal(l.name)), base = firstMetal < 0 ? shown : shown.slice(0, firstMetal);
