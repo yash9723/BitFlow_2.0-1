@@ -1,16 +1,6 @@
 import type { Chapter, Step } from "@/lib/guide/types";
 
 const SWAP: Step = { say: "Press **Swap in my …**. Its name says which part goes in. Your Verilog becomes gates in your browser. The first time, that downloads about 6 MB of tools.", at: { role: "button", name: "Swap in my" }, do: "click", see: { role: "heading", name: "of 4 parts are yours" } };
-/** The right ports and nothing else, to see how an entry is checked. */
-const EMPTY_CPU = `module rv_cpu (
-  input         clk, rst,
-  output [31:0] imem_addr,  input [31:0] imem_data,
-  output [31:0] dmem_addr, dmem_wdata, output dmem_we, input [31:0] dmem_rdata,
-  output        wb_en, output [4:0] wb_rd, output [31:0] wb_data
-);
-  assign imem_addr = 0, dmem_addr = 0, dmem_wdata = 0, dmem_we = 0;
-  assign wb_en = 0, wb_rd = 0, wb_data = 0;
-endmodule`;
 
 const chapter: Chapter = {
   slug: "cpu",
@@ -99,7 +89,7 @@ const chapter: Chapter = {
       steps: [
         { say: "These are BitFlow's own designs, under **CPUs to beat**. They hold no places, so you can compare yours with them from the start.", at: { text: "BitFlow multi-cycle", exact: true }, shot: true, wide: 1200 },
         { say: "There are three boards: **Fastest**, **Smallest** and **Best balance**. Press a name to see that board and how it's measured.", at: { role: "button", name: "Smallest" }, do: "click", see: { text: "Silicon area on SkyWater's 130 nm process" } },
-        { say: "Your processor goes in this box: a module called `rv_cpu`, and every module it uses. If you've solved step 6 of the RISC-V track, your solution is already here. If you haven't, paste this to see how an entry is checked. It has the right ports and does nothing.", code: EMPTY_CPU, at: { role: "textbox", name: "Verilog for rv_cpu" }, do: { fill: EMPTY_CPU } },
+        { say: "Your processor goes in this box: a module called `rv_cpu`, and every module it uses. If you've solved step 6 of the RISC-V track, your solution is already here. If you haven't, there's nothing to enter yet: that track gets you there one part at a time.", at: { role: "textbox", name: "Verilog for rv_cpu" }, do: "code" },
         { say: "Press **Enter it**. The design becomes gates, runs test programs made up for you, and is then timed. That takes about twenty seconds.", at: { role: "button", name: "Enter it" }, do: "click" },
         { say: "If anything is wrong, it isn't entered. You're told which instruction went wrong first, what it should have given and what your processor gave.", at: { text: "Not entered." }, shot: true, wide: 1150 },
         { say: "If it's right, you see its clock speed, its area and its place on each board. You can enter as many designs as you like: each board takes your best one." },

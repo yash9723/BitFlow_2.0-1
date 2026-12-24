@@ -175,7 +175,7 @@ jobs:
       run:
         working-directory: bitflow_frontend
     env:
-      DATABASE_URL: file:./e2e.db
+      DATABASE_URL: file:./e2e.db?connection_limit=1   # SQLite can lock up for good when two transactions meet (the site itself runs on Postgres)
       JWT_SECRET: ci-only-e2e-secret-0123456789abcdef0123456789abcdef
       BACKEND_URL: http://127.0.0.1:8100
       SITE_URL: http://127.0.0.1:3100

@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { MAX_SHARE_CHARS, decodeShare, encodeShare } from "@/lib/studio/share";
 
 const BACKUP = "bitflow_share_backup";
@@ -73,7 +74,9 @@ export default function ShareControl({ path, keys }: { path: string; keys: strin
   const btn = "px-2.5 py-1 rounded-lg border border-rim/60 text-ghost hover:text-bright";
   return (
     <>
-      <button onClick={share} title="Copy a link to this design" className="text-ghost hover:text-bright">Share</button>
+      <button onClick={share} title="Copy a link to this design" className="text-[12px] text-ghost hover:text-bright">Share</button>
+      {/* On the body: inside the header, whose blur makes it the frame for "fixed", the bar sat above the top of the page. */}
+      {(incoming || opened || msg) && createPortal(<>
       {incoming && (
         <div role="dialog" aria-label="Shared design" className={bar}>
           <span className="text-pale">This link contains a shared design.</span>
@@ -97,6 +100,7 @@ export default function ShareControl({ path, keys }: { path: string; keys: strin
           <button onClick={() => setMsg(null)} aria-label="Dismiss" className="ml-auto text-dim hover:text-bright">×</button>
         </div>
       )}
+      </>, document.body)}
     </>
   );
 }

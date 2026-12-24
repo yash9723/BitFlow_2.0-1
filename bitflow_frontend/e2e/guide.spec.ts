@@ -29,14 +29,14 @@ async function begin(context: BrowserContext, slug: string, task: Task) {
   const me = task.who === "learner" ? learner() : null; if (me) await context.addCookies([{ name: "bitflow_session", value: me.token, url: base }]);
   if (task.setup) execFileSync("npx", ["tsx", `e2e/guide/${slug}.setup.ts`, task.id, me?.name ?? ""], { cwd: root, encoding: "utf8", shell: true, env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL ?? "file:./e2e.db" } });
 }
-/** The code for a step that says `do: "code"`: "<task>.<step number>" to [what's there, what to put in its place]. */
+/** The code for a step that says `do: "code"`: "<task>.<step number>" to [what's there, what to put in its place]; nothing there means the whole box. */
 const codeFor = (slug: string, key: string): [string, string] => { const file = join(__dirname, "guide", `${slug}.code.ts`); const all = existsSync(file) ? require(file).default : {}; if (!all[key]) throw new Error(`no code for ${key} in e2e/guide/${slug}.code.ts`); return all[key]; };
 /** Does a step the way the reader would, and answers the browser if it asks something. */
 async function perform(page: Page, step: Step, fresh: string, code: () => [string, string]) {
   const at = locate(page, step.at!), d = step.do; let asked: string | null = null;
   if (step.browser) page.once("dialog", (b: Dialog) => { asked = b.message(); void b.accept(step.browser!.answer ?? (b.type() === "prompt" ? b.defaultValue() : undefined)); });
   if (page.url().includes("/login") && d === "click" && "role" in step.at! && step.at.role === "button") await page.waitForTimeout(3_500);      // the sign-up form turns away anyone quicker than a person (lib/bot-check.ts)
-  if (d === "click") await at.click(); else if (d === "code") await edit(page, code()); else if (d && "fill" in d) await at.fill(d.fill.replace("{name}", fresh).replace("{email}", `${fresh}@example.com`)); else if (d && "choose" in d) await at.selectOption({ label: d.choose }); else if (d && "press" in d) await at.press(d.press); else if (d) await edit(page, d.edit);
+  if (d === "click") await at.click(); else if (d === "code") { const [from, to] = code(); if (from) await edit(page, [from, to]); else await at.fill(to); } else if (d && "fill" in d) await at.fill(d.fill.replace("{name}", fresh).replace("{email}", `${fresh}@example.com`)); else if (d && "choose" in d) await at.selectOption({ label: d.choose }); else if (d && "press" in d) await at.press(d.press); else if (d) await edit(page, d.edit);
   if (step.browser) await expect.poll(() => asked).toContain(step.browser.asks);
 }
 const simulator = async () => { try { return (await fetch(process.env.BACKEND_URL ? `${process.env.BACKEND_URL}/health` : "http://127.0.0.1:8100/health")).ok; } catch { return false; } };
@@ -50,6 +50,12 @@ const edit = async (page: Page, [from, to]: [string, string]) => {
   }, [from, to] as const);
 };
 
+/** Somewhere a person can see it: "visible" is also true of a box that opened above the top of the page. */
+const onScreen = async (page: Page, el: Locator) => {
+  await el.scrollIntoViewIfNeeded(); const h = page.viewportSize()!.height;
+  await expect.poll(async () => { const b = await el.boundingBox(); return !!b && (b.height > h || (b.y >= -2 && b.y + b.height / 2 <= h)); }, "it's on the screen").toBe(true);
+};
+
 /** The control with a ring round it and the page about it, as WebP. Only written when it looks different. */
 async function photograph(page: Page, at: Locator, src: string, wide = 860) {
   await expect(page.locator("[role=status]:visible", { hasText: /Loading/ })).toHaveCount(0, { timeout: 60_000 }); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(400);
@@ -58,6 +64,11 @@ async function photograph(page: Page, at: Locator, src: string, wide = 860) {
   const r = (await at.boundingBox())!, v = page.viewportSize()!, w = Math.min(v.width, Math.max(wide, r.width + 120)), h = Math.min(v.height, Math.max(400, r.height + 160));
   const clip = { x: Math.max(0, Math.min(v.width - w, r.x + r.width / 2 - w / 2)), y: Math.max(0, Math.min(v.height - h, r.y + r.height / 2 - h / 2)), width: w, height: h };
   await page.evaluate((r) => { const d = document.createElement("div"); d.id = "guide-ring"; d.style.cssText = `position:fixed;z-index:9999;pointer-events:none;left:${r.x - 7}px;top:${r.y - 7}px;width:${r.width + 14}px;height:${r.height + 14}px;border:3px solid #ff4d8d;border-radius:10px;box-shadow:0 0 0 4px rgba(255,77,141,.25)`; document.body.append(d); }, r);
+  // Links in the pictures are the real site's, not the test copy's.
+  await page.evaluate((site) => {
+    for (const i of Array.from(document.querySelectorAll<HTMLInputElement>("input, textarea"))) if (i.value.includes(location.origin)) i.value = i.value.replaceAll(location.origin, site);
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue!.includes(location.host)) n.nodeValue = n.nodeValue!.replaceAll(location.origin, site).replaceAll(location.host, new URL(site).host);
+  }, "https://bitflowvlsi.com");
   const png = (await page.screenshot({ clip, animations: "disabled" })).toString("base64"); await page.evaluate(() => document.getElementById("guide-ring")?.remove());
   const file = join(OUT ?? join(root, "public"), src), old = existsSync(file) ? readFileSync(file).toString("base64") : null, blank = await page.context().newPage();
   const out = await blank.evaluate(async ([png, old]) => {
@@ -86,7 +97,7 @@ for (const chapter of CHAPTERS) if (!ONLY || ONLY.includes(chapter.slug)) test.d
       // What a step promises mustn't be there already, or the step would "work" whatever happened.
       if (step.see) expect(await locate(page, step.see).isVisible(), "what the step promises isn't there beforehand").toBe(false);
       await perform(page, step, fresh, () => codeFor(chapter.slug, `${task.id}.${i + 1}`));
-      if (step.see) await expect(locate(page, step.see)).toBeVisible({ timeout: 90_000 });
+      if (step.see) { await expect(locate(page, step.see)).toBeVisible({ timeout: 90_000 }); await onScreen(page, locate(page, step.see)); }
       if (SHOTS && step.shot === "after") await photograph(page, locate(page, step.see ?? step.at!), shotOf(chapter.slug, task.id, i), step.wide);
     });
   });

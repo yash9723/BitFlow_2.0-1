@@ -93,8 +93,8 @@ const chapter: Chapter = {
     {
       id: "heist-hint", title: "Get a hint for a heist job", page: "/heist/debug-port", who: "learner", words: "silicon heist help stuck clue points cost ctf",
       steps: [
-        { say: "Your answer goes here. At the top is what the job is worth to you now, and at the bottom are the hints.", at: { role: "region", name: "Your answer" }, shot: true, wide: 600 },
-        { say: "Press **Take hint 1**. The page asks first, and says how many points it costs. That's taken off this job only.", at: { role: "button", name: "Take hint 1" }, do: "click", browser: { asks: "Take it?" }, see: { role: "button", name: "Take hint 2" } },
+        { say: "Your answer goes here. At the top is what the job is worth to you now, and at the bottom are the hints.", at: { role: "region", name: "Your answer" } },
+        { say: "Press **Take hint 1**. The page asks first, and says how many points it costs. That's taken off this job only.", at: { role: "button", name: "Take hint 1" }, do: "click", browser: { asks: "Take it?" }, see: { role: "button", name: "Take hint 2" }, shot: true },
         { say: "The hint stays on the page, also when you come back later, and the job is now worth less. Try again before you take the next one." },
       ],
       trouble: [{ q: "Can I still take a hint after I've solved it?", a: "No, and you don't need one. The writeup explains the whole job." }],

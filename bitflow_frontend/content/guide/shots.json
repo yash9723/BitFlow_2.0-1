@@ -1,4 +1,608 @@
 {
+ "/guide/community/bio-and-links-2.webp": [
+  860,
+  400
+ ],
+ "/guide/community/bio-and-links-4.webp": [
+  1224,
+  400
+ ],
+ "/guide/community/feed-and-notifications-1.webp": [
+  860,
+  400
+ ],
+ "/guide/community/feed-and-notifications-2.webp": [
+  860,
+  400
+ ],
+ "/guide/community/feed-and-notifications-3.webp": [
+  860,
+  400
+ ],
+ "/guide/community/find-a-project-2.webp": [
+  1224,
+  400
+ ],
+ "/guide/community/find-a-project-4.webp": [
+  860,
+  400
+ ],
+ "/guide/community/follow-people-3.webp": [
+  860,
+  400
+ ],
+ "/guide/community/invite-a-friend-1.webp": [
+  860,
+  400
+ ],
+ "/guide/community/invite-a-friend-2.webp": [
+  860,
+  400
+ ],
+ "/guide/community/join-a-class-1.webp": [
+  860,
+  400
+ ],
+ "/guide/community/join-a-class-3.webp": [
+  1096,
+  400
+ ],
+ "/guide/community/profile-picture-1.webp": [
+  860,
+  400
+ ],
+ "/guide/community/profile-picture-3.webp": [
+  860,
+  400
+ ],
+ "/guide/community/profile-picture-4.webp": [
+  860,
+  400
+ ],
+ "/guide/community/publish-a-project-1.webp": [
+  860,
+  400
+ ],
+ "/guide/community/publish-a-project-4.webp": [
+  860,
+  400
+ ],
+ "/guide/community/publish-a-project-5.webp": [
+  860,
+  400
+ ],
+ "/guide/community/see-it-as-a-visitor-1.webp": [
+  860,
+  400
+ ],
+ "/guide/community/see-it-as-a-visitor-2.webp": [
+  1224,
+  400
+ ],
+ "/guide/community/star-and-comment-2.webp": [
+  860,
+  400
+ ],
+ "/guide/community/star-and-comment-4.webp": [
+  860,
+  400
+ ],
+ "/guide/community/use-a-block-3.webp": [
+  860,
+  400
+ ],
+ "/guide/community/use-a-block-5.webp": [
+  860,
+  400
+ ],
+ "/guide/community/use-a-block-6.webp": [
+  968,
+  400
+ ],
+ "/guide/community/write-a-readme-3.webp": [
+  860,
+  400
+ ],
+ "/guide/cpu/break-a-gate-2.webp": [
+  860,
+  400
+ ],
+ "/guide/cpu/break-a-gate-3.webp": [
+  860,
+  400
+ ],
+ "/guide/cpu/enter-the-league-1.webp": [
+  1200,
+  400
+ ],
+ "/guide/cpu/enter-the-league-5.webp": [
+  1150,
+  400
+ ],
+ "/guide/cpu/find-a-wrong-part-2.webp": [
+  860,
+  400
+ ],
+ "/guide/cpu/play-snake-1.webp": [
+  860,
+  568
+ ],
+ "/guide/cpu/play-snake-5.webp": [
+  860,
+  400
+ ],
+ "/guide/cpu/step-through-3.webp": [
+  860,
+  400
+ ],
+ "/guide/cpu/step-through-4.webp": [
+  1224,
+  400
+ ],
+ "/guide/cpu/swap-in-a-part-1.webp": [
+  860,
+  400
+ ],
+ "/guide/cpu/swap-in-a-part-4.webp": [
+  860,
+  400
+ ],
+ "/guide/cpu/watch-a-race-2.webp": [
+  860,
+  536
+ ],
+ "/guide/cpu/watch-a-race-4.webp": [
+  1300,
+  400
+ ],
+ "/guide/games/chip-add-1.webp": [
+  1224,
+  668
+ ],
+ "/guide/games/chip-add-3.webp": [
+  864,
+  400
+ ],
+ "/guide/games/chip-add-4.webp": [
+  860,
+  400
+ ],
+ "/guide/games/chip-how-1.webp": [
+  1200,
+  400
+ ],
+ "/guide/games/chip-how-3.webp": [
+  1200,
+  400
+ ],
+ "/guide/games/chip-look-inside-1.webp": [
+  1366,
+  740
+ ],
+ "/guide/games/chip-look-inside-2.webp": [
+  1366,
+  400
+ ],
+ "/guide/games/chip-look-inside-3.webp": [
+  860,
+  400
+ ],
+ "/guide/games/chip-video-2.webp": [
+  860,
+  400
+ ],
+ "/guide/games/heist-first-job-1.webp": [
+  860,
+  400
+ ],
+ "/guide/games/heist-first-job-5.webp": [
+  656,
+  400
+ ],
+ "/guide/games/heist-hint-2.webp": [
+  860,
+  400
+ ],
+ "/guide/games/storm-sweep-3.webp": [
+  860,
+  400
+ ],
+ "/guide/games/storm-sweep-5.webp": [
+  1062,
+  664
+ ],
+ "/guide/games/storm-sweep-6.webp": [
+  860,
+  400
+ ],
+ "/guide/games/storm-sweep-7.webp": [
+  860,
+  400
+ ],
+ "/guide/games/sumo-enter-1.webp": [
+  860,
+  400
+ ],
+ "/guide/games/sumo-enter-2.webp": [
+  860,
+  400
+ ],
+ "/guide/games/sumo-enter-4.webp": [
+  1224,
+  400
+ ],
+ "/guide/games/sumo-practise-1.webp": [
+  860,
+  860
+ ],
+ "/guide/games/sumo-practise-2.webp": [
+  860,
+  400
+ ],
+ "/guide/games/sumo-practise-5.webp": [
+  860,
+  400
+ ],
+ "/guide/games/sumo-practise-6.webp": [
+  860,
+  400
+ ],
+ "/guide/games/sumo-watch-1.webp": [
+  966,
+  530
+ ],
+ "/guide/games/sumo-watch-3.webp": [
+  1100,
+  400
+ ],
+ "/guide/games/sumo-watch-5.webp": [
+  934,
+  400
+ ],
+ "/guide/games/wave-earlier-2.webp": [
+  860,
+  400
+ ],
+ "/guide/games/wave-earlier-3.webp": [
+  860,
+  400
+ ],
+ "/guide/games/wave-earlier-4.webp": [
+  860,
+  400
+ ],
+ "/guide/games/wave-today-1.webp": [
+  860,
+  400
+ ],
+ "/guide/games/wave-today-2.webp": [
+  860,
+  400
+ ],
+ "/guide/games/wave-today-3.webp": [
+  860,
+  400
+ ],
+ "/guide/interviews/certificate-1.webp": [
+  1200,
+  400
+ ],
+ "/guide/interviews/certificate-2.webp": [
+  860,
+  400
+ ],
+ "/guide/interviews/certificate-3.webp": [
+  860,
+  400
+ ],
+ "/guide/interviews/credential-1.webp": [
+  640,
+  400
+ ],
+ "/guide/interviews/credential-3.webp": [
+  860,
+  400
+ ],
+ "/guide/interviews/mock-report-2.webp": [
+  1054,
+  400
+ ],
+ "/guide/interviews/practise-questions-1.webp": [
+  860,
+  400
+ ],
+ "/guide/interviews/practise-questions-3.webp": [
+  1100,
+  400
+ ],
+ "/guide/interviews/practise-questions-5.webp": [
+  860,
+  400
+ ],
+ "/guide/interviews/skill-assessment-1.webp": [
+  1096,
+  400
+ ],
+ "/guide/interviews/start-mock-1.webp": [
+  860,
+  400
+ ],
+ "/guide/interviews/start-mock-6.webp": [
+  1100,
+  400
+ ],
+ "/guide/interviews/strikes-1.webp": [
+  1100,
+  400
+ ],
+ "/guide/lab/add-a-part-3.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/add-a-part-5.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/build-for-a-board-2.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/build-for-a-board-3.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/first-lesson-2.webp": [
+  860,
+  432
+ ],
+ "/guide/lab/first-lesson-5.webp": [
+  560,
+  400
+ ],
+ "/guide/lab/fix-a-wire-2.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/fix-a-wire-4.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/logic-analyser-4.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/logic-analyser-5.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/logic-analyser-6.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/open-the-chip-3.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/open-the-chip-4.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/open-the-chip-6.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/program-a-board-1.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/program-a-board-4.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/run-a-bench-1.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/run-a-bench-3.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/run-a-bench-6.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/save-and-share-3.webp": [
+  1326,
+  400
+ ],
+ "/guide/lab/save-and-share-4.webp": [
+  1326,
+  400
+ ],
+ "/guide/lab/use-the-board-4.webp": [
+  860,
+  400
+ ],
+ "/guide/lab/use-the-board-6.webp": [
+  860,
+  400
+ ],
+ "/guide/learn/ask-bitstorm-1.webp": [
+  860,
+  400
+ ],
+ "/guide/learn/ask-bitstorm-4.webp": [
+  860,
+  400
+ ],
+ "/guide/learn/career-roadmap-1.webp": [
+  860,
+  400
+ ],
+ "/guide/learn/career-roadmap-4.webp": [
+  1000,
+  400
+ ],
+ "/guide/learn/career-roadmap-5.webp": [
+  860,
+  400
+ ],
+ "/guide/learn/flashcards-1.webp": [
+  860,
+  400
+ ],
+ "/guide/learn/flashcards-2.webp": [
+  860,
+  400
+ ],
+ "/guide/learn/learning-path-1.webp": [
+  1200,
+  400
+ ],
+ "/guide/learn/learning-path-2.webp": [
+  1200,
+  400
+ ],
+ "/guide/learn/learning-path-4.webp": [
+  1200,
+  400
+ ],
+ "/guide/learn/locked-module-1.webp": [
+  860,
+  400
+ ],
+ "/guide/learn/locked-module-2.webp": [
+  1200,
+  400
+ ],
+ "/guide/learn/read-a-chapter-1.webp": [
+  860,
+  400
+ ],
+ "/guide/learn/read-a-chapter-3.webp": [
+  1100,
+  400
+ ],
+ "/guide/learn/read-an-article-1.webp": [
+  860,
+  400
+ ],
+ "/guide/learn/read-an-article-2.webp": [
+  1100,
+  400
+ ],
+ "/guide/learn/read-an-article-4.webp": [
+  860,
+  400
+ ],
+ "/guide/learn/take-a-quiz-1.webp": [
+  1100,
+  400
+ ],
+ "/guide/learn/take-a-quiz-2.webp": [
+  1100,
+  400
+ ],
+ "/guide/problems/arena-problem-1.webp": [
+  1200,
+  400
+ ],
+ "/guide/problems/arena-problem-3.webp": [
+  1366,
+  400
+ ],
+ "/guide/problems/arena-problem-5.webp": [
+  860,
+  400
+ ],
+ "/guide/problems/arena-problem-6.webp": [
+  860,
+  400
+ ],
+ "/guide/problems/contest-standings-1.webp": [
+  1096,
+  400
+ ],
+ "/guide/problems/contest-standings-4.webp": [
+  1200,
+  400
+ ],
+ "/guide/problems/daily-challenge-1.webp": [
+  860,
+  400
+ ],
+ "/guide/problems/earlier-attempts-1.webp": [
+  860,
+  400
+ ],
+ "/guide/problems/earlier-attempts-3.webp": [
+  1366,
+  400
+ ],
+ "/guide/problems/editorial-and-discussion-1.webp": [
+  524,
+  400
+ ],
+ "/guide/problems/editorial-and-discussion-4.webp": [
+  860,
+  400
+ ],
+ "/guide/problems/failed-submit-2.webp": [
+  430,
+  400
+ ],
+ "/guide/problems/failed-submit-3.webp": [
+  430,
+  400
+ ],
+ "/guide/problems/failed-submit-6.webp": [
+  1010,
+  400
+ ],
+ "/guide/problems/find-a-problem-1.webp": [
+  860,
+  400
+ ],
+ "/guide/problems/find-a-problem-2.webp": [
+  1200,
+  400
+ ],
+ "/guide/problems/find-a-problem-3.webp": [
+  1200,
+  400
+ ],
+ "/guide/problems/find-a-problem-5.webp": [
+  860,
+  400
+ ],
+ "/guide/problems/get-unstuck-1.webp": [
+  860,
+  400
+ ],
+ "/guide/problems/get-unstuck-3.webp": [
+  860,
+  400
+ ],
+ "/guide/problems/join-a-contest-1.webp": [
+  1096,
+  400
+ ],
+ "/guide/problems/join-a-contest-5.webp": [
+  1096,
+  400
+ ],
+ "/guide/problems/smallest-design-1.webp": [
+  524,
+  400
+ ],
+ "/guide/problems/smallest-design-3.webp": [
+  524,
+  400
+ ],
+ "/guide/problems/smallest-design-4.webp": [
+  430,
+  400
+ ],
  "/guide/sandbox/ask-the-ai-2.webp": [
   860,
   400
@@ -131,6 +735,82 @@
   860,
   400
  ],
+ "/guide/settings/change-password-3.webp": [
+  1040,
+  400
+ ],
+ "/guide/settings/change-password-4.webp": [
+  860,
+  400
+ ],
+ "/guide/settings/delete-account-3.webp": [
+  860,
+  400
+ ],
+ "/guide/settings/delete-account-6.webp": [
+  1040,
+  400
+ ],
+ "/guide/settings/download-data-1.webp": [
+  860,
+  400
+ ],
+ "/guide/settings/download-data-3.webp": [
+  860,
+  400
+ ],
+ "/guide/settings/find-a-setting-1.webp": [
+  860,
+  400
+ ],
+ "/guide/settings/find-a-setting-2.webp": [
+  860,
+  400
+ ],
+ "/guide/settings/find-a-setting-3.webp": [
+  860,
+  400
+ ],
+ "/guide/settings/forgot-password-1.webp": [
+  860,
+  400
+ ],
+ "/guide/settings/forgot-password-6.webp": [
+  860,
+  400
+ ],
+ "/guide/settings/public-or-private-1.webp": [
+  1040,
+  400
+ ],
+ "/guide/settings/public-or-private-2.webp": [
+  1040,
+  400
+ ],
+ "/guide/settings/public-or-private-4.webp": [
+  860,
+  400
+ ],
+ "/guide/settings/recovery-code-2.webp": [
+  860,
+  400
+ ],
+ "/guide/settings/recovery-code-5.webp": [
+  860,
+  400
+ ],
+ "/guide/settings/theme-1.webp": [
+  860,
+  400
+ ],
+ "/guide/settings/theme-3.webp": [
+  1040,
+  400
+ ],
+ "/guide/settings/under-18-1.webp": [
+  1238,
+  400
+ ],
  "/guide/start/dashboard-1.webp": [
   860,
   400
@@ -176,6 +856,202 @@
   400
  ],
  "/guide/start/sign-up-7.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/cache-misses-1.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/cache-misses-3.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/cache-misses-5.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/circuit-challenge-1.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/circuit-challenge-2.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/circuit-challenge-3.webp": [
+  1318,
+  400
+ ],
+ "/guide/studio/compare-expressions-2.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/compare-expressions-3.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/cpu-pipeline-2.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/cpu-pipeline-3.webp": [
+  918,
+  400
+ ],
+ "/guide/studio/cpu-pipeline-6.webp": [
+  918,
+  400
+ ],
+ "/guide/studio/draw-a-circuit-3.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/draw-a-circuit-4.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/generate-a-block-1.webp": [
+  1092,
+  400
+ ],
+ "/guide/studio/generate-a-block-3.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/number-formats-2.webp": [
+  862,
+  400
+ ],
+ "/guide/studio/number-formats-3.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/number-formats-6.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/share-a-drawing-3.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/simplify-logic-4.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/simplify-logic-5.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/simplify-logic-6.webp": [
+  1352,
+  400
+ ],
+ "/guide/studio/size-transistors-1.webp": [
+  860,
+  605
+ ],
+ "/guide/studio/size-transistors-3.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/size-transistors-5.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/state-machine-2.webp": [
+  1300,
+  400
+ ],
+ "/guide/studio/state-machine-4.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/state-machine-5.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/timing-diagram-2.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/timing-diagram-6.webp": [
+  1366,
+  400
+ ],
+ "/guide/studio/verilog-to-circuit-4.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/verilog-to-circuit-5.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/write-a-testbench-1.webp": [
+  860,
+  400
+ ],
+ "/guide/studio/write-a-testbench-5.webp": [
+  1366,
+  400
+ ],
+ "/guide/xp/achievements-1.webp": [
+  1200,
+  400
+ ],
+ "/guide/xp/achievements-3.webp": [
+  860,
+  400
+ ],
+ "/guide/xp/achievements-4.webp": [
+  1096,
+  483
+ ],
+ "/guide/xp/earn-xp-1.webp": [
+  1200,
+  400
+ ],
+ "/guide/xp/earn-xp-5.webp": [
+  1224,
+  400
+ ],
+ "/guide/xp/leaderboard-1.webp": [
+  1200,
+  400
+ ],
+ "/guide/xp/leaderboard-3.webp": [
+  1200,
+  400
+ ],
+ "/guide/xp/leagues-1.webp": [
+  1100,
+  400
+ ],
+ "/guide/xp/leagues-2.webp": [
+  1200,
+  400
+ ],
+ "/guide/xp/leagues-4.webp": [
+  1100,
+  400
+ ],
+ "/guide/xp/leave-leagues-2.webp": [
+  860,
+  400
+ ],
+ "/guide/xp/quests-1.webp": [
+  860,
+  400
+ ],
+ "/guide/xp/quests-2.webp": [
+  860,
+  400
+ ],
+ "/guide/xp/streak-1.webp": [
+  860,
+  400
+ ],
+ "/guide/xp/streak-3.webp": [
   860,
   400
  ]

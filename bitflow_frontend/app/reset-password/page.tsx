@@ -1,6 +1,6 @@
 "use client";
 /**
- * /reset-password — set a new password with a recovery code (made on the profile page).
+ * /reset-password — set a new password with a recovery code (made in Settings).
  */
 
 import { useState } from "react";
@@ -46,13 +46,13 @@ export default function ResetPasswordPage() {
         {done ? (
           <div className="space-y-3">
             <p role="status" className="text-[13px] text-phosphor">Your password has been changed and your recovery code has been used up.</p>
-            <p className="text-[12px] text-ghost">Sign in with the new password, then make a new recovery code on your profile.</p>
+            <p className="text-[12px] text-ghost">Sign in with the new password, then make a new recovery code in Settings, under Account and security.</p>
             <Link href="/login" className="block text-center py-2 rounded-lg bg-phosphor text-void font-semibold text-[12px]">Sign in</Link>
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-3">
             <p className="text-[12px] text-ghost">
-              You need the recovery code you made on your profile page. Each code works once.
+              You need the recovery code you made in Settings, under Account and security. Each code works once.
             </p>
             <input className={field} placeholder="Username" aria-label="Username" autoComplete="username"
                    value={username} onChange={(e) => setUsername(e.target.value)} required />
