@@ -7,7 +7,7 @@ import { pageMeta } from "@/lib/site";
 import { standings } from "@/lib/sumo/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = pageMeta("/sumo", "Gate Sumo", "Write a robot's brain in ten lines of Verilog and push the other robot out of the ring. Three weight classes, counted in logic gates.");
+export const metadata = pageMeta("/sumo", "Gate Sumo", "Write a robot's brain in ten lines of Verilog and push the other robot out of the ring. Three weight classes, counted in logic gates.", "/share/sumo/house-yokozuna/house-understudy");
 
 export default async function SumoPage() {
   const user = await getSessionUser();

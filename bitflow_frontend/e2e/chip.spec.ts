@@ -91,9 +91,13 @@ test("a learner's tile goes on the chip, keeps its code to itself, and comes off
 
     let seen = await others(), mine = seen.tiles.find((t) => t.name === `Echo ${stamp}`)!;
     expect([mine.owner, mine.you]).toEqual([`layout_${stamp}`, false]); expect(seen.text).not.toContain(SECRET);
+    // A link to it shows it by name, and stops as soon as the page does.
+    const link = async () => (await (await guest.request.get(`${base}/chip?tile=${mine.id}`)).text()).match(/<meta property="og:title" content="([^"]*)"/)![1];
+    expect(await link()).toBe(`Echo ${stamp} on the Living Chip · BitFlow`);
     // Under 18: no name.
     db("minor"); seen = await others(); mine = seen.tiles.find((t) => t.id === mine.id)!;
     expect(mine.owner).toMatch(/^Student /); expect(mine.name).toBe(`${mine.owner}'s tile`); expect(seen.text).not.toContain(`Echo ${stamp}`); expect(mine.profile).toBeNull(); expect(seen.text).not.toContain(`layout_${stamp}`);
+    expect(await link()).toMatch(/^Student .*tile on the Living Chip/);
 
     // Someone else can report it but not take it off, and has no layouts left today.
     const other = await browser.newContext(); await other.addCookies([{ name: "bitflow_session", value: full, url: base }]);
@@ -106,6 +110,7 @@ test("a learner's tile goes on the chip, keeps its code to itself, and comes off
 
     // Three reports hide it from everyone but its owner and staff, and a new tile in its place doesn't shed them.
     db("hide", mine.id); expect((await others()).tiles.some((t) => t.id === mine.id)).toBe(false);
+    expect(await link()).toBe("The Living Chip · BitFlow"); expect((await guest.request.get(`${base}/share/tile/${mine.id}`)).status()).toBe(404);
     const staff = (await (await other.request.get(`${base}/api/chip`)).json()).tiles.find((t: { id: string }) => t.id === mine.id); expect(staff.hidden).toBe(true);
     const queue = (await (await other.request.get(`${base}/api/admin/reports`)).json()).reports.find((r: { ref: string }) => r.ref === mine.id); expect([queue.kind, queue.title, queue.href]).toEqual(["tile", mine.name, `/chip?tile=${mine.id}`]);
     page.on("dialog", (d) => void d.accept());

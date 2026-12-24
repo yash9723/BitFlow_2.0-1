@@ -1,17 +1,24 @@
 /** app/core/race/[a]/[b]/page.tsx — two Core League CPUs racing side by side (components/core/RaceTrack.tsx). Public; never shows their code. */
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import RaceTrack from "@/components/core/RaceTrack";
+import ShareButtons from "@/components/ShareButtons";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { getSessionUser } from "@/lib/auth-utils";
 import { racer } from "@/lib/core/league-server";
 import { counting, programsOf } from "@/lib/core/season";
+import { pageMeta } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Race", robots: { index: false } };
+type Pair = { params: { a: string; b: string } };
+export async function generateMetadata({ params }: Pair): Promise<Metadata> {
+  const [a, b] = await Promise.all([racer(params.a, null), racer(params.b, null)]), path = `${encodeURIComponent(params.a)}/${encodeURIComponent(params.b)}`;
+  return a && b ? { ...pageMeta(`/core/race/${path}`, `${a.name} against ${b.name}`, "Two RISC-V processors run the same programs, side by side, at the speed their gates allow. Watch the race, then enter your own.", `/share/race/${path}`), robots: { index: false } } : { title: "Race", robots: { index: false } };
+}
 
-export default async function RacePage({ params }: { params: { a: string; b: string } }) {
+export default async function RacePage({ params }: Pair) {
   const user = await getSessionUser(), [a, b] = await Promise.all([racer(params.a, user?.id ?? null), racer(params.b, user?.id ?? null)]);
   if (!a || !b) notFound();
   // Programs both were timed on and that count already, in the season's order.
@@ -24,6 +31,7 @@ export default async function RacePage({ params }: { params: { a: string; b: str
         <p className="text-[14px]"><Link href="/core/league" className="text-info hover:underline">Core League</Link></p>
         <h1 className="mt-1 font-serif text-[32px] leading-tight">{a.name} against {b.name}</h1>
         <RaceTrack a={a} b={b} programs={programs} />
+        <ShareButtons className="mt-8" path={`/core/race/${a.id}/${b.id}`} text={`${a.name} against ${b.name}: two RISC-V processors, one race`} />
       </div>
       <SiteFooter />
     </main>

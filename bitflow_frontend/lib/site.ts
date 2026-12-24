@@ -26,17 +26,19 @@ export const CONTACT_EMAIL = process.env.CONTACT_EMAIL || null;
 /**
  * A public page's title, description and canonical URL (relative: the root layout's metadataBase makes it absolute),
  * plus its own social preview text. Without the openGraph/twitter part a shared link would show the home page's
- * title and "url: /" inherited from the root layout.
+ * title and "url: /" inherited from the root layout. Setting openGraph also drops the picture a page would inherit, so
+ * one is always given: the site's own, or the page's (lib/share-pictures.tsx draws those under /share).
  */
-export const pageMeta = (path: string, title: string, description: string) => {
+export const pageMeta = (path: string, title: string, description: string, picture = "/opengraph-image") => {
   const full = `${title} · ${SITE_NAME}`;   // openGraph and twitter titles don't go through the root title template
   description = snippet(description);
+  const images = [{ url: picture, width: 1200, height: 630, alt: full }];
   return {
     // Search results cut titles at about 60 characters: drop the " · BitFlow" suffix rather than the page's own words.
     title: full.length > 60 ? { absolute: title } : title,
     description, alternates: { canonical: path },
-    openGraph: { type: "website" as const, siteName: SITE_NAME, title: full, description, url: path },
-    twitter: { card: "summary_large_image" as const, title: full, description },
+    openGraph: { type: "website" as const, siteName: SITE_NAME, title: full, description, url: path, images },
+    twitter: { card: "summary_large_image" as const, title: full, description, images },
   };
 };
 

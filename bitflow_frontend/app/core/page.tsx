@@ -5,7 +5,7 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { pageMeta } from "@/lib/site";
 
-export const metadata = pageMeta("/core", "Boot your CPU", "Play Snake on a RISC-V processor in your browser, then replace it part by part with the hardware you design in Verilog.");
+export const metadata = pageMeta("/core", "Boot your CPU", "Play Snake on a RISC-V processor in your browser, then replace it part by part with the hardware you design in Verilog.", "/share/core");
 
 export default function CorePage() {
   return (

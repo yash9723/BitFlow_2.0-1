@@ -4,10 +4,11 @@
  * simulated as wired in the layout (lib/chip/run.ts); a cell lights when its output changes. Few enough cells for a plain canvas.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CLOCK, FLOOR, GLOW, LOGIC, REGISTER, ROW_UM, paintOf } from "@/lib/chip/paint";
 import { runTile, type RunningTile } from "@/lib/chip/run";
 import { widthOf, type Tile } from "@/lib/chip/tile";
 
-const ROW_UM = 2.72, PER_SECOND = 6, FLOOR = "#07100b", LOGIC = "#1b4c2d", REGISTER = "#22496f", CLOCK = "#a07319", GLOW = "92,255,148";
+const PER_SECOND = 6;
 const BIT = "h-9 w-8 rounded border font-mono text-caption", FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor";
 const BUTTON = `rounded-md border border-rim px-3 py-1.5 text-small text-pale transition-colors hover:border-ghost hover:text-bright ${FOCUS}`;
 const BITS = [7, 6, 5, 4, 3, 2, 1, 0];
@@ -41,7 +42,7 @@ export default function LiveTile({ tile, name, start, tip }: { tile: Tile; name:
       g.fillStyle = FLOOR; g.fillRect(0, 0, el.width, el.height);
       tile.cells.forEach(([kind, drive, x, y], i) => {
         const box = [x * k, el.height - (y + ROW_UM) * k, Math.max(1, widthOf(kind, drive) * k - 1), Math.max(1, ROW_UM * k - 1)] as const;
-        g.fillStyle = clock.has(i) ? CLOCK : /^e?df|^s(e?)df/.test(kind) ? REGISTER : LOGIC; g.fillRect(...box);
+        g.fillStyle = paintOf(kind, clock.has(i)); g.fillRect(...box);
         if (lit[i]) { g.fillStyle = `rgba(${GLOW},${lit[i] / 255})`; g.fillRect(...box); }
       });
     };

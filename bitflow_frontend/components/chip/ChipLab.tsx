@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ReportButton from "@/components/ReportButton";
+import ShareButtons from "@/components/ShareButtons";
 import { MAX_NAME, MAX_WEIGHT, STARTER, checkTile, codeProblem, nameProblem } from "@/lib/chip/rules";
 import type { OnChip } from "@/lib/chip/server";
 import { CELLS, pinsOf, type Tile } from "@/lib/chip/tile";
@@ -72,6 +73,7 @@ export default function ChipLab({ signedIn, minor, first }: { signedIn: boolean;
                 <p className="mt-2 text-[13px] text-ghost">Blue lines come from the cells that drive it, green ones go to the cells it drives ({pinsOf(c[0]).length} pins). The lines are straight; the real wires turn corners.</p>
               </> : <p className="text-ghost">Click any cell to see what it is and what it&apos;s wired to.</p>}
             </div>
+            {!tile.hidden && <ShareButtons className="mt-5" path={`/chip?tile=${tile.id}`} text={tile.you ? `My design as a finished chip layout, running in the browser: ${tile.name}` : `A real chip layout, running in the browser: ${tile.name}`} />}
             {!tile.house && !tile.you && signedIn && <div className="mt-5"><ReportButton key={tile.id} kind="tile" refId={tile.id} /></div>}
           </> : <>
             <h2 className="font-serif text-[24px] leading-tight text-bright">{data ? `${data.tiles.length} tiles, ${n(total)} real cells` : "One chip"}</h2>

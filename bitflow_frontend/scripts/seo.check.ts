@@ -77,6 +77,8 @@ const ok = (name: string, fn: () => void | Promise<void>) => Promise.resolve(fn(
     assert.equal(m.openGraph.title, "Logic Gates · BitFlow");
     assert.equal(m.twitter.title, m.openGraph.title);
     assert.equal(m.openGraph.description, "AND, OR, NOT.");
+    assert.deepEqual([m.openGraph.images[0].url, m.twitter.images[0].url], ["/opengraph-image", "/opengraph-image"], "a posted link shows a picture");
+    assert.equal(pageMeta("/chip", "Chip", "x", "/share/chip").openGraph.images[0].url, "/share/chip");
   });
 
   await ok("jsonLd cannot close its <script> tag", () => {

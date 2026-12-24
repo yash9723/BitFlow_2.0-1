@@ -5,7 +5,7 @@ import LabBench from "@/components/lab/LabBench";
 import { SITE_URL, breadcrumbs, jsonLd, pageMeta } from "@/lib/site";
 
 const DESCRIPTION = "Wire a video screen, a speaker, a robot, a keypad or an LED matrix to your own Verilog on a 3D workbench. Your design becomes real gates in the browser and drives every part, with a logic analyser to clip on.";
-export const metadata: Metadata = pageMeta("/lab/bench", "The Bench: wire up your own FPGA projects", DESCRIPTION);
+export const metadata: Metadata = pageMeta("/lab/bench", "The Bench: wire up your own FPGA projects", DESCRIPTION, "/home/bench-share.jpg");
 
 export default function BenchPage() {
   return (
