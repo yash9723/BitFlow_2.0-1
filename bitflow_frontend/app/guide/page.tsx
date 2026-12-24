@@ -23,6 +23,11 @@ export default function GuidePage() {
             <ul className="mt-3 grid gap-x-8 gap-y-1.5 text-[16px] sm:grid-cols-2">{c.tasks.map((t) => <li key={t.id}><Link href={`/guide/${c.slug}#${t.id}`} className="text-info hover:underline">{t.title}</Link></li>)}</ul>
           </section>
         ))}
+        <section className="mt-10 border-t border-rim/60 pt-6">
+          <h2 className="font-serif text-[24px]"><Link href="/guide/reference" className="hover:text-phosphor">Look something up</Link></h2>
+          <p className="mt-1 text-[16px] text-ghost">Short answers that you can find without reading a whole task.</p>
+          <ul className="mt-3 grid gap-x-8 gap-y-1.5 text-[16px] sm:grid-cols-2">{[["limits", "Limits"], ["shortcuts", "Keyboard shortcuts"], ["messages", "What an error message means"], ["words", "What a word means"]].map(([id, t]) => <li key={id}><Link href={`/guide/reference#${id}`} className="text-info hover:underline">{t}</Link></li>)}</ul>
+        </section>
       </main>
       <SiteFooter />
     </div>

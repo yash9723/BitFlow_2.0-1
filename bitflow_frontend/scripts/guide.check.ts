@@ -1,13 +1,18 @@
 /**
  * scripts/guide.check.ts — the user guide (content/guide): names are unique, every page it starts on exists, every picture is there with
- * its size and none is left over, and the limits it states are the ones the code enforces. e2e/guide.spec.ts does the steps themselves.
+ * its size and none is left over; every page people can open has a task, or a reason here why not; and on the reference page
+ * (content/guide/reference.ts) every limit is the one the code enforces and every error message is really printed by its example.
+ * e2e/guide.spec.ts does the steps themselves.
  */
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { CHAPTERS } from "@/content/guide";
 import SHOTS from "@/content/guide/shots.json";
+import { LIMITS, MESSAGES, WORDS } from "@/content/guide/reference";
 import { GRADED, shotOf } from "@/lib/guide/types";
+import { runIcarus, type Factories, type Factory } from "@/lib/sim/icarus";
 
 const root = join(__dirname, ".."), wanted = new Set<string>(), seen = new Set<string>(), sizes = SHOTS as Record<string, number[]>;
 /** Is there a page.tsx for this address? A folder in [brackets] stands for anything. */
@@ -32,4 +37,29 @@ for (const src of Object.keys(sizes)) assert.ok(wanted.has(src), `shots.json has
 
 const text = JSON.stringify(CHAPTERS), daily = /DAILY_LAYOUTS = (\d+)/.exec(readFileSync(join(root, "lib/layout-start.ts"), "utf8"))![1];
 assert.deepEqual([...text.matchAll(/(\d+) layouts a day/g)].map((m) => m[1]), [daily], "the guide's daily layouts and the code's differ");
-console.log(`guide: ${CHAPTERS.length} chapters, ${CHAPTERS.flatMap((c) => c.tasks).length} tasks, ${wanted.size} pictures: ok`);
+/** Where each limit is enforced, and what to multiply the number there by. */
+const CODE: Record<string, [file: string, find: RegExp, times?: number]> = {
+  projects: ["lib/projects.ts", /MAX_PROJECTS = (\d+)/], versions: ["lib/projects.ts", /MAX_VERSIONS = (\d+)/], files: ["lib/projects.ts", /MAX_FILES = (\d+)/], "data-files": ["lib/project-files.ts", /MAX_DATA_FILES = (\d+)/],
+  "file-size": ["lib/projects.ts", /MAX_SOURCE_CHARS = (\d+) \* 1024/], "project-size": ["lib/projects.ts", /MAX_TOTAL_CHARS = (\d+) \* 1024/], run: ["lib/sim/browser-sim.ts", /RUN_LIMIT_MS\s+= ([\d_]+)/, 1 / 1000], pair: ["lib/pair.ts", /PAIR_INVITE_HOURS = (\d+)/],
+  layouts: ["lib/layout-start.ts", /DAILY_LAYOUTS = (\d+)/], "layouts-all": ["lib/layout-start.ts", /MONTHLY_LAYOUTS = (\d+)/], tile: ["lib/chip/rules.ts", /MAX_WEIGHT = (\d+)/],
+  submits: ["app/api/problems/[slug]/submit/route.ts", /limit: (\d+), anonymousLimit: \d+, windowMs: 60_000, prefix: "submit"/], penalty: ["lib/contests.ts", /PENALTY_MINUTES = (\d+)/], comment: ["lib/discussion.ts", /MAX_COMMENT_CHARS = (\d+)/],
+  mock: ["lib/interview.ts", /MOCK_MINUTES = (\d+)/], strikes: ["lib/lock.ts", /STRIKES_TO_END = (\d+)/], "locked-submits": ["lib/lock.ts", /MAX_SUBMITS_PER_PROBLEM = (\d+)/], retake: ["lib/skills.ts", /RETAKE_HOURS = (\d+)/],
+  daily: ["lib/daily.ts", /DAILY_BONUS_XP = (\d+)/], freezes: ["lib/daily.ts", /MAX_FREEZES = (\d+)/], league: ["lib/leagues.ts", /COHORT = (\d+)/], wave: ["lib/wave/game.ts", /TRIES = (\d+)/], invite: ["lib/invites.ts", /INVITE_XP = (\d+)/], invites: ["lib/invites.ts", /MAX_CREDITED = (\d+)/],
+  ai: ["lib/ai-gate.ts", /MAX_PER_DAY = (\d+)/], "ai-minute": ["lib/ai-gate.ts", /limit: (\d+), windowMs: 60_000, prefix: "ai"/], password: ["lib/auth-utils.ts", /MIN_PASSWORD_LENGTH = (\d+)/],
+};
+const rows = LIMITS.flatMap((g) => g.rows); assert.deepEqual(rows.map((r) => r.id).sort(), Object.keys(CODE).sort(), "every limit in the guide says where its code is");
+for (const r of rows) { const [file, find, times = 1] = CODE[r.id], m = find.exec(readFileSync(join(root, file), "utf8")); assert.ok(m, `${r.id}: ${file} no longer has ${find}`); assert.equal(Number(/[\d,]+/.exec(r.limit)![0].replace(/,/g, "")), Math.round(Number(m[1].replace(/_/g, "")) * times), `the guide says ${r.what}: ${r.limit}`); }
+assert.deepEqual(WORDS.map((w) => w[0].toLowerCase()), WORDS.map((w) => w[0].toLowerCase()).sort(), "words are in alphabetical order");
+
+/** Pages with no task yet, and why. A new page needs a task or a line here. */
+const NO_TASK: [page: RegExp, why: string][] = [];
+const pages: string[] = []; (function walk(dir: string, at: string) { for (const d of readdirSync(dir, { withFileTypes: true })) if (d.isDirectory() && d.name !== "api") walk(join(dir, d.name), /^\(/.test(d.name) ? at : `${at}/${d.name}`); else if (d.name === "page.tsx") pages.push(at || "/"); })(join(root, "app"), "");
+const covered = new Set(CHAPTERS.flatMap((c) => c.tasks.map((t) => t.page.split("?")[0]))), bare = pages.filter((p) => { const re = new RegExp(`^${p.replace(/\[[^\]]+\]/g, "[^/]+")}$`); return ![...covered].some((c) => re.test(c)) && !NO_TASK.some(([r]) => r.test(p)); });
+if (process.env.GUIDE_PAGES) console.log("no task:", bare.join(" ")); else assert.deepEqual(bare, [], "pages with no task in the guide and no reason in NO_TASK");
+
+(async () => {
+  const dir = join(root, "public/iverilog"), load = async (n: string) => (await import(pathToFileURL(join(dir, `${n}.js`)).href)).default as Factory;
+  const f: Factories = { ivlpp: await load("ivlpp"), ivl: await load("ivl"), vvp: await load("vvp"), locateFile: (p) => join(dir, p) };
+  for (const m of MESSAGES) { const r = await runIcarus(f, { design: m.example, testbench: "module tb; m dut(); initial $finish; endmodule" }); assert.ok(r.stdout.includes(m.says), `the example for "${m.says}" prints:\n${r.stdout.slice(0, 400)}`); }
+  console.log(`guide: ${CHAPTERS.length} chapters, ${CHAPTERS.flatMap((c) => c.tasks).length} tasks, ${wanted.size} pictures, ${rows.length} limits, ${MESSAGES.length} messages, ${WORDS.length} words: ok`);
+})().catch((e) => { console.error(e); process.exit(1); });

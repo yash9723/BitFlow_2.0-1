@@ -71,7 +71,9 @@ async function photograph(page: Page, at: Locator, src: string, wide = 860) {
   const list = JSON.parse(readFileSync(LIST, "utf8")); list[src] = out.size; writeFileSync(LIST, JSON.stringify(Object.fromEntries(Object.entries(list).sort(([a], [b]) => a.localeCompare(b))), null, 1) + "\n");
 }
 
-for (const chapter of CHAPTERS) test.describe(chapter.title, () => {
+/** GUIDE_CHAPTERS=sandbox,xp does only those (a pull request does the ones it could affect: e2e/guide-chapters.ts). */
+const ONLY = process.env.GUIDE_CHAPTERS?.split(",");
+for (const chapter of CHAPTERS) if (!ONLY || ONLY.includes(chapter.slug)) test.describe(chapter.title, () => {
   for (const task of chapter.tasks) test(task.title, async ({ page, context }) => {
     await quiet(page); if (SHOTS) await page.emulateMedia({ reducedMotion: "reduce" }); 
     test.skip(!!task.server && !process.env.CI && !(await simulator()), "needs the simulation server");

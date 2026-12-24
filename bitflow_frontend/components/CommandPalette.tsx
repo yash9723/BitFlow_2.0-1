@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { type PaletteItem, rank } from "@/lib/palette";
+import { SHEET } from "@/lib/shortcuts";
 import { STUDIO_TOOLS } from "@/lib/studio/tools";
 import { problemHref } from "@/lib/problem-href";
 
@@ -26,20 +27,11 @@ const PAGES: PaletteItem[] = [
   ["/classes", "Classes"], ["/contests", "Contests"], ["/leaderboard", "Leaderboard"], ["/profile", "Your profile", "account me"],
   ["/announcements", "Announcements: what's new", "updates news release changelog apex"], ["/interview", "Interview prep", "mock interview practice"],
   ["/search?tab=people", "People: find learners", "community users directory follow"], ["/explore", "Explore projects", "repos shared designs community"],
-  ["/guide", "User guide", "help how to manual docs documentation"], ["/ip", "Verified IP library", "blocks fifo reuse"], ["/about", "About BitFlow", "founders"],
+  ["/guide", "User guide", "help how to manual docs documentation"], ["/guide/reference", "Limits, error messages and words", "reference glossary dictionary quota maximum syntax error meaning"], ["/ip", "Verified IP library", "blocks fifo reuse"], ["/about", "About BitFlow", "founders"],
 ].map(([href, title, keywords]) => ({ id: `page:${href}`, title, group: "Page", href, keywords }));
 
 const STUDIO: PaletteItem[] = STUDIO_TOOLS.map((t) => ({ id: `studio:${t.href}`, title: t.title, group: "Studio", href: t.href, keywords: t.blurb, hint: t.icon }));
 const ACTIONS: PaletteItem[] = [{ id: SHORTCUTS_ID, title: "Keyboard shortcuts", group: "Help", keywords: "keys hotkeys help" }];
-
-const SHEET: { where: string; keys: [string, string][] }[] = [
-  { where: "Everywhere", keys: [["Ctrl/⌘ + K", "command palette"], ["Esc", "close a dialog"]] },
-  { where: "Sandbox and problems", keys: [["Ctrl/⌘ + Enter", "run the simulation"], ["Ctrl/⌘ + /", "comment lines"], ["Ctrl/⌘ + F", "find in the editor"]] },
-  { where: "Circuit editor", keys: [["Ctrl + Z / Ctrl + Shift + Z", "undo / redo"], ["Ctrl + C / X / V / D", "copy / cut / paste / duplicate"],
-    ["Ctrl + G", "make a block from the selection"], ["Delete", "delete the selection"], ["Arrows", "nudge (Shift: ×5)"], ["Ctrl + wheel", "zoom"],
-    ["Space + drag", "pan"], ["?", "all circuit shortcuts"]] },
-  { where: "Waveform viewer", keys: [["Wheel / trackpad", "zoom around the pointer"], ["Click", "place marker A"], ["Shift + click", "place marker B (Δt)"]] },
-];
 
 function readRecent(): string[] {
   try { const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; }

@@ -183,6 +183,8 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2      # the change itself, to see which chapters of the guide it could affect
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -209,6 +211,9 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
+          # The user guide: only the chapters this change could affect. All of them are run by hand before a release.
+          if git rev-parse -q --verify HEAD^2 > /dev/null; then export GUIDE_CHAPTERS="$(git diff --name-only HEAD^1 HEAD | (cd .. && npx tsx e2e/guide-chapters.ts))"; fi
+          echo "guide chapters: ${GUIDE_CHAPTERS:-all}"
           npx playwright test
       - uses: actions/upload-artifact@v4
         if: failure()

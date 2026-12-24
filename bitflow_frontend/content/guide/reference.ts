@@ -1,0 +1,106 @@
+/**
+ * content/guide/reference.ts — the guide's reference page: limits, the simulator's messages in plain words, and what words mean.
+ * scripts/guide.check.ts compares every limit with the code that enforces it, and runs every example to see that it prints its message.
+ */
+export interface Limit { id: string; what: string; limit: string }
+export const LIMITS: { title: string; rows: Limit[] }[] = [
+  { title: "Your projects", rows: [
+    { id: "projects", what: "Projects you can keep", limit: "50" },
+    { id: "versions", what: "Versions kept of each project. The oldest go first", limit: "50" },
+    { id: "files", what: "Files in a project, besides the design and the testbench", limit: "12" },
+    { id: "data-files", what: "Of those, data files for `$readmemh`", limit: "4" },
+    { id: "run", what: "How long a simulation in your browser may run. A testbench without `$finish` never ends by itself", limit: "10 seconds" },
+    { id: "file-size", what: "Size of one file", limit: "128 KB" },
+    { id: "project-size", what: "Size of a whole project", limit: "512 KB" },
+    { id: "pair", what: "How long a link to work in pairs lasts", limit: "24 hours" },
+  ] },
+  { title: "Chips", rows: [
+    { id: "layouts", what: "Chip layouts you can start", limit: "10 a day" },
+    { id: "layouts-all", what: "Chip layouts for everyone together", limit: "150 a month" },
+    { id: "tile", what: "Gates in one tile of the Living Chip", limit: "800" },
+  ] },
+  { title: "Problems and contests", rows: [
+    { id: "submits", what: "Answers you can submit", limit: "10 a minute" },
+    { id: "penalty", what: "Time added in a contest for each wrong answer to a problem you solve", limit: "20 minutes" },
+    { id: "comment", what: "Length of a comment", limit: "2,000 characters" },
+  ] },
+  { title: "Interviews and assessments", rows: [
+    { id: "mock", what: "Length of a mock interview", limit: "45 minutes" },
+    { id: "strikes", what: "Strikes that end a locked session", limit: "3" },
+    { id: "locked-submits", what: "Answers to one problem in a locked session", limit: "15" },
+    { id: "retake", what: "Wait before you can try an assessment again", limit: "24 hours" },
+  ] },
+  { title: "XP and games", rows: [
+    { id: "daily", what: "Extra XP for the daily challenge", limit: "50 XP" },
+    { id: "freezes", what: "Streak freezes you can hold", limit: "2" },
+    { id: "league", what: "People in a league", limit: "30" },
+    { id: "wave", what: "Tries at the Wave of the Day", limit: "6" },
+    { id: "invite", what: "XP for a friend who joins from your link", limit: "100 XP" },
+    { id: "invites", what: "Friends you can earn that for", limit: "25" },
+  ] },
+  { title: "The AI helper and your account", rows: [
+    { id: "ai", what: "Questions to the AI helper and BitStorm together", limit: "200 a day" },
+    { id: "ai-minute", what: "Of those, in a minute", limit: "20" },
+    { id: "password", what: "Shortest password", limit: "8 characters" },
+  ] },
+];
+
+export interface Message { says: string; example: string; means: string; fix: string }
+export const MESSAGES: Message[] = [
+  { says: "syntax error", example: "module m(input a, output y);\n  assign y = a\n  wire z;\nendmodule", means: "The simulator got stuck reading your code. The mistake is on that line, or the line before it.",
+    fix: "Look for a missing `;`, `)` or `end`. If the line is the last one in the file, an `end` or `endmodule` is missing. It also happens when a name is a word Verilog keeps for itself, such as `table`, and when a number has no `'`, as in `4b1010`." },
+  { says: "Unable to bind wire/reg/memory", example: "module m(input a, output y);\n  assign y = b;\nendmodule", means: "You used a name that doesn't exist in that module.",
+    fix: "Check the spelling, including capital letters. If it's a new signal, declare it first with `wire` or `reg`." },
+  { says: "is not a valid l-value", example: "module m(input a, output y);\n  always @(*) y = a;\nendmodule", means: "You gave a value to a `wire` inside an `always` block. Only a `reg` can be written there.",
+    fix: "Declare it as `reg` (`output reg y`), or use `assign` outside the block." },
+  { says: "Unknown module type", example: "module m(input a, output y);\n  inv u(.a(a), .y(y));\nendmodule", means: "You used a module that isn't in any of your files.",
+    fix: "Check the module's name, and that its file is in the project. The file's name doesn't matter, only the name after `module`." },
+  { says: "is not a port of", example: "module inv(input a, output y); assign y = ~a; endmodule\nmodule m(input a, output y);\n  inv u(.in(a), .y(y));\nendmodule", means: "The name after the dot isn't one of that module's ports.",
+    fix: "Open the module and copy the port's name exactly." },
+  { says: "has already been declared in this scope", example: "module m(input a, output y);\n  wire t; wire t;\n  assign y = a;\nendmodule", means: "The same name is declared twice.",
+    fix: "Remove one of them. A port is already declared, so it doesn't need another `wire` line. If the name is a module, two of your files have it." },
+  { says: "expects 4 bit", example: "module inv(input [3:0] a, output y); assign y = ^a; endmodule\nmodule m(input a, output y);\n  inv u(.a(a), .y(y));\nendmodule", means: "A signal and the port it's joined to have different widths. This is a warning: the code still runs, with bits added or cut off.",
+    fix: "Make the widths match. It's nearly always a real mistake." },
+  { says: "is after vector", example: "module m(input [3:0] a, output y);\n  assign y = a[7];\nendmodule", means: "You asked for a bit that the signal doesn't have, so it reads as `x`, which means unknown.",
+    fix: "Check the range. `[3:0]` has bits 0 to 3." },
+];
+
+export const WORDS: [word: string, meaning: string][] = [
+  ["Always block", "Code that runs again whenever something in its brackets changes: `always @(posedge clk)` runs at each rising edge of the clock."],
+  ["ASIC", "A chip made to do one job. It can't be changed after it's made."],
+  ["Assertion", "A statement that must always be true. A tool can check it during a run, or prove it for every possible input."],
+  ["Blocking and non-blocking", "`=` takes effect at once. `<=` takes effect for everyone together at the end of the step. Use `<=` for registers."],
+  ["Cell", "A ready-made piece of a chip, such as a NAND gate, that layout tools place in rows."],
+  ["Clock", "A signal that goes up and down at a steady rate, so that the whole design moves in step."],
+  ["Clock-domain crossing", "A signal that's made with one clock and used with another. It needs special care, or it can be read in the middle of a change."],
+  ["Combinational logic", "Logic with no memory. The output depends only on the inputs now."],
+  ["Critical path", "The slowest route from one register to the next. It sets how fast the clock can go."],
+  ["DRC", "Design rule check: whether a layout can really be made by the factory."],
+  ["DUT", "Design under test: the module your testbench is trying out."],
+  ["Elaboration", "The step after reading your code, when modules are joined together and sizes are worked out."],
+  ["Flip-flop", "One bit of memory that changes only at a clock edge."],
+  ["Fmax", "The fastest clock a design can run at."],
+  ["Formal verification", "Proving with mathematics that something is true for every input, not only the ones you tried."],
+  ["FPGA", "A chip whose logic can be set again and again, so you can try a design on real hardware."],
+  ["FSM", "Finite state machine: a design that is always in one of a few states, and moves between them."],
+  ["Gate-level", "Your design as real gates, after synthesis."],
+  ["HDL", "Hardware description language, such as Verilog or VHDL."],
+  ["K-map", "Karnaugh map: a grid that helps you find the smallest logic for a truth table by eye."],
+  ["Latch", "Memory that isn't tied to a clock edge. In Verilog it's usually there by mistake, from an `if` with no `else`."],
+  ["Layout", "The drawing of a chip: where every cell and wire goes."],
+  ["LUT", "Look-up table: the small block that an FPGA builds logic from."],
+  ["LVS", "Layout versus schematic: whether the drawing has the same circuit as the design."],
+  ["Metastability", "What can happen when a flip-flop reads a signal while it's changing: for a short time the output is neither 0 nor 1."],
+  ["Module", "One block of a design, with a name and ports. Modules can use other modules."],
+  ["Netlist", "A list of gates and what each one is joined to."],
+  ["Place and route", "Deciding where every cell goes, then drawing the wires between them."],
+  ["Reset", "A signal that puts every register back to a known value."],
+  ["RTL", "Register-transfer level: code that says what each register holds and how it changes at each clock edge. It's what you write here."],
+  ["Setup and hold", "How long a signal must be steady before and after the clock edge for a flip-flop to read it safely."],
+  ["Slack", "The time left over on a path. Below zero means the clock is too fast for the design."],
+  ["Synthesis", "Turning your code into gates."],
+  ["Testbench", "Code that tries out a design: it sets the inputs and checks the outputs. It never becomes hardware."],
+  ["VCD", "The file a waveform is saved in."],
+  ["Waveform", "A chart of what every signal did over time."],
+  ["x and z", "`x` means unknown, often because nothing has set the signal yet. `z` means nothing is driving it."],
+];
