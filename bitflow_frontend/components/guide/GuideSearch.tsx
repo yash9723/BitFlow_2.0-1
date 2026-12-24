@@ -1,11 +1,12 @@
 "use client";
-/** components/guide/GuideSearch.tsx — the guide's own search box: every task, ranked the way Ctrl+K ranks (lib/palette.ts). */
+/** components/guide/GuideSearch.tsx — the guide's own search box: the tasks that have every word typed, best first (lib/palette.ts). */
 import Link from "next/link";
 import { useState } from "react";
 import { rank, type PaletteItem } from "@/lib/palette";
 
 export default function GuideSearch({ items }: { items: PaletteItem[] }) {
-  const [q, setQ] = useState(""), found = q.trim() ? rank(items, q, 8) : [];
+  const [q, setQ] = useState(""), words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = words.length ? rank(items.filter((i) => words.every((w) => `${i.title} ${i.hint} ${i.keywords}`.toLowerCase().includes(w))), q, 8) : [];
   return (
     <div className="mt-6 max-w-xl">
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the guide" placeholder="What do you want to do?"

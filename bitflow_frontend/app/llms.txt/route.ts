@@ -37,6 +37,7 @@ export function GET() {
     ...STUDIO_TOOLS.map((t) => link(t.href, t.title, t.blurb)),
     "",
     "## Articles",
+    link("/guide", "User guide", "how to do everything on BitFlow, step by step, with a tour that points at the real buttons"),
     link("/articles", "Articles", "plain-language explainers on Verilog, FPGAs and digital design"),
     ...ARTICLES.map((a) => link(`/articles/${a.slug}`, a.title, a.description)),
     "",

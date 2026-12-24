@@ -5,7 +5,7 @@
  */
 
 /** A control as people know it: what it is and what it's called. `text` is for things that aren't controls. */
-export type Target = { role: Role; name: string; exact?: boolean } | { text: string };
+export type Target = { role: Role; name: string; exact?: boolean } | { text: string; exact?: boolean };
 export type Role = "button" | "link" | "textbox" | "searchbox" | "spinbutton" | "combobox" | "slider" | "tab" | "heading" | "switch" | "checkbox" | "radio" | "img" | "region" | "menuitem" | "dialog";
 
 export interface Step {

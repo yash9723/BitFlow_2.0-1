@@ -12,7 +12,7 @@ export function findTarget(target: Target): HTMLElement | null {
   const clean = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim(), low = (s: string) => clean(s).toLowerCase();
   const shown = (e: Element) => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 0 && r.height > 0 && c.visibility !== "hidden" && !e.closest("[aria-hidden=true], [data-guide-tour]"); };
   if ("text" in target) {
-    const want = low(target.text), hits = [...document.body.querySelectorAll<HTMLElement>("*")].filter((e) => !["SCRIPT", "STYLE"].includes(e.tagName) && low(e.textContent ?? "").includes(want) && shown(e));
+    const want = low(target.text), hits = [...document.body.querySelectorAll<HTMLElement>("*")].filter((e) => !["SCRIPT", "STYLE"].includes(e.tagName) && (target.exact ? clean(e.textContent) === clean(target.text) : low(e.textContent ?? "").includes(want)) && shown(e));
     return hits.find((e) => ![...e.children].some((c) => hits.includes(c as HTMLElement))) ?? null;      // the innermost
   }
   const named = (e: HTMLElement) => {

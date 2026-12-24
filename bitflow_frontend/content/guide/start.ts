@@ -12,7 +12,7 @@ const chapter: Chapter = {
         { say: "Further down are four things anyone can open: robots to fight, a CPU to build, a daily puzzle, and a bench with a screen and a speaker.", at: { role: "heading", name: "Open any of these now, no account needed" } },
         { say: "Try today's puzzle. You guess the line of Verilog that draws a wave.", at: { role: "link", name: "Solve it" }, do: "click", see: { role: "heading", name: "Wave of the Day" }, shot: true },
       ],
-      trouble: [{ q: "What needs an account?", a: "The Sandbox, submitting answers to problems, and anything that's saved: projects, progress, XP and certificates. Accounts are free." }],
+      trouble: [{ q: "What needs an account?", a: "The Sandbox, solving problems, contests, and anything that's saved: projects, progress, XP and certificates. Accounts are free." }],
     },
     {
       id: "sign-up", title: "Make a free account", page: "/login?mode=register", who: "visitor", words: "register sign up create login",
@@ -21,24 +21,24 @@ const chapter: Chapter = {
         { say: "Add your **email**. We send one link to confirm it, and you can start before you've opened it.", at: { role: "textbox", name: "Email" }, do: { fill: "{email}" } },
         { say: "Choose a **password** you don't use anywhere else.", at: { role: "textbox", name: "Password" }, do: { fill: "guide-test-Pass-9417" } },
         { say: "Choose the **month** you were born.", at: { role: "combobox", name: "Birth month" }, do: { choose: "January" }, shot: true },
-        { say: "And the **year**. If you're under 18, a parent or guardian has to agree first, and we explain how.", at: { role: "combobox", name: "Birth year" }, do: { choose: "2000" } },
+        { say: "And the **year**. If you're under 18, you'll get a link to send to a parent or guardian, because they need to agree.", at: { role: "combobox", name: "Birth year" }, do: { choose: "2000" } },
         { say: "Read the privacy notice, then tick the box if you agree.", at: { role: "checkbox", name: "I have read the privacy notice" }, do: "click" },
         { say: "Press **Create Profile**. You're signed in straight away.", at: { role: "button", name: "Create Profile" }, do: "click", see: { role: "heading", name: "Hello," }, shot: true },
       ],
       trouble: [
         { q: "It says I was too quick.", a: "The form turns away anything that fills it in faster than a person could. Wait a few seconds and press the button again." },
-        { q: "The email didn't arrive.", a: "Look in your spam folder first. You can send it again from **Settings**, under **Account and security**." },
+        { q: "The email didn't arrive.", a: "Look in your spam folder first. You can send it again from **Settings**, under **Notifications**." },
       ],
     },
     {
       id: "first-problem", title: "Solve your first problem", page: "/problems", who: "learner", server: true, words: "practice exercise submit answer",
       steps: [
-        { say: "Every practice problem is in this list. Search for `first wire`.", at: { role: "searchbox", name: "Search problems" }, do: { fill: "first wire" }, see: { role: "link", name: "The First Wire" } },
+        { say: "Every practice problem is in this list. Search for `first wire`.", at: { role: "searchbox", name: "Search problems" }, do: { fill: "first wire" } },
         { say: "Open **The First Wire**.", at: { role: "link", name: "The First Wire" }, do: "click", see: { role: "heading", name: "The First Wire" } },
         { say: "What to build is on the left, with examples of what should come out. If you're stuck, there are hints further down.", at: { role: "heading", name: "Constraints" }, shot: true },
         { say: "Your answer goes in `design.v`. Add this line above `endmodule`.", code: "assign out = in;", at: { text: "design.v" }, do: { edit: ["endmodule", "  assign out = in;\nendmodule"] }, shot: "after" },
         { say: "Press **Run** to try it with the tests you can see. This doesn't count as an answer.", at: { role: "button", name: "Run" }, do: "click", see: { text: "Simulation finished successfully" } },
-        { say: "Press **Submit** to have it marked. It's tried with hidden tests as well.", at: { role: "button", name: "Submit" }, do: "click", see: { text: "Accepted" }, shot: "after" },
+        { say: "Press **Submit** to have it marked. It's tried with hidden tests as well.", at: { role: "button", name: "Submit" }, do: "click", see: { text: "ACCEPTED", exact: true }, shot: "after" },
       ],
       trouble: [
         { q: "Run passes, but Submit doesn't.", a: "The hidden tests try inputs the visible ones don't. Check the edge cases: all zeros, all ones, and reset in the middle." },
@@ -50,7 +50,7 @@ const chapter: Chapter = {
       steps: [
         { say: "Press **Search** at the top of any page, or Ctrl+K (⌘K on a Mac).", at: { role: "button", name: "Search" }, do: "click", see: { role: "combobox", name: "Search" } },
         { say: "Type a few letters of what you want: a page, a tool, a problem, a lesson, a person, or something to do.", at: { role: "combobox", name: "Search" }, do: { fill: "first simulation" }, shot: "after" },
-        { say: "Press Enter to open the first one, or use the arrow keys to pick another.", at: { role: "combobox", name: "Search" }, do: { press: "Enter" }, see: { role: "heading", name: "The Sandbox" } },
+        { say: "Press Enter to open the first one, or use the arrow keys to pick another.", at: { role: "combobox", name: "Search" }, do: { press: "Enter" }, see: { role: "link", name: "Show me on the page" } },
       ],
     },
     {
@@ -69,7 +69,7 @@ const chapter: Chapter = {
       steps: [
         { say: "Press **?** at the top of any page.", at: { role: "button", name: "Help with this page" }, do: "click", see: { role: "dialog", name: "Help with this page" }, shot: "after" },
         { say: "It lists what the guide has about that page. Pick one, and it points at the real buttons while you do it.", at: { role: "dialog", name: "Help with this page" } },
-        { say: "If the guide doesn't have it, or something is broken, press **Feedback** at the edge of the page. We read all of it.", at: { role: "button", name: "Feedback" } },
+        { say: "If the guide doesn't have it, or something is broken, press **Feedback** at the edge of the page. It goes straight to the people who make BitFlow.", at: { role: "button", name: "Feedback" } },
       ],
     },
   ],

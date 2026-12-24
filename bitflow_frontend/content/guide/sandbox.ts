@@ -61,7 +61,7 @@ const chapter: Chapter = {
     {
       id: "debugger", title: "Step through time with the debugger", page: "/sandbox", who: "learner", words: "time travel why value cycle",
       steps: [
-        RUN,
+        RUN, ...ROOM,
         { say: "Open the **Debugger**, beside Waves.", at: { role: "tab", name: "Debugger" }, do: "click", see: { role: "button", name: "Start debugging" } },
         { say: "Start it. It runs your design again and keeps every clock cycle.", at: { role: "button", name: "Start debugging" }, do: "click", see: { role: "button", name: "Next cycle" } },
         { say: "Go forward one clock cycle at a time, or drag the slider. If a check failed, **First failure** takes you to it.", at: { role: "button", name: "Next cycle" }, do: "click", shot: true },
@@ -80,7 +80,7 @@ const chapter: Chapter = {
       steps: [
         { say: "Press **Generate testbench**. It reads the ports of the top module in `design.v`, and asks before it replaces what's in `tb.v`.", at: { role: "button", name: "Generate testbench" }, do: "click", browser: { asks: "Replace tb.v with a generated testbench" }, shot: true },
         RUN,
-        { say: "It resets your design, tries many inputs and checks that nothing is left undefined. It can't know what the right answers are, so add your own checks where it says so.", at: { text: "Testbench" } },
+        { say: "It resets your design, tries many inputs and checks that nothing is left undefined. It can't know what the right answers are, so search it for `TODO` and fill in what should come out.", at: { text: "Testbench" } },
       ],
     },
     {
@@ -104,8 +104,8 @@ const chapter: Chapter = {
       why: "Synthesis turns your code into real hardware parts. It's how you find out whether what you wrote can be built, and how big it is.",
       steps: [
         { say: "Press **Synth**. The tools download the first time, about 6 MB, and then run in your browser.", at: { role: "button", name: "Synth" }, do: "click", see: { text: "Cells by type" } },
-        { say: "The summary counts gates and flip-flops. **Latches** should nearly always be 0: a latch usually means an `if` or `case` that forgot something.", at: { text: "Cells by type" }, shot: true },
-        { say: "**Schematic** draws the circuit.", at: { role: "tab", name: "Schematic" }, do: "click", shot: "after" },
+        { say: "The summary counts gates and flip-flops. **Latches** should nearly always be 0: a latch usually means an `if` or `case` that forgot something.", at: { text: "Latches" }, shot: true },
+        { say: "**Schematic** draws the circuit.", at: { role: "tab", name: "Schematic" }, do: "click", see: { role: "img", name: "Schematic of" }, shot: "after" },
         { say: "**FPGA** shows how much of a real chip it would use. If you wrote a state machine, **FSM** draws its states.", at: { role: "tab", name: "FPGA" }, do: "click" },
       ],
     },
@@ -115,7 +115,7 @@ const chapter: Chapter = {
         { say: "Press **Board**. Your design becomes gates, and its ports become switches and lights.", at: { role: "button", name: "Board", exact: true }, do: "click", see: { role: "button", name: "Power cycle" } },
         { say: "Turn on `en`, so the counter counts.", at: { role: "button", name: "en[0]" }, do: "click" },
         { say: "Press **Step** for one clock cycle, and watch the outputs.", at: { role: "button", name: "Step", exact: true }, do: "click", shot: true },
-        { say: "Press **Run** to let the clock go by itself. You can change its speed beside it.", at: { role: "button", name: "Run", exact: true }, do: "click", shot: "after" },
+        { say: "Press **Run** to let the clock go by itself. You can change its speed beside it.", at: { role: "button", name: "Run", exact: true }, do: "click", see: { role: "button", name: "Pause", exact: true }, shot: "after" },
       ],
     },
     {
@@ -123,9 +123,8 @@ const chapter: Chapter = {
       why: "A testbench tries some inputs. A proof covers every possible one.",
       steps: [
         { say: "Press **Prove**.", at: { role: "button", name: "Prove" }, do: "click", see: { role: "button", name: "Load a working example" } },
-        { say: "You say what must always be true, with `assert`. Load the example: a counter that must never go past 9.", at: { role: "button", name: "Load a working example" }, do: "click", browser: { asks: "Replace both editors with the formal example" }, shot: true },
-        { say: "Press **Run again**.", at: { role: "button", name: "Run again" }, do: "click", see: { text: "Every assertion holds" } },
-        { say: "**Proved** means there is no input that breaks it, ever. If there is one, you get the shortest way to reach it, as a waveform.", at: { text: "Every assertion holds" }, shot: true },
+        { say: "You say what must always be true, with `assert`. Load the example, a counter that must never go past 9. It's checked straight away.", at: { role: "button", name: "Load a working example" }, do: "click", browser: { asks: "Replace both editors with the formal example" }, see: { text: "Every assertion holds" }, shot: true },
+        { say: "**Proved** means there is no input that breaks it, ever. If there is one, you get the shortest way to reach it, as a waveform. After you change something, press **Run again**.", at: { text: "Every assertion holds" }, shot: true },
       ],
     },
     {

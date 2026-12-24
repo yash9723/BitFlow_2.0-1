@@ -1,4 +1,32 @@
 {
+ "/guide/sandbox/ask-the-ai-2.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/chip-numbers-2.webp": [
+  1118,
+  400
+ ],
+ "/guide/sandbox/chip-numbers-4.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/clock-crossings-2.webp": [
+  990,
+  400
+ ],
+ "/guide/sandbox/debugger-7.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/debugger-8.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/download-files-2.webp": [
+  860,
+  400
+ ],
  "/guide/sandbox/first-simulation-1.webp": [
   860,
   400
@@ -16,6 +44,138 @@
   400
  ],
  "/guide/sandbox/first-simulation-8.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/fix-an-error-3.webp": [
+  1366,
+  400
+ ],
+ "/guide/sandbox/generate-a-testbench-1.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/make-a-report-3.webp": [
+  900,
+  400
+ ],
+ "/guide/sandbox/more-files-2.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/other-languages-2.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/prove-it-2.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/prove-it-3.webp": [
+  1092,
+  400
+ ],
+ "/guide/sandbox/read-a-waveform-6.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/read-a-waveform-8.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/regression-tests-6.webp": [
+  1118,
+  400
+ ],
+ "/guide/sandbox/same-behaviour-4.webp": [
+  1118,
+  400
+ ],
+ "/guide/sandbox/save-a-project-1.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/save-a-project-3.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/see-the-gates-2.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/see-the-gates-3.webp": [
+  1116,
+  740
+ ],
+ "/guide/sandbox/set-up-the-editor-2.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/share-a-link-1.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/start-from-a-template-1.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/virtual-board-3.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/virtual-board-4.webp": [
+  860,
+  400
+ ],
+ "/guide/sandbox/work-in-pairs-3.webp": [
+  860,
+  400
+ ],
+ "/guide/start/dashboard-1.webp": [
+  860,
+  400
+ ],
+ "/guide/start/dashboard-2.webp": [
+  860,
+  400
+ ],
+ "/guide/start/dashboard-5.webp": [
+  860,
+  400
+ ],
+ "/guide/start/find-anything-2.webp": [
+  860,
+  400
+ ],
+ "/guide/start/first-problem-3.webp": [
+  860,
+  400
+ ],
+ "/guide/start/first-problem-4.webp": [
+  860,
+  400
+ ],
+ "/guide/start/first-problem-6.webp": [
+  860,
+  400
+ ],
+ "/guide/start/get-help-1.webp": [
+  860,
+  400
+ ],
+ "/guide/start/look-around-1.webp": [
+  860,
+  400
+ ],
+ "/guide/start/look-around-3.webp": [
+  860,
+  400
+ ],
+ "/guide/start/sign-up-4.webp": [
+  860,
+  400
+ ],
+ "/guide/start/sign-up-7.webp": [
   860,
   400
  ]

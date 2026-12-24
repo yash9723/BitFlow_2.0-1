@@ -2,7 +2,7 @@
 /**
  * components/guide/Tour.tsx — a guide task on the page it's about: a ring round the real control and a card that says what to do. The
  * person does every step themselves; the tour only watches, and moves on when what the step promises is there (lib/guide/types.ts).
- * Loaded by TourLoader.tsx. Where it is, is kept in this tab only.
+ * Above everything else, so it can point into the search box (z-100) and dialogs. Loaded by TourLoader.tsx. Where it is, is kept in this tab only.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -33,7 +33,7 @@ export default function Tour({ id, onClose }: { id: string; onClose: () => void 
   const [at, setAt] = useState(() => { try { const s = JSON.parse(sessionStorage.getItem(TOUR_KEY) ?? "{}"); return s.id === id ? Number(s.at) || 0 : 0; } catch { return 0; } });
   const [box, setBox] = useState<Box | null>(null), [acted, setActed] = useState(false), moved = useRef(-1), card = useRef<HTMLDivElement>(null);
   const step = task?.steps[at], last = !!task && at === task.steps.length - 1, finished = last && acted;
-  const signIn = usePathname() === "/login" && !task?.page.startsWith("/login"), typing = typeof step?.do === "object" && "fill" in step.do;
+  const signIn = usePathname() === "/login" && !task?.page.startsWith("/login"), typing = typeof step?.do === "object" && ("fill" in step.do || "edit" in step.do);
   const target = signIn ? undefined : finished && step?.see ? step.see : step?.at;      // pressing a button can rename it, so then follow what it became
   const go = useCallback((n: number) => { setAt(n); setActed(false); }, []);
 
@@ -73,8 +73,8 @@ export default function Tour({ id, onClose }: { id: string; onClose: () => void 
   const pad = 6, wide = Math.min(360, window.innerWidth - 24);
   return (
     <div data-guide-tour className="font-display font-normal">
-      {box && <div aria-hidden className="pointer-events-none fixed z-[90] rounded-lg border-2 border-phosphor shadow-[0_0_0_4px_rgb(var(--bf-phosphor)/.2)] motion-safe:transition-all motion-safe:duration-200" style={{ left: box.x - pad, top: box.y - pad, width: box.w + 2 * pad, height: box.h + 2 * pad }} />}
-      <div ref={card} tabIndex={-1} role="dialog" aria-label={`Guide: ${task.title}`} className="fixed z-[91] rounded-xl border border-rim bg-pit p-4 text-[15px] leading-relaxed text-pale shadow-2xl outline-none"
+      {box && <div aria-hidden className="pointer-events-none fixed z-[110] rounded-lg border-2 border-phosphor shadow-[0_0_0_4px_rgb(var(--bf-phosphor)/.2)] motion-safe:transition-all motion-safe:duration-200" style={{ left: box.x - pad, top: box.y - pad, width: box.w + 2 * pad, height: box.h + 2 * pad }} />}
+      <div ref={card} tabIndex={-1} role="dialog" aria-label={`Guide: ${task.title}`} className="fixed z-[111] rounded-xl border border-rim bg-pit p-4 text-[15px] leading-relaxed text-pale shadow-2xl outline-none"
         style={{ width: wide, ...place(box, wide, tall, !step.do) }}>
         <div className="flex items-baseline justify-between gap-3 text-[13px] text-ghost"><span>{task.title}</span><span className="tabular-nums">{at + 1} of {task.steps.length}</span></div>
         <p aria-live="polite" className="mt-2">{signIn ? "Sign in, or make a free account. Then this carries on from here." : <Rich text={step.say} />}</p>

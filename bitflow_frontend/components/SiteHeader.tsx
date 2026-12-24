@@ -159,7 +159,8 @@ export function NavMenuButton({ className = "" }: { className?: string }) {
             className={`w-7 h-7 shrink-0 flex items-center justify-center rounded-lg border border-rim text-ghost hover:text-bright hover:border-muted ${className}`}>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" /></svg>
     </button>
-    <HelpButton />
+    {/* These bars are full on a phone; the menu has the guide. */}
+    <HelpButton className="hidden lg:flex" />
   </>);
 }
 
