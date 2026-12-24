@@ -161,4 +161,17 @@ The after-layout leaderboards work again too.`,
 
 Looking around needs no account.`,
   },
+  {
+    id: "open-door",
+    kind: "feature",
+    publishedAt: "2026-12-24T09:14:00Z",
+    title: "Show a friend: the new home page runs a real chip",
+    body: `bitflowvlsi.com now opens with a finished chip layout running beside the Verilog it came from. Press its inputs, pause it, or step it one clock cycle at a time.
+
+- Below it, two robots fight in Gate Sumo, Snake plays itself on a CPU, and today's wave is waiting
+- Everything a visitor is offered opens without an account, so a link is all a friend needs
+- Gate Sumo now runs smoothly on computers without a graphics card, with the ring seen from above
+
+You're signed in, so you go straight to your dashboard. To see it yourself, open the site in a private window.`,
+  },
 ];
