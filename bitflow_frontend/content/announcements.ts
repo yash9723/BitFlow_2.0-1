@@ -187,4 +187,17 @@ You're signed in, so you go straight to your dashboard. To see it yourself, open
 
 If you're under 18, a picture shows "Student" with a short code, just like the page does.`,
   },
+  {
+    id: "how-the-chip-works",
+    kind: "feature",
+    publishedAt: "2026-12-24T16:44:00Z",
+    title: "Break a cell on the chip, and see if we notice",
+    body: `There's a new page that shows how the Living Chip works. It follows one small counter from nine lines of Verilog to the cells running in your browser.
+
+- See which cells are logic, which are registers, and how the clock reaches all of them
+- Click any cell to break it. The page tells you which clock cycle gave it away
+- We broke every cell of 13 tiles, twice: 4,058 broken chips. The check that guards the chip now notices 98.9% of them
+
+It's at the top of the Living Chip page, under "How it works". No account needed.`,
+  },
 ];
