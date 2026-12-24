@@ -56,11 +56,15 @@ export function renderMarkdown(md: string): React.ReactNode {
     });
   };
 
-  /** This line, and the ones after it for as long as a ** or ` it opened isn't closed yet. */
+  /** This line, with the next few when a ** or ` it opens is closed on one of them. One that's never closed, as in `timescale, is left alone. */
   const whole = (text: string): string => {
     const open = (t: string) => t.split("**").length % 2 === 0 || t.split("`").length % 2 === 0;
-    while (open(text) && i + 1 < lines.length && lines[i + 1].trim() && !/^(```|\||#|[-*] )/.test(lines[i + 1])) text += ` ${lines[++i].trim()}`;
-    return text;
+    let joined = text;
+    for (let k = 1; open(joined) && k <= 4; k++) {
+      const next = lines[i + k]; if (!next?.trim() || /^(```|\||#|\s*[-*] )/.test(next)) return text;
+      joined += ` ${next.trim()}`; if (!open(joined)) i += k;
+    }
+    return open(joined) ? text : joined;
   };
 
   while (i < lines.length) {
@@ -91,7 +95,7 @@ export function renderMarkdown(md: string): React.ReactNode {
       }
       const rows = tableLines
         .filter((l) => !l.match(/^\|[-| :]+\|$/))
-        .map((l) => l.split(/(?<!\\)\|/).filter((_, idx, arr) => idx > 0 && idx < arr.length - 1).map((c) => c.trim().replace(/\\\|/g, "|")));
+        .map((l) => l.replace(/\\\|/g, "&#124;").split("|").filter((_, idx, arr) => idx > 0 && idx < arr.length - 1).map((c) => c.trim().replace(/&#124;/g, "|")));
       out.push(
         <div key={i} className="my-3 overflow-x-auto">
           <table className="w-full border-collapse font-mono text-[9px]">
@@ -123,8 +127,9 @@ export function renderMarkdown(md: string): React.ReactNode {
     if (line.startsWith("### ")) { out.push(<h3 key={i} className="font-mono text-[11px] font-semibold text-pale mt-3 mb-1.5">{line.slice(4)}</h3>); i++; continue; }
 
     // List item
-    if (line.startsWith("- ") || line.startsWith("* ")) {
-      out.push(<li key={i} className="font-mono text-[10px] text-ghost ml-4 list-disc leading-relaxed">{inlineFormat(whole(line.slice(2)))}</li>);
+    const item = /^(\s*)[-*] (.*)$/.exec(line);
+    if (item) {   // an indented one is a point under a point
+      out.push(<li key={i} className={`font-mono text-[10px] text-ghost ${item[1].length > 1 ? "ml-8 list-[circle]" : "ml-4 list-disc"} leading-relaxed`}>{inlineFormat(whole(item[2]))}</li>);
       i++; continue;
     }
 
