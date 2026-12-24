@@ -19,7 +19,7 @@ import Link from "next/link";
 import { SiteLinks } from "@/components/SiteFooter";
 import { useAuth } from "@/hooks/useAuth";
 import AsciiChips from "@/components/AsciiChips";
-import WhenNear from "@/components/home/WhenNear";
+import WhenNear, { Waiting } from "@/components/home/WhenNear";
 import type { HomeTile } from "@/lib/chip/home";
 
 /** Only pages a visitor can open: the Sandbox and the Arena ask for an account. */
@@ -153,8 +153,8 @@ function Pinout({ chapters }: { chapters: number }) {
 /** Loaded on its own, so the page's first load doesn't carry the programs. The box keeps its place. */
 const CorePreview = dynamic(() => import("@/components/core/CorePreview"), { ssr: false, loading: () => <div className="aspect-[380/416] rounded-xl bg-[#14171c]" /> });
 const LiveTile = dynamic(() => import("@/components/home/LiveTile"), { ssr: false, loading: () => <p className="w-full text-center text-small text-ghost">Powering up the chip…</p> });
-const SumoPreview = dynamic(() => import("@/components/home/Previews").then((m) => m.SumoPreview), { ssr: false });
-const WavePreview = dynamic(() => import("@/components/home/Previews").then((m) => m.WavePreview), { ssr: false });
+const SumoPreview = dynamic(() => import("@/components/home/Previews").then((m) => m.SumoPreview), { ssr: false, loading: Waiting });
+const WavePreview = dynamic(() => import("@/components/home/Previews").then((m) => m.WavePreview), { ssr: false, loading: Waiting });
 
 /** A thing that's running, then what it is and the way in. */
 function Open({ className, title, children, href, link, live }: { className: string; title: string; children: ReactNode; href: string; link: string; live: ReactNode }) {
@@ -220,9 +220,10 @@ export default function LandingPage({ facts, tiles }: { facts: HomeFacts; tiles:
 
       {/* Hero: the claim, then the thing itself. Chips drift in the space to the right of the words and pass under the bench. */}
       <div className="relative">
-        <AsciiChips className="absolute inset-0 opacity-30 [mask-image:linear-gradient(90deg,transparent_52%,black_76%)]" />
+        <AsciiChips className="absolute inset-0 opacity-25 [mask-image:linear-gradient(90deg,transparent_52%,black_76%)]" />
         <section className={`relative z-10 ${WRAP} pt-10 md:pt-12 pb-20`}>
-          <h1 className="font-pixel text-pixel-3 sm:text-pixel-4 text-bright">
+          {/* One line from lg up, also in the fallback font: wrapping until the pixel font arrives would move the whole page. */}
+          <h1 className="font-pixel text-pixel-3 sm:text-pixel-4 lg:whitespace-nowrap text-bright">
             {SITE_TAGLINE}.
           </h1>
           {/* Beside each other from lg up, so the running chip below is on a laptop's first screen. */}

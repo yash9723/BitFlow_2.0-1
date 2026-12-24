@@ -60,7 +60,7 @@ export default function LiveTile({ tile, name, start, tip }: { tile: Tile; name:
         <p className="mt-5 font-mono text-caption text-phosphor">out</p>
         <div className="mt-1.5 flex gap-1.5">{BITS.map((b) => { const on = out >> b & 1; return (
           <span key={b} className={`${BIT} grid place-items-center rounded-full ${on ? "border-phosphor bg-phosphor/25 text-bright" : "border-rim bg-void text-ghost"}`}>{on}</span>); })}</div>
-        <p className="mt-2 font-mono text-caption tabular-nums text-ghost">{out}</p>
+        <p data-testid="tile-out" className="mt-2 font-mono text-caption tabular-nums text-ghost">{out}</p>
         <p className="mt-4 max-w-[34ch] text-small text-pale">{tip}</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className={BUTTON} onClick={() => setPlaying(!playing)}>{playing ? "Pause" : "Run"}</button>

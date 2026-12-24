@@ -16,7 +16,7 @@ export function SumoPreview() {
     const [a, b] = CARD[n % CARD.length].map((id) => { const h = HOUSE.find((x) => x.id === `house-${id}`)!, r = robotFrom(unpackNet(h.net)); if (!r.ok) throw new Error(r.error); return { name: h.name, owner: `${h.gates} gates`, colour: h.colour, robot: r.robot }; });
     return { a, b, bouts: STARTS.map((_, start): Played => { const f = fight(start, a.robot, b.robot); return { start, ending: f.ending, tapes: f.tapes }; }) };
   }, [n]);
-  return <BoutPlayer a={a} b={b} bouts={bouts} autoPlay bare onDone={() => setN(n + 1)} />;
+  return <div data-theme="dark" className="rounded-xl bg-void text-bright">{/* dark in either theme: the robots' colours are picked for it */}<BoutPlayer a={a} b={b} bouts={bouts} autoPlay bare onDone={() => setN(n + 1)} /></div>;
 }
 
 /** Today's puzzle, as far as anyone gets to see it. */
