@@ -1,0 +1,12 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -t, tiletrial, .]
+  - name: gcr.io/cloud-builders/docker
+    args: [create, --name, trialbox, tiletrial]
+  - name: gcr.io/cloud-builders/docker
+    args: [cp, "trialbox:/workspace/out", "/workspace/result"]
+artifacts:
+  objects:
+    location: "gs://bitflow-513606_cloudbuild/tile-mid/"
+    paths: ["result/*"]
+timeout: 1800s

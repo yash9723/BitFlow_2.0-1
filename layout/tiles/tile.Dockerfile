@@ -1,0 +1,5 @@
+FROM us-east4-docker.pkg.dev/bitflow-513606/cloud-run-source-deploy/bitflow-layout-tools:3.0.4
+COPY group passwd /etc/
+COPY . /workspace
+USER 0:0
+RUN ["python3", "/workspace/run.py", "mid", "120"]

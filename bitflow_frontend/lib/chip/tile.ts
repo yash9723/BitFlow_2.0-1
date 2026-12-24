@@ -9,6 +9,8 @@ import table from "./cells.json";
 interface CellInfo { i: string[]; o: Record<string, string>; ff?: { q: string[]; clocked_on: string; next_state: string; clear?: string; preset?: string }; latch?: unknown; gate?: string; w: Record<string, number> }
 export const CELLS = table as unknown as Record<string, CellInfo>;
 export const PORTS: Record<string, { direction: "input" | "output"; width: number }> = { clk: { direction: "input", width: 1 }, rst: { direction: "input", width: 1 }, in: { direction: "input", width: 8 }, out: { direction: "output", width: 8 } };
+/** Every tile is this square, in µm: the outline its layout is given. */
+export const TILE_UM = 120;
 /** Cells that carry no logic: they hold the chip together, and fill every gap between the others. Not kept. */
 const SUPPORT = /^(tap|fill|decap|diode)/;
 
@@ -28,24 +30,28 @@ export function readTile(nl: string, def: string): Tile {
   };
   const units = Number(/UNITS DISTANCE MICRONS (\d+)/.exec(def)?.[1] ?? 1000), die = /DIEAREA \( (\d+) (\d+) \) \( (\d+) (\d+) \)/.exec(def);
   if (!die) throw new Error("The layout has no die area.");
+  const w = (Number(die[3]) - Number(die[1])) / units, h = (Number(die[4]) - Number(die[2])) / units;
+  if (w !== TILE_UM || h !== TILE_UM) throw new Error(`A tile is ${TILE_UM} µm square; this layout is ${w} × ${h}.`);
   const at = new Map<string, [number, number]>();
   for (const m of def.slice(def.indexOf("\nCOMPONENTS"), def.indexOf("\nEND COMPONENTS")).matchAll(/^\s*- (\S+) \S+ .*?\+ (?:PLACED|FIXED) \( (-?\d+) (-?\d+) \)/gm)) at.set(m[1].replace(/\\/g, ""), [Number(m[2]) / units, Number(m[3]) / units]);
   // two names for one net
   const same = new Map<number, number>(), root = (n: number): number => (same.has(n) ? root(same.get(n)!) : n);
   for (const m of nl.matchAll(/^\s*assign\s+(.+?)\s*=\s*(.+?)\s*;/gm)) same.set(net(m[1]), root(net(m[2])));
-  const cells: TileCell[] = [];
+  const cells: TileCell[] = []; let seen = 0;
   for (const m of nl.matchAll(new RegExp(String.raw`^\s*sky130_fd_sc_hd__(\w+?)(?:_(\d+))?\s+(${ID})\s*\(([\s\S]*?)\);`, "gm"))) {
     const [, kind, drive = "", name, pins] = m, p = at.get(name.trim().replace(/\\/g, ""));
     if (!p) throw new Error(`The layout has no place for ${name.trim()}.`);
     const c = CELLS[kind];
+    seen++;
     if (SUPPORT.test(kind)) continue;
     if (!c) throw new Error(`Unknown cell ${kind}.`);
     if (c.latch || c.gate) throw new Error("A tile can't hold latches or gated clocks: use registers on the rising edge of clk.");
     const wired = new Map([...pins.matchAll(/\.(\w+)\s*\(([^()]*)\)/g)].map((x) => [x[1], x[2]]));
     cells.push([kind, drive, p[0], p[1], ...pinsOf(kind).map((pin) => (wired.get(pin)?.trim() ? net(wired.get(pin)!) : c.o[pin] !== undefined ? net(`${name.trim()}.${pin}`) : 0))]);
   }
+  if (seen !== at.size) throw new Error(`The layout places ${at.size} cells and its netlist names ${seen}.`);      // nothing skipped
   const ports = Object.fromEntries(Object.entries(PORTS).map(([name, { width }]) => [name, Array.from({ length: width }, (_, i) => root(net(width === 1 ? name : `${name}[${i}]`)))]));
-  return { v: 1, w: (Number(die[3]) - Number(die[1])) / units, h: (Number(die[4]) - Number(die[2])) / units, ports, nets: number.size, cells: cells.map((c) => [c[0], c[1], c[2], c[3], ...(c.slice(4) as number[]).map(root)]) };
+  return { v: 1, w, h, ports, nets: number.size, cells: cells.map((c) => [c[0], c[1], c[2], c[3], ...(c.slice(4) as number[]).map(root)]) };
 }
 
 type Fn = { op: "var"; v: string } | { op: "!"; a: Fn } | { op: "&" | "|" | "^"; a: Fn; b: Fn } | { op: "const"; v: 0 | 1 };
