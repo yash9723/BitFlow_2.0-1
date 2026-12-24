@@ -174,4 +174,17 @@ Looking around needs no account.`,
 
 You're signed in, so you go straight to your dashboard. To see it yourself, open the site in a private window.`,
   },
+  {
+    id: "share-pictures",
+    kind: "feature",
+    publishedAt: "2026-12-24T09:52:00Z",
+    title: "Post a link, and it shows your actual chip",
+    body: `Links to BitFlow now come with a picture of the thing itself, drawn when someone opens them.
+
+- Your tile on the Living Chip shows your real layout, with the cells that just switched lit up. The share buttons are beside it when you pick your tile
+- A Gate Sumo match shows the path each robot took, without giving away who wins
+- A Core League race shows both times side by side, and a wave shows the day's puzzle
+
+If you're under 18, a picture shows "Student" with a short code, just like the page does.`,
+  },
 ];
