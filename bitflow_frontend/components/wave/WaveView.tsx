@@ -6,14 +6,14 @@ import { CYCLES, type Puzzle } from "@/lib/wave/game";
 const LEFT = 46, ROW = 40, PAD = 7, TOP = 18;
 interface Lane { name: string; width: number; values: (number | null)[]; colour: string; thick?: boolean; /** Tints under single cycles. */ marks?: (string | null)[] }
 
-export default function WaveView({ p, y, yours }: { p: Puzzle; /** y in the cycles known so far. */ y: number[]; /** The typed line's wave, when it can be read. */ yours: number[] | null }) {
+export default function WaveView({ p, y, yours }: { p: Puzzle; /** y in the cycles known so far. */ y: number[]; /** The typed line's wave, when it can be read. Left out: no row for it. */ yours?: number[] | null }) {
   const box = useRef<HTMLDivElement>(null), [w, setW] = useState(680);
   useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); setW(el.clientWidth); return () => ro.disconnect(); }, []);
   const cell = Math.max(14, (w - LEFT - 2) / CYCLES), X = (t: number) => LEFT + t * cell;
   const lanes: Lane[] = [
     ...p.inputs.map((i): Lane => ({ name: i.name, width: i.width, values: i.wave, colour: "rgb(var(--bf-info))" })),
     { name: "y", width: p.width, values: Array.from({ length: CYCLES }, (_, t) => y[t] ?? null), colour: "rgb(var(--bf-phosphor))", thick: true },
-    { name: "yours", width: p.width, values: yours ?? Array(CYCLES).fill(null), colour: "rgb(var(--bf-pale))", marks: yours?.map((v, t) => (t >= y.length ? null : v === y[t] ? "rgb(var(--bf-phosphor) / .16)" : "rgb(var(--bf-danger) / .3)")) },
+    ...(yours === undefined ? [] : [{ name: "yours", width: p.width, values: yours ?? Array(CYCLES).fill(null), colour: "rgb(var(--bf-pale))", marks: yours?.map((v, t) => (t >= y.length ? null : v === y[t] ? "rgb(var(--bf-phosphor) / .16)" : "rgb(var(--bf-danger) / .3)")) }]),
   ];
   const clocked = p.kind === "reg", height = TOP + (lanes.length + +clocked) * ROW + 4;
   /** A one-bit wave, or a bus as boxes with the value in them. Cycles nobody knows yet are left out. */
@@ -31,7 +31,7 @@ export default function WaveView({ p, y, yours }: { p: Puzzle; /** y in the cycl
   };
   return (
     <div ref={box} className="font-mono text-bright">
-      <svg width="100%" height={height} role="img" aria-label={`${lanes.slice(0, -1).map((l) => `${l.name}: ${l.values.map((v) => v ?? "unknown").join(" ")}`).join(". ")}.`}>
+      <svg width="100%" height={height} role="img" aria-label={`${lanes.filter((l) => l.name !== "yours").map((l) => `${l.name}: ${l.values.map((v) => v ?? "unknown").join(" ")}`).join(". ")}.`}>
         <defs><pattern id="wave-unknown" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="rgb(var(--bf-rim) / .25)" /><rect width="1.6" height="7" fill="rgb(var(--bf-rim))" /></pattern></defs>
         {Array.from({ length: CYCLES + 1 }, (_, t) => <line key={t} x1={X(t)} x2={X(t)} y1={TOP} y2={height - 4} stroke="rgb(var(--bf-rim) / .7)" strokeWidth={t % 4 ? 0.6 : 1.2} />)}
         {Array.from({ length: CYCLES }, (_, t) => <text key={t} x={X(t + 0.5)} y={11} textAnchor="middle" fontSize={10} className="fill-dim">{cell > 19 || t % 2 === 0 ? t : ""}</text>)}

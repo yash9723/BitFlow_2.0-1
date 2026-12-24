@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { HOME_TILES } from "@/lib/chip/home";
 import { MAX_WEIGHT, STARTER, checkTile, codeProblem, nameProblem, spot } from "@/lib/chip/rules";
 import { runTile } from "@/lib/chip/run";
 import { differs, house, unpack } from "@/lib/chip/server";
@@ -82,6 +83,7 @@ async function synthesized() {
   const { runYosys } = await import(pathToFileURL(process.env.YOWASP_YOSYS).href);
   const gates = async (code: string) => { const n: any = await synthesize(runYosys, "gates", code); if (!n.ok) throw new Error(n.error); return { ports: n.ports, cells: n.cells } as BoardNetlist; };
   assert.ok(checkTile(await gates(STARTER)).ok, "the starter fits");
+  for (const t of HOME_TILES) assert.equal(differs(t.tile, await gates(t.code), 20_000), null, `the home page's ${t.tab} is the code beside it`);
   const mod = (body: string, ports = "input clk, rst, input [7:0] in, output reg [7:0] out") => `module tile (${ports}); ${body} endmodule`;
   for (const [what, code, why] of [
     ["the falling edge", mod("always @(negedge clk) out <= in;"), /rising edge/], ["clk as data", mod("always @(posedge clk) out <= in; ", "input clk, rst, input [7:0] in, output reg [7:0] out").replace("out <= in", "out <= in ^ {8{clk}}"), /rising edge/],

@@ -50,7 +50,7 @@ function drawScope(g: CanvasRenderingContext2D, w: number, film: Film, sides: [S
   });
 }
 
-export default function BoutPlayer({ a, b, bouts, autoPlay = false, onDone }: { a: Side; b: Side; bouts: Played[]; autoPlay?: boolean; /** The last bout has been watched to its end. */ onDone?: () => void }) {
+export default function BoutPlayer({ a, b, bouts, autoPlay = false, bare = false, onDone }: { a: Side; b: Side; bouts: Played[]; autoPlay?: boolean; /** Only the ring and Play, without the results, the time line and the traces. */ bare?: boolean; /** The last bout has been watched to its end. */ onDone?: () => void }) {
   const host = useRef<HTMLDivElement>(null), show = useRef<Show | null>(null), scope = useRef<HTMLCanvasElement>(null), head = useRef<HTMLDivElement>(null), clock = useRef<HTMLSpanElement>(null), slider = useRef<HTMLInputElement>(null);
   const [n, setN] = useState(0), [playing, setPlaying] = useState(false), [speed, setSpeed] = useState(1), [ended, setEnded] = useState(false), [flat, setFlat] = useState(false);
   const bout = bouts[Math.min(n, bouts.length - 1)];
@@ -118,12 +118,12 @@ export default function BoutPlayer({ a, b, bouts, autoPlay = false, onDone }: { 
 
       <div className="flex flex-wrap items-center gap-2 px-4 pt-2">
         <button type="button" className={`${btn} min-w-[4.5rem] border-phosphor/50 text-phosphor hover:border-phosphor hover:text-phosphor`} onClick={press}>{playing ? "Pause" : "Play"}</button>
-        <div role="group" aria-label="Bout" className="flex flex-wrap gap-1">
+        {!bare && <div role="group" aria-label="Bout" className="flex flex-wrap gap-1">
           {bouts.map((x, i) => <button key={i} type="button" aria-pressed={i === n} title={STARTS[x.start].name} onClick={() => { if (i === n) seek(0); else setN(i); }} className={`rounded-md border px-2.5 py-1.5 text-[13px] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor ${i === n ? "border-ghost bg-rim/40 text-bright" : "border-rim text-pale hover:border-ghost hover:text-bright"}`}>{STARTS[x.start].name}<span className="ml-1.5 tabular-nums text-ghost">{SHORT[x.ending]}</span></button>)}
-        </div>
+        </div>}
       </div>
 
-      <div className="px-4 pb-4 pt-3">
+      {bare ? <div className="pb-4" /> : <div className="px-4 pb-4 pt-3">
         <div className="flex items-center">
           <span ref={clock} style={{ width: LABEL }} className="shrink-0 font-mono text-[13px] tabular-nums text-pale">0.0 s</span>
           <input ref={slider} type="range" min={0} max={film.frames.length - 1} defaultValue={0} aria-label="Time in this bout" onChange={(e) => { setPlaying(false); seek(+e.target.value); }} className="block min-w-0 flex-1 accent-phosphor" />
@@ -135,7 +135,7 @@ export default function BoutPlayer({ a, b, bouts, autoPlay = false, onDone }: { 
             <div ref={head} className="pointer-events-none h-full"><span className="block h-full w-px bg-bright/70" /></div>
           </div>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 /**
  * components/HomePage.tsx — the landing page (mounted by app/page.tsx, which also owns its metadata and
- * structured data). Top to bottom: the bench (a Verilog module beside the waveform it produces), what you
- * work with, the learning path, the Academy's topics as the pins of a chip, questions, and the way in.
+ * structured data). Top to bottom: a finished chip tile running beside its Verilog, four things to open without an
+ * account (each running here too), what you work with, the learning path, the Academy's topics as the pins of a
+ * chip, questions, and the way in. A visitor's first button that isn't "sign up" must lead somewhere open to them.
  * The path and the questions come from lib/home-path.ts and lib/home-faq.ts, which also feed the page's
  * structured data, so keep rendering every item of both.
  */
@@ -11,87 +12,32 @@ import SocialLinks from "@/components/SocialLinks";
 import { HOME_FAQ } from "@/lib/home-faq";
 import { type HomeFacts, homePath } from "@/lib/home-path";
 import { SITE_TAGLINE } from "@/lib/site";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { SiteLinks } from "@/components/SiteFooter";
 import { useAuth } from "@/hooks/useAuth";
 import AsciiChips from "@/components/AsciiChips";
+import WhenNear from "@/components/home/WhenNear";
+import type { HomeTile } from "@/lib/chip/home";
 
+/** Only pages a visitor can open: the Sandbox and the Arena ask for an account. */
 const NAV_LINKS = [
-  { label: "Sandbox IDE", href: "/sandbox" },
-  { label: "Learning", href: "/learn" },
+  { label: "Learn", href: "/learn" },
   { label: "Academy", href: "/academy" },
-  { label: "Arena", href: "/arena" },
-  { label: "About", href: "/about" },
+  { label: "Problems", href: "/problems" },
+  { label: "Board Lab", href: "/lab" },
+  { label: "Studio", href: "/studio" },
+  { label: "Living Chip", href: "/chip" },
 ];
 
 const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor";
 const PRIMARY = `inline-block px-6 py-3 rounded-md bg-phosphor text-void text-body font-semibold hover:bg-phosphor-glow transition-colors ${FOCUS}`;
 
-/* ── The bench: three small modules, each with the waveform it produces ───────────────────────────── */
+const LINK = `text-pale underline underline-offset-4 decoration-rim hover:text-bright hover:decoration-phosphor transition-colors ${FOCUS}`;
 
-interface Signal {
-  name: string;
-  /** clk is drawn as a clock; inputs are what you drive, outputs what the module answers with. */
-  role: "clk" | "in" | "out";
-  /** A multi-bit value, drawn as labelled cells instead of a high/low line. */
-  bus?: boolean;
-  /** One value per clock cycle. */
-  v: number[];
-}
-
-const EXAMPLES: { tab: string; code: string; signals: Signal[] }[] = [
-  {
-    tab: "4-bit counter",
-    code: `module counter(
-  input            clk, rst,
-  output reg [3:0] q
-);
-  always @(posedge clk)
-    if (rst) q <= 0;
-    else     q <= q + 1;
-endmodule`,
-    signals: [
-      { name: "clk", role: "clk", v: [] },
-      { name: "rst", role: "in", v: [1, 0, 0, 0, 0, 0, 0, 0] },
-      { name: "q[3:0]", role: "out", bus: true, v: [0, 1, 2, 3, 4, 5, 6, 7] },
-    ],
-  },
-  {
-    tab: "2-to-1 mux",
-    code: `module mux2(
-  input  a, b, sel,
-  output y
-);
-  assign y = sel ? b : a;
-endmodule`,
-    signals: [
-      { name: "a", role: "in", v: [0, 1, 1, 0, 1, 0, 0, 1] },
-      { name: "b", role: "in", v: [1, 1, 0, 0, 1, 1, 0, 0] },
-      { name: "sel", role: "in", v: [0, 0, 0, 0, 1, 1, 1, 1] },
-      { name: "y", role: "out", v: [0, 1, 1, 0, 1, 1, 0, 0] },
-    ],
-  },
-  {
-    tab: "Rising-edge detector",
-    code: `module rise(
-  input  clk, d,
-  output pulse
-);
-  reg q;
-  always @(posedge clk) q <= d;
-  assign pulse = d & ~q;
-endmodule`,
-    signals: [
-      { name: "clk", role: "clk", v: [] },
-      { name: "d", role: "in", v: [0, 0, 1, 1, 1, 0, 1, 1] },
-      { name: "q", role: "out", v: [0, 0, 0, 1, 1, 1, 0, 1] },
-      { name: "pulse", role: "out", v: [0, 0, 1, 0, 0, 0, 1, 0] },
-    ],
-  },
-];
+/* ── The bench: a short design, and the chip it became, running ─────────────────────────────────── */
 
 const CODE_TOKEN = /(\b(?:module|endmodule|input|output|reg|always|posedge|assign|if|else)\b|\b\d+\b)/;
 
@@ -108,71 +54,16 @@ function Code({ source }: { source: string }) {
   );
 }
 
-// Waveform geometry, in the SVG's own units.
-const CYCLES = 8, CYCLE_W = 44, LEFT = 84, ROW = 38, HIGH = 9, LOW = 27;
-const WAVE_W = LEFT + CYCLES * CYCLE_W + 10;
-const level = (bit: number) => (bit ? HIGH : LOW);
-
-/** A one-bit signal as a path: a clock ticks every cycle, anything else holds its value for the cycle. */
-function trace({ role, v }: Signal) {
-  let d = "";
-  for (let i = 0; i < CYCLES; i++) {
-    const x = LEFT + i * CYCLE_W, to = i ? "L" : "M";
-    d += role === "clk"
-      ? `${to}${x},${LOW} L${x},${HIGH} L${x + CYCLE_W / 2},${HIGH} L${x + CYCLE_W / 2},${LOW} L${x + CYCLE_W},${LOW} `
-      : `${to}${x},${level(v[i])} L${x + CYCLE_W},${level(v[i])} `;
-  }
-  return d;
-}
-
-function Waveform({ signals, label }: { signals: Signal[]; label: string }) {
-  const bottom = signals.length * ROW;
-  return (
-    <svg viewBox={`0 0 ${WAVE_W} ${bottom + 20}`} className="w-full min-w-[400px] h-auto font-mono" role="img" aria-label={label}>
-      {Array.from({ length: CYCLES + 1 }, (_, i) => (
-        <line key={i} x1={LEFT + i * CYCLE_W} x2={LEFT + i * CYCLE_W} y1={0} y2={bottom} stroke="#22232d" strokeDasharray="2 4" />
-      ))}
-      {signals.map((s, row) => {
-        const color = s.role === "out" ? "#00e87a" : s.role === "clk" ? "#80839d" : "#b0b3cc";
-        return (
-          <g key={s.name} transform={`translate(0 ${row * ROW})`}>
-            <text x={LEFT - 12} y={23} textAnchor="end" fontSize={12} fill={color}>{s.name}</text>
-            {s.bus ? s.v.map((value, i) => {
-              const x = LEFT + i * CYCLE_W, mid = (HIGH + LOW) / 2;
-              return (
-                <g key={i}>
-                  <polygon
-                    points={`${x},${mid} ${x + 5},${HIGH} ${x + CYCLE_W - 5},${HIGH} ${x + CYCLE_W},${mid} ${x + CYCLE_W - 5},${LOW} ${x + 5},${LOW}`}
-                    fill="none" stroke={color} strokeWidth={1.5}
-                  />
-                  <text x={x + CYCLE_W / 2} y={mid + 4} textAnchor="middle" fontSize={11} fill={color}>{value.toString(16)}</text>
-                </g>
-              );
-            }) : <path d={trace(s)} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" />}
-          </g>
-        );
-      })}
-      {Array.from({ length: CYCLES }, (_, i) => (
-        <text key={i} x={LEFT + (i + 0.5) * CYCLE_W} y={bottom + 15} textAnchor="middle" fontSize={10} fill="#80839d">{i}</text>
-      ))}
-      <line
-        x1={LEFT} x2={LEFT} y1={0} y2={bottom} stroke="#00ff88" strokeWidth={1} opacity={0.7}
-        className="animate-scan" style={{ ["--scan" as string]: `${CYCLES * CYCLE_W}px` }}
-      />
-    </svg>
-  );
-}
-
-function Bench() {
+function Bench({ tiles }: { tiles: HomeTile[] }) {
   const [picked, setPicked] = useState(0);
-  const example = EXAMPLES[picked];
+  const example = tiles[picked];
   return (
-    // Dark in either site theme: the code and waveform colours are drawn for a dark panel.
+    // Dark in either site theme: the code and the chip are drawn for a dark panel.
     <div data-theme="dark" className="rounded-lg border border-rim bg-pit text-bright overflow-hidden">
       <div className="flex gap-1 border-b border-rim bg-shaft px-2 pt-2 overflow-x-auto">
-        {EXAMPLES.map((e, i) => (
+        {tiles.map((e, i) => (
           <button
-            key={e.tab}
+            key={e.id}
             type="button"
             aria-pressed={i === picked}
             onClick={() => setPicked(i)}
@@ -188,8 +79,8 @@ function Bench() {
         <div className="p-5 md:p-7 border-b lg:border-b-0 lg:border-r border-rim">
           <Code source={example.code} />
         </div>
-        <div className="p-5 md:p-7 flex items-center overflow-x-auto">
-          <Waveform signals={example.signals} label={`Waveform of the ${example.tab} over eight clock cycles`} />
+        <div className="p-5 md:p-7 flex min-h-[440px] items-center">
+          <LiveTile key={example.id} tile={example.tile} name={example.tab} start={example.start} tip={example.tip} />
         </div>
       </div>
     </div>
@@ -261,11 +152,26 @@ function Pinout({ chapters }: { chapters: number }) {
 
 /** Loaded on its own, so the page's first load doesn't carry the programs. The box keeps its place. */
 const CorePreview = dynamic(() => import("@/components/core/CorePreview"), { ssr: false, loading: () => <div className="aspect-[380/416] rounded-xl bg-[#14171c]" /> });
+const LiveTile = dynamic(() => import("@/components/home/LiveTile"), { ssr: false, loading: () => <p className="w-full text-center text-small text-ghost">Powering up the chip…</p> });
+const SumoPreview = dynamic(() => import("@/components/home/Previews").then((m) => m.SumoPreview), { ssr: false });
+const WavePreview = dynamic(() => import("@/components/home/Previews").then((m) => m.WavePreview), { ssr: false });
+
+/** A thing that's running, then what it is and the way in. */
+function Open({ className, title, children, href, link, live }: { className: string; title: string; children: ReactNode; href: string; link: string; live: ReactNode }) {
+  return (
+    <div className={className}>
+      {live}
+      <h3 className="mt-6 text-subhead text-bright">{title}</h3>
+      <p className="mt-2 text-body text-pretty text-ghost max-w-[58ch]">{children}</p>
+      <p className="mt-3 text-body"><Link href={href} className={LINK}>{link}</Link></p>
+    </div>
+  );
+}
 
 const WRAP = "max-w-[1200px] mx-auto px-6 md:px-10";
 const H2 = "text-heading-sm md:text-heading text-balance text-bright";
 
-export default function LandingPage({ facts }: { facts: HomeFacts }) {
+export default function LandingPage({ facts, tiles }: { facts: HomeFacts; tiles: HomeTile[] }) {
   const path = homePath(facts);
   const { user, loading } = useAuth();   // the full page renders while loading so crawlers and link previews see it
   const router = useRouter();
@@ -302,7 +208,7 @@ export default function LandingPage({ facts }: { facts: HomeFacts }) {
           <img src="/bitflow_logo_64.png" alt="" className="w-8 h-8 object-contain" />
           <span className="font-bold text-lg text-bright">BitFlow</span>
         </Link>
-        <div className="hidden md:flex items-center gap-8 text-body text-ghost justify-self-center">
+        <div className="hidden md:flex items-center gap-6 lg:gap-8 text-body text-ghost justify-self-center">
           {NAV_LINKS.map((link) => (
             <Link key={link.label} href={link.href} className={`hover:text-bright transition-colors ${FOCUS}`}>{link.label}</Link>
           ))}
@@ -314,34 +220,66 @@ export default function LandingPage({ facts }: { facts: HomeFacts }) {
 
       {/* Hero: the claim, then the thing itself. Chips drift in the space to the right of the words and pass under the bench. */}
       <div className="relative">
-        <AsciiChips className="absolute inset-0 opacity-60 [mask-image:linear-gradient(90deg,transparent_52%,black_76%)]" />
-        <section className={`relative z-10 ${WRAP} pt-12 md:pt-16 pb-20`}>
-          <h1 className="font-pixel text-pixel-3 sm:text-pixel-4 lg:text-pixel-6 text-bright max-w-[24ch]">
+        <AsciiChips className="absolute inset-0 opacity-30 [mask-image:linear-gradient(90deg,transparent_52%,black_76%)]" />
+        <section className={`relative z-10 ${WRAP} pt-10 md:pt-12 pb-20`}>
+          <h1 className="font-pixel text-pixel-3 sm:text-pixel-4 text-bright">
             {SITE_TAGLINE}.
           </h1>
-          <div className="mt-8 flex flex-col gap-7">
+          {/* Beside each other from lg up, so the running chip below is on a laptop's first screen. */}
+          <div className="mt-6 flex flex-col gap-x-12 gap-y-7 lg:flex-row lg:items-center lg:justify-between">
             <p className="text-lead text-pretty text-pale max-w-[58ch]">
               BitFlow is an online Verilog and SystemVerilog simulator and learning platform for RTL design,
               verification and digital electronics: write, simulate and debug right in your browser, with nothing to install.
             </p>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-3">
               <Link href="/login?mode=register" className={PRIMARY}>Create a free account</Link>
-              <Link href="/sandbox" className={`text-body text-pale underline underline-offset-4 decoration-rim hover:text-bright hover:decoration-phosphor transition-colors ${FOCUS}`}>
-                Open the sandbox
-              </Link>
+              <Link href="/lab/bench" className={`text-body ${LINK}`}>Write some Verilog without one</Link>
             </div>
           </div>
-          <div className="mt-14">
-            <Bench />
-            <p className="mt-4 text-body text-ghost">
-              Three small modules and what each one does over eight clock cycles. {counts}, all in the browser.
+          <div className="mt-10">
+            <Bench tiles={tiles} />
+            <p className="mt-4 text-body text-pretty text-ghost max-w-[78ch]">
+              That code, as a finished chip layout on SkyWater&apos;s 130 nm process. Each bar is a real logic cell in its real
+              place, and your browser is simulating all of them now.{" "}
+              <Link href="/chip" className={LINK}>See the whole chip</Link>
             </p>
           </div>
         </section>
       </div>
 
+      <section aria-labelledby="open-title" className={`${WRAP} py-20 border-t border-rim/60`}>
+        <h2 id="open-title" className={H2}>Open any of these now, no account needed</h2>
+        <div className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-x-12 gap-y-16">
+          <Open className="lg:col-span-7" title="Two robots, each run by a circuit" href="/sumo" link="Build one and fight ours"
+            live={<WhenNear className="min-h-[420px] sm:min-h-[505px]"><SumoPreview /></WhenNear>}>
+            In Gate Sumo your Verilog reads a robot&apos;s sensors and drives its wheels, a hundred times a second. These are
+            ours, fighting on your screen from their gates alone.
+          </Open>
+          <Open className="lg:col-span-5" title="Build a CPU, then play Snake on it" href="/core" link="Take the controls"
+            live={<WhenNear className="aspect-[380/440] max-w-[430px]"><CorePreview /></WhenNear>}>
+            Snake in RISC-V assembly, on a processor that starts out as software. Each step of the track swaps in a piece
+            of hardware you designed, down to the last gate.
+          </Open>
+          <Open className="lg:col-span-7" title="Today&apos;s wave" href="/wave" link="Solve it"
+            live={<WhenNear className="min-h-[230px] lg:min-h-[292px]"><WavePreview /></WhenNear>}>
+            One line of Verilog draws y. You get six tries to find it, and everyone gets the same puzzle until midnight UTC.
+          </Open>
+          <Open className="lg:col-span-5" title="A bench with a screen, a speaker and a robot" href="/lab/bench" link="Run it"
+            live={
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src="/home/bench.webp" width={1100} height={734} loading="lazy" alt="A 3D FPGA board wired to a small screen showing coloured rings, and to a knob" className="w-full h-auto rounded-xl border border-rim" />
+            }>
+            Wire parts to your own ports and press run. Your Verilog becomes gates in the browser, and they draw every
+            pixel on that screen.
+          </Open>
+        </div>
+      </section>
+
       <section className={`${WRAP} py-20 grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-x-16 gap-y-8 border-t border-rim/60`}>
-        <h2 className={H2}>What you work with</h2>
+        <div>
+          <h2 className={H2}>What you work with</h2>
+          <p className="mt-3 text-body text-ghost">{counts}.</p>
+        </div>
         <dl className="divide-y divide-rim/60">
           {TOOLS.map((tool) => (
             <div key={tool.title} className="py-6 first:pt-0 last:pb-0 grid grid-cols-1 sm:grid-cols-[1fr_1.4fr] gap-x-10 gap-y-2">
@@ -368,25 +306,10 @@ export default function LandingPage({ facts }: { facts: HomeFacts }) {
           ))}
         </ol>
         <p className="mt-10 text-body">
-          <Link href="/academy/roadmap" className={`text-pale underline underline-offset-4 decoration-rim hover:text-bright hover:decoration-phosphor transition-colors ${FOCUS}`}>
+          <Link href="/academy/roadmap" className={LINK}>
             See the VLSI career roadmap
           </Link>
         </p>
-      </section>
-
-      {/* The end of the RISC-V track, running (app/core). */}
-      <section aria-labelledby="core-title" className={`${WRAP} py-20 grid grid-cols-1 md:grid-cols-[1fr_380px] items-center gap-x-16 gap-y-10 border-t border-rim/60`}>
-        <div>
-          <h2 id="core-title" className={H2}>Build a CPU, then play Snake on it</h2>
-          <p className="mt-4 text-body text-ghost max-w-[54ch]">
-            This is Snake in RISC-V assembly, on a processor that starts out as software. Each step of the RISC-V track
-            swaps in a piece of hardware you designed, down to the last gate.
-          </p>
-          <p className="mt-6 text-body">
-            <Link href="/core" className={`text-pale underline underline-offset-4 decoration-rim hover:text-bright hover:decoration-phosphor transition-colors ${FOCUS}`}>Take the controls</Link>
-          </p>
-        </div>
-        <CorePreview />
       </section>
 
       <section aria-labelledby="topics-title" className={`${WRAP} py-20 border-t border-rim/60`}>
