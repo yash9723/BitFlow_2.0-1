@@ -9,15 +9,14 @@ import table from "./cells.json";
 interface CellInfo { i: string[]; o: Record<string, string>; ff?: { q: string[]; clocked_on: string; next_state: string; clear?: string; preset?: string }; latch?: unknown; gate?: string; w: Record<string, number> }
 export const CELLS = table as unknown as Record<string, CellInfo>;
 export const PORTS: Record<string, { direction: "input" | "output"; width: number }> = { clk: { direction: "input", width: 1 }, rst: { direction: "input", width: 1 }, in: { direction: "input", width: 8 }, out: { direction: "output", width: 8 } };
-/** Cells that carry no logic: they hold the chip together. Kept as places only. */
+/** Cells that carry no logic: they hold the chip together, and fill every gap between the others. Not kept. */
 const SUPPORT = /^(tap|fill|decap|diode)/;
 
 /** One cell: kind, drive, x and y in µm (its lower left corner), and a net for each pin in the order of pinsOf(). */
 export type TileCell = [kind: string, drive: string, x: number, y: number, ...nets: number[]];
-export interface Tile { v: 1; w: number; h: number; ports: Record<string, number[]>; cells: TileCell[]; /** Taps, fillers and the like: x, y and width. */ support: [number, number, number][]; nets: number }
+export interface Tile { v: 1; w: number; h: number; ports: Record<string, number[]>; cells: TileCell[]; nets: number }
 export const pinsOf = (kind: string) => [...CELLS[kind].i, ...Object.keys(CELLS[kind].o)];
-/** Fillers and taps aren't in the library file, having no function: a filler is as many 0.46 µm sites wide as its number says, a tap is one. */
-export const widthOf = (kind: string, drive: string) => CELLS[kind]?.w[drive] ?? (kind === "fill" ? 0.46 * Number(drive) : 0.46);
+export const widthOf = (kind: string, drive: string) => CELLS[kind]?.w[drive] ?? 0;
 
 const ID = String.raw`(?:\\\S+\s|[A-Za-z_][\w$]*)`;
 /** Reads LibreLane's final netlist (final/nl) and DEF (final/def). Throws with a reason when something isn't what a tile may hold. */
@@ -34,19 +33,19 @@ export function readTile(nl: string, def: string): Tile {
   // two names for one net
   const same = new Map<number, number>(), root = (n: number): number => (same.has(n) ? root(same.get(n)!) : n);
   for (const m of nl.matchAll(/^\s*assign\s+(.+?)\s*=\s*(.+?)\s*;/gm)) same.set(net(m[1]), root(net(m[2])));
-  const cells: TileCell[] = [], support: Tile["support"] = [];
+  const cells: TileCell[] = [];
   for (const m of nl.matchAll(new RegExp(String.raw`^\s*sky130_fd_sc_hd__(\w+?)(?:_(\d+))?\s+(${ID})\s*\(([\s\S]*?)\);`, "gm"))) {
     const [, kind, drive = "", name, pins] = m, p = at.get(name.trim().replace(/\\/g, ""));
     if (!p) throw new Error(`The layout has no place for ${name.trim()}.`);
     const c = CELLS[kind];
-    if (SUPPORT.test(kind)) { support.push([p[0], p[1], widthOf(kind, drive)]); continue; }
+    if (SUPPORT.test(kind)) continue;
     if (!c) throw new Error(`Unknown cell ${kind}.`);
     if (c.latch || c.gate) throw new Error("A tile can't hold latches or gated clocks: use registers on the rising edge of clk.");
     const wired = new Map([...pins.matchAll(/\.(\w+)\s*\(([^()]*)\)/g)].map((x) => [x[1], x[2]]));
     cells.push([kind, drive, p[0], p[1], ...pinsOf(kind).map((pin) => (wired.get(pin)?.trim() ? net(wired.get(pin)!) : c.o[pin] !== undefined ? net(`${name.trim()}.${pin}`) : 0))]);
   }
   const ports = Object.fromEntries(Object.entries(PORTS).map(([name, { width }]) => [name, Array.from({ length: width }, (_, i) => root(net(width === 1 ? name : `${name}[${i}]`)))]));
-  return { v: 1, w: (Number(die[3]) - Number(die[1])) / units, h: (Number(die[4]) - Number(die[2])) / units, ports, support, nets: number.size, cells: cells.map((c) => [c[0], c[1], c[2], c[3], ...(c.slice(4) as number[]).map(root)]) };
+  return { v: 1, w: (Number(die[3]) - Number(die[1])) / units, h: (Number(die[4]) - Number(die[2])) / units, ports, nets: number.size, cells: cells.map((c) => [c[0], c[1], c[2], c[3], ...(c.slice(4) as number[]).map(root)]) };
 }
 
 type Fn = { op: "var"; v: string } | { op: "!"; a: Fn } | { op: "&" | "|" | "^"; a: Fn; b: Fn } | { op: "const"; v: 0 | 1 };
@@ -66,8 +65,25 @@ export function parseFn(src: string): Fn {
   const f = or(); if (i !== t.length) throw new Error(`Bad function ${src}`); return f;
 }
 
-/** The tile as gates: every cell output keeps its own net number, so a changed net is a flashing cell. */
+/** The clock tree: the buffers and inverters between the clk pin and the registers, and for each of their nets whether it's clk (0) or clk upside down (1). */
+export function clockTree(tile: Tile): { cells: Set<number>; nets: Map<number, 0 | 1> } {
+  const nets = new Map<number, 0 | 1>([[tile.ports.clk[0], 0]]), cells = new Set<number>();
+  for (let grew = true; grew;) {
+    grew = false;
+    tile.cells.forEach(([kind, , , , ...n], i) => {
+      const c = CELLS[kind], [out, ...more] = Object.values(c.o);
+      if (cells.has(i) || c.ff || c.i.length !== 1 || more.length || !nets.has(n[0])) return;
+      const f = parseFn(out), flip = f.op === "!" && f.a.op === "var" ? 1 : f.op === "var" ? 0 : null;
+      if (flip === null) return;
+      cells.add(i); nets.set(n[1], (nets.get(n[0])! ^ flip) as 0 | 1); grew = true;
+    });
+  }
+  return { cells, nets };
+}
+
+/** The tile as gates, without its clock tree (every register runs on clk itself): every cell output keeps its own net number, so a changed net is a flashing cell. */
 export function toNet(tile: Tile): BoardNetlist {
+  const clock = clockTree(tile), clk = tile.ports.clk[0];
   let next = tile.nets + 2; const cells: BoardNetlist["cells"] = [], bit = (n: number): Bit => (n === 0 ? "0" : n === 1 ? "1" : n);
   const build = (f: Fn, pin: (v: string) => Bit, y?: number): Bit => {
     if (f.op === "const") return y === undefined ? (String(f.v) as Bit) : (cells.push({ type: "$_BUF_", conn: { A: [String(f.v)], Y: [y] } }), y);
@@ -76,17 +92,21 @@ export function toNet(tile: Tile): BoardNetlist {
     cells.push(f.op === "!" ? { type: "$_NOT_", conn: { A: [a], Y: [to] } } : { type: { "&": "$_AND_", "|": "$_OR_", "^": "$_XOR_" }[f.op], conn: { A: [a], B: [build(f.b, pin)], Y: [to] } });
     return to;
   };
-  for (const [kind, , , , ...nets] of tile.cells) {
-    const c = CELLS[kind], pins = pinsOf(kind), pin = new Map(pins.map((p, i) => [p, bit(nets[i])]));
+  tile.cells.forEach(([kind, , , , ...nets], at) => {
+    if (clock.cells.has(at)) return;
+    const c = CELLS[kind], clockPin = c.ff && /[A-Za-z_]\w*/.exec(c.ff.clocked_on)![0];
+    if (c.i.some((p, i) => p !== clockPin && clock.nets.has(nets[i]))) throw new Error("A tile can only use clk to clock its registers.");
+    const pins = pinsOf(kind), pin = new Map(pins.map((p, i) => [p, bit(nets[i])]));
     if (c.ff) {
       const q = next++, get = (v: string) => (v === c.ff!.q[0] ? q : pin.get(v)!), low = (s?: string) => /^\(?\s*!/.test(s ?? "") || /'$/.test(s ?? ""), name = (s: string) => /[A-Za-z_]\w*/.exec(s)![0];
-      const d = build(parseFn(c.ff.next_state), get), clock = pin.get(name(c.ff.clocked_on))!, r = c.ff.clear, s = c.ff.preset;
-      if (low(c.ff.clocked_on)) throw new Error("A tile's registers use the rising edge of clk.");
+      const d = build(parseFn(c.ff.next_state), get), on = clock.nets.get(nets[pins.indexOf(clockPin!)]), r = c.ff.clear, s = c.ff.preset;
+      if (on === undefined) throw new Error("Every register on a tile must be clocked by clk.");
+      if ((on === 1) !== low(c.ff.clocked_on)) throw new Error("A tile's registers use the rising edge of clk.");
       if (r && s) throw new Error("A register with both a set and a reset can't be on a tile.");
       const by = r ?? s;
-      cells.push(by ? { type: `$_DFF_P${low(by) ? "N" : "P"}${s ? 1 : 0}_`, conn: { D: [d], C: [clock], R: [pin.get(name(by))!], Q: [q] } } : { type: "$_DFF_P_", conn: { D: [d], C: [clock], Q: [q] } });
+      cells.push(by ? { type: `$_DFF_P${low(by) ? "N" : "P"}${s ? 1 : 0}_`, conn: { D: [d], C: [clk], R: [pin.get(name(by))!], Q: [q] } } : { type: "$_DFF_P_", conn: { D: [d], C: [clk], Q: [q] } });
       for (const [o, f] of Object.entries(c.o)) build(parseFn(f), (v) => (v === c.ff!.q[1] ? build({ op: "!", a: { op: "var", v: "q" } }, () => q) : get(v)), nets[pins.indexOf(o)]);
     } else for (const [o, f] of Object.entries(c.o)) build(parseFn(f), (v) => pin.get(v)!, nets[pins.indexOf(o)]);
-  }
+  });
   return { ports: Object.fromEntries(Object.entries(PORTS).map(([n, p]) => [n, { direction: p.direction, bits: tile.ports[n].map(bit) }])), cells } as BoardNetlist;
 }
