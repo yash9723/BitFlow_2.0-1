@@ -36,7 +36,7 @@ export default function Tour({ id, onClose }: { id: string; onClose: () => void 
   const [slug, taskId] = id.split("."), task = CHAPTERS.find((c) => c.slug === slug)?.tasks.find((t) => t.id === taskId);
   const [was] = useState(() => { try { const s = JSON.parse(sessionStorage.getItem(TOUR_KEY) ?? "{}"); return s.id === id ? { at: Number(s.at) || 0, acted: !!s.acted } : { at: 0, acted: false }; } catch { return { at: 0, acted: false }; } });
   const [at, setAt] = useState(was.at), [acted, setActed] = useState(was.acted);
-  const [box, setBox] = useState<Box | null>(null), moved = useRef(-1), card = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<Box | null>(null), moved = useRef({ at: -1, y: 0, own: false }), card = useRef<HTMLDivElement>(null);
   const step = task?.steps[at], last = !!task && at === task.steps.length - 1, finished = last && acted;
   const signIn = usePathname() === "/login" && !task?.page.startsWith("/login"), typing = step?.do === "code" || (typeof step?.do === "object" && ("fill" in step.do || "edit" in step.do));
   const target = signIn ? undefined : finished && step?.see ? step.see : step?.at;      // pressing a button can rename it, so then follow what it became
@@ -48,20 +48,22 @@ export default function Tour({ id, onClose }: { id: string; onClose: () => void 
   useEffect(() => { card.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => { const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key); }, [onClose]);
 
-  // Follow the control: pages move, load and scroll.
+  // Follow the control: pages move, load and scroll. It's scrolled to once, and again if the page grows above it, until they scroll themselves.
   useEffect(() => {
     if (!target) { setBox(null); return; } let raf = 0, seen = 0;
     const look = (t: number) => {
       raf = requestAnimationFrame(look); if (t - seen < 120) return; seen = t;
       const el = findTarget(target); if (!el) { setBox(null); return; }
-      if (moved.current !== at) {
-        moved.current = at; const margin = el.style.scrollMarginTop, big = el.getBoundingClientRect().height + 2 * ((card.current?.offsetHeight ?? 220) + 28) > window.innerHeight;
+      let y = el.getBoundingClientRect().y + window.scrollY; for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) y += p.scrollTop;      // where it is however far things are scrolled
+      const m = moved.current; if (m.at !== at || (!m.own && Math.abs(y - m.y) > 40)) {
+        moved.current = { at, y, own: false }; const margin = el.style.scrollMarginTop, big = el.getBoundingClientRect().height + 2 * ((card.current?.offsetHeight ?? 220) + 28) > window.innerHeight;
         el.style.scrollMarginTop = "72px";      // a big one goes to the top, below the site's bar, so the card has room under it
         el.scrollIntoView({ block: big ? "start" : "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); el.style.scrollMarginTop = margin;
       }
       const r = el.getBoundingClientRect(); setBox((b) => (b && Math.abs(b.x - r.x) + Math.abs(b.y - r.y) + Math.abs(b.w - r.width) + Math.abs(b.h - r.height) < 1 ? b : { x: r.x, y: r.y, w: r.width, h: r.height }));
     };
-    raf = requestAnimationFrame(look); return () => cancelAnimationFrame(raf);
+    const own = () => { moved.current.own = true; }, theirs = ["wheel", "touchmove", "keydown", "pointerdown"]; for (const k of theirs) window.addEventListener(k, own, { capture: true, passive: true });
+    raf = requestAnimationFrame(look); return () => { cancelAnimationFrame(raf); for (const k of theirs) window.removeEventListener(k, own, { capture: true }); };
   }, [target, at]);
 
   // What the person does, wherever they do it from (Ctrl+Enter counts as Run): the step is done when what it promises is there.

@@ -124,6 +124,12 @@ test("the tour points, waits, and moves on when the person has done it", async (
   await page.keyboard.press("Escape"); await expect(card).toHaveCount(0); await page.reload(); await page.waitForTimeout(1500); await expect(card).toHaveCount(0);
 });
 
+test("the tour goes after its control when the page grows above it", async ({ page }) => {
+  const task = CHAPTERS.find((c) => c.slug === "games")!.tasks.find((t) => t.id === "storm-sweep")!; await quiet(page); await page.goto(tourOf("games", task));
+  const ring = page.locator("[data-guide-tour] > [aria-hidden]"), inView = () => expect.poll(async () => { const b = await ring.boundingBox(); return !!b && b.y >= 0 && b.y < page.viewportSize()!.height; }).toBe(true);
+  await inView(); await page.waitForTimeout(800); await page.evaluate(() => { const d = document.createElement("div"); d.style.height = "1500px"; document.querySelector("main")!.prepend(d); }); await page.waitForTimeout(300); await inView();
+});
+
 test("someone signed out is asked to sign in, and the tour carries on afterwards", async ({ page, context }) => {
   const { slug, tasks: [task] } = CHAPTERS.find((c) => c.slug === "sandbox")!; await quiet(page); await page.goto(tourOf(slug, task)); await page.waitForURL(/\/login/);
   const card = page.getByRole("dialog", { name: `Guide: ${task.title}` }); await expect(card).toContainText("Then this carries on from here");
