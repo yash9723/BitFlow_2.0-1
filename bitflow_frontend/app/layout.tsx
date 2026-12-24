@@ -29,6 +29,7 @@ import LessonSync from "@/components/LessonSync";
 import { SAME_AS } from "@/lib/socials";
 import SiteChrome from "@/components/SiteChrome";
 import FeedbackWidget from "@/components/feedback/FeedbackWidget";
+import TourLoader from "@/components/guide/TourLoader";
 import ThemeSync from "@/components/ThemeSync";
 import PwaRegister from "@/components/PwaRegister";
 import { SITE_SKINS } from "@/lib/prefs";
@@ -129,6 +130,7 @@ export default function RootLayout({
             <LessonSync />
             <ConsentGate />
             <FeedbackWidget />
+            <TourLoader />
           </SiteChrome>
         </AuthProvider>
         <PwaRegister />

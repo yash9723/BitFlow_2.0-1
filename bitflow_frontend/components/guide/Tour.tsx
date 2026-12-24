@@ -1,0 +1,90 @@
+"use client";
+/**
+ * components/guide/Tour.tsx — a guide task on the page it's about: a ring round the real control and a card that says what to do. The
+ * person does every step themselves; the tour only watches, and moves on when what the step promises is there (lib/guide/types.ts).
+ * Loaded by TourLoader.tsx. Where it is, is kept in this tab only.
+ */
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import Rich from "@/components/guide/Rich";
+import { CHAPTERS } from "@/content/guide";
+import { findTarget } from "@/lib/guide/find";
+
+export const TOUR_KEY = "bf_guide_tour";
+const BUTTON = "rounded-md border border-rim px-3 py-1.5 text-[13px] text-pale hover:border-ghost hover:text-bright focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor";
+
+type Box = { x: number; y: number; w: number; h: number };
+/** Where the card goes: beside the control, never on it. When there's only something to look at, in the far corner, out of the way. */
+function place(b: Box | null, w: number, h: number, look: boolean) {
+  const vw = window.innerWidth, vh = window.innerHeight, gap = 16, edge = 12, fit = (v: number, max: number) => Math.max(edge, Math.min(max - edge, v));
+  const x = b ? fit(b.x + b.w / 2 - w / 2, vw - w) : vw - w - edge, y = b ? fit(b.y, vh - h) : vh - h - edge;
+  const corner = { left: b && b.x + b.w / 2 > vw / 2 ? edge : Math.max(edge, vw - w - edge), top: b && b.y + b.h / 2 > vh / 2 ? edge : vh - h - edge };
+  if (!b || look) return b ? corner : { left: x, top: y };
+  if (b.y + b.h + gap + h <= vh - edge) return { left: x, top: b.y + b.h + gap };
+  if (b.y - gap - h >= edge) return { left: x, top: b.y - gap - h };
+  if (b.x + b.w + gap + w <= vw - edge) return { left: b.x + b.w + gap, top: y };
+  if (b.x - gap - w >= edge) return { left: b.x - gap - w, top: y };
+  return corner;
+}
+
+export default function Tour({ id, onClose }: { id: string; onClose: () => void }) {
+  const [slug, taskId] = id.split("."), task = CHAPTERS.find((c) => c.slug === slug)?.tasks.find((t) => t.id === taskId);
+  const [at, setAt] = useState(() => { try { const s = JSON.parse(sessionStorage.getItem(TOUR_KEY) ?? "{}"); return s.id === id ? Number(s.at) || 0 : 0; } catch { return 0; } });
+  const [box, setBox] = useState<Box | null>(null), [acted, setActed] = useState(false), moved = useRef(-1), card = useRef<HTMLDivElement>(null);
+  const step = task?.steps[at], last = !!task && at === task.steps.length - 1, finished = last && acted;
+  const signIn = usePathname() === "/login";
+  const target = signIn ? undefined : finished && step?.see ? step.see : step?.at;      // pressing a button can rename it, so then follow what it became
+  const go = useCallback((n: number) => { setAt(n); setActed(false); }, []);
+
+  useEffect(() => { try { sessionStorage.setItem(TOUR_KEY, JSON.stringify({ id, at })); } catch { /* the tour just starts again */ } }, [id, at]);
+  const [tall, setTall] = useState(220);
+  useLayoutEffect(() => { if (card.current) setTall(card.current.offsetHeight); });      // the same number again draws nothing
+  useEffect(() => { card.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => { const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key); }, [onClose]);
+
+  // Follow the control: pages move, load and scroll.
+  useEffect(() => {
+    if (!target) { setBox(null); return; } let raf = 0, seen = 0;
+    const look = (t: number) => {
+      raf = requestAnimationFrame(look); if (t - seen < 120) return; seen = t;
+      const el = findTarget(target); if (!el) { setBox(null); return; }
+      if (moved.current !== at) { moved.current = at; el.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+      const r = el.getBoundingClientRect(); setBox((b) => (b && Math.abs(b.x - r.x) + Math.abs(b.y - r.y) + Math.abs(b.w - r.width) + Math.abs(b.h - r.height) < 1 ? b : { x: r.x, y: r.y, w: r.width, h: r.height }));
+    };
+    raf = requestAnimationFrame(look); return () => cancelAnimationFrame(raf);
+  }, [target, at]);
+
+  // What the person does, wherever they do it from (Ctrl+Enter counts as Run): the step is done when what it promises is there.
+  useEffect(() => {
+    if (!step?.do) return;
+    const on = (e: Event) => { if (findTarget(step.at)?.contains(e.target as Node)) setActed(true); };
+    for (const k of ["click", "input", "change"]) document.addEventListener(k, on, true);
+    return () => { for (const k of ["click", "input", "change"]) document.removeEventListener(k, on, true); };
+  }, [step]);
+  useEffect(() => {
+    if (!step?.do || last) return;
+    const was = step.see ? !!findTarget(step.see) : false;
+    const t = setInterval(() => { if (step.see ? findTarget(step.see) && (acted || !was) : acted) { clearInterval(t); go(at + 1); } }, 250);
+    return () => clearInterval(t);
+  }, [step, acted, at, last, go]);
+
+  if (!task || !step) return null;
+  const pad = 6, wide = Math.min(360, window.innerWidth - 24);
+  return (
+    <div data-guide-tour className="font-display font-normal">
+      {box && <div aria-hidden className="pointer-events-none fixed z-[90] rounded-lg border-2 border-phosphor shadow-[0_0_0_4px_rgb(var(--bf-phosphor)/.2)] motion-safe:transition-all motion-safe:duration-200" style={{ left: box.x - pad, top: box.y - pad, width: box.w + 2 * pad, height: box.h + 2 * pad }} />}
+      <div ref={card} tabIndex={-1} role="dialog" aria-label={`Guide: ${task.title}`} className="fixed z-[91] rounded-xl border border-rim bg-pit p-4 text-[15px] leading-relaxed text-pale shadow-2xl outline-none"
+        style={{ width: wide, ...place(box, wide, tall, !step.do) }}>
+        <div className="flex items-baseline justify-between gap-3 text-[13px] text-ghost"><span>{task.title}</span><span className="tabular-nums">{at + 1} of {task.steps.length}</span></div>
+        <p aria-live="polite" className="mt-2">{signIn ? "Sign in, or make a free account. Then this carries on from here." : <Rich text={step.say} />}</p>
+        {finished && <p className="mt-2 text-phosphor">That&apos;s the whole task.</p>}
+        {!box && !signIn && <p className="mt-2 text-[13px] text-warn">It isn&apos;t on this page yet. If it doesn&apos;t appear, <a href={task.page} className="underline">go back to where this starts</a>.</p>}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {at > 0 && !signIn && <button type="button" className={BUTTON} onClick={() => go(at - 1)}>Back</button>}
+          {!signIn && <button type="button" className={`${BUTTON} border-phosphor/60 text-phosphor`} onClick={() => (last ? onClose() : go(at + 1))}>{last ? "Done" : step.do ? "Skip this step" : "Next"}</button>}
+          {!last && <button type="button" className={`${BUTTON} ml-auto border-transparent`} onClick={onClose}>Close</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
