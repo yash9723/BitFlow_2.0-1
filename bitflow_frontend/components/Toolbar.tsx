@@ -111,7 +111,7 @@ export default function Toolbar({
   return (
     <header className="h-toolbar shrink-0 flex items-center justify-between px-4 bg-void/70 backdrop-blur-xl border-b border-rim/50 z-10">
       {/* ── Left: branding + nav ───────────────────────────────────────── */}
-      <div className="flex items-center gap-4 min-w-0 overflow-hidden">
+      <div className="flex items-center gap-3 min-w-0 overflow-hidden">
         <NavMenuButton />
         {/* BitFlow mark */}
         <div className="flex items-center gap-3 shrink-0">
@@ -132,7 +132,7 @@ export default function Toolbar({
 
         {/* ── Nav links ─────────────────────────────────────────────────── */}
         {/* The editor controls on the right come first: links appear as width allows (main ones from xl, the rest from 2xl); all are in the palette (Ctrl K). */}
-        <nav className="hidden lg:flex items-center gap-1 min-w-0">
+        <nav className="hidden lg:flex items-center gap-0.5 min-w-0">
           {[
             ...(pathname.startsWith("/sandbox") ? [] : [{ href: "/sandbox", label: "Sandbox" }]),
             { href: "/dashboard", label: "Dashboard" },
@@ -151,7 +151,7 @@ export default function Toolbar({
                 key={href}
                 href={href}
                 className={[
-                  "px-2.5 py-1 rounded-lg font-mono text-[11px] tracking-wide transition-colors duration-100 whitespace-nowrap",
+                  "px-2 py-1 rounded-lg font-mono text-[11px] transition-colors duration-100 whitespace-nowrap",
                   wide ? "hidden 2xl:inline-block" : "hidden xl:inline-block",
                   active
                     ? "bg-phosphor/10 backdrop-blur-sm text-phosphor border border-phosphor/30"

@@ -19,12 +19,14 @@ const people = (...names: string[]): string[] => JSON.parse(execFileSync("npx", 
 /** A new learner every time, made a dozen at once. In the pictures it's always the same made-up one. */
 const spare: string[] = []; let made = 0;
 const learner = () => { if (SHOTS) return people("ada_lovelace")[0]; if (!spare.length) spare.push(...people(...Array.from({ length: 12 }, () => `guide_${stamp}_${made++}`))); return spare.pop()!; };
+/** The reader's own code, by the start of the step that asks for it. Kept here so the answer isn't in the guide. */
+const CODE: Record<string, [string, string]> = { "Your answer goes in `design": ["endmodule", "  assign out = in;\nendmodule"] };
 /** Does a step the way the reader would, and answers the browser if it asks something. */
 async function perform(page: Page, step: Step, fresh: string) {
   const at = locate(page, step.at!), d = step.do; let asked: string | null = null;
   if (step.browser) page.once("dialog", (b: Dialog) => { asked = b.message(); void b.accept(step.browser!.answer ?? (b.type() === "prompt" ? b.defaultValue() : undefined)); });
   if (page.url().includes("/login") && d === "click" && "role" in step.at! && step.at.role === "button") await page.waitForTimeout(3_500);      // the sign-up form turns away anyone quicker than a person (lib/bot-check.ts)
-  if (d === "click") await at.click(); else if (d && "fill" in d) await at.fill(d.fill.replace("{name}", fresh).replace("{email}", `${fresh}@example.com`)); else if (d && "choose" in d) await at.selectOption({ label: d.choose }); else if (d && "press" in d) await at.press(d.press); else if (d) await edit(page, d.edit);
+  if (d === "click") await at.click(); else if (d === "code") await edit(page, CODE[step.say.split(".")[0]]); else if (d && "fill" in d) await at.fill(d.fill.replace("{name}", fresh).replace("{email}", `${fresh}@example.com`)); else if (d && "choose" in d) await at.selectOption({ label: d.choose }); else if (d && "press" in d) await at.press(d.press); else if (d) await edit(page, d.edit);
   if (step.browser) await expect.poll(() => asked).toContain(step.browser.asks);
 }
 const simulator = async () => { try { return (await fetch(process.env.BACKEND_URL ? `${process.env.BACKEND_URL}/health` : "http://127.0.0.1:8100/health")).ok; } catch { return false; } };
@@ -39,11 +41,11 @@ const edit = async (page: Page, [from, to]: [string, string]) => {
 };
 
 /** The control with a ring round it and the page about it, as WebP. Only written when it looks different. */
-async function photograph(page: Page, at: Locator, src: string) {
+async function photograph(page: Page, at: Locator, src: string, wide = 860) {
   await expect(page.locator("[role=status]:visible", { hasText: /Loading/ })).toHaveCount(0, { timeout: 60_000 }); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(400);
   await at.scrollIntoViewIfNeeded();
   for (let was = "", i = 0; i < 20; i++) { const now = JSON.stringify(await at.boundingBox()); if (now === was) break; was = now; await page.waitForTimeout(250); }      // things slide in
-  const r = (await at.boundingBox())!, v = page.viewportSize()!, w = Math.min(v.width, Math.max(860, r.width + 120)), h = Math.min(v.height, Math.max(400, r.height + 160));
+  const r = (await at.boundingBox())!, v = page.viewportSize()!, w = Math.min(v.width, Math.max(wide, r.width + 120)), h = Math.min(v.height, Math.max(400, r.height + 160));
   const clip = { x: Math.max(0, Math.min(v.width - w, r.x + r.width / 2 - w / 2)), y: Math.max(0, Math.min(v.height - h, r.y + r.height / 2 - h / 2)), width: w, height: h };
   await page.evaluate((r) => { const d = document.createElement("div"); d.id = "guide-ring"; d.style.cssText = `position:fixed;z-index:9999;pointer-events:none;left:${r.x - 7}px;top:${r.y - 7}px;width:${r.width + 14}px;height:${r.height + 14}px;border:3px solid #ff4d8d;border-radius:10px;box-shadow:0 0 0 4px rgba(255,77,141,.25)`; document.body.append(d); }, r);
   const png = (await page.screenshot({ clip, animations: "disabled" })).toString("base64"); await page.evaluate(() => document.getElementById("guide-ring")?.remove());
@@ -66,13 +68,13 @@ for (const chapter of CHAPTERS) test.describe(chapter.title, () => {
     for (const [i, step] of task.steps.entries()) if (step.at) await test.step(`${i + 1}. ${step.say}`, async () => {
       const at = locate(page, step.at!); await expect(at).toBeVisible({ timeout: 60_000 });
       expect(await at.evaluate((el, [find, target]) => { const found = (0, eval)(`(${find})`)(target) as Element | null; return !!found && (found === el || found.contains(el) || el.contains(found)); }, [findTarget.toString(), step.at!] as const), "the tour points at the same thing").toBe(true);
-      if (SHOTS && step.shot === true) await photograph(page, at, shotOf(chapter.slug, task.id, i));
+      if (SHOTS && step.shot === true) await photograph(page, at, shotOf(chapter.slug, task.id, i), step.wide);
       if (step.untested) return;
       // What a step promises mustn't be there already, or the step would "work" whatever happened.
       if (step.see) expect(await locate(page, step.see).isVisible(), "what the step promises isn't there beforehand").toBe(false);
       await perform(page, step, fresh);
       if (step.see) await expect(locate(page, step.see)).toBeVisible({ timeout: 90_000 });
-      if (SHOTS && step.shot === "after") await photograph(page, locate(page, step.see ?? step.at!), shotOf(chapter.slug, task.id, i));
+      if (SHOTS && step.shot === "after") await photograph(page, locate(page, step.see ?? step.at!), shotOf(chapter.slug, task.id, i), step.wide);
     });
   });
 });
@@ -116,7 +118,7 @@ if (process.env.GUIDE_TOURS === "all") for (const chapter of CHAPTERS) for (cons
   if (task.who === "learner") await context.addCookies([{ name: "bitflow_session", value: learner(), url: base }]);
   await page.goto(tourOf(chapter.slug, task)); const card = page.getByRole("dialog", { name: `Guide: ${task.title}` }), ring = page.locator("[data-guide-tour] > [aria-hidden]"), fresh = `guide_${stamp}_${made++}`;
   for (const [i, step] of task.steps.entries()) await test.step(`${i + 1}. ${step.say}`, async () => {
-    await expect(card.getByText(`${i + 1} of ${task.steps.length}`)).toBeVisible({ timeout: 90_000 }); const last = i === task.steps.length - 1, typing = typeof step.do === "object" && ("fill" in step.do || "edit" in step.do);
+    await expect(card.getByText(`${i + 1} of ${task.steps.length}`)).toBeVisible({ timeout: 90_000 }); const last = i === task.steps.length - 1, typing = step.do === "code" || (typeof step.do === "object" && ("fill" in step.do || "edit" in step.do));
     if (step.at) { await expect(ring).toBeVisible({ timeout: 30_000 }); await expect.poll(async () => { const [a, b] = [await card.boundingBox(), await ring.boundingBox()]; return !!a && !!b && (a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height); }, { timeout: 10_000, message: "the card is clear of the control" }).toBe(true); }
     if (step.do && !step.untested) await perform(page, step, fresh);
     if (!last && (!step.do || step.untested || (typing && !step.see))) await card.getByRole("button", { name: /^(Next|Skip this step)$/ }).click();

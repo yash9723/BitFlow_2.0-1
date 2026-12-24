@@ -33,13 +33,13 @@ export default function Tour({ id, onClose }: { id: string; onClose: () => void 
   const [at, setAt] = useState(() => { try { const s = JSON.parse(sessionStorage.getItem(TOUR_KEY) ?? "{}"); return s.id === id ? Number(s.at) || 0 : 0; } catch { return 0; } });
   const [box, setBox] = useState<Box | null>(null), [acted, setActed] = useState(false), moved = useRef(-1), card = useRef<HTMLDivElement>(null);
   const step = task?.steps[at], last = !!task && at === task.steps.length - 1, finished = last && acted;
-  const signIn = usePathname() === "/login" && !task?.page.startsWith("/login"), typing = typeof step?.do === "object" && ("fill" in step.do || "edit" in step.do);
+  const signIn = usePathname() === "/login" && !task?.page.startsWith("/login"), typing = step?.do === "code" || (typeof step?.do === "object" && ("fill" in step.do || "edit" in step.do));
   const target = signIn ? undefined : finished && step?.see ? step.see : step?.at;      // pressing a button can rename it, so then follow what it became
   const go = useCallback((n: number) => { setAt(n); setActed(false); }, []);
 
   useEffect(() => { try { sessionStorage.setItem(TOUR_KEY, JSON.stringify({ id, at })); } catch { /* the tour just starts again */ } }, [id, at]);
   const [tall, setTall] = useState(220);
-  useLayoutEffect(() => { if (card.current) setTall(card.current.offsetHeight); });      // the same number again draws nothing
+  useLayoutEffect(() => { if (card.current) setTall(card.current.offsetHeight); }, [at, finished, signIn, !box]);
   useEffect(() => { card.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => { const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key); }, [onClose]);
 

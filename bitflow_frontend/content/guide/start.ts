@@ -36,9 +36,9 @@ const chapter: Chapter = {
         { say: "Every practice problem is in this list. Search for `first wire`.", at: { role: "searchbox", name: "Search problems" }, do: { fill: "first wire" } },
         { say: "Open **The First Wire**.", at: { role: "link", name: "The First Wire" }, do: "click", see: { role: "heading", name: "The First Wire" } },
         { say: "What to build is on the left, with examples of what should come out. If you're stuck, there are hints further down.", at: { role: "heading", name: "Constraints" }, shot: true },
-        { say: "Your answer goes in `design.v`. Add this line above `endmodule`.", code: "assign out = in;", at: { text: "design.v" }, do: { edit: ["endmodule", "  assign out = in;\nendmodule"] }, shot: "after" },
+        { say: "Your answer goes in `design.v`. Type it above `endmodule`: this one is a single `assign` line that connects the output to the input. Pasting from outside is turned off here, so that it's your own work.", at: { text: "design.v" }, do: "code", shot: true },
         { say: "Press **Run** to try it with the tests you can see. This doesn't count as an answer.", at: { role: "button", name: "Run" }, do: "click", see: { text: "Simulation finished successfully" } },
-        { say: "Press **Submit** to have it marked. It's tried with hidden tests as well.", at: { role: "button", name: "Submit" }, do: "click", see: { text: "ACCEPTED", exact: true }, shot: "after" },
+        { say: "Press **Submit** to have it marked. It's tried with hidden tests as well.", at: { role: "button", name: "Submit" }, do: "click", see: { text: "ACCEPTED", exact: true }, shot: "after", wide: 430 },
       ],
       trouble: [
         { q: "Run passes, but Submit doesn't.", a: "The hidden tests try inputs the visible ones don't. Check the edge cases: all zeros, all ones, and reset in the middle." },

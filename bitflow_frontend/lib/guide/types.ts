@@ -17,15 +17,18 @@ export interface Step {
   at?: Target;
   /**
    * What the reader does there. Left out: only look. `press` is a key; `edit` replaces some code in whichever editor has it. The test
-   * types the values given here ({name} and {email} become new ones), and people type their own.
+   * types the values given here ({name} and {email} become new ones), and people type their own. `code` is an answer the reader works
+   * out: the test has its own, so it isn't sent to browsers.
    */
-  do?: "click" | { fill: string } | { choose: string } | { press: string } | { edit: [from: string, to: string] };
+  do?: "click" | { fill: string } | { choose: string } | { press: string } | { edit: [from: string, to: string] } | "code";
   /** The browser's own box that follows: part of what it says, and what the test types in it. */
   browser?: { asks: string; answer?: string };
   /** What's there afterwards. The tour waits for it, and the test insists on it. */
   see?: Target;
   /** Take a picture before the step is done, or of what it leads to (`see`). */
   shot?: true | "after";
+  /** How much of the page is in the picture at least, across. 860 if not given. */
+  wide?: number;
   /** Why the test only checks that the control is there and doesn't use it. */
   untested?: string;
 }
