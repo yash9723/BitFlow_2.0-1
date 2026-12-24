@@ -4,6 +4,7 @@
  * account deletion.
  */
 import crypto from "crypto";
+import { tileId } from "@/lib/chip/id";
 import { prisma } from "@/lib/prisma";
 import { clientId } from "@/lib/rate-limit";
 import { GUARDIAN_LINK_DAYS } from "@/lib/privacy";
@@ -92,7 +93,7 @@ export async function deleteAccount(userId: string, actorId: string | null, why:
     prisma.repoComment.updateMany({ where: { id: { in: reported }, reports: { gt: 0 } }, data: { reports: { decrement: 1 } } }),
     prisma.repoCommentReport.deleteMany({ where: { userId } }),
     prisma.commentReport.deleteMany({ where: { userId } }),
-    prisma.contentReport.deleteMany({ where: { OR: [{ kind: "user", ref: userId }, { kind: "design", ref: { in: designs } }] } }),
+    prisma.contentReport.deleteMany({ where: { OR: [{ kind: "user", ref: userId }, { kind: "design", ref: { in: designs } }, { kind: "tile", ref: tileId(userId) }] } }),
     prisma.user.delete({ where: { id: userId } }),
   ]);
   await audit(actorId, "account.deleted", userId, why);

@@ -55,6 +55,7 @@ export default function ChipLab({ signedIn, first }: { signedIn: boolean; first:
           {tile ? <>
             <h2 className="break-words font-serif text-[24px] leading-tight text-bright">{tile.name}</h2>
             <p className="mt-1 text-ghost">{tile.you ? "Your tile" : <>by {tile.profile ? <Link href={`/u/${tile.profile}`} className={link}>{tile.owner}</Link> : tile.owner}</>}</p>
+            {tile.hidden && <p className="mt-3 rounded-lg border border-warn/40 bg-warn/5 p-3">Reported, and hidden from everyone but {tile.you ? "you" : "its owner"} until someone at BitFlow has looked at it.</p>}
             {tile.note && <p className="mt-3">{tile.note}</p>}
             <p className="mt-3 tabular-nums">{n(tile.cells)} cells{tile.areaUm2 ? `, ${n(Math.round(tile.areaUm2))} µm² of logic` : ""}. {n(tile.weight)} of {n(MAX_WEIGHT)} gates used.</p>
             <h3 className="mt-5 font-mono text-[13px] text-info">in</h3>

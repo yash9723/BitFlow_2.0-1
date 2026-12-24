@@ -161,6 +161,15 @@ def test_goldens():
             assert got[k] == want[k], f"{tgz.stem}: {k} changed\n  was {want[k]}\n  now {got[k]}"
 
 
+def test_a_chip_tile_gets_its_square():
+    """The Living Chip (bitflow_frontend/lib/chip) asks for this die, whatever the design's size."""
+    ov, errs = flow.check_overrides({"DIE_AREA": "0 0 120 120"})
+    assert not errs
+    for area in (50.0, 3000.0, 8000.0):
+        assert flow.ll_core(area, ov) == 100
+        assert flow.ll_config("tile", "clk", 20.0, flow.ll_core(area, ov), ov)["DIE_AREA"] == [0, 0, 120, 120]
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

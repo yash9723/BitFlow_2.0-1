@@ -96,7 +96,16 @@ test("a learner's tile goes on the chip, keeps its code to itself, and comes off
     expect(said(await guest.request.post(`${base}/api/chip`, { data: { name: "x", code: CODE } }))).toBe(401);
     expect((await others()).tiles.some((t) => t.id === mine.id)).toBe(true);
 
+    // Three reports hide it from everyone but its owner and staff, and a new tile in its place doesn't shed them.
+    db("hide", mine.id); expect((await others()).tiles.some((t) => t.id === mine.id)).toBe(false);
+    const staff = (await (await other.request.get(`${base}/api/chip`)).json()).tiles.find((t: { id: string }) => t.id === mine.id); expect(staff.hidden).toBe(true);
+    const queue = (await (await other.request.get(`${base}/api/admin/reports`)).json()).reports.find((r: { ref: string }) => r.ref === mine.id); expect([queue.kind, queue.title, queue.href]).toEqual(["tile", `Echo ${stamp}`, `/chip?tile=${mine.id}`]);
     page.on("dialog", (d) => void d.accept());
+    await page.getByRole("button", { name: "Take it off" }).click();
+    await expect(page.getByText("Your tile is off the chip.")).toBeVisible();
+    await page.getByRole("button", { name: "Lay it out and add" }).click();
+    await expect(page.getByText(/Reported, and hidden from everyone but you/)).toBeVisible({ timeout: 60_000 });
+    expect((await others()).tiles.some((t) => t.id === mine.id)).toBe(false);
     await page.getByRole("button", { name: "Take it off" }).click();
     await expect(page.getByText("Your tile is off the chip.")).toBeVisible();
     expect((await others()).tiles.some((t) => t.id === mine.id)).toBe(false);

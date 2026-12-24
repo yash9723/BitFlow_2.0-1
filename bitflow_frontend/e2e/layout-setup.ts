@@ -3,6 +3,7 @@
  * makes two signed-in learners, the second with today's layouts used up, and prints { token, full };
  * npx tsx e2e/layout-setup.ts <stamp> count  prints how many layouts this month's counter holds, and the first learner's today.
  * npx tsx e2e/layout-setup.ts <stamp> minor  makes the first learner 14.
+ * npx tsx e2e/layout-setup.ts <stamp> hide <tile>  has three people report a tile, and makes the second learner staff.
  */
 import { prisma } from "@/lib/prisma";
 import { DAILY_LAYOUTS } from "@/lib/layout-start";
@@ -14,6 +15,10 @@ import { CONSENT_VERSION } from "@/lib/privacy";
     const month = await prisma.pageView.aggregate({ _sum: { count: true }, where: { path: "/events#layout", day: { startsWith: new Date().toISOString().slice(0, 7) } } });
     const me = await prisma.user.findUniqueOrThrow({ where: { username: `layout_${stamp}` }, select: { id: true } });
     console.log(JSON.stringify({ month: month._sum.count ?? 0, mine: (await prisma.rateLimit.findUnique({ where: { key: dayKey(me.id) } }))?.count ?? 0 }));
+  } else if (cmd === "hide") {
+    for (let i = 0; i < 3; i++) await prisma.user.create({ data: { username: `layout_${stamp}_r${i}`, password: "none", birthYear: 1995, birthMonth: 1, consentVersion: CONSENT_VERSION, consentAt: new Date(), contentReports: { create: { kind: "tile", ref: process.argv[4] } } } });
+    await prisma.user.update({ where: { username: `layout_${stamp}_b` }, data: { role: "ADMIN" } });
+    console.log("{}");
   } else if (cmd === "minor") {
     await prisma.user.update({ where: { username: `layout_${stamp}` }, data: { birthYear: new Date().getFullYear() - 14 } });
     console.log("{}");

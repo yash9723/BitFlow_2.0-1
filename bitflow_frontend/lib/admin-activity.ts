@@ -88,7 +88,7 @@ export async function timeline(q: TimelineQuery): Promise<{ items: ActivityItem[
     where: { ...(q.userId ? { userId: q.userId } : {}), createdAt: at }, orderBy: { createdAt: "desc" }, take,
     select: { id: true, createdAt: true, kind: true, ref: true, reason: true, user: u },
   }).then((r) => r.map((c) => ({ key: `report:${c.id}`, at: iso(c.createdAt), kind: "report" as const, userId: c.user.id, username: c.user.username,
-    title: `Reported a ${c.kind === "user" ? "profile" : "repo"}`, href: c.kind === "user" ? `/admin/users/${c.ref}` : `/s/${c.ref}`, detail: c.reason ?? undefined }))));
+    title: `Reported a ${c.kind === "user" ? "profile" : c.kind === "tile" ? "chip tile" : "repo"}`, href: c.kind === "user" ? `/admin/users/${c.ref}` : c.kind === "tile" ? `/chip?tile=${c.ref}` : `/s/${c.ref}`, detail: c.reason ?? undefined }))));
 
   if (want(q, "visit")) sources.push(prisma.userVisit.findMany({
     where: { ...(q.userId ? { userId: q.userId } : {}), at }, orderBy: { at: "desc" }, take,

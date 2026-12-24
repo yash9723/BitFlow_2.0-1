@@ -62,6 +62,9 @@ export function checkTile(net: BoardNetlist): Checked {
   return { ok: true, gates: sim.gates, ffs: sim.ffs, weight };
 }
 
+/** What a tile's layout is started for, kept while its owner waits for a turn, so waiting doesn't synthesise it again and again. */
+export const CHECKED_MS = 60 * 60_000;
+
 /** Slot 0 is the middle of the chip; the rest wind around it, so the chip grows evenly. */
 export function spot(slot: number): { col: number; row: number } {
   let col = 0, row = 0, dx = 1, dy = 0, run = 1, left = 1, turns = 0;

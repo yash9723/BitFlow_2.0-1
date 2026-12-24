@@ -1,13 +1,13 @@
 "use client";
 /**
  * components/admin/ReportsAdmin.tsx — reported repos, shared designs and profiles (/api/admin/reports).
- * Keep closes the reports; Remove unlists a design or makes a profile private. Bans are on the Users tab.
+ * Keep closes the reports; Remove unlists a design, makes a profile private or takes a tile off the Living Chip. Bans are on the Users tab.
  */
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Failed, Loading, ago, getJson } from "./ui";
 
-interface Row { kind: "design" | "user"; ref: string; count: number; reasons: string[]; last: string; title: string; owner: string | null; href: string | null }
+interface Row { kind: "design" | "user" | "tile"; ref: string; count: number; reasons: string[]; last: string; title: string; owner: string | null; href: string | null }
 
 export default function ReportsAdmin() {
   const [data, setData] = useState<{ hideAt: number; reports: Row[] } | null>(null);
@@ -19,23 +19,23 @@ export default function ReportsAdmin() {
   useEffect(load, [load]);
 
   const act = async (r: Row, action: "keep" | "remove") => {
-    if (action === "remove" && !window.confirm(r.kind === "design" ? `Unlist and unpublish "${r.title}"?` : `Make ${r.title}'s profile private?`)) return;
+    if (action === "remove" && !window.confirm(r.kind === "tile" ? `Take "${r.title}" off the Living Chip?` : r.kind === "design" ? `Unlist and unpublish "${r.title}"?` : `Make ${r.title}'s profile private?`)) return;
     const res = await fetch("/api/admin/reports", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: r.kind, ref: r.ref, action }) });
     if (res.ok) load(); else setError((await res.json().catch(() => ({}))).error ?? "Failed.");
   };
 
   return (
     <div className="space-y-3 font-mono text-[12px]">
-      <p className="text-dim">Open reports on repos, shared designs and public profiles. {data?.hideAt ?? 3} hide an item from everyone but its owner until you keep or remove it.</p>
+      <p className="text-dim">Open reports on repos, shared designs, public profiles and Living Chip tiles. {data?.hideAt ?? 3} hide an item from everyone but its owner until you keep or remove it.</p>
       {error && <Failed message={error} retry={load} />}
       {!data && !error && <Loading what="reports" />}
       {data?.reports.length === 0 && <p className="text-dim">Nothing reported.</p>}
       {data?.reports.map((r) => (
         <div key={`${r.kind}:${r.ref}`} className={`border rounded p-2 ${r.count >= data.hideAt ? "border-danger/30 bg-danger/5" : "border-rim/40"}`}>
           <div className="flex flex-wrap items-center gap-2 text-dim">
-            <span className="uppercase text-ghost">{r.kind === "design" ? "Design" : "Profile"}</span>
+            <span className="uppercase text-ghost">{r.kind === "tile" ? "Chip tile" : r.kind === "design" ? "Design" : "Profile"}</span>
             {r.href ? <Link href={r.href} className="text-info hover:underline">{r.title}</Link> : <span>{r.title}</span>}
-            {r.kind === "design" && r.owner && <span>by {r.owner}</span>}
+            {r.kind !== "user" && r.owner && <span>by {r.owner}</span>}
             <span className="text-warn">{r.count} report{r.count === 1 ? "" : "s"}</span>
             {r.count >= data.hideAt && <span className="text-danger">hidden</span>}
             <span>{ago(r.last)}</span>

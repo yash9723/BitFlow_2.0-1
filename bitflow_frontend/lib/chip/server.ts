@@ -2,7 +2,7 @@
  * lib/chip/server.ts — the Living Chip on the server (what a tile is: tile.ts, what may be one: rules.ts).
  *   begin(request, userId, name, code)   check it, then start its layout like any other (lib/layout-start.ts: same limits)
  *   finish(jobId, userId, name, code)    the layout is done: read its cells and put them on the chip
- *   chip(viewerId)                       every tile on show, BitFlow's first
+ *   chip(viewer)                         every tile on show, BitFlow's first
  *
  * A tile's cells come from the layout machine, never from the browser, and only if every sign-off check passed and they behave
  * like the code. Names follow the public-boards rule: under-18s show as "Student xxxx".
@@ -10,7 +10,8 @@
 import { createHash } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { boardOnBackend } from "@/lib/backend";
-import { MAX_WEIGHT, PERIOD_NS, TOP, checkTile, codeProblem, nameProblem } from "@/lib/chip/rules";
+import { tileId } from "@/lib/chip/id";
+import { CHECKED_MS, MAX_WEIGHT, PERIOD_NS, TOP, checkTile, codeProblem, nameProblem } from "@/lib/chip/rules";
 import { TILE_UM, readTile, toNet, type Tile } from "@/lib/chip/tile";
 import { compile } from "@/lib/core/compile";
 import type { BoardNetlist } from "@/lib/gate-sim";
@@ -19,7 +20,8 @@ import { layoutFetch, layoutVerdict } from "@/lib/layout";
 import { startLayout, type Started } from "@/lib/layout-start";
 import { prisma } from "@/lib/prisma";
 import { PRIVACY_SELECT, isMinor, publicName } from "@/lib/privacy";
-import { hiddenRefs } from "@/lib/repo-server";
+import { isStaff } from "@/lib/admin-rules";
+import { hiddenRefs, type Viewer } from "@/lib/repo-server";
 import HOUSE from "./house.json";
 
 export interface HouseTile { id: string; name: string; note: string; weight: number; cells: number; areaUm2: number; tile: string }
@@ -42,11 +44,20 @@ async function gatesOf(code: string): Promise<{ ok: true; net: BoardNetlist; wei
   return c.ok ? { ok: true, net, weight: c.weight } : no(422, c.error);
 }
 
+const hash = (code: string) => createHash("sha256").update(code).digest("hex");
+const passKey = (userId: string, code: string) => `chip-ok:${userId}:${hash(code)}`;
+/** Whether this learner's exact code passed the checks a moment ago: someone waiting for a turn asks every few seconds. */
+export const passed = async (userId: string, code: string) => ((await prisma.rateLimit.findUnique({ where: { key: passKey(userId, code) } }))?.resetAt ?? 0) > new Date();
+
 export async function begin(request: Request, userId: string, name: string, code: string): Promise<Started | No> {
   const bad = nameProblem(name);
   if (bad) return no(422, bad);
-  const g = await gatesOf(code);
-  if (!g.ok) return g;
+  if (!(await passed(userId, code))) {
+    const g = await gatesOf(code);
+    if (!g.ok) return g;
+    const key = passKey(userId, code), row = { count: 1, resetAt: new Date(Date.now() + CHECKED_MS) };
+    await prisma.rateLimit.upsert({ where: { key }, create: { key, ...row }, update: row });
+  }
   return startLayout(request, userId, { verilog: code, top: TOP, clock: "clk", period_ns: PERIOD_NS, platform: "sky130hd", overrides: { DIE_AREA: `0 0 ${TILE_UM} ${TILE_UM}` } });
 }
 
@@ -78,24 +89,23 @@ export async function finish(jobId: string, userId: string, name: string, code: 
   let tile: Tile; try { tile = readTile(nl, def); } catch (e) { return no(422, e instanceof Error ? e.message : "The layout couldn't be read."); }
   if (tile.cells.length > MAX_WEIGHT || differs(tile, g.net) !== null) return no(422, "The finished layout doesn't behave like this code. Lay it out again.");
 
-  const data = { name, code, codeHash: createHash("sha256").update(code).digest("hex"), tile: pack(tile), weight: g.weight, cells: tile.cells.length, areaUm2: verdict.area, slackNs: verdict.slack };
-  const mine = await prisma.chipTile.findUnique({ where: { userId }, select: { id: true } });
-  // A new row for a new tile, so reports of the old one don't follow it; it keeps the old one's place.
+  const data = { name, code, codeHash: hash(code), tile: pack(tile), weight: g.weight, cells: tile.cells.length, areaUm2: verdict.area, slackNs: verdict.slack }, id = tileId(userId);
+  // The same place and the same id as the learner's last tile, so open reports follow them to a new one; ones staff closed don't.
+  await prisma.contentReport.deleteMany({ where: { kind: "tile", ref: id, dismissedAt: { not: null } } });
+  if ((await prisma.chipTile.updateMany({ where: { userId }, data: { ...data, createdAt: new Date() } })).count) return { ok: true, id };
   for (let tries = 0; ; tries++) {
-    const taken = new Set((await prisma.chipTile.findMany({ select: { slot: true, userId: true } })).filter((t) => t.userId !== userId).map((t) => t.slot));
-    let slot = mine ? (await prisma.chipTile.findUnique({ where: { userId }, select: { slot: true } }))?.slot ?? -1 : -1;
-    if (slot < house.length || taken.has(slot)) for (slot = house.length; taken.has(slot); slot++);
-    try {
-      const [, made] = await prisma.$transaction([prisma.chipTile.deleteMany({ where: { userId } }), prisma.chipTile.create({ data: { ...data, userId, slot }, select: { id: true } })]);
-      return { ok: true, id: made.id };
-    } catch (e) { if (tries >= 3 || (e as { code?: string }).code !== "P2002") throw e; }      // someone took that place a moment ago
+    const taken = new Set((await prisma.chipTile.findMany({ select: { slot: true } })).map((t) => t.slot));
+    let slot = house.length; while (taken.has(slot)) slot++;
+    try { await prisma.chipTile.create({ data: { ...data, id, userId, slot } }); return { ok: true, id }; }
+    catch (e) { if (tries >= 3 || (e as { code?: string }).code !== "P2002") throw e; }      // someone took that place a moment ago
   }
 }
 
 export const remove = (userId: string) => prisma.chipTile.deleteMany({ where: { userId } });
 
-export interface OnChip { id: string; slot: number; name: string; note: string | null; owner: string; profile: string | null; house: boolean; you: boolean; weight: number; cells: number; areaUm2: number | null; tile: string }
-export async function chip(viewerId: string | null): Promise<{ tiles: OnChip[]; mine: { name: string; code: string } | null }> {
+export interface OnChip { id: string; slot: number; name: string; note: string | null; owner: string; profile: string | null; house: boolean; you: boolean; /** Off the chip for everyone but its owner and staff, until staff have looked at its reports. */ hidden: boolean; weight: number; cells: number; areaUm2: number | null; tile: string }
+export async function chip(viewer: Viewer): Promise<{ tiles: OnChip[]; mine: { name: string; code: string } | null }> {
+  const viewerId = viewer?.id ?? null, staff = isStaff(viewer?.role), off = (r: { id: string; userId: string }) => badTiles.has(r.id) || badUsers.has(r.userId);
   const [rows, badTiles, badUsers] = await Promise.all([
     prisma.chipTile.findMany({ where: { user: { bannedAt: null } }, orderBy: { slot: "asc" }, take: MAX_SHOWN - house.length, include: { user: { select: { id: true, username: true, publicProfile: true, ...PRIVACY_SELECT } } } }),
     hiddenRefs("tile"), hiddenRefs("user"),
@@ -104,10 +114,10 @@ export async function chip(viewerId: string | null): Promise<{ tiles: OnChip[]; 
   return {
     mine,
     tiles: [
-      ...house.map((h, slot) => ({ id: h.id, slot, name: h.name, note: h.note, owner: "BitFlow", profile: null, house: true, you: false, weight: h.weight, cells: h.cells, areaUm2: h.areaUm2, tile: h.tile })),
-      ...rows.filter((r) => r.userId === viewerId || (!badTiles.has(r.id) && !badUsers.has(r.userId))).map((r) => ({
+      ...house.map((h, slot) => ({ id: h.id, slot, name: h.name, note: h.note, owner: "BitFlow", profile: null, house: true, you: false, hidden: false, weight: h.weight, cells: h.cells, areaUm2: h.areaUm2, tile: h.tile })),
+      ...rows.filter((r) => r.userId === viewerId || staff || !off(r)).map((r) => ({
         id: r.id, slot: r.slot, name: r.name, note: null, owner: publicName(r.user, viewerId), profile: r.user.publicProfile && !isMinor(r.user) ? r.user.username : null,
-        house: false, you: r.userId === viewerId, weight: r.weight, cells: r.cells, areaUm2: r.areaUm2, tile: r.tile,
+        house: false, you: r.userId === viewerId, hidden: off(r), weight: r.weight, cells: r.cells, areaUm2: r.areaUm2, tile: r.tile,
       })),
     ],
   };
