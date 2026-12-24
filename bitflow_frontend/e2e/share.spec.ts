@@ -19,5 +19,5 @@ test("every shared page has a picture of its own thing", async ({ request }) => 
   for (const gone of ["/share/tile/nobody", "/share/wave/99999", "/share/x"]) expect((await request.get(gone)).status(), gone).toBe(404);
 
   test.skip(process.platform === "win32", "Next 14 can't draw pictures on Windows: it builds its font's path wrongly");
-  for (const p of pictures) { const r = await request.get(p), body = await r.body(); expect(r.status(), p).toBe(200); expect(r.headers()["content-type"], p).toMatch(/^image\/(png|jpeg)/); expect(body.length, p).toBeGreaterThan(15_000); }
+  for (const p of pictures) { const r = await request.get(p), body = await r.body(); expect(r.status(), p).toBe(200); expect(r.headers()["content-type"], p).toMatch(/^image\/(png|jpeg)/); expect(body.length, p).toBeGreaterThan(15_000); if (p.startsWith("/share/")) expect(r.headers()["cache-control"], p).toBe("public, max-age=3600, s-maxage=3600"); }
 });
