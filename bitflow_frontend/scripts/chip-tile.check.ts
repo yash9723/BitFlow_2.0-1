@@ -52,23 +52,29 @@ for (const good of ["A", "My tile", "3n + 1", "Yash's 4-bit CPU"]) assert.equal(
 for (const bad of ["", " x", "x ", "<b>", "a\nb", "x".repeat(25), "名前"]) assert.ok(nameProblem(bad), bad);
 assert.equal(codeProblem(STARTER), null); assert.match(codeProblem("module other; endmodule")!, /module called tile/); assert.match(codeProblem("// module tile\nmodule x; endmodule")!, /module called tile/); assert.match(codeProblem(STARTER + "initial out = 3;")!, /initial/); assert.match(codeProblem(STARTER.replace("out <= 0", '$readmemh("x", out)'))!, /readmem/);
 
-// The cells that flash are the ones whose output changed: against the plain simulator, wire by wire.
+// What the page shows is what the plain simulator has just after the clock's edge, and at once after an input changes. The cells that flash
+// are the ones whose output changed, wire by wire.
 assert.equal(house.length, 12); assert.equal(new Set(house.map((h) => h.id)).size, 12);
 const tiles = house.map((h) => ({ h, tile: unpack(h.tile) }));
 for (const { h, tile } of tiles) {
   assert.ok(!("code" in h) && h.cells === tile.cells.length && h.weight <= MAX_WEIGHT, h.id);
-  const run = runTile(tile), net = toNet(tile), plain = new GateSim(net), outNet = tile.cells.map((c) => c.slice(4)[pinsOf(c[0]).indexOf(Object.keys(CELLS[c[0]].o)[0])] as number), names = outNet.map((_, i) => `w${i}`);
+  const run = runTile(tile), net = toNet(tile), outNet = tile.cells.map((c) => c.slice(4)[pinsOf(c[0]).indexOf(Object.keys(CELLS[c[0]].o)[0])] as number), names = outNet.map((_, i) => `w${i}`);
   for (const [i, n] of names.entries()) net.ports[n] = { direction: "output", bits: [outNet[i] < 2 ? String(outNet[i]) : outNet[i]] };
-  const all = new GateSim(net), clock = new Set(run.clock), was = new Map<number, number>(); void plain;
+  const all = new GateSim(net), clock = new Set(run.clock), was = new Map<number, number>();
   for (let k = 0; k < 60; k++) {
-    const rst = k < 2 ? 1 : 0, v = (k * 37) & 255;
-    all.set("rst", [rst]); all.set("in", Array.from({ length: 8 }, (_, b) => v >> b & 1));
-    const out = run.step(v, rst as 0 | 1); assert.equal(out, all.get("out").reduce((n, b, i) => n | b << i, 0), `${h.id} cycle ${k}`);
-    const flashed = new Set<number>(); run.changed((c) => flashed.add(c));
-    tile.cells.forEach((_, c) => { if (clock.has(c)) { assert.ok(!flashed.has(c)); return; } const x = all.get(`w${c}`)[0]; assert.equal(run.value(c), x, `${h.id} cell ${c} cycle ${k}`); assert.equal(flashed.has(c), x !== (was.get(c) ?? 0), `${h.id} cell ${c} cycle ${k}`); was.set(c, x); });
-    all.set("clk", [1]); all.set("clk", [0]);
+    const rst = k < 2 ? 1 : 0, v = (k * 37) & 255, put = (x: number) => all.set("in", Array.from({ length: 8 }, (_, b) => x >> b & 1));
+    const same = (out: number, when: string) => {
+      assert.equal(out, all.get("out").reduce((n, b, i) => n | b << i, 0), when);
+      const flashed = new Set<number>(); run.changed((c) => flashed.add(c));
+      tile.cells.forEach((_, c) => { if (clock.has(c)) { assert.ok(!flashed.has(c)); return; } const x = all.get(`w${c}`)[0]; assert.equal(run.value(c), x, `${when} cell ${c}`); assert.equal(flashed.has(c), x !== (was.get(c) ?? 0), `${when} cell ${c}`); was.set(c, x); });
+    };
+    all.set("rst", [rst]); put(v); all.set("clk", [1]); all.set("clk", [0]);
+    same(run.step(v, rst as 0 | 1), `${h.id} cycle ${k}`);
+    put(v ^ 90); same(run.look(v ^ 90), `${h.id} cycle ${k}, a new input and no clock`);
   }
 }
+// Press a bit, then one clock cycle: the register takes the new input, not the one before it.
+{ const run = runTile(hand); run.step(1, 1); assert.equal(run.step(1, 0) & 1, 0); assert.equal(run.look(0) & 1, 0, "a register waits for the clock"); assert.equal(run.step(0, 0) & 1, 1, "and takes what was pressed (this one its inverse)"); }
 console.log(`chip: ${house.length} tiles, ${tiles.reduce((n, t) => n + t.tile.cells.length, 0)} cells, every flash is a real change`);
 
 async function synthesized() {

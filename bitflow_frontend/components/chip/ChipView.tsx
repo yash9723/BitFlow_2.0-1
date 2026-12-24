@@ -40,6 +40,8 @@ export default function ChipView({ tiles, picked, onPick, cell, onCell, input, o
     if (at) { s.current.all = false; s.current.view = v; s.current.goal = null; s.current.dirty = true; } else go(v);
   }, [go, whole]);
 
+  /** What the picked tile's inputs are now: what you set, or what the last clock cycle counted to. */
+  const inputNow = useCallback(() => now.current.input ?? ((s.current.cycle - 1) >> 3) & 255, []);
   /** One clock cycle on every tile. */
   const tick = useCallback(() => {
     const st = s.current, { tiles, picked, input } = now.current, lit = st.drawing?.lit;
@@ -51,9 +53,9 @@ export default function ChipView({ tiles, picked, onPick, cell, onCell, input, o
     st.cycle++; st.dirty = true;
   }, []);
   const tell = useCallback(() => {
-    const st = s.current, { tiles, picked, cell, input, onLive } = now.current, i = tiles.findIndex((t) => t.id === picked);
-    if (i >= 0 && st.sims[i]) onLive({ out: st.outs[i] ?? 0, input: input ?? ((st.cycle - 1) >> 3) & 255, cycle: st.cycle, cell: cell === null ? null : { index: cell, value: st.sims[i].value(cell) } });
-  }, []);
+    const st = s.current, { tiles, picked, cell, onLive } = now.current, i = tiles.findIndex((t) => t.id === picked);
+    if (i >= 0 && st.sims[i]) onLive({ out: st.outs[i] ?? 0, input: inputNow(), cycle: st.cycle, cell: cell === null ? null : { index: cell, value: st.sims[i].value(cell) } });
+  }, [inputNow]);
 
   // Build every tile's circuit, a few at a time so the page stays quick.
   useEffect(() => {
@@ -104,7 +106,12 @@ export default function ChipView({ tiles, picked, onPick, cell, onCell, input, o
     raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
   }, [ready, tick, tell, whole]);
-  useEffect(() => { s.current.dirty = true; tell(); }, [picked, cell, input, tell]);
+  // Plain logic answers a new input at once, without waiting for the clock.
+  useEffect(() => {
+    const st = s.current, i = now.current.tiles.findIndex((t) => t.id === picked), sim = st.sims[i], lit = st.drawing?.lit, at = st.drawing?.from[i] ?? 0;
+    if (sim) { st.outs[i] = sim.look(inputNow()); sim.changed((k) => { if (lit) lit[at + k] = 255; }); }
+    st.dirty = true; tell();
+  }, [picked, cell, input, inputNow, tell]);
   // Fly to a tile when it's picked, from here or from the list.
   useEffect(() => {
     if (!ready) return; const i = tiles.findIndex((t) => t.id === picked); if (i < 0) return;

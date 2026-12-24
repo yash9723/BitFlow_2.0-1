@@ -6,8 +6,10 @@ import { compile } from "@/lib/core/compile";
 import { CELLS, pinsOf, toNet, treeOf, type Tile } from "@/lib/chip/tile";
 
 export interface RunningTile {
-  /** One clock cycle; returns the tile's output before the edge. */
+  /** One clock cycle; returns the tile's output just after the edge. */
   step(input: number, rst: 0 | 1): number;
+  /** New inputs without a clock edge: the output now, which only plain logic can have changed. */
+  look(input: number): number;
   /** Calls back with the index of every cell whose output differs from the last call's. */
   changed(each: (cell: number) => void): void;
   reset(): void;
@@ -25,10 +27,11 @@ export function runTile(tile: Tile): RunningTile {
   const words = Math.ceil(bits.length / 32);
   for (let w = 0; w < words; w++) net.ports[`p${w}`] = { direction: "output", bits: bits.slice(w * 32, w * 32 + 32).map((b) => (b < 2 ? String(b) : b)) };
   const sim = compile(net), read = Array.from({ length: words }, (_, w) => sim.get[`p${w}`]), last = new Uint32Array(words);
-  const place = new Map(cells.map((c, i) => [c, i]));
+  const place = new Map(cells.map((c, i) => [c, i])), look = (input: number) => { sim.set.in(input); sim.settle(0); return sim.get.out(); };
   return {
     clock: [...clock],
-    step(input, rst) { sim.set.rst(rst); sim.set.in(input); sim.settle(0); const out = sim.get.out(); sim.clock(); return out; },
+    look,
+    step(input, rst) { sim.set.rst(rst); look(input); sim.clock(); return look(input); },
     changed(each) {
       for (let w = 0; w < words; w++) {
         const now = read[w]();

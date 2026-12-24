@@ -81,6 +81,14 @@ test("a learner's tile goes on the chip, keeps its code to itself, and comes off
     await expect(page.getByRole("region", { name: "What you picked" }).getByText("Your tile")).toBeVisible();
     await expect(page.getByRole("button", { name: new RegExp(`^Echo ${stamp}.*you, 8 cells`) })).toBeVisible();
 
+    // It repeats its input: press a bit, one clock cycle, and there it is.
+    const panel = page.getByRole("region", { name: "What you picked" }), pause = page.getByRole("button", { name: "Pause" });
+    if (await pause.isVisible()) await pause.click();
+    await panel.getByRole("switch", { name: "in[6]" }).click(); await expect(panel.getByRole("button", { name: "Let it count again" })).toBeVisible();
+    const pressed = await panel.getByRole("switch").evaluateAll((all) => all.reduce((v, b) => v * 2 + (b.getAttribute("aria-checked") === "true" ? 1 : 0), 0));
+    await page.getByRole("button", { name: "One clock cycle" }).click();
+    await expect(panel.getByText(new RegExp(`^${pressed} · 0x`))).toBeVisible();
+
     let seen = await others(), mine = seen.tiles.find((t) => t.name === `Echo ${stamp}`)!;
     expect([mine.owner, mine.you]).toEqual([`layout_${stamp}`, false]); expect(seen.text).not.toContain(SECRET);
     // Under 18: no name.
