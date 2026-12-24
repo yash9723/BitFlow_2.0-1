@@ -1,5 +1,6 @@
 /** app/chip/page.tsx — the Living Chip: one chip, a tile for every design, each running on its real cells (components/chip/ChipLab.tsx). Public. */
 import type { Metadata } from "next";
+import Link from "next/link";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import ChipLab from "@/components/chip/ChipLab";
@@ -23,7 +24,7 @@ export default async function ChipPage({ searchParams }: { searchParams: { tile?
       <SiteHeader />
       <div className="mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6">
         <h1 className="font-serif text-[38px] leading-tight">The Living Chip</h1>
-        <p className="mt-2 max-w-[64ch] text-[16px] text-pale">One chip, shared by everyone here. Each tile is somebody&apos;s Verilog, turned into a real layout and running as you watch.</p>
+        <p className="mt-2 max-w-[64ch] text-[16px] text-pale">One chip, shared by everyone here. Each tile is somebody&apos;s Verilog, turned into a real layout and running as you watch. <Link href="/chip/how" className="text-info underline underline-offset-4 decoration-rim hover:text-bright">How it works</Link></p>
         <ChipLab signedIn={!!user} minor={!!user && isMinor(user)} first={typeof searchParams.tile === "string" ? searchParams.tile : null} />
       </div>
       <SiteFooter />

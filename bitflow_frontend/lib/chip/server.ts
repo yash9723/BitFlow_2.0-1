@@ -11,10 +11,10 @@
 import { createHash } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { boardOnBackend } from "@/lib/backend";
+import { CYCLES, firstWrong, inputs, outputs } from "@/lib/chip/faults";
 import { tileId } from "@/lib/chip/id";
 import { CHECKED_MS, PERIOD_NS, TOP, checkTile, codeProblem, nameProblem } from "@/lib/chip/rules";
 import { TILE_UM, readTile, toNet, type Tile } from "@/lib/chip/tile";
-import { compile } from "@/lib/core/compile";
 import type { BoardNetlist } from "@/lib/gate-sim";
 import { designPolicyViolation } from "@/lib/grading";
 import { layoutFetch, layoutVerdict } from "@/lib/layout";
@@ -64,17 +64,10 @@ export async function begin(request: Request, userId: string, name: string, code
   return startLayout(request, userId, { verilog: code, top: TOP, clock: "clk", period_ns: PERIOD_NS, platform: "sky130hd", overrides: { DIE_AREA: `0 0 ${TILE_UM} ${TILE_UM}` } });
 }
 
-/** Where a laid-out tile first differs from its design, or null: the same inputs, `cycles` clock cycles, starting from reset. */
-export function differs(tile: Tile, design: BoardNetlist, cycles = 5000): number | null {
-  const a = compile(toNet(tile)), b = compile(design); let seed = 7;
-  for (let i = 0; i < cycles; i++) {
-    seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
-    const rst = i < 3 || seed % 211 === 0 ? 1 : 0, v = seed >> 8 & 255;
-    for (const s of [a, b]) { s.set.rst(rst); s.set.in(v); s.settle(0); }
-    if (i > 1 && a.get.out() !== b.get.out()) return i;      // before the first reset has been clocked in, registers may differ
-    a.clock(); b.clock();
-  }
-  return null;
+/** Where a laid-out tile first differs from its design, or null: the same inputs, starting from reset (lib/chip/faults.ts). */
+export function differs(tile: Tile, design: BoardNetlist, cycles = CYCLES): number | null {
+  const given = inputs(cycles);
+  return firstWrong(toNet(tile), given, outputs(design, given))?.cycle ?? null;
 }
 
 export type Finished = { ok: true; id: string } | No;

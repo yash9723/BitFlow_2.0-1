@@ -6,7 +6,7 @@ const seen = async (request: APIRequestContext, path: string) => {
   return { status: r.status(), title: of("og:title"), url: of("og:url"), image: of("og:image"), twitter: of("twitter:image") };
 };
 const PAGES: Record<string, RegExp> = {
-  "/": /opengraph-image/, "/problems": /opengraph-image$/, "/studio": /opengraph-image$/, "/chip": /share\/chip$/, "/chip?tile=house-scanner": /share\/tile\/house-scanner$/, "/sumo": /share\/sumo\//,
+  "/": /opengraph-image/, "/problems": /opengraph-image$/, "/studio": /opengraph-image$/, "/chip": /share\/chip$/, "/chip/how": /share\/chip$/, "/chip?tile=house-scanner": /share\/tile\/house-scanner$/, "/sumo": /share\/sumo\//,
   "/sumo/watch/house-quicksilver/house-bulldozer": /share\/sumo\/house-quicksilver\/house-bulldozer$/, "/core": /share\/core$/, "/core/race/house-single/house-pipeline": /share\/race\/house-single\/house-pipeline$/, "/wave": /share\/wave$/, "/wave/1": /share\/wave\/1$/, "/lab/bench": /bench-share\.jpg$/,
 };
 
