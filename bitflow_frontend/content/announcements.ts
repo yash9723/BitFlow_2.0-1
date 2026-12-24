@@ -133,4 +133,18 @@ Our strongest robot has only 79 gates and no memory at all. Can you beat it?`,
 
 It takes about two minutes and needs no account. Signed in, solving the day's wave earns 20 XP.`,
   },
+  {
+    id: "chip-reveal",
+    kind: "feature",
+    publishedAt: "2026-12-24T03:57:00Z",
+    title: "Real chip layouts are back, and your chip gets its own film",
+    body: `Open ASIC in the Sandbox and lay out your design on SkyWater 130 nm again: every cell placed, every wire drawn, and checked against the factory's rules. A small design takes about a minute and a half.
+
+- New: make a video of your finished chip. Your code, the cells it became, where each one landed, and the metal going down layer by layer. It's made in your browser and saved to your computer
+- There is one layout machine, so it takes turns. If someone else is on it, yours starts by itself
+- A layout is kept while the page is open, so download what you want to keep
+- 10 layouts a day each, and 150 a month for everyone together
+
+The after-layout leaderboards work again too.`,
+  },
 ];

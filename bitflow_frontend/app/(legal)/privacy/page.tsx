@@ -17,7 +17,7 @@ export default function PrivacyPage() {
   return (
     <>
       <h1>Privacy notice</h1>
-      <p className="text-ghost text-[12px]">Version {CONSENT_VERSION} · last updated 23 December 2026</p>
+      <p className="text-ghost text-[12px]">Version {CONSENT_VERSION} · last updated 24 December 2026</p>
 
       <p>
         {SITE_NAME} is run by {OPERATOR} (&quot;we&quot;), the Data Fiduciary for your personal data under India&apos;s Digital
@@ -120,7 +120,7 @@ export default function PrivacyPage() {
         We use these service providers (Data Processors), only to run {SITE_NAME}: <strong>Vercel</strong> (website hosting),
         <strong> Render</strong> (the simulator that runs your code, and while you pair on a project, keeps the two editors in
         step: the code is held only in memory and is gone when you both leave), <strong>Neon</strong> (the database),
-        <strong> Google Cloud</strong> (the simulator that runs your code and designs),
+        <strong> Google Cloud</strong> (the servers that simulate your code and lay out your chips),
         <strong> GitHub</strong> (encrypted backups), <strong>Brevo</strong> (sends the emails you switch on, so it gets your
         address and the email&apos;s text), and, only if you use the AI tutor or Ask BitStorm, the configured AI provider (such as OpenAI, Google, Anthropic or
         Groq). Some of them process data outside India, which the DPDP Act allows except to countries the Government restricts.
