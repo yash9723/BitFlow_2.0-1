@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import HelpfulBlock from "@/components/feedback/HelpfulBlock";
+import CopyCode from "@/components/guide/CopyCode";
 import Rich from "@/components/guide/Rich";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
@@ -45,6 +46,7 @@ export default function GuideChapter({ params }: Props) {
                     <span aria-hidden className="grid h-7 w-7 place-items-center rounded-full border border-rim text-[14px] tabular-nums text-ghost">{i + 1}</span>
                     <div className="min-w-0">
                       <p className="max-w-[62ch] text-[16px] leading-relaxed text-pale"><Rich text={s.say} /></p>
+                      {s.code && <div className="mt-3 max-w-[62ch]"><CopyCode code={s.code} /></div>}
                       {s.shot && size && <img src={src} width={size[0]} height={size[1]} loading="lazy" alt="" className="mt-4 h-auto w-full max-w-[720px] rounded-lg border border-rim" />}{/* eslint-disable-line @next/next/no-img-element */}
                     </div>
                   </li>); })}

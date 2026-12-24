@@ -3,7 +3,7 @@
  * components/CommandPalette.tsx — Ctrl/⌘+K anywhere: jump to a page, a Studio tool, a
  * problem or an Academy topic by typing a few letters (lib/palette.ts ranks them), or open
  * the keyboard-shortcuts sheet. Mounted once in app/layout.tsx. Problems come from the
- * public list at /api/problems and Academy topics from a lazily loaded chunk, both on first
+ * public list at /api/problems and Academy topics and guide tasks from lazily loaded chunks, all on first
  * open. People and projects come from GET /api/search?tab=quick, 200 ms after typing stops (only
  * public profiles), plus a "search everywhere" row that opens /search.
  * Other components open it with window.dispatchEvent(new Event(OPEN_PALETTE)).
@@ -26,7 +26,7 @@ const PAGES: PaletteItem[] = [
   ["/classes", "Classes"], ["/contests", "Contests"], ["/leaderboard", "Leaderboard"], ["/profile", "Your profile", "account me"],
   ["/announcements", "Announcements: what's new", "updates news release changelog apex"], ["/interview", "Interview prep", "mock interview practice"],
   ["/search?tab=people", "People: find learners", "community users directory follow"], ["/explore", "Explore projects", "repos shared designs community"],
-  ["/ip", "Verified IP library", "blocks fifo reuse"], ["/about", "About BitFlow", "founders"],
+  ["/guide", "User guide", "help how to manual docs documentation"], ["/ip", "Verified IP library", "blocks fifo reuse"], ["/about", "About BitFlow", "founders"],
 ].map(([href, title, keywords]) => ({ id: `page:${href}`, title, group: "Page", href, keywords }));
 
 const STUDIO: PaletteItem[] = STUDIO_TOOLS.map((t) => ({ id: `studio:${t.href}`, title: t.title, group: "Studio", href: t.href, keywords: t.blurb, hint: t.icon }));
@@ -95,6 +95,7 @@ export default function CommandPalette() {
       }));
       setLoaded((l) => [...l.filter((x) => !x.id.startsWith("problem:")), ...items]);
     }).catch(() => { fetched.current = false; });                  // try again next time
+    import("@/content/guide").then(({ TASK_ITEMS }) => setLoaded((l) => [...l.filter((x) => !x.id.startsWith("guide:")), ...TASK_ITEMS])).catch(() => {});
     import("@/lib/academy-meta").then(({ ACADEMY_TOPIC_META }) => {
       const items = ACADEMY_TOPIC_META.map((t) => ({ id: `academy:${t.slug}`, title: t.title, group: "Academy", href: `/academy/${t.slug}`, hint: t.icon, keywords: t.summary }));
       setLoaded((l) => [...l.filter((x) => !x.id.startsWith("academy:")), ...items]);

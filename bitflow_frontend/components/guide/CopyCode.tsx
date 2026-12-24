@@ -1,0 +1,13 @@
+"use client";
+/** components/guide/CopyCode.tsx — a step's code, with a button that copies it. */
+import { useState } from "react";
+
+export default function CopyCode({ code }: { code: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <div className="flex items-start gap-2 rounded-lg border border-rim bg-shaft p-3">
+      <pre className="min-w-0 flex-1 overflow-x-auto font-mono text-[13px] leading-relaxed text-bright">{code}</pre>
+      <button type="button" onClick={() => navigator.clipboard?.writeText(code).then(() => setDone(true), () => {})} className="shrink-0 rounded-md border border-rim px-2 py-1 text-[13px] text-pale hover:border-ghost hover:text-bright">{done ? "Copied" : "Copy"}</button>
+    </div>
+  );
+}

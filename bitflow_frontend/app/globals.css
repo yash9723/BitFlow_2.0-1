@@ -566,3 +566,6 @@
 @media (prefers-reduced-motion: no-preference) { .bench-range { animation: rank_lit 260ms cubic-bezier(0.23, 1, 0.32, 1) backwards; } }
 @keyframes rank_say { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: no-preference) { .rank-say { animation: rank_say 240ms cubic-bezier(0.23, 1, 0.32, 1); } }
+
+/* No tours or help in a locked session (components/LockedMode.tsx). */
+.bf-locked [data-guide-tour], .bf-locked [data-guide-help] { display: none; }

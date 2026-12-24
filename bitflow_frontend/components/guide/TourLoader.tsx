@@ -1,14 +1,16 @@
 "use client";
 /**
  * components/guide/TourLoader.tsx — starts a guide tour when the address asks for one (?guide=chapter.task) or this tab was in one,
- * and loads nothing otherwise. Never during something that's graded against the clock: contests, mock interviews and assessments.
+ * and loads nothing otherwise. Never during something that's graded against the clock: contests, mock interviews and
+ * assessments (a locked session hides it by style: .bf-locked in app/globals.css).
  */
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { GRADED } from "@/lib/guide/types";
 
 const Tour = dynamic(() => import("@/components/guide/Tour"), { ssr: false });
-const KEY = "bf_guide_tour", GRADED = /^\/(contests\/|interview\/mock|skills)/;
+const KEY = "bf_guide_tour";
 
 export default function TourLoader() {
   const pathname = usePathname() ?? "/", [id, setId] = useState<string | null>(null);

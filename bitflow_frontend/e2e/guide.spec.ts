@@ -6,7 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Dialog, type Locator, type Page } from "@playwright/test";
 import { CHAPTERS } from "../content/guide";
 import { findTarget } from "../lib/guide/find";
 import { shotOf, tourOf, type Target } from "../lib/guide/types";
@@ -14,8 +14,21 @@ import { shotOf, tourOf, type Target } from "../lib/guide/types";
 const root = join(__dirname, ".."), base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3100", SHOTS = process.env.GUIDE_SHOTS === "1", LIST = join(root, "content/guide/shots.json");
 const quiet = (page: Page) => page.addInitScript(() => { try { localStorage.setItem("bitflow_analytics_consent", "denied"); } catch { /* none */ } });
 const locate = (page: Page, t: Target): Locator => ("text" in t ? page.getByText(t.text).first() : page.getByRole(t.role, { name: t.name, exact: t.exact }).first());
-let token: string | null = null;
-const learner = () => (token ??= JSON.parse(execFileSync("npx", ["tsx", "e2e/layout-setup.ts", `guide${Date.now().toString(36)}`], { cwd: root, encoding: "utf8", shell: true, env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL ?? "file:./e2e.db" } }).trim().split("\n").pop()!).token as string);
+const stamp = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const people = (...names: string[]): string[] => JSON.parse(execFileSync("npx", ["tsx", "e2e/guide-setup.ts", ...names], { cwd: root, encoding: "utf8", shell: true, env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL ?? "file:./e2e.db" } }).trim().split("\n").pop()!);
+/** A new learner every time, made a dozen at once. In the pictures it's always the same made-up one. */
+const spare: string[] = []; let made = 0;
+const learner = () => { if (SHOTS) return people("ada_lovelace")[0]; if (!spare.length) spare.push(...people(...Array.from({ length: 12 }, () => `guide_${stamp}_${made++}`))); return spare.pop()!; };
+const simulator = async () => { try { return (await fetch(process.env.BACKEND_URL ? `${process.env.BACKEND_URL}/health` : "http://127.0.0.1:8100/health")).ok; } catch { return false; } };
+/** Replaces some code in whichever editor has it, as someone typing would: not before the page has had a moment to start listening. */
+const edit = async (page: Page, [from, to]: [string, string]) => {
+  const has = (from: string) => !!(window as any).monaco?.editor.getEditors().some((e: any) => e.getModel()?.getValue().includes(from));
+  await page.waitForFunction(has, from); await page.waitForTimeout(1_000);
+  await page.evaluate(([from, to]) => {
+    const ed = (window as any).monaco.editor.getEditors().find((e: any) => e.getModel()?.getValue().includes(from));
+    ed.executeEdits("guide", [{ range: ed.getModel().findMatches(from, false, false, true, null, false).pop().range, text: to }]);
+  }, [from, to] as const);
+};
 
 /** The control with a ring round it and the page about it, as WebP. Only written when it looks different. */
 async function photograph(page: Page, at: Locator, src: string) {
@@ -38,20 +51,25 @@ async function photograph(page: Page, at: Locator, src: string) {
 for (const chapter of CHAPTERS) test.describe(chapter.title, () => {
   for (const task of chapter.tasks) test(task.title, async ({ page, context }) => {
     await quiet(page); if (task.who === "learner") await context.addCookies([{ name: "bitflow_session", value: learner(), url: base }]);
-    await page.goto(task.page);
-    for (const [i, step] of task.steps.entries()) await test.step(`${i + 1}. ${step.say}`, async () => {
-      const at = locate(page, step.at); await expect(at).toBeVisible({ timeout: 60_000 });
-      expect(await at.evaluate((el, [find, target]) => { const found = (0, eval)(`(${find})`)(target) as Element | null; return !!found && (found === el || found.contains(el) || el.contains(found)); }, [findTarget.toString(), step.at] as const), "the tour points at the same thing").toBe(true);
+    test.skip(!!task.server && !process.env.CI && !(await simulator()), "needs the simulation server");
+    await page.goto(task.page); const fresh = `guide_${stamp}_${made++}`;
+    for (const [i, step] of task.steps.entries()) if (step.at) await test.step(`${i + 1}. ${step.say}`, async () => {
+      const at = locate(page, step.at!); await expect(at).toBeVisible({ timeout: 60_000 });
+      expect(await at.evaluate((el, [find, target]) => { const found = (0, eval)(`(${find})`)(target) as Element | null; return !!found && (found === el || found.contains(el) || el.contains(found)); }, [findTarget.toString(), step.at!] as const), "the tour points at the same thing").toBe(true);
       if (SHOTS && step.shot === true) await photograph(page, at, shotOf(chapter.slug, task.id, i));
-      if (step.do === "click") await at.click(); else if (step.do && "fill" in step.do) await at.fill(step.do.fill); else if (step.do) await at.selectOption(step.do.choose);
+      if (step.untested) return;
+      let asked: string | null = null; const box = (d: Dialog) => { asked = d.message(); void d.accept(step.browser?.answer ?? (d.type() === "prompt" ? d.defaultValue() : undefined)); }; if (step.browser) page.once("dialog", box);
+      if (page.url().includes("/login") && step.do === "click" && "name" in step.at! && step.at.role === "button") await page.waitForTimeout(3_500);      // the sign-up form turns away anyone quicker than a person (lib/bot-check.ts)
+      const d = step.do; if (d === "click") await at.click(); else if (d && "fill" in d) await at.fill(d.fill.replace("{name}", fresh).replace("{email}", `${fresh}@example.com`)); else if (d && "choose" in d) await at.selectOption({ label: d.choose }); else if (d && "press" in d) await at.press(d.press); else if (d) await edit(page, d.edit);
+      if (step.browser) await expect.poll(() => asked).toContain(step.browser.asks);
       if (step.see) await expect(locate(page, step.see)).toBeVisible({ timeout: 90_000 });
-      if (SHOTS && step.shot === "after") await photograph(page, locate(page, step.see ?? step.at), shotOf(chapter.slug, task.id, i));
+      if (SHOTS && step.shot === "after") await photograph(page, locate(page, step.see ?? step.at!), shotOf(chapter.slug, task.id, i));
     });
   });
 });
 
 test("the tour points, waits, and moves on when the person has done it", async ({ page, context }) => {
-  const [chapter] = CHAPTERS, task = chapter.tasks[0]; await quiet(page); await context.addCookies([{ name: "bitflow_session", value: learner(), url: base }]);
+  const chapter = CHAPTERS.find((c) => c.slug === "sandbox")!, task = chapter.tasks[0]; await quiet(page); await context.addCookies([{ name: "bitflow_session", value: learner(), url: base }]);
   await page.goto(`/guide/${chapter.slug}`); await page.getByRole("link", { name: "Show me on the page" }).first().click();
   const card = page.getByRole("dialog", { name: `Guide: ${task.title}` }), count = (n: number) => expect(card.getByText(`${n} of ${task.steps.length}`)).toBeVisible({ timeout: 60_000 });
   /** The card never covers what it points at. */
@@ -64,15 +82,15 @@ test("the tour points, waits, and moves on when the person has done it", async (
   // The rest of it, as a person would.
   await page.getByRole("button", { name: "Run simulation" }).click();
   for (const [i, step] of task.steps.entries()) if (i > 1) {
-    await count(i + 1); await expect(locate(page, step.at)).toBeVisible({ timeout: 60_000 }); await clear();
-    if (step.do === "click") await locate(page, step.at).click(); else await card.getByRole("button", { name: "Next" }).click();
+    await count(i + 1); await expect(locate(page, step.at!)).toBeVisible({ timeout: 60_000 }); await clear();
+    if (step.do === "click") await locate(page, step.at!).click(); else await card.getByRole("button", { name: "Next" }).click();
   }
   await expect(card.getByText("That's the whole task.")).toBeVisible(); await clear(); await card.getByRole("button", { name: "Back" }).click();
   await page.keyboard.press("Escape"); await expect(card).toHaveCount(0); await page.reload(); await page.waitForTimeout(1500); await expect(card).toHaveCount(0);
 });
 
 test("someone signed out is asked to sign in, and the tour carries on afterwards", async ({ page, context }) => {
-  const task = CHAPTERS[0].tasks[0]; await quiet(page); await page.goto(tourOf(CHAPTERS[0].slug, task)); await page.waitForURL(/\/login/);
+  const { slug, tasks: [task] } = CHAPTERS.find((c) => c.slug === "sandbox")!; await quiet(page); await page.goto(tourOf(slug, task)); await page.waitForURL(/\/login/);
   const card = page.getByRole("dialog", { name: `Guide: ${task.title}` }); await expect(card).toContainText("Then this carries on from here");
   await context.addCookies([{ name: "bitflow_session", value: learner(), url: base }]); await page.goto(task.page);
   await expect(card.getByRole("button", { name: "Next" })).toBeVisible({ timeout: 60_000 }); await expect(page.locator("[data-guide-tour] > [aria-hidden]")).toBeVisible();

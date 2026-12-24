@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import CopyCode from "@/components/guide/CopyCode";
 import Rich from "@/components/guide/Rich";
 import { CHAPTERS } from "@/content/guide";
 import { findTarget } from "@/lib/guide/find";
@@ -32,7 +33,7 @@ export default function Tour({ id, onClose }: { id: string; onClose: () => void 
   const [at, setAt] = useState(() => { try { const s = JSON.parse(sessionStorage.getItem(TOUR_KEY) ?? "{}"); return s.id === id ? Number(s.at) || 0 : 0; } catch { return 0; } });
   const [box, setBox] = useState<Box | null>(null), [acted, setActed] = useState(false), moved = useRef(-1), card = useRef<HTMLDivElement>(null);
   const step = task?.steps[at], last = !!task && at === task.steps.length - 1, finished = last && acted;
-  const signIn = usePathname() === "/login";
+  const signIn = usePathname() === "/login" && !task?.page.startsWith("/login"), typing = typeof step?.do === "object" && "fill" in step.do;
   const target = signIn ? undefined : finished && step?.see ? step.see : step?.at;      // pressing a button can rename it, so then follow what it became
   const go = useCallback((n: number) => { setAt(n); setActed(false); }, []);
 
@@ -56,17 +57,17 @@ export default function Tour({ id, onClose }: { id: string; onClose: () => void 
 
   // What the person does, wherever they do it from (Ctrl+Enter counts as Run): the step is done when what it promises is there.
   useEffect(() => {
-    if (!step?.do) return;
-    const on = (e: Event) => { if (findTarget(step.at)?.contains(e.target as Node)) setActed(true); };
+    const spot = step?.at; if (!step?.do || !spot) return;
+    const on = (e: Event) => { if (findTarget(spot)?.contains(e.target as Node)) setActed(true); };
     for (const k of ["click", "input", "change"]) document.addEventListener(k, on, true);
     return () => { for (const k of ["click", "input", "change"]) document.removeEventListener(k, on, true); };
   }, [step]);
   useEffect(() => {
-    if (!step?.do || last) return;
+    if (!step?.do || last || (typing && !step.see)) return;      // someone typing says themselves when they've finished
     const was = step.see ? !!findTarget(step.see) : false;
     const t = setInterval(() => { if (step.see ? findTarget(step.see) && (acted || !was) : acted) { clearInterval(t); go(at + 1); } }, 250);
     return () => clearInterval(t);
-  }, [step, acted, at, last, go]);
+  }, [step, acted, at, last, go, typing]);
 
   if (!task || !step) return null;
   const pad = 6, wide = Math.min(360, window.innerWidth - 24);
@@ -77,11 +78,12 @@ export default function Tour({ id, onClose }: { id: string; onClose: () => void 
         style={{ width: wide, ...place(box, wide, tall, !step.do) }}>
         <div className="flex items-baseline justify-between gap-3 text-[13px] text-ghost"><span>{task.title}</span><span className="tabular-nums">{at + 1} of {task.steps.length}</span></div>
         <p aria-live="polite" className="mt-2">{signIn ? "Sign in, or make a free account. Then this carries on from here." : <Rich text={step.say} />}</p>
+        {step.code && !signIn && <div className="mt-3"><CopyCode key={at} code={step.code} /></div>}
         {finished && <p className="mt-2 text-phosphor">That&apos;s the whole task.</p>}
-        {!box && !signIn && <p className="mt-2 text-[13px] text-warn">It isn&apos;t on this page yet. If it doesn&apos;t appear, <a href={task.page} className="underline">go back to where this starts</a>.</p>}
+        {!box && !signIn && target && <p className="mt-2 text-[13px] text-warn">It isn&apos;t on this page yet. If it doesn&apos;t appear, <a href={task.page} className="underline">go back to where this starts</a>.</p>}
         <div className="mt-3 flex flex-wrap gap-2">
           {at > 0 && !signIn && <button type="button" className={BUTTON} onClick={() => go(at - 1)}>Back</button>}
-          {!signIn && <button type="button" className={`${BUTTON} border-phosphor/60 text-phosphor`} onClick={() => (last ? onClose() : go(at + 1))}>{last ? "Done" : step.do ? "Skip this step" : "Next"}</button>}
+          {!signIn && <button type="button" className={`${BUTTON} border-phosphor/60 text-phosphor`} onClick={() => (last ? onClose() : go(at + 1))}>{last ? "Done" : step.do && !typing ? "Skip this step" : "Next"}</button>}
           {!last && <button type="button" className={`${BUTTON} ml-auto border-transparent`} onClick={onClose}>Close</button>}
         </div>
       </div>

@@ -6,8 +6,8 @@ import type { Target } from "@/lib/guide/types";
  */
 export function findTarget(target: Target): HTMLElement | null {
   const roles: Record<string, string> = {
-    button: "button, [role=button], input[type=submit], input[type=button], summary", link: "a[href], [role=link]", textbox: "input:not([type]), input[type=text], input[type=email], input[type=search], input[type=password], textarea, [role=textbox]",
-    combobox: "select, [role=combobox]", tab: "[role=tab]", heading: "h1, h2, h3, h4, h5, h6, [role=heading]", switch: "[role=switch]", checkbox: "input[type=checkbox], [role=checkbox]", img: "img, [role=img]", region: "section[aria-label], section[aria-labelledby], [role=region]",
+    button: "button, [role=button], input[type=submit], input[type=button], summary", link: "a[href], [role=link]", textbox: "input:not([type]), input[type=text], input[type=email], input[type=password], textarea, [role=textbox]", searchbox: "input[type=search], [role=searchbox]", spinbutton: "input[type=number], [role=spinbutton]", slider: "input[type=range], [role=slider]",
+    combobox: "select, [role=combobox]", tab: "[role=tab]", heading: "h1, h2, h3, h4, h5, h6, [role=heading]", switch: "[role=switch]", checkbox: "input[type=checkbox], [role=checkbox]", radio: "input[type=radio], [role=radio]", menuitem: "[role=menuitem]", dialog: "dialog, [role=dialog]", img: "img, [role=img]", region: "section[aria-label], section[aria-labelledby], [role=region]",
   };
   const clean = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim(), low = (s: string) => clean(s).toLowerCase();
   const shown = (e: Element) => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 0 && r.height > 0 && c.visibility !== "hidden" && !e.closest("[aria-hidden=true], [data-guide-tour]"); };
