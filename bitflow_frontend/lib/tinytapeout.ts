@@ -149,7 +149,7 @@ export function wrapper(map: TtMapping, name: string): string {
   const vec = (bits: string[]) => `{${[...bits].reverse().join(", ")}}`;
   return [
     "/*",
-    ` * Tiny Tapeout wrapper made by BitFlow (bitflowvlsi.tech) for the design "${map.top}". Pins: see info.yaml.`,
+    ` * Tiny Tapeout wrapper made by BitFlow (bitflowvlsi.com) for the design "${map.top}". Pins: see info.yaml.`,
     " * SPDX-License-Identifier: Apache-2.0",
     " */",
     "",

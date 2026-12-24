@@ -213,7 +213,7 @@ export default function LabReport({ onClose, problem, files, result, parsedVcd, 
         <Field value={notes} onChange={setNotes} placeholder="What did the results show? What would you change? (optional)" rows={4} />
 
         <footer className="mt-8 pt-2 border-t border-[#e5e7eb] text-[10px] text-[#9ca3af]">
-          Generated with BitFlow (bitflowvlsi.tech) on {date}.
+          Generated with BitFlow (bitflowvlsi.com) on {date}.
         </footer>
       </article>
     </div>,

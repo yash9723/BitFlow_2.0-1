@@ -97,7 +97,7 @@ export async function GET(request: Request) {
   const invites = await inviteCounts(id);
   const data = {
     exportedAt: new Date().toISOString(),
-    site: "bitflowvlsi.tech",
+    site: "bitflowvlsi.com",
     account: { ...account, prefs: parse(account.prefs), look: parse(account.look),   // editor settings (lib/prefs.ts); profile banner, status, README (lib/look.ts)
                photo: photo && { mime: photo.mime, createdAt: photo.createdAt, removedAt: photo.removedAt,   // your uploaded profile photo
                                  base64: photo.data.length ? Buffer.from(photo.data).toString("base64") : null } },

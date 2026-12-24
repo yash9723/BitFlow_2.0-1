@@ -37,7 +37,7 @@ export function projectFiles(boardId: BoardId, top: string, design: string, cons
       "README.md": readme(board.name, top, [
         "Build (Vivado 2020.1 or later on your PATH):", "", "    vivado -mode batch -source build.tcl", "",
         "Program the board (until power-off):", "", "    vivado -mode batch -source program.tcl", "",
-        `or with openFPGALoader: \`${loader} ${top}.bit\`, or open bitflowvlsi.tech/flash in Chrome or Edge and pick ${top}.bit.`,
+        `or with openFPGALoader: \`${loader} ${top}.bit\`, or open bitflowvlsi.com/flash in Chrome or Edge and pick ${top}.bit.`,
       ]),
     };
   }
@@ -65,7 +65,7 @@ export function projectFiles(boardId: BoardId, top: string, design: string, cons
 
 const readme = (boardName: string, top: string, steps: string[]) => [
   `# ${top} for the ${boardName}`, "",
-  "Exported from BitFlow (bitflowvlsi.tech). The pins were assigned from the port names;",
+  "Exported from BitFlow (bitflowvlsi.com). The pins were assigned from the port names;",
   "edit the constraints file to move them.", "", ...steps, "",
 ].join("\n");
 
