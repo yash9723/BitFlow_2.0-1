@@ -11,6 +11,7 @@ export interface UseProgressReturn {
   totalSolved:    number;
   recordSolve:    (result: SubmissionResult, moduleId: string) => void;
   recordAttempt:  (problemId: string) => void;
+  unlockHint:     (problemId: string, tier: 1 | 2 | 3) => void;
   resetProgress:  () => void;
 }
 
@@ -43,24 +44,18 @@ export function useProgress(): UseProgressReturn {
     await fetchProgress();
   }, [fetchProgress]);
 
-  const recordAttempt = useCallback(async (problemId: string) => {
+  // Tells the server, and shows what it answers: the whole record, with this in it.
+  const post = useCallback(async (body: { actionType: "attempt" | "hint"; problemId: string; hintTier?: 1 | 2 | 3 }) => {
     try {
-      const res = await fetch("/api/progress", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          actionType: "attempt",
-          problemId,
-        }),
-      });
+      const res = await fetch("/api/progress", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await res.json();
-      if (data.progress) {
-        setProgress(data.progress);
-      }
+      if (data.progress) setProgress(data.progress);
     } catch (err) {
-      console.error("[BitFlow] Failed to record attempt in DB:", err);
+      console.error(`[BitFlow] Failed to record ${body.actionType} in DB:`, err);
     }
   }, []);
+  const recordAttempt = useCallback((problemId: string) => post({ actionType: "attempt", problemId }), [post]);
+  const unlockHint = useCallback((problemId: string, hintTier: 1 | 2 | 3) => post({ actionType: "hint", problemId, hintTier }), [post]);
 
   const resetProgress = useCallback(async () => {
     // Reset path is not supported on DB for now (simple stub)
@@ -81,6 +76,7 @@ export function useProgress(): UseProgressReturn {
     totalSolved,
     recordSolve,
     recordAttempt,
+    unlockHint,
     resetProgress,
   };
 }

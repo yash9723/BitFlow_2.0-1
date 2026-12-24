@@ -30,7 +30,6 @@ import { useAssessmentTimeline } from "../../../hooks/useAssessmentTimeline";
 import { useProgress }        from "../../../hooks/useProgress";
 import { useSplitter }        from "../../../hooks/useSplitter";
 import { parseVcd }           from "@/lib/vcd-parser";
-import { recordHintUnlock }   from "@/lib/progress-storage";
 import type { ParsedVcd }     from "@/lib/vcd-parser";
 import type { RunState }      from "@/lib/types";
 import { useMemo }            from "react";
@@ -107,6 +106,7 @@ function ProblemSolverInner({ problem }: { problem: any }) {
     progress,
     recordSolve,
     recordAttempt,
+    unlockHint,
   } = useProgress();
 
   const [tutorOpen, setTutorOpen] = useState(false);
@@ -207,24 +207,7 @@ function ProblemSolverInner({ problem }: { problem: any }) {
   const waveH    = bottomH    > 0 ? Math.floor((bottomH    - SPLITTER_H) * (1 - wfFrac)) : "40%";
 
   // ── Hint unlock ────────────────────────────────────────────────────────────
-  const handleUnlockHint = useCallback(async (tier: 1 | 2 | 3) => {
-    // Send to progress DB sync
-    try {
-      const res = await fetch("/api/progress", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          actionType: "hint",
-          problemId: problem.id,
-          hintTier: tier,
-        }),
-      });
-      const data = await res.json();
-      console.log("[BitFlow] Hint sync complete", data);
-    } catch (err) {
-      console.error("[BitFlow] Failed to sync hint unlock:", err);
-    }
-  }, [problem.id]);
+  const handleUnlockHint = useCallback((tier: 1 | 2 | 3) => unlockHint(problem.id, tier), [unlockHint, problem.id]);
 
   // Map ProblemRunState to RunState for Terminal
   const terminalRunState: RunState = (() => {

@@ -144,34 +144,6 @@ export function recordAttempt(
   };
 }
 
-/**
- * Record a hint unlock for a problem.
- */
-export function recordHintUnlock(
-  current:   ProgressRecord,
-  problemId: string,
-  hintTier:  1 | 2 | 3,
-): ProgressRecord {
-  const existing = current.problems[problemId];
-  const alreadyUnlocked = existing?.hintsUnlocked ?? [];
-  if (alreadyUnlocked.includes(hintTier)) return current;
-
-  return {
-    ...current,
-    problems: {
-      ...current.problems,
-      [problemId]: {
-        problemId,
-        solved:        existing?.solved        ?? false,
-        firstSolvedAt: existing?.firstSolvedAt ?? null,
-        attempts:      existing?.attempts      ?? 0,
-        hintsUnlocked: [...alreadyUnlocked, hintTier],
-        xpEarned:      existing?.xpEarned      ?? 0,
-      },
-    },
-  };
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Computed helpers
 // ─────────────────────────────────────────────────────────────────────────────
