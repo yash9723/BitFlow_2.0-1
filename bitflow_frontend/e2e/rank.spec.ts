@@ -73,6 +73,7 @@ test("rankings: the board's order, the climb since your last visit, and last wee
   const picture = page.waitForEvent("download");
   await result.getByRole("button", { name: "Save picture" }).click();
   expect((await picture).suggestedFilename()).toBe("bitflow-silicon-league.png");
+  await page.waitForTimeout(300);   // for its first quarter second that button ignores clicks, which were meant for Skip
   await result.getByRole("button", { name: "On to this week" }).click();
   await expect(result).toBeHidden();
   await expect(page.getByRole("listitem").filter({ hasText: "(you)" })).toContainText("550");
