@@ -79,7 +79,7 @@ test("run and submit a problem", async ({ page }) => {
   await page.getByRole("button", { name: /^Run/ }).first().click();
   await expect(page.getByText(/Simulation finished|Compil|PASS|FAIL/).first()).toBeVisible({ timeout: 90_000 });
   await page.getByRole("button", { name: /^Submit/ }).first().click();
-  await expect(page.getByText(/Accepted|Wrong answer|not accepted|failed|passed/i).first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText(/^(ACCEPTED|WRONG ANSWER|ERROR)$/).first()).toBeVisible({ timeout: 90_000 });
 });
 
 test("Academy: a chapter's circuit runs on the page", async ({ page }) => {

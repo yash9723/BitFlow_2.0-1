@@ -51,9 +51,16 @@ export function renderMarkdown(md: string): React.ReactNode {
       if (part.startsWith("`") && part.endsWith("`"))
         return <code key={idx} className="font-mono text-[10px] bg-surface px-1 py-0.5 rounded text-phosphor border border-rim/30">{part.slice(1, -1)}</code>;
       if (part.startsWith("**") && part.endsWith("**"))
-        return <strong key={idx} className="text-bright font-semibold">{part.slice(2, -2)}</strong>;
+        return <strong key={idx} className="text-bright font-semibold">{inlineFormat(part.slice(2, -2))}</strong>;
       return part;
     });
+  };
+
+  /** This line, and the ones after it for as long as a ** or ` it opened isn't closed yet. */
+  const whole = (text: string): string => {
+    const open = (t: string) => t.split("**").length % 2 === 0 || t.split("`").length % 2 === 0;
+    while (open(text) && i + 1 < lines.length && lines[i + 1].trim() && !/^(```|\||#|[-*] )/.test(lines[i + 1])) text += ` ${lines[++i].trim()}`;
+    return text;
   };
 
   while (i < lines.length) {
@@ -84,7 +91,7 @@ export function renderMarkdown(md: string): React.ReactNode {
       }
       const rows = tableLines
         .filter((l) => !l.match(/^\|[-| :]+\|$/))
-        .map((l) => l.split("|").filter((_, idx, arr) => idx > 0 && idx < arr.length - 1).map((c) => c.trim()));
+        .map((l) => l.split(/(?<!\\)\|/).filter((_, idx, arr) => idx > 0 && idx < arr.length - 1).map((c) => c.trim().replace(/\\\|/g, "|")));
       out.push(
         <div key={i} className="my-3 overflow-x-auto">
           <table className="w-full border-collapse font-mono text-[9px]">
@@ -111,12 +118,13 @@ export function renderMarkdown(md: string): React.ReactNode {
     }
 
     // Heading
+    if (line.startsWith("# "))   { out.push(<h2 key={i} className="font-display text-[14px] font-bold text-bright mt-4 mb-2">{line.slice(2)}</h2>); i++; continue; }
     if (line.startsWith("## "))  { out.push(<h2 key={i} className="font-display text-[14px] font-bold text-bright mt-4 mb-2">{line.slice(3)}</h2>); i++; continue; }
     if (line.startsWith("### ")) { out.push(<h3 key={i} className="font-mono text-[11px] font-semibold text-pale mt-3 mb-1.5">{line.slice(4)}</h3>); i++; continue; }
 
     // List item
     if (line.startsWith("- ") || line.startsWith("* ")) {
-      out.push(<li key={i} className="font-mono text-[10px] text-ghost ml-4 list-disc leading-relaxed">{inlineFormat(line.slice(2))}</li>);
+      out.push(<li key={i} className="font-mono text-[10px] text-ghost ml-4 list-disc leading-relaxed">{inlineFormat(whole(line.slice(2)))}</li>);
       i++; continue;
     }
 
@@ -124,7 +132,7 @@ export function renderMarkdown(md: string): React.ReactNode {
     if (line.trim() === "") { out.push(<div key={i} className="h-2" />); i++; continue; }
 
     // Paragraph
-    out.push(<p key={i} className="font-mono text-[10px] text-ghost leading-relaxed">{inlineFormat(line)}</p>);
+    out.push(<p key={i} className="font-mono text-[10px] text-ghost leading-relaxed">{inlineFormat(whole(line))}</p>);
     i++;
   }
 

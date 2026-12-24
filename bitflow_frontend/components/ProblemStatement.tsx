@@ -4,7 +4,7 @@
  *
  * Renders the full problem content:
  *   - Header (title, difficulty badge, XP reward, category)
- *   - Problem statement (Markdown-ish — rendered as pre-formatted text for now)
+ *   - Problem statement (Markdown, drawn as on the Arena pages)
  *   - Constraints list
  *   - Examples
  *   - Progressive hints (unlock one tier at a time)
@@ -16,6 +16,7 @@
  */
 
 import React from "react";
+import { renderMarkdown } from "@/components/ArenaProblemStatement";
 import type { Problem, SubmissionResult, Hint } from "@/lib/problem-types";
 import type { ProgressRecord } from "@/lib/problem-types";
 import SubmissionHistory from "./SubmissionHistory";
@@ -245,13 +246,7 @@ export default function ProblemStatement({
 
         {/* Problem statement */}
         <Section title="Problem">
-          <pre
-            className="font-mono text-[10px] text-pale leading-relaxed whitespace-pre-wrap break-words"
-            style={{ fontFamily: "inherit" }}
-          >
-            {/* Strip markdown headers for simple rendering */}
-            {problem.statement.replace(/^#{1,3}\s*/gm, "").trim()}
-          </pre>
+          <div className="break-words">{renderMarkdown(problem.statement.trim())}</div>
         </Section>
 
         {/* Constraints */}
