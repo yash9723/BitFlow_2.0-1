@@ -25,7 +25,7 @@ export default function ChipView({ tiles, picked, onPick, cell, onCell, input, o
   const box = useRef<HTMLDivElement>(null), gl = useRef<HTMLCanvasElement>(null), over = useRef<HTMLCanvasElement>(null);
   const [playing, setPlaying] = useState(false), [speed, setSpeed] = useState(3), [ready, setReady] = useState(false), [flat, setFlat] = useState(false);
   const spots = useMemo(() => tiles.map((t) => spot(t.slot)), [tiles]);
-  const s = useRef({ view: { x: 0, y: 0, scale: 1 } as View, goal: null as View | null, sims: [] as RunningTile[], outs: [] as number[], drawing: null as ChipDrawing | null, cycle: 0, dirty: true, still: false });
+  const s = useRef({ view: { x: 0, y: 0, scale: 1 } as View, goal: null as View | null, sims: [] as RunningTile[], outs: [] as number[], drawing: null as ChipDrawing | null, cycle: 0, dirty: true, still: false, /** Showing all of it, so a new size means a new fit. */ all: true });
   const now = useRef({ tiles, spots, picked, cell, input, onLive, playing, speed }); now.current = { tiles, spots, picked, cell, input, onLive, playing, speed };
 
   const whole = useCallback((): View => {
@@ -33,11 +33,11 @@ export default function ChipView({ tiles, picked, onPick, cell, onCell, input, o
     const c = spots.map((p) => p.col), w = spots.map((p) => p.row), x0 = Math.min(...c), x1 = Math.max(...c) + 1, y0 = Math.min(...w), y1 = Math.max(...w) + 1;
     return { x: (x0 + x1) / 2 * PITCH_UM - STREET_UM / 2, y: (y0 + y1) / 2 * PITCH_UM - STREET_UM / 2, scale: Math.min(r.width / ((x1 - x0) * PITCH_UM + 20), r.height / ((y1 - y0) * PITCH_UM + 20)) };
   }, []);
-  const go = useCallback((v: View) => { s.current.goal = v; if (s.current.still) { s.current.view = v; s.current.goal = null; } s.current.dirty = true; }, []);
+  const go = useCallback((v: View, all = false) => { s.current.all = all; s.current.goal = v; if (s.current.still) { s.current.view = v; s.current.goal = null; } s.current.dirty = true; }, []);
   const zoom = useCallback((by: number, at?: [number, number]) => {
     const { view } = s.current, r = box.current!.getBoundingClientRect(), px = at ? at[0] - r.left - r.width / 2 : 0, py = at ? -(at[1] - r.top - r.height / 2) : 0, scale = clamp(view.scale * by, whole().scale * 0.7, 40);
     const v = { x: view.x + px / view.scale - px / scale, y: view.y + py / view.scale - py / scale, scale };
-    if (at) { s.current.view = v; s.current.goal = null; s.current.dirty = true; } else go(v);
+    if (at) { s.current.all = false; s.current.view = v; s.current.goal = null; s.current.dirty = true; } else go(v);
   }, [go, whole]);
 
   /** One clock cycle on every tile. */
@@ -62,7 +62,7 @@ export default function ChipView({ tiles, picked, onPick, cell, onCell, input, o
       const sims: RunningTile[] = [];
       for (let i = 0; i < tiles.length; i++) { sims.push(runTile(tiles[i].tile)); if (i % 6 === 5) await new Promise((r) => setTimeout(r)); if (gone) return; }
       const d = gl.current && chipDrawing(gl.current, tiles.map((t, i) => ({ tile: t.tile, ...spots[i] })), sims.map((x) => x.clock), COLOURS as unknown as Parameters<typeof chipDrawing>[3]);
-      st.sims = sims; st.outs = []; st.drawing = d || null; st.cycle = 0; st.view = whole(); st.goal = null; st.dirty = true;
+      st.sims = sims; st.outs = []; st.drawing = d || null; st.cycle = 0; st.view = whole(); st.goal = null; st.all = true; st.dirty = true;
       setFlat(!d); setReady(true);
       const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches; st.still = calm; setPlaying(!calm);
       tick(); tick(); tick(); tell();
@@ -73,7 +73,7 @@ export default function ChipView({ tiles, picked, onPick, cell, onCell, input, o
   useEffect(() => {
     if (!ready) return;
     const st = s.current, canvas = gl.current!, top = over.current!, ctx = top.getContext("2d")!; let raf = 0, last = performance.now(), owed = 0, told = 0, seen = true;
-    const size = () => { const r = box.current!.getBoundingClientRect(), k = Math.min(2, window.devicePixelRatio || 1); for (const c of [canvas, top]) { c.width = Math.round(r.width * k); c.height = Math.round(r.height * k); } st.dirty = true; };
+    const size = () => { const r = box.current!.getBoundingClientRect(), k = Math.min(2, window.devicePixelRatio || 1); for (const c of [canvas, top]) { c.width = Math.round(r.width * k); c.height = Math.round(r.height * k); } if (st.all) { st.view = whole(); st.goal = null; } st.dirty = true; };
     const ro = new ResizeObserver(size); ro.observe(box.current!); size();
     const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; }); io.observe(box.current!);
     const frame = (t: number) => {
@@ -91,7 +91,7 @@ export default function ChipView({ tiles, picked, onPick, cell, onCell, input, o
       const X = (x: number) => (x - v.x) * v.scale + top.width / 2, Y = (y: number) => top.height / 2 - (y - v.y) * v.scale, wide = TILE_UM * v.scale;
       ctx.clearRect(0, 0, top.width, top.height);
       const type = Math.min(12 * k, STREET_UM * v.scale * 0.75);
-      if (type > 8 * k) { ctx.font = `${type}px ui-monospace, monospace`; ctx.textBaseline = "top"; tiles.forEach((x, i) => { const px = X(spots[i].col * PITCH_UM), py = Y(spots[i].row * PITCH_UM) + 2 * k; if (px > top.width || px + wide < 0 || py > top.height || py < 0) return; ctx.fillStyle = x.id === picked ? "#5cff94" : "#9fb8a6"; ctx.save(); ctx.beginPath(); ctx.rect(px, py, wide, 16 * k); ctx.clip(); ctx.fillText(x.name, px, py); ctx.restore(); }); }
+      if (type > 8 * k) { ctx.textBaseline = "top"; tiles.forEach((x, i) => { ctx.font = `${Math.min(type, wide / (x.name.length * 0.62))}px ui-monospace, monospace`; const px = X(spots[i].col * PITCH_UM), py = Y(spots[i].row * PITCH_UM) + 2 * k; if (px > top.width || px + wide < 0 || py > top.height || py < 0) return; ctx.fillStyle = x.id === picked ? "#5cff94" : "#9fb8a6"; ctx.save(); ctx.beginPath(); ctx.rect(px, py, wide, 16 * k); ctx.clip(); ctx.fillText(x.name, px, py); ctx.restore(); }); }
       const at = tiles.findIndex((x) => x.id === picked), tile = tiles[at]?.tile;
       if (tile) { ctx.strokeStyle = "#2bff88"; ctx.lineWidth = 1.5 * k; ctx.strokeRect(X(spots[at].col * PITCH_UM), Y(spots[at].row * PITCH_UM + TILE_UM), wide, wide); }
       if (tile && cell !== null && tile.cells[cell]) {
@@ -103,7 +103,7 @@ export default function ChipView({ tiles, picked, onPick, cell, onCell, input, o
     };
     raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); };
-  }, [ready, tick, tell]);
+  }, [ready, tick, tell, whole]);
   useEffect(() => { s.current.dirty = true; tell(); }, [picked, cell, input, tell]);
   // Fly to a tile when it's picked, from here or from the list.
   useEffect(() => {
@@ -119,7 +119,7 @@ export default function ChipView({ tiles, picked, onPick, cell, onCell, input, o
     const f = fingers.current, was = f.get(e.pointerId); if (!was) return;
     const other = [...f].find(([id]) => id !== e.pointerId)?.[1], st = s.current; moved.current += Math.hypot(e.clientX - was[0], e.clientY - was[1]);
     if (other) zoom(Math.hypot(e.clientX - other[0], e.clientY - other[1]) / Math.max(1, Math.hypot(was[0] - other[0], was[1] - other[1])), [(e.clientX + other[0]) / 2, (e.clientY + other[1]) / 2]);
-    else if (moved.current > 5) { st.goal = null; st.view = { ...st.view, x: st.view.x - (e.clientX - was[0]) / st.view.scale, y: st.view.y + (e.clientY - was[1]) / st.view.scale }; st.dirty = true; }
+    else if (moved.current > 5) { st.goal = null; st.all = false; st.view = { ...st.view, x: st.view.x - (e.clientX - was[0]) / st.view.scale, y: st.view.y + (e.clientY - was[1]) / st.view.scale }; st.dirty = true; }
     f.set(e.pointerId, [e.clientX, e.clientY]);
   };
   const up = (e: React.PointerEvent) => {
@@ -134,7 +134,7 @@ export default function ChipView({ tiles, picked, onPick, cell, onCell, input, o
   };
   const key = (e: React.KeyboardEvent) => {
     const st = s.current, by = 60 / st.view.scale, d = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, by], ArrowDown: [0, -by] }[e.key];
-    if (d) go({ ...(st.goal ?? st.view), x: (st.goal ?? st.view).x + d[0], y: (st.goal ?? st.view).y + d[1] }); else if (e.key === "+" || e.key === "=") zoom(1.4); else if (e.key === "-") zoom(1 / 1.4); else if (e.key === "0") { onPick(null); go(whole()); } else return;
+    if (d) go({ ...(st.goal ?? st.view), x: (st.goal ?? st.view).x + d[0], y: (st.goal ?? st.view).y + d[1] }); else if (e.key === "+" || e.key === "=") zoom(1.4); else if (e.key === "-") zoom(1 / 1.4); else if (e.key === "0") { onPick(null); go(whole(), true); } else return;
     e.preventDefault();
   };
 
@@ -151,7 +151,7 @@ export default function ChipView({ tiles, picked, onPick, cell, onCell, input, o
         <button type="button" className={btn} disabled={!ready} onClick={() => setPlaying((p) => !p)}>{playing ? "Pause" : "Run"}</button>
         <button type="button" className={btn} disabled={!ready || playing} onClick={() => { s.current.drawing?.fade(255); tick(); tell(); }}>One clock cycle</button>
         <label className="flex items-center gap-2 text-[14px] text-ghost">Clock<select value={speed} onChange={(e) => setSpeed(Number(e.target.value))} className="rounded-md border border-rim bg-pit px-2 py-1.5 text-[14px] text-pale focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor">{SPEEDS.map((x) => <option key={x.perSecond} value={x.perSecond}>{x.label}</option>)}</select></label>
-        <span className="ml-auto flex gap-2"><button type="button" className={btn} aria-label="Zoom out" onClick={() => zoom(1 / 1.6)}>−</button><button type="button" className={btn} aria-label="Zoom in" onClick={() => zoom(1.6)}>+</button><button type="button" className={btn} onClick={() => { onCell(null); onPick(null); go(whole()); }}>Whole chip</button></span>
+        <span className="ml-auto flex gap-2"><button type="button" className={btn} aria-label="Zoom out" onClick={() => zoom(1 / 1.6)}>−</button><button type="button" className={btn} aria-label="Zoom in" onClick={() => zoom(1.6)}>+</button><button type="button" className={btn} onClick={() => { onCell(null); onPick(null); go(whole(), true); }}>Whole chip</button></span>
       </div>
     </div>
   );
