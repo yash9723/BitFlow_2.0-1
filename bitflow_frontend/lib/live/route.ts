@@ -73,8 +73,9 @@ export function route(job: Job, at: Places, { rounds = 40 }: { rounds?: number }
   const all = [...pins.keys()].sort((a, b) => span(a) - span(b)); let todo = all, lost = new Set<number>(), round = 0;
   for (; round < rounds && todo.length; round++) {
     for (const net of todo) { for (const n of nodes.get(net) ?? []) users[n]--; lost.delete(net); if (!draw(net, 10 + round * 4)) lost.add(net); for (const n of nodes.get(net)!) users[n]++; }
-    const again = new Set<number>(lost); for (const net of all) for (const n of nodes.get(net)!) if (users[n] > 1) { past[n] += 0.4; again.add(net); }
-    todo = [...again]; press = Math.min(12, press * 1.6); if (lost.size && round > 12) break;
+    const again = new Set<number>(lost); for (const net of all) for (const n of nodes.get(net)!) if (users[n] > 1) { past[n] += 0.4 + round * 0.1; again.add(net); }
+    // the other way round each time: otherwise one net can go back and forth between two others for ever, and neither sees it there
+    const list = all.filter((net) => again.has(net)); todo = round & 1 ? list : list.reverse(); press = Math.min(12, press * 1.6); if (lost.size && round > 12) break;
   }
   return { wires, failed: todo, rounds: round };
 }
