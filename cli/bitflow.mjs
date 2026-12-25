@@ -45,7 +45,7 @@ import { exitCode, filesOf, github, junit, markdown, text } from "./format.mjs";
 import { client } from "./api.mjs";
 import { view } from "./wave.mjs";
 
-const VERSION = "0.1.0";
+const VERSION = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
 const tokenFile = () => join(process.env.APPDATA ?? process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "bitflow", "token");
 
 function arg(name, args) {

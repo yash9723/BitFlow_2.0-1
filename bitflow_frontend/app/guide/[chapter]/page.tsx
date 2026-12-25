@@ -9,7 +9,7 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { CHAPTERS } from "@/content/guide";
 import SHOTS from "@/content/guide/shots.json";
-import { shotOf, tourOf } from "@/lib/guide/types";
+import { hasTour, shotOf, tourOf } from "@/lib/guide/types";
 import { pageMeta } from "@/lib/site";
 
 type Props = { params: { chapter: string } };
@@ -37,7 +37,7 @@ export default function GuideChapter({ params }: Props) {
               <h2 id={`${t.id}-title`} className="font-serif text-[26px] leading-tight">{t.title}</h2>
               {t.why && <p className="mt-2 max-w-[62ch] text-[16px] leading-relaxed text-pale">{t.why}</p>}
               <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[14px] text-ghost">
-                <Link href={tourOf(c.slug, t)} className="rounded-md bg-phosphor px-4 py-2 font-semibold text-void hover:bg-phosphor-glow focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor">Show me on the page</Link>
+                {hasTour(t) && <Link href={tourOf(c.slug, t)} className="rounded-md bg-phosphor px-4 py-2 font-semibold text-void hover:bg-phosphor-glow focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor">Show me on the page</Link>}
                 {t.who === "learner" ? "You need a free account for this one." : "No account needed."}
               </p>
               <ol className="mt-8 space-y-9">
@@ -47,6 +47,9 @@ export default function GuideChapter({ params }: Props) {
                     <div className="min-w-0">
                       <p className="max-w-[62ch] text-[16px] leading-relaxed text-pale"><Rich text={s.say} /></p>
                       {s.code && <div className="mt-3 max-w-[62ch]"><CopyCode code={s.code} /></div>}
+                      {s.file?.[1] && <div className="mt-3 max-w-[62ch]"><CopyCode code={s.file[1]} title={s.file[0]} /></div>}
+                      {s.run && <div className="mt-3 max-w-[62ch]"><CopyCode code={s.run} title="In a terminal" /></div>}
+                      {s.prints && <div className="mt-3 max-w-[62ch]"><p className="mb-1.5 text-[14px] text-ghost">It answers something like this:</p><pre tabIndex={0} aria-label="What it answers" className="overflow-x-auto rounded-lg border border-rim/60 p-3 font-mono text-[13px] leading-relaxed text-ghost">{s.prints}</pre></div>}
                       {s.shot && size && <img src={src} width={size[0]} height={size[1]} loading="lazy" alt="" className="mt-4 h-auto w-full max-w-[720px] rounded-lg border border-rim" />}{/* eslint-disable-line @next/next/no-img-element */}
                     </div>
                   </li>); })}

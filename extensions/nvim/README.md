@@ -14,17 +14,17 @@
 
 ## Install
 
-The CLI is `cli/bitflow.mjs` in this repository (Node 18+, no dependencies). Make a token at
+Install the `bitflow` command first ([how](https://bitflowvlsi.com/guide/cli)): it needs Node 18 and nothing else. Make a token at
 [bitflowvlsi.com/tokens](https://bitflowvlsi.com/tokens) with **learn**, **simulate**, **submit** and **formal** ticked,
-then run `node cli/bitflow.mjs login` once (or set `BITFLOW_TOKEN`).
+then run `bitflow login` once (or set `BITFLOW_TOKEN`).
 
 With lazy.nvim:
 
 ```lua
 {
-  dir = "path/to/bitflow/extensions/nvim",
+  dir = "path/to/bitflow.nvim",
   config = function()
-    require("bitflow").setup({ cmd = { "node", "path/to/bitflow/cli/bitflow.mjs" } })
+    require("bitflow").setup({})
   end,
 }
 ```
@@ -33,4 +33,4 @@ With lazy.nvim:
 
 A problem folder is the same one `bitflow open` and the VS Code extension make, so you can switch between them.
 
-Self-check: `nvim --headless -u NONE -l extensions/nvim/tests/run.lua`.
+Self-check, in the repository: `nvim --headless -u NONE -l extensions/nvim/tests/run.lua`.

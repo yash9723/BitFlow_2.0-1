@@ -1,6 +1,7 @@
 /**
  * e2e/guide.spec.ts — does what the user guide says, step by step, on the real pages (content/guide). For every step: the thing it's about
  * is there, the tour's own finder (lib/guide/find.ts) picks the same one, and what it promises happens.
+ * Steps in a terminal are really typed (e2e/guide-terminal.ts).
  * What a chapter needs beforehand is in e2e/guide/<chapter>.setup.ts, and code the reader works out alone in e2e/guide/<chapter>.code.ts.
  * GUIDE_SHOTS=1 also takes the screenshots, into public/guide. GUIDE_TOURS=all follows every tour to its end, as a person would; otherwise one.
  */
@@ -10,7 +11,9 @@ import { dirname, join } from "node:path";
 import { expect, test, type BrowserContext, type Dialog, type Locator, type Page } from "@playwright/test";
 import { CHAPTERS } from "../content/guide";
 import { findTarget } from "../lib/guide/find";
-import { GRADED, shotOf, tourOf, type Step, type Target, type Task } from "../lib/guide/types";
+import { SCOPES } from "../lib/token-scopes";
+import { terminal } from "./guide-terminal";
+import { GRADED, hasTour, shotOf, tourOf, type Step, type Target, type Task } from "../lib/guide/types";
 
 const root = join(__dirname, ".."), base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3100", SHOTS = process.env.GUIDE_SHOTS === "1", LIST = join(root, "content/guide/shots.json"), OUT = process.env.GUIDE_OUT;      // GUIDE_OUT=<folder>: pictures for looking at, not for the site
 const quiet = (page: Page) => page.addInitScript(() => { try { localStorage.setItem("bitflow_analytics_consent", "denied"); } catch { /* none */ } });
@@ -31,6 +34,17 @@ async function begin(context: BrowserContext, slug: string, task: Task) {
 }
 /** The code for a step that says `do: "code"`: "<task>.<step number>" to [what's there, what to put in its place]; nothing there means the whole box. */
 const codeFor = (slug: string, key: string): [string, string] => { const file = join(__dirname, "guide", `${slug}.code.ts`); const all = existsSync(file) ? require(file).default : {}; if (!all[key]) throw new Error(`no code for ${key} in e2e/guide/${slug}.code.ts`); return all[key]; };
+/** A terminal for a task that has steps in one, signed in with a token of this learner's. Made through the page, which has their session. */
+async function shell(page: Page, task: Task) {
+  if (!task.steps.some((s) => s.run || s.file)) return null;
+  const token = task.who !== "learner" ? null : await page.evaluate(async (scopes) => { const r = await fetch("/api/tokens", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "my laptop", scopes }) }); return (await r.json()).token as string; }, SCOPES);
+  return terminal(base, token);
+}
+/** The step's file and commands. */
+function typed(t: ReturnType<typeof terminal> | null, step: Step, code: () => [string, string]) {
+  if (step.file) t!.file(step.file, code);
+  if (step.run && !step.untested) expect(t!.run(step)).toBeNull();
+}
 /** Does a step the way the reader would, and answers the browser if it asks something. */
 async function perform(page: Page, step: Step, fresh: string, code: () => [string, string]) {
   const at = locate(page, step.at!), d = step.do; let asked: string | null = null;
@@ -88,15 +102,16 @@ for (const chapter of CHAPTERS) if (!ONLY || ONLY.includes(chapter.slug)) test.d
   for (const task of chapter.tasks) test(task.title, async ({ page, context }) => {
     await quiet(page); if (SHOTS) await page.emulateMedia({ reducedMotion: "reduce" }); 
     test.skip(!!task.server && !process.env.CI && !(await simulator()), "needs the simulation server");
-    await begin(context, chapter.slug, task); await page.goto(task.page); const fresh = `guide_${stamp}_${made++}`;
-    for (const [i, step] of task.steps.entries()) if (step.at) await test.step(`${i + 1}. ${step.say}`, async () => {
+    await begin(context, chapter.slug, task); await page.goto(task.page); const fresh = `guide_${stamp}_${made++}`, term = await shell(page, task);
+    for (const [i, step] of task.steps.entries()) if (step.at || step.run || step.file) await test.step(`${i + 1}. ${step.say}`, async () => {
+      const own = () => codeFor(chapter.slug, `${task.id}.${i + 1}`); typed(term, step, own); if (!step.at) return;
       const at = locate(page, step.at!); await expect(at).toBeVisible({ timeout: 60_000 });
       expect(await at.evaluate((el, [find, target]) => { const found = (0, eval)(`(${find})`)(target) as Element | null; return !!found && (found === el || found.contains(el) || el.contains(found)); }, [findTarget.toString(), step.at!] as const), "the tour points at the same thing").toBe(true);
       if (SHOTS && step.shot === true) await photograph(page, at, shotOf(chapter.slug, task.id, i), step.wide);
       if (step.untested) return;
       // What a step promises mustn't be there already, or the step would "work" whatever happened.
       if (step.see) expect(await locate(page, step.see).isVisible(), "what the step promises isn't there beforehand").toBe(false);
-      await perform(page, step, fresh, () => codeFor(chapter.slug, `${task.id}.${i + 1}`));
+      await perform(page, step, fresh, own);
       if (step.see) { await expect(locate(page, step.see)).toBeVisible({ timeout: 90_000 }); await onScreen(page, locate(page, step.see)); }
       if (SHOTS && step.shot === "after") await photograph(page, locate(page, step.see ?? step.at!), shotOf(chapter.slug, task.id, i), step.wide);
     });
@@ -147,10 +162,11 @@ test("the guide's search finds tasks by other words for them, and says so when t
 });
 
 // Every tour before a release (GUIDE_TOURS=all). Always this one: its search loads the page again in the middle.
-for (const chapter of CHAPTERS) for (const task of chapter.tasks) if (process.env.GUIDE_TOURS === "all" || task.id === "use-a-block") test(`tour: ${chapter.title}: ${task.title}`, async ({ page, context }) => {
+for (const chapter of CHAPTERS) for (const task of chapter.tasks) if (hasTour(task) && (process.env.GUIDE_TOURS === "all" || task.id === "use-a-block")) test(`tour: ${chapter.title}: ${task.title}`, async ({ page, context }) => {
   test.skip(!!task.server && !(await simulator()), "needs the simulation server"); await quiet(page);
-  await begin(context, chapter.slug, task); await page.goto(tourOf(chapter.slug, task)); const card = page.getByRole("dialog", { name: `Guide: ${task.title}` }), ring = page.locator("[data-guide-tour] > [aria-hidden]"), fresh = `guide_${stamp}_${made++}`;
+  await begin(context, chapter.slug, task); await page.goto(tourOf(chapter.slug, task)); const card = page.getByRole("dialog", { name: `Guide: ${task.title}` }), ring = page.locator("[data-guide-tour] > [aria-hidden]"), fresh = `guide_${stamp}_${made++}`, term = await shell(page, task);
   for (const [i, step] of task.steps.entries()) await test.step(`${i + 1}. ${step.say}`, async () => {
+    typed(term, step, () => codeFor(chapter.slug, `${task.id}.${i + 1}`));
     await expect(card.getByText(`${i + 1} of ${task.steps.length}`)).toBeVisible({ timeout: 90_000 }); const last = i === task.steps.length - 1, typing = step.do === "code" || (typeof step.do === "object" && ("fill" in step.do || "edit" in step.do));
     if (step.at) { await expect(ring).toBeVisible({ timeout: 30_000 }); await expect.poll(async () => { const [a, b] = [await card.boundingBox(), await ring.boundingBox()]; return !!a && !!b && (a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height); }, { timeout: 10_000, message: "the card is clear of the control" }).toBe(true); }
     if (step.do && !step.untested) await perform(page, step, fresh, () => codeFor(chapter.slug, `${task.id}.${i + 1}`));

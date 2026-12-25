@@ -3,10 +3,9 @@
  * Usage: npx tsx e2e/guide/community.setup.ts <taskId> <username>. Makes three made-up people with small projects, a class and a library block,
  * or puts them back as they were: only its own rows, so it can run many times and beside other tests.
  */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { prisma } from "@/lib/prisma";
 import { CONSENT_VERSION } from "@/lib/privacy";
+import { libraryBlock } from "./block";
 
 const CLASS_CODE = "GDE2K7M", BUZZER = "guideBuzz1", LAMP = "guideLamp1", days = (n: number) => new Date(Date.now() + n * 86_400_000);
 const person = (username: string, more: object = {}) => {
@@ -70,16 +69,7 @@ const SETUPS: Record<string, (me: { id: string; username: string }) => Promise<u
   },
   "use-a-block": async (me) => {
     await prisma.project.create({ data: { ownerId: me.id, name: "My counter", designCode: "module top (input wire clk);\nendmodule\n", testbenchCode: "module tb;\nendmodule\n" } });
-    if (await prisma.ipPackage.findUnique({ where: { name: "pulse-sync" }, select: { id: true } })) return;
-    // The block in ../ip, as POST /api/ip stores it. The badges are the ones its real checks gave.
-    const { mira } = await people(), dir = join(__dirname, "../../../ip/pulse-sync"), read = (f: string) => readFileSync(join(dir, f), "utf8"), port = (dir: string, name: string) => ({ dir, name, signed: false, range: null, width: 1 });
-    const manifest = JSON.stringify({ sources: ["rtl/pulse_sync.v"], tests: [{ name: "eight pulses across clocks", testbench: "tb/pulse_sync_tb.v", language: "verilog" }], checks: { lint: true, cdc: true, synth: true, sta: null, equivalence: null } });
-    await prisma.checkRun.upsert({ where: { id: "guideCheck01" }, create: { id: "guideCheck01", userId: mira.id, manifest, inputsSha: "guide", status: "pass", finishedAt: new Date() }, update: {} });
-    await prisma.ipPackage.create({ data: { name: "pulse-sync", ownerId: mira.id, license: "MIT", description: "Carries one-cycle pulses safely from one clock domain to another.", versions: { create: {
-      version: "1.0.0", manifest, files: JSON.stringify({ "rtl/pulse_sync.v": read("rtl/pulse_sync.v"), "tb/pulse_sync_tb.v": read("tb/pulse_sync_tb.v") }), sha256: "guide", readme: read("README.md"), checkRunId: "guideCheck01",
-      top: JSON.stringify({ name: "pulse_sync", params: [], ports: [...["clk_a", "rst_a_n", "pulse_a", "clk_b", "rst_b_n"].map((n) => port("input", n)), port("output", "pulse_b")], clock: "clk_a", reset: { name: "rst_a_n", activeLow: true } }),
-      badges: JSON.stringify([["tests", "Tests", "1/1 passing"], ["lint", "Lint", "clean"], ["cdc", "CDC", "2 clocks, safe"], ["gates", "Gates", "3"]].map(([id, label, value]) => ({ id, label, value, ok: true }))),
-    } } } }).catch(async (err) => { if (!(await prisma.ipPackage.findUnique({ where: { name: "pulse-sync" }, select: { id: true } }))) throw err; });      // another worker was first
+    await libraryBlock((await people()).mira.id);
   },
   "join-a-class": async () => {
     const rao = await person("ms_rao", { publicProfile: false }), slugs = (await prisma.question.findMany({ where: { archived: false, title: { in: ["The First Wire", "Inverter (NOT Gate)", "AND Gate"] } }, select: { slug: true } })).map((q) => q.slug);

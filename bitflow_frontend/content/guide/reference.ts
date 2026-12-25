@@ -43,6 +43,15 @@ export const LIMITS: { title: string; rows: Limit[] }[] = [
     { id: "ai-minute", what: "Of those, in a minute", limit: "20" },
     { id: "password", what: "Shortest password", limit: "8 characters" },
   ] },
+  { title: "For developers", rows: [
+    { id: "tokens", what: "Tokens that work at the same time", limit: "10" },
+    { id: "check-runs", what: "Times you can check a project with `bitflow check`", limit: "30 an hour" },
+    { id: "check-sources", what: "Design files in a project it checks", limit: "50" },
+    { id: "check-tests", what: "Tests in it", limit: "20" },
+    { id: "check-file", what: "Size of one of its files", limit: "512 KB" },
+    { id: "check-size", what: "Size of all of them", limit: "2 MB" },
+    { id: "publishes", what: "Blocks and new versions you can publish", limit: "20 a day" },
+  ] },
 ];
 
 export interface Message { says: string; example: string; means: string; fix: string }

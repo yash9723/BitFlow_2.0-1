@@ -93,7 +93,7 @@ export default function Tour({ id, onClose }: { id: string; onClose: () => void 
         style={{ width: wide, ...place(box, wide, tall, !step.do) }}>
         <div className="flex items-baseline justify-between gap-3 text-[13px] text-ghost"><span>{task.title}</span><span className="tabular-nums">{at + 1} of {task.steps.length}</span></div>
         <p aria-live="polite" className="mt-2">{signIn ? "Sign in, or make a free account. Then this carries on from here." : <Rich text={step.say} />}</p>
-        {step.code && !signIn && <div className="mt-3"><CopyCode key={at} code={step.code} /></div>}
+        {(step.code ?? step.run ?? step.file?.[1]) && !signIn && <div className="mt-3"><CopyCode key={at} code={(step.code ?? step.run ?? step.file?.[1])!} title={step.run ? "In a terminal" : step.file?.[0]} /></div>}
         {finished && <p className="mt-2 text-phosphor">That&apos;s the whole task.</p>}
         {!box && !signIn && target && <p className="mt-2 text-[13px] text-warn">It isn&apos;t on this page yet. If it doesn&apos;t appear, <a href={task.page} className="underline">go back to where this starts</a>.</p>}
         <div className="mt-3 flex flex-wrap gap-2">

@@ -18,6 +18,7 @@ export default function GuidePage() {
         <GuideSearch items={TASK_ITEMS} />
         {CHAPTERS.map((c) => (
           <section key={c.slug} className="mt-10 border-t border-rim/60 pt-6">
+            {c.part && <p className="mb-4 mt-6 font-serif text-[30px] leading-tight">{c.part}</p>}
             <h2 className="font-serif text-[24px]"><Link href={`/guide/${c.slug}`} className="hover:text-phosphor">{c.title}</Link></h2>
             <p className="mt-1 text-[16px] text-ghost">{c.about}</p>
             <ul className="mt-3 grid gap-x-8 gap-y-1.5 text-[16px] sm:grid-cols-2">{c.tasks.map((t) => <li key={t.id}><Link href={`/guide/${c.slug}#${t.id}`} className="text-info hover:underline">{t.title}</Link></li>)}</ul>

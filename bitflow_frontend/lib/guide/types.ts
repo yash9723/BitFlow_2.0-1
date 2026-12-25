@@ -13,6 +13,17 @@ export interface Step {
   say: string;
   /** Code to copy, shown under the sentence. */
   code?: string;
+  /**
+   * A command to type in a terminal, or several, one a line. The test really runs them, each task in a folder of its own that starts
+   * empty, signed in to the site it tests.
+   */
+  run?: string;
+  /** What the command answers. The test looks for every line of it; a line that says … stands for more. */
+  prints?: string;
+  /** The number the command ends with, when it isn't 0: 1 if something didn't pass. */
+  exit?: number;
+  /** A file to make in that folder, and what goes in it. Without a text it's the reader's own work (e2e/guide/<chapter>.code.ts). */
+  file?: [name: string, text?: string];
   /** Left out: only words, such as something that takes a while. */
   at?: Target;
   /**
@@ -49,10 +60,13 @@ export interface Task {
   /** What can go wrong, in the reader's words. */
   trouble?: { q: string; a: string }[];
 }
-export interface Chapter { slug: string; title: string; about: string; tasks: Task[] }
+/** `part` is a heading above the chapter in the contents, for it and the ones after it. */
+export interface Chapter { slug: string; title: string; about: string; part?: string; tasks: Task[] }
 
 export const shotOf = (chapter: string, task: string, step: number) => `/guide/${chapter}/${task}-${step + 1}.webp`;
 /** Pages where answers count against a clock: no tours and no help button. A locked session anywhere else counts too (LockedMode). */
 export const GRADED = /^\/(contests\/|interview\/mock|skills)/;
-/** The address that starts a task's tour. */
-export const tourOf = (chapter: string, task: Task) => `${task.page}${task.page.includes("?") ? "&" : "?"}guide=${chapter}.${task.id}`;
+/** Is there anything on a page to point at? A task that's all in a terminal has no tour. */
+export const hasTour = (task: Task) => task.steps.some((s) => s.at);
+/** The address that starts a task's tour, or of its text when it has none. */
+export const tourOf = (chapter: string, task: Task) => !hasTour(task) ? `/guide/${chapter}#${task.id}` : `${task.page}${task.page.includes("?") ? "&" : "?"}guide=${chapter}.${task.id}`;

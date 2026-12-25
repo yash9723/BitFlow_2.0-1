@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import PixelLoader from "@/components/pixel/PixelLoader";
+import { EXTENSIONS } from "@/lib/downloads";
 import { CLI } from "@/lib/site";
 import { SCOPES, SCOPE_LABEL, type Scope } from "@/lib/token-scopes";
 
@@ -114,13 +115,21 @@ ${CLI} check --junit bitflow-junit.xml`}</pre>
         <p className="text-ghost">In CI, set <span className="font-mono text-pale">BITFLOW_TOKEN</span> as a secret instead of logging in. On GitHub, the <a href="https://github.com/yash9723/bitflow-check" className="underline underline-offset-2 hover:text-bright">BitFlow check</a> action (<span className="font-mono text-pale">uses: yash9723/bitflow-check@v1</span>) does this for you: findings appear as annotations on the pull request, and the pull request gets one comment with the change against its base branch. The exit code is 0 when everything passes, 1 when a check fails, and 2 when a check couldn&apos;t run.</p>
       </section>
 
+      <section className="space-y-2 text-[13px]">
+        <h2 className="text-[11px] uppercase tracking-wider text-ghost">Your editor and browser</h2>
+        <p className="text-ghost">Extensions that use the same tokens. <Link href="/guide/editors" className="underline underline-offset-2 hover:text-bright">How to install them</Link></p>
+        <ul className="space-y-1.5">
+          {EXTENSIONS.map((x) => <li key={x.id} className="flex flex-wrap gap-x-3"><a href={`/downloads/${x.file}`} download className="text-info hover:underline">{x.name}</a><span className="text-ghost">{x.about}</span></li>)}
+        </ul>
+      </section>
+
       {runs.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-[11px] uppercase tracking-wider text-ghost">Recent check runs</h2>
           <ul className="text-[13px] space-y-1">
             {runs.map((r) => (
               <li key={r.id} className="flex flex-wrap gap-3">
-                <Link href={`/checks/${r.id}`} className="font-mono text-info hover:underline">{r.id}</Link>
+                <Link href={`/checks/${r.id}`} aria-label={`Check run ${r.id}, ${r.status}`} className="font-mono text-info hover:underline">{r.id}</Link>
                 <span className={STATUS[r.status] ?? "text-ghost"}>{r.status}</span>
                 <span className="text-dim text-[12px]">{r.source}, {when(r.createdAt)}</span>
               </li>
