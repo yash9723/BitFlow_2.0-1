@@ -23,6 +23,7 @@ const AdminAnnouncements = dynamic(() => import("./AdminAnnouncements"), { loadi
 const MessagesAdmin = dynamic(() => import("./MessagesAdmin"), { loading });
 const FeedbackAdmin = dynamic(() => import("./FeedbackAdmin"), { loading });
 const AnalyticsAdmin = dynamic(() => import("@/components/AnalyticsAdmin"), { loading });
+const Newcomers = dynamic(() => import("./Newcomers"), { loading });
 const AuditAdmin    = dynamic(() => import("./AuditAdmin"), { loading });
 const AdminSystem   = dynamic(() => import("./AdminSystem"), { loading });
 
@@ -55,6 +56,7 @@ function body(section: AdminSectionId, role: string) {
     case "feedback": return <FeedbackAdmin />;
     case "analytics": return (
       <div className="space-y-6">
+        <Newcomers />
         <Panel><AnalyticsAdmin /></Panel>
         <Card title="Data exports" subtitle="For analysis or model training. Passwords are never exported, and each download is in the audit trail.">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2">

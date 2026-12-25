@@ -61,8 +61,8 @@ export const metadata: Metadata = {
     title:       `${SITE_NAME} — ${SITE_TAGLINE}`,
     description: SITE_DESCRIPTION,
   },
-  // Google Search Console ownership check: set GOOGLE_SITE_VERIFICATION to the token from Search Console
-  ...(process.env.GOOGLE_SITE_VERIFICATION ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } } : {}),
+  // Ownership checks: set GOOGLE_SITE_VERIFICATION to the token from Search Console, BING_SITE_VERIFICATION to the one from Bing Webmaster Tools
+  verification: { ...(process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : {}), ...(process.env.BING_SITE_VERIFICATION ? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } } : {}) },
 };
 
 /** Organization and WebSite structured data (schema.org), on every page. */

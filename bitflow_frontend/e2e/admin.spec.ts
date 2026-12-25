@@ -70,6 +70,12 @@ test("staff console: sections, jump box, timeline, message, suspend, moderator l
   const nav = admin.getByRole("navigation", { name: "Console sections" });
   await expect(nav.getByRole("link", { name: "Reports" })).toHaveAttribute("aria-current", "page");
 
+  // Where newcomers stop: totals for staff who may export, nobody's name, and nothing for a student.
+  expect((await call(student, "GET", "/api/admin/newcomers")).status).toBe(403);
+  const steps = (await call(admin, "GET", "/api/admin/newcomers?days=7")).body; expect(steps.days).toBe(7); expect(steps.steps.map((s: { id: string }) => s.id)).toEqual(["joined", "tried", "submitted", "solved", "returned"]); expect(steps.steps[0].people).toBeGreaterThan(0); expect(JSON.stringify(steps)).not.toContain(studentName);
+  await nav.getByRole("link", { name: "Analytics" }).click(); await expect(admin.getByText("Where newcomers stop")).toBeVisible(); await expect(admin.getByText("Made an account", { exact: true })).toBeVisible(); await admin.getByRole("button", { name: "90 days" }).or(admin.getByRole("radio", { name: "90 days" })).first().click(); await expect(admin.getByText("Came back another day")).toBeVisible();
+  if (process.env.SHOT) await admin.screenshot({ path: process.env.SHOT });
+
   // The jump box finds the student; their timeline shows the visit.
   await admin.keyboard.press("/");
   await admin.getByRole("combobox", { name: "Jump to a section or an account" }).fill(studentName);
