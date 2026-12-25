@@ -17,7 +17,7 @@ const imports = (f: string) => { if (!cache.has(f)) cache.set(f, [...readFileSyn
 const all = (start: string[], stop = new Set<string>()) => { const seen = new Set<string>(), todo = [...start]; while (todo.length) { const f = todo.pop()!; if (seen.has(f) || stop.has(f)) continue; seen.add(f); if (/\.tsx?$/.test(f)) todo.push(...imports(f)); } return seen; };
 
 const common = all(["app/layout.tsx", "components/SiteHeader.tsx", "components/SiteFooter.tsx"].map((f) => join(root, f)));
-const changed = readFileSync(0, "utf8").split(/\r?\n/).filter((f) => f.startsWith("bitflow_frontend/")).map((f) => f.slice("bitflow_frontend/".length)), hit = new Set<string>();
+const files = readFileSync(0, "utf8").split(/\r?\n/), changed = files.filter((f) => f.startsWith("bitflow_frontend/")).map((f) => f.slice("bitflow_frontend/".length)), hit = new Set<string>();
 if (changed.some((f) => /^(prisma\/schema|package(-lock)?\.json|next\.config|e2e\/guide\.spec|lib\/guide\/|components\/guide\/Tour)/.test(f))) for (const c of CHAPTERS) hit.add(c.slug);
 else for (const c of CHAPTERS) {
   const parts = [...new Set(c.tasks.map((t) => t.page.split(/[/?]/)[1]))], own = parts.flatMap((p) => (p ? [...inside(join(root, "app", p)), ...inside(join(root, "app/api", p))] : [join(root, "app/page.tsx")]));
@@ -25,4 +25,6 @@ else for (const c of CHAPTERS) {
   if (changed.some((f) => uses.has(f) || f === `content/guide/${c.slug}.ts` || f.startsWith(`e2e/guide/${c.slug}.`) || f.startsWith(`public/guide/${c.slug}/`))) hit.add(c.slug);
 }
 if (changed.some((f) => common.has(join(root, f)) && !f.startsWith("content/guide/"))) hit.add("start");
+// Chapters that type commands also depend on the command-line tool and on the terminal they are typed in.
+if (files.some((f) => /^(cli\/|bitflow_frontend\/(e2e\/guide-terminal|public\/downloads\/bitflow-cli|app\/api\/(checks|ip|tokens)\/))/.test(f))) for (const c of CHAPTERS) if (c.tasks.some((t) => t.steps.some((s) => s.run))) hit.add(c.slug);
 console.log([...hit].join(",") || "none");

@@ -9,7 +9,7 @@ const chapter: Chapter = {
       id: "read-the-board", title: "See how the models did", page: "/bench", who: "visitor", words: "ai llm model benchmark ranking verilog score leaderboard",
       steps: [
         { say: "Every model gets the same tasks, which are published nowhere. Simulation decides what's right, not another AI.", at: { role: "heading", name: "BitFlow Bench" } },
-        { say: "This says how each kind of task is marked. Where the bars of two models overlap in the ranking, the difference can be chance.", at: { role: "heading", name: "How it's graded" }, shot: true, wide: 1000 },
+        { say: "This says how each kind of task is marked. Where the bars of two models overlap in the ranking, the difference can be chance.", at: { role: "heading", name: "How it's graded" } },
         { say: "Open **Write a design** to see what a model is asked. This one is an example and isn't one of the real tasks.", at: { text: "Write a design", exact: true }, do: "click", shot: "after" },
       ],
     },

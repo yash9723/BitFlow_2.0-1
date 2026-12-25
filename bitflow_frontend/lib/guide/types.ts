@@ -18,6 +18,8 @@ export interface Step {
    * empty, signed in to the site it tests.
    */
   run?: string;
+  /** A file to download, in public/downloads. */
+  get?: string;
   /** What the command answers. The test looks for every line of it; a line that says … stands for more. */
   prints?: string;
   /** The number the command ends with, when it isn't 0: 1 if something didn't pass. */

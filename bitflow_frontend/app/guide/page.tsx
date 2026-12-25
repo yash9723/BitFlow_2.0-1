@@ -4,6 +4,7 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import GuideSearch from "@/components/guide/GuideSearch";
 import { CHAPTERS, TASK_ITEMS } from "@/content/guide";
+import PDF from "@/content/guide/pdf.json";
 import { pageMeta } from "@/lib/site";
 
 export const metadata = pageMeta("/guide", "User guide", "How to do everything on BitFlow, step by step, with a tour that points at the real buttons.");
@@ -16,6 +17,7 @@ export default function GuidePage() {
         <h1 className="font-serif text-[40px] leading-tight">User guide</h1>
         <p className="mt-2 max-w-[62ch] text-[17px] text-pale">Every task is step by step. Read it here, or press <strong className="font-semibold text-bright">Show me on the page</strong> and it points at the real buttons while you do it.</p>
         <GuideSearch items={TASK_ITEMS} />
+        <p className="mt-4 text-[15px] text-ghost">To read it offline, <a href="/downloads/BitFlow-User-Guide.pdf" className="text-info hover:underline">download the PDF</a> ({PDF.pages} pages, {PDF.megabytes} MB).</p>
         {CHAPTERS.map((c) => (
           <section key={c.slug} className="mt-10 border-t border-rim/60 pt-6">
             {c.part && <p className="mb-4 mt-6 font-serif text-[30px] leading-tight">{c.part}</p>}

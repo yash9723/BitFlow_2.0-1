@@ -1,4 +1,20 @@
 {
+ "/guide/bench/read-the-board-3.webp": [
+  1096,
+  400
+ ],
+ "/guide/checks/read-a-run-2.webp": [
+  968,
+  400
+ ],
+ "/guide/checks/revoke-a-token-1.webp": [
+  1000,
+  400
+ ],
+ "/guide/cli/make-a-token-2.webp": [
+  1000,
+  400
+ ],
  "/guide/community/bio-and-links-2.webp": [
   860,
   400
@@ -153,6 +169,10 @@
  ],
  "/guide/cpu/watch-a-race-4.webp": [
   1300,
+  400
+ ],
+ "/guide/editors/vscode-1.webp": [
+  1000,
   400
  ],
  "/guide/games/chip-add-1.webp": [
@@ -601,6 +621,10 @@
  ],
  "/guide/problems/smallest-design-4.webp": [
   430,
+  400
+ ],
+ "/guide/publish/embed-2.webp": [
+  860,
   400
  ],
  "/guide/sandbox/ask-the-ai-2.webp": [

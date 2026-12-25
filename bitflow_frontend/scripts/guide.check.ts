@@ -14,6 +14,8 @@ import { LIMITS, MESSAGES, WORDS } from "@/content/guide/reference";
 import { GRADED, shotOf } from "@/lib/guide/types";
 import { EXTENSIONS } from "@/lib/downloads";
 import { SCOPE_LABEL } from "@/lib/token-scopes";
+import PDF from "@/content/guide/pdf.json";
+import { guideHash } from "./guide-hash";
 import { runIcarus, type Factories, type Factory } from "@/lib/sim/icarus";
 
 const root = join(__dirname, ".."), wanted = new Set<string>(), seen = new Set<string>(), sizes = SHOTS as Record<string, number[]>;
@@ -26,9 +28,11 @@ for (const c of CHAPTERS) {
     const id = `${c.slug}.${t.id}`; assert.match(t.id, /^[a-z0-9-]+$/, id); assert.ok(!seen.has(id), `two tasks are called ${id}`); seen.add(id);
     const path = t.page.split("?")[0]; assert.ok(page(join(root, "app"), path.split("/").filter(Boolean)), `${id} starts on ${path}, which isn't a page`); assert.ok(!GRADED.test(path), `${id} is on a graded page, where there are no tours`);
     assert.ok(t.steps.length > 0, `${id} has no steps`);
+    for (const x of t.trouble ?? []) for (const words of [x.q, x.a]) { assert.equal(words.split("**").length % 2, 1, `${id}: a ** isn't closed in "${x.q}"`); assert.equal(words.split("`").length % 2, 1, `${id}: a \` isn't closed in "${x.q}"`); }
     for (const [i, s] of t.steps.entries()) {
       const where = `${id} step ${i + 1}`; assert.ok(s.say.trim(), `${where} says nothing`); assert.ok(!s.do || s.at, `${where} has something to do but nowhere to do it`); assert.ok(!s.shot || s.at, `${where} has a picture of nothing`); assert.ok(s.run || (s.prints === undefined && s.exit === undefined), `${where} says what a command answers, but not which`);
       assert.equal(s.say.split("**").length % 2, 1, `${where}: a ** isn't closed`); assert.equal(s.say.split("`").length % 2, 1, `${where}: a \` isn't closed`);
+      if (s.get) assert.ok(existsSync(join(root, "public/downloads", s.get)), `${where}: there's no ${s.get} to download`);
       if (s.shot) wanted.add(shotOf(c.slug, t.id, i));
     }
   }
@@ -86,9 +90,11 @@ for (const t of CHAPTERS.find((c) => c.slug === "editors")!.tasks) {
   for (const [, name] of said.matchAll(/\*\*([^*]+)\*\*/g)) assert.ok(THEIRS.has(name) || Object.values(SCOPE_LABEL).some((l) => l.startsWith(name)) || source.includes(name.replace(/^BitFlow: /, "")), `editors.${t.id}: nothing is called "${name}"`);
   for (const [, name] of said.matchAll(/`:(Bitflow\w+)`/g)) assert.ok(source.includes(`"${name.replace("Bitflow", "")}"`) || source.includes(name), `editors.${t.id}: there's no :${name}`);
 }
-for (const x of EXTENSIONS) assert.ok(CHAPTERS.find((c) => c.slug === "editors")!.tasks.some((t) => t.steps.some((s) => s.at && "name" in s.at && s.at.name === x.name)), `no task downloads ${x.name}`);
+for (const x of EXTENSIONS) assert.ok(CHAPTERS.find((c) => c.slug === "editors")!.tasks.some((t) => t.steps.some((s) => s.get === x.file)), `no task downloads ${x.name}`);
 const action = readFileSync(join(repo, "action/action.yml"), "utf8"), workflow = CHAPTERS.find((c) => c.slug === "checks")!.tasks.find((t) => t.id === "github")!.steps.find((s) => s.file)!.file![1]!;
 for (const [, input] of workflow.split("with:")[1].matchAll(/^\s+([\w-]+):/gm)) assert.match(action, new RegExp(`^  ${input}:`, "m"), `the Action has no input called ${input}`);
+
+assert.equal(PDF.made, guideHash(), "the PDF is older than the guide: run scripts/make-guide-pdf.ts"); assert.ok(statSync(join(root, "public/downloads/BitFlow-User-Guide.pdf")).size > 3e6, "the PDF has no pictures");
 
 (async () => {
   const dir = join(root, "public/iverilog"), load = async (n: string) => (await import(pathToFileURL(join(dir, `${n}.js`)).href)).default as Factory;

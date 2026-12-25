@@ -42,7 +42,7 @@ const chapter: Chapter = {
     {
       id: "install", title: "Install the bitflow command", page: "/tokens", who: "visitor", words: "cli terminal npm node download setup shell command line tool npx",
       steps: [
-        { say: "You need Node.js 18 or newer. This shows the version you have.", run: "node --version", prints: "v…" },
+        { say: "You need Node.js 18 or newer. This shows the version you have.", run: "node --version" },
         { say: "Install the command. It's one small package and needs no others.", run: `npm install -g ${CLI_FILE}` },
         { say: "Check that it works. This lists everything it can do.", run: "bitflow --help", prints: "…\n  bitflow login …\n  bitflow check …\n…" },
       ],
@@ -97,7 +97,7 @@ const chapter: Chapter = {
         { say: "Make a design. This one counts clock ticks.", file: ["counter.v", COUNTER] },
         { say: "Make a testbench for it. `$dumpfile` and `$dumpvars` record the signals.", file: ["counter_tb.v", COUNTER_TB] },
         { say: "Run them.", run: "bitflow sim counter.v --tb counter_tb.v", prints: "q is 5\n…\nFinished; waveform in wave.vcd." },
-        { say: "Look at the signals without leaving the terminal. The arrow keys move along, **+** and **-** zoom, and **q** closes it.", run: "bitflow wave wave.vcd", prints: "…clk…\n…rst…" },
+        { say: "Look at the signals without leaving the terminal. The arrow keys move along, **+** and **-** zoom, and **q** closes it.", run: "bitflow wave wave.vcd", prints: "q     │x   │0        │1        │2        │3        │4        │5\nclk   ▁▁▁▁▁▔▔▔▔▔▁▁▁▁▁▔▔▔▔▔▁▁▁▁▁▔▔▔▔▔▁▁▁▁▁▔▔▔▔▔▁▁▁▁▁▔▔▔▔▔▁▁▁▁▁▔▔▔▔▔▁…\nrst   ▔▔▔▔▔▔▔▔▔▔▔▔▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁…" },
       ],
       trouble: [
         { q: "It says it didn't finish.", a: "The lines above say why: usually a compile error with its file and line, or a testbench that never reaches `$finish`." },
@@ -109,7 +109,7 @@ const chapter: Chapter = {
       steps: [
         { say: "Write what must always be true as an `assert`. This one says the counter never reaches 5, which is wrong.", file: ["counter.v", CLAIM] },
         { say: "Check it for 20 clock ticks. It finds the case that breaks your claim.", run: "bitflow formal counter.v --depth 20", prints: "Formal (bmc, depth 20): failed\n…\nCounterexample trace in counterexample.vcd …", exit: 1 },
-        { say: "Look at that case, tick by tick.", run: "bitflow wave counterexample.vcd", prints: "…clk…\n…q…" },
+        { say: "Look at that case, tick by tick. A formal check also tries every value the counter could start with, so this one starts at 5 already.", run: "bitflow wave counterexample.vcd", prints: "clk       ▔▔▔▔▔▁▁▁▁▁▔▔▔▔▔▁▁▁▁▁▔…\nq         │5        │6…" },
         { say: "`--mode prove` tries to show that a claim holds forever, not only for some ticks. `--mode cover` finds a way to reach something." },
       ],
     },
