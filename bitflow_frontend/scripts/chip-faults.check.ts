@@ -1,22 +1,24 @@
-/** scripts/chip-faults.check.ts — breaks every cell of every tile, twice, and counts what the comparison notices (lib/chip/faults.ts). Run: npx tsx scripts/chip-faults.check.ts */
+/** scripts/chip-faults.check.ts — breaks every cell of every tile but the clock tree's, twice, and counts what the comparison notices (lib/chip/faults.ts). Run: npx tsx scripts/chip-faults.check.ts */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HOME_TILES } from "@/lib/chip/home";
 import { FACTS, faultsOf, firstWrong, inputs, outputs, stuck } from "@/lib/chip/faults";
 import { house, unpack } from "@/lib/chip/server";
-import { toNet } from "@/lib/chip/tile";
+import { toNet, treeOf } from "@/lib/chip/tile";
 import { compile } from "@/lib/core/compile";
 
-const given = inputs(), when: number[] = []; let tried = 0;
+const given = inputs(), when: number[] = []; let tried = 0, left = 0;
 assert.deepEqual([...given.slice(0, 4)].map((g) => g >> 8), [1, 1, 1, 0]); assert.ok(given.slice(3, 5000).some((g) => g > 255) && !given.slice(5000).some((g) => g > 255), "resets early, then none");
 const tiles = [...house.map((h) => unpack(h.tile)), HOME_TILES[0].tile]; assert.equal(tiles.length, FACTS.tiles);
 for (const tile of tiles) {
   const net = toNet(tile), want = outputs(net, given); assert.equal(firstWrong(net, given, want), null, "a tile is the same as itself");
+  const broken = new Set(faultsOf(tile).map((f) => f.cell)), clock = treeOf(tile, "clk").cells;
+  tile.cells.forEach((_, i) => { if (!broken.has(i)) { left++; assert.ok(clock.has(i), "only the clock tree is left out"); } });
   for (const f of faultsOf(tile)) { tried++; const at = firstWrong(stuck(net, f), given, want); if (at) when.push(at.cycle); }
 }
 when.sort((a, b) => a - b);
-assert.deepEqual([tried, when.length, when[when.length >> 1]], [FACTS.faults, FACTS.noticed, FACTS.half], "the numbers on /chip/how");
+assert.deepEqual([left, tried, when.length, when[when.length >> 1]], [FACTS.clock, FACTS.faults, FACTS.noticed, FACTS.half], "the numbers on /chip/how");
 console.log(`chip faults: ${when.length} of ${tried} noticed (${(100 * when.length / tried).toFixed(1)}%), half within ${when[when.length >> 1]} cycles`);
 
 // The program shown on the page is the one this counter runs as.

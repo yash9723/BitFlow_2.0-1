@@ -5,7 +5,7 @@ import SiteHeader from "@/components/SiteHeader";
 import { HOME_TILES } from "@/lib/chip/home";
 import { pageMeta } from "@/lib/site";
 
-export const metadata = pageMeta("/chip/how", "How the Living Chip works", "One small design, from its Verilog to the finished layout running in your browser: what we read, what nearly ruined it, and every cell broken twice to see if we'd notice.", "/share/chip");
+export const metadata = pageMeta("/chip/how", "How the Living Chip works", "One small design, from its Verilog to the finished layout running in your browser: what we read, what nearly ruined it, and 4,058 broken chips to see if we'd notice.", "/share/chip");
 
 export default function HowPage() {
   const { tile, code } = HOME_TILES[0];

@@ -10,8 +10,8 @@ import type { BoardNetlist } from "@/lib/gate-sim";
 
 /** Clock cycles a tile is compared over. */
 export const CYCLES = 20_000;
-/** What the comparison notices on BitFlow's 12 tiles and the counter of /chip/how. */
-export const FACTS = { tiles: 13, faults: 4058, noticed: 4015, half: 9 };
+/** What the comparison notices on BitFlow's 12 tiles and the counter of /chip/how. `clock`: the cells it never breaks, all in the clock tree. */
+export const FACTS = { tiles: 13, clock: 73, faults: 4058, noticed: 4015, half: 9 };
 
 /**
  * The inputs of every cycle, the same each time: `in`, and rst in bit 8. rst comes back at random in the first quarter, to see the

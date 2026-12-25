@@ -239,7 +239,7 @@ Practice problems are easier to read as well: tables, code and bold text are dra
 
 - See which cells are logic, which are registers, and how the clock reaches all of them
 - Click any cell to break it. The page tells you which clock cycle gave it away
-- We broke every cell of 13 tiles, twice: 4,058 broken chips. The check that guards the chip now notices 98.9% of them
+- We broke the cells of 13 tiles one at a time, all but the 73 that carry the clock: 4,058 broken chips. The check that guards the chip now notices 98.9% of them
 
 It's at the top of the Living Chip page, under "How it works". No account needed.`,
   },
