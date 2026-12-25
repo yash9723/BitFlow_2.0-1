@@ -188,6 +188,19 @@ You're signed in, so you go straight to your dashboard. To see it yourself, open
 If you're under 18, a picture shows "Student" with a short code, just like the page does.`,
   },
   {
+    id: "guide-developers",
+    kind: "feature",
+    publishedAt: "2026-12-25T05:10:00Z",
+    title: "BitFlow in your terminal, your editor and on GitHub",
+    body: `The user guide has a new part for developers. You can solve problems, simulate your own files and check a whole project from your terminal or your editor.
+
+- Install the bitflow command once. A submit from your terminal counts like one here: XP, streak and league
+- Extensions for VS Code, JetBrains and Neovim, and one for your browser that opens Verilog files from GitHub in the Sandbox. You can download all four now
+- Have every push to GitHub tested, linted and measured, with a comment on each pull request that shows what the change did to size and speed
+
+The whole guide is also a PDF now, so you can read it offline. You'll find both at /guide.`,
+  },
+  {
     id: "guide-every-part",
     kind: "feature",
     publishedAt: "2026-12-25T03:40:00Z",
