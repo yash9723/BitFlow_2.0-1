@@ -166,7 +166,7 @@ export default function ProblemStatement({
   const solved          = problemProgress?.solved ?? false;
 
   return (
-    <div className="h-full flex flex-col bg-pit overflow-hidden">
+    <div className="no-ligatures h-full flex flex-col bg-pit overflow-hidden">
       {/* ── Header ─────────────────────────────────────────────────────── */}
       <div className="shrink-0 px-4 py-3 border-b border-rim bg-surface/50">
         {/* Breadcrumb */}

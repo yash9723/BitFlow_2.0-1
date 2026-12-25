@@ -70,7 +70,7 @@ export default async function Layout({ children, params }: { children: React.Rea
         }) }} />
       )}
       <SiteHeader />
-      <main className="max-w-3xl mx-auto px-6 py-10 space-y-6">
+      <main className="no-ligatures max-w-3xl mx-auto px-6 py-10 space-y-6">
         <nav aria-label="Breadcrumb" className="font-mono text-[11px] text-dim">
           <Link href="/problems" className="hover:text-bright">Problems</Link> <span aria-hidden>/</span> {q.category}
         </nav>
