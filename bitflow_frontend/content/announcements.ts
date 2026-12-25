@@ -188,6 +188,21 @@ You're signed in, so you go straight to your dashboard. To see it yourself, open
 If you're under 18, a picture shows "Student" with a short code, just like the page does.`,
   },
   {
+    id: "guide-every-part",
+    kind: "feature",
+    publishedAt: "2026-12-25T03:40:00Z",
+    title: "The user guide now covers all of BitFlow",
+    body: `Ten new chapters. Whatever you want to do here, there should now be a page that shows you how, and a tour that points at the real buttons.
+
+- Problems and contests, the Academy, the Board Lab, every Studio tool, your own CPU, the games, mock interviews, leagues, your profile and your privacy settings
+- What counts as a strike in a mock interview, before you start one
+- A page to look things up: every limit, the keyboard shortcuts, and what the simulator's error messages mean in plain words
+
+We also fixed two things. Hints on practice problems used to stay locked until you reloaded the page. Now they open when you press them. And when someone sends you a link to their Studio drawing, the button to open it now shows up where you can see it.
+
+Press ? at the top of any page, or open the guide from the menu.`,
+  },
+  {
     id: "user-guide",
     kind: "feature",
     publishedAt: "2026-12-24T18:45:00Z",
