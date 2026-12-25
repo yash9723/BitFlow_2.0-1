@@ -9,6 +9,21 @@ import type { AnnouncementPost } from "../lib/announcements";
 
 export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
+    id: "wrong-answers-say-why",
+    kind: "feature",
+    publishedAt: "2026-12-25T11:45:00Z",
+    title: "A wrong answer now says why",
+    body: `Until today, most problems answered every wrong submission with "ERROR 0/1", whether you'd missed a semicolon or were nearly right. Sorry about that. The receipt now tells you what happened.
+
+- If your code doesn't compile, you get the line to look at
+- If a test failed, you see the first checks that did: exp is what the problem asks for, and got is what your design gave
+- If a module or a port has the wrong name, it says which one
+
+If a problem beat you before, it's worth another try.
+
+The Sandbox also has a page of its own now, for people who don't have an account yet. Send it to someone who'd like it: bitflowvlsi.com/sandbox`,
+  },
+  {
     id: "change-one-line",
     kind: "feature",
     publishedAt: "2026-12-25T08:12:00Z",
