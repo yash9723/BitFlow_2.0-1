@@ -9,6 +9,19 @@ import type { AnnouncementPost } from "../lib/announcements";
 
 export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
+    id: "compare-verilog-sites",
+    kind: "feature",
+    publishedAt: "2026-12-26T23:00:00Z",
+    title: "Which Verilog site is right for you?",
+    body: `It might not be this one. There's a new page that puts HDLBits, Codiode, QuickSilicon, HDL2Chips, EDA Playground and BitFlow side by side: bitflowvlsi.com/compare
+
+- It starts from what you need, and says which site to pick
+- Every fact links to the page it came from
+- It lists where the others are ahead of us
+
+If you used ChipDev, which has shut down, there's a part for you too. And if we got something wrong, tell us and we'll fix it.`,
+  },
+  {
     id: "live-chip",
     kind: "feature",
     publishedAt: "2026-12-25T14:54:00Z",

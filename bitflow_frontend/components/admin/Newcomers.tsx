@@ -8,7 +8,7 @@ const SPANS = [["7", "7 days"], ["30", "30 days"], ["90", "90 days"]] as const;
 
 export default function Newcomers() {
   const [span, setSpan] = useState<(typeof SPANS)[number][0]>("30"), [steps, setSteps] = useState<Step[] | null>(null), [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => { setError(null); setSteps(null); getJson<{ steps: Step[] }>(`/api/admin/newcomers?days=${span}`).then((r) => setSteps(r.steps)).catch((e: Error) => setError(e.message)); }, [span]);
+  const load = useCallback(() => { setError(null); getJson<{ steps: Step[] }>(`/api/admin/newcomers?days=${span}`).then((r) => setSteps(r.steps)).catch((e: Error) => setError(e.message)); }, [span]);
   useEffect(load, [load]);
   const all = steps?.[0].people ?? 0;
   // the last step isn't one after another: people come back whether or not they've solved something
