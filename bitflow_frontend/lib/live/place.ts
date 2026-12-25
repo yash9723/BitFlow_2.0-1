@@ -6,7 +6,7 @@
  */
 import { PER_ROW, SHAPES, SITE, TRACK, dice, type Job, type Places } from "./grid";
 
-export interface PlaceOptions { /** Moves per cell at each temperature. */ effort?: number; seed?: number; /** Start here and only tidy up: for a design that changed a little. */ from?: Places; /** With `from`: how much of the design is new, 0 to 1. */ loose?: number }
+export interface PlaceOptions { /** Moves per cell at each temperature. */ effort?: number; seed?: number; /** Start here and only tidy up: for a design that changed a little. */ from?: Places; /** With `from`: how much of the design is new, 0 to 1. */ loose?: number; /** With `from`: which cells were there before. Moving one of those has to save wire for every µm it goes. */ held?: Uint8Array; pull?: number }
 
 /** Half the way round the box that holds each net, added up, in µm. The usual quick measure of a placement. */
 export function boxLength(job: Job, at: Places): number { return new Nets(job, at).total(); }
@@ -51,7 +51,7 @@ function anywhere(job: Job): Places {
   return at;
 }
 
-export function place(job: Job, { effort = 1, seed = 1, from, loose = 0 }: PlaceOptions = {}): Places {
+export function place(job: Job, { effort = 1, seed = 1, from, loose = 0, held: stay, pull = 1 }: PlaceOptions = {}): Places {
   const { rows, sites } = job.core, n = job.cells.length, at = from ? { x: from.x.slice(), row: from.row.slice() } : anywhere(job); if (n < 2) return at;
   const roll = dice(seed), nets = new Nets(job, at), w = Int32Array.from(job.cells, (c) => c.w), held = new Int32Array(rows * sites).fill(-1);
   const put = (i: number, v: number) => { const k = at.row[i] * sites + at.x[i]; held.fill(v, k, k + w[i]); };
@@ -65,6 +65,8 @@ export function place(job: Job, { effort = 1, seed = 1, from, loose = 0 }: Place
     return d;
   };
   const undo = () => { for (let k = 0; k < touched.length; k++) nets.box[touched[k]] = before[k]; };
+  /** What it costs to have a cell away from where the reader last saw it. */
+  const away = (i: number) => (stay?.[i] ? pull * (Math.abs(at.x[i] - from!.x[i]) * SITE + Math.abs(at.row[i] - from!.row[i]) * PER_ROW * TRACK) : 0);
   /** A move that changes nothing isn't worth making when the reader is watching the cells. */
   const keep = (d: number, t: number) => d < 0 || (d > 0 || !from) && roll() < Math.exp(-d / t);
   let reachX = from ? 24 : sites, reachR = from ? 4 : rows;
@@ -73,16 +75,16 @@ export function place(job: Job, { effort = 1, seed = 1, from, loose = 0 }: Place
     const i = Math.floor(roll() * n), r = Math.min(rows - 1, Math.max(0, at.row[i] + Math.round((roll() * 2 - 1) * reachR))), x = Math.min(sites - w[i], Math.max(0, at.x[i] + Math.round((roll() * 2 - 1) * reachX))), or = at.row[i], ox = at.x[i];
     if (r === or && x === ox) return null;
     let other = -1; for (let k = r * sites + x, e = k + w[i]; k < e; k++) { const h = held[k]; if (h >= 0 && h !== i && h !== other) { if (other >= 0) return null; other = h; } }
-    put(i, -1);
+    put(i, -1); const was = away(i);
     if (other >= 0) {      // the other one goes where this one was
-      const br = at.row[other], bx = at.x[other]; put(other, -1); at.row[i] = r; at.x[i] = r === br ? bx : Math.min(x, sites - w[i]); if (r === br) at.x[i] = Math.min(bx, sites - w[i]);
+      const br = at.row[other], bx = at.x[other], both = was + away(other); put(other, -1); at.row[i] = r; at.x[i] = r === br ? bx : Math.min(x, sites - w[i]); if (r === br) at.x[i] = Math.min(bx, sites - w[i]);
       at.row[other] = or; at.x[other] = Math.min(ox, sites - w[other]);
       const free = (c: number) => { for (let k = at.row[c] * sites + at.x[c], e = k + w[c]; k < e; k++) if (held[k] >= 0) return false; return true; };
       let ok = free(i); if (ok) { put(i, i); ok = free(other); if (!ok) put(i, -1); }
-      if (ok) { put(other, other); const d = change(i, other); if (keep(d, t)) return true; undo(); put(i, -1); put(other, -1); }
+      if (ok) { put(other, other); const d = change(i, other) + away(i) + away(other) - both; if (keep(d, t)) return true; undo(); put(i, -1); put(other, -1); }
       at.row[i] = or; at.x[i] = ox; at.row[other] = br; at.x[other] = bx; put(i, i); put(other, other); return false;
     }
-    at.row[i] = r; at.x[i] = x; const d = change(i, -1);
+    at.row[i] = r; at.x[i] = x; const d = change(i, -1) + away(i) - was;
     if (keep(d, t)) { put(i, i); return true; }
     undo(); at.row[i] = or; at.x[i] = ox; put(i, i); return false;
   };

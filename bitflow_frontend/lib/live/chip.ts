@@ -8,12 +8,13 @@ import type { Mapped } from "./map";
 import { place } from "./place";
 import { route } from "./route";
 
-export interface LiveChip { tile: Tile; /** The design's own ports, for toNet. */ io: Mapped["ports"]; /** Straight pieces of wire, six numbers each: net, layer (0 to 2, or 3 for a contact between two), then both ends in µm. */ wires: Float32Array; /** For each cell, the cell of the last chip it took over from, or -1. */ from: Int32Array; at: Places; job: Job; names: string[]; failed: number[]; raw: Map<number, number[]> }
+export const CONTACT = 4;
+export interface LiveChip { tile: Tile; /** The design's own ports, for toNet. */ io: Mapped["ports"]; /** Straight pieces of wire, six numbers each: net, layer (0 to 3, or CONTACT for one between two layers), then both ends in µm. */ wires: Float32Array; /** For each cell, the cell of the last chip it took over from, or -1. */ from: Int32Array; at: Places; job: Job; names: string[]; failed: number[]; raw: Map<number, number[]> }
 /** The share of the rows that cells fill. The rest is room for wires. */
-const USE = 0.6, SIDE = 6;
+const USE = 0.6, SIDE = 6, /** Free sites beside every cell, or its wires can't get out. */ GAP = 1, /** µm of wire a move has to save for every µm it takes a cell away from its place. */ PULL = 1;
 
 export function jobOf(m: Mapped, use = USE, before?: Job): Job {
-  const cells = m.cells.map((c) => ({ shape: `${c.kind}_${c.drive}`, w: Math.round(widthOf(c.kind, c.drive) / SITE), pins: pinsOf(c.kind).map((p, i): [string, number] => [p, c.nets[i]]) }));
+  const cells = m.cells.map((c) => ({ shape: `${c.kind}_${c.drive}`, w: Math.round(widthOf(c.kind, c.drive) / SITE) + GAP, pins: pinsOf(c.kind).map((p, i): [string, number] => [p, c.nets[i]]) }));
   const need = cells.reduce((s, c) => s + c.w, 0) / use, widest = Math.max(4, ...cells.map((c) => c.w)), rows = Math.max(2, Math.round(Math.sqrt((need * SITE) / 2.72))), old = before?.core, io = Object.values(m.ports), left = io.filter((p) => p.direction === "input").flatMap((p) => p.bits), right = io.filter((p) => p.direction === "output").flatMap((p) => p.bits);
   // a chip that's still about the right size keeps its size, so nothing has to move for that
   const fits = old && old.sites * old.rows >= need * 0.85 && old.sites * old.rows <= need * 1.35 && old.rows * PER_ROW >= Math.max(left.length, right.length) * 2 + 2;
@@ -59,15 +60,15 @@ function carry(m: Mapped, job: Job, before: LiveChip, of: Int32Array): Places {
 
 /** Lays the cells out: from the last chip, if there is one. If some wire doesn't fit, tries again with more room. */
 export function layOut(m: Mapped, effort = 0.3, before?: LiveChip): LiveChip {
-  const was = before && heirs(m, before), kept = was ? was.of.filter((o) => o >= 0).length / Math.max(1, m.cells.length) : 0, stay = kept >= 0.4;
+  const was = before && heirs(m, before), took = was ? was.of.filter((o) => o >= 0).length : 0, kept = took / Math.max(1, m.cells.length), stay = !!before && took >= 0.4 * Math.max(1, Math.min(m.cells.length, before.names.length));      // a design that only grew is the same design
   let job = jobOf(m, USE, stay ? before!.job : undefined), from: Places | undefined; if (stay) try { from = carry(m, job, before!, was!.of); } catch { job = jobOf(m); }
   // the same cells in the same places: nothing to tidy
-  let at = from && was!.same ? from : place(job, { effort, from, loose: 1 - kept }), r = route(job, at);
+  let at = from && was!.same ? from : place(job, { effort, from, loose: 1 - kept, held: from && Uint8Array.from(was!.of, (o) => (o >= 0 ? 1 : 0)), pull: PULL }), r = route(job, at);
   for (const use of [0.5, 0.4]) { if (!r.failed.length) break; job = jobOf(m, use); at = place(job, { effort }); r = route(job, at); }
   const size = job.w * job.h, X = (n: number) => ((n % size) % job.w + 0.5) * SITE, Y = (n: number) => (Math.floor((n % size) / job.w) + 0.5) * TRACK, wires: number[] = [];
   for (const [net, p] of r.wires) {      // steps on one track, one after the other, make one piece
     const steps = Array.from({ length: p.length / 2 }, (_, i) => [Math.min(p[i * 2], p[i * 2 + 1]), Math.max(p[i * 2], p[i * 2 + 1])]).sort((a, b) => a[0] - b[0]), next = new Map(steps.filter(([a, b]) => b - a < size).map(([a, b]) => [a, b])), inner = new Set([...next].filter(([a, b]) => next.has(b) && next.get(b)! - b === b - a).map(([, b]) => b));
-    for (const [a, b] of steps) { const l = Math.floor(a / size); if (b - a >= size) wires.push(net, 3, X(a), Y(a), X(b), Y(b)); else if (!inner.has(a)) { let e = b; while (inner.has(e)) e = next.get(e)!; wires.push(net, l, X(a), Y(a), X(e), Y(e)); } }
+    for (const [a, b] of steps) { const l = Math.floor(a / size); if (b - a >= size) wires.push(net, CONTACT, X(a), Y(a), X(b), Y(b)); else if (!inner.has(a)) { let e = b; while (inner.has(e)) e = next.get(e)!; wires.push(net, l, X(a), Y(a), X(e), Y(e)); } }
   }
   const cells = m.cells.map((c, i): TileCell => [c.kind, c.drive, (job.core.x + at.x[i]) * SITE, (job.core.y + at.row[i] * PER_ROW) * TRACK, ...c.nets]);
   return { tile: { v: 1, w: job.w * SITE, h: job.h * TRACK, ports: { clk: [m.clock ?? m.nets], rst: m.ports.rst?.bits ?? [m.nets + 1] }, cells, nets: m.nets + 2 }, io: m.ports, wires: Float32Array.from(wires), from: was?.of ?? new Int32Array(cells.length).fill(-1), at, job, names: m.cells.map((c) => c.name), failed: r.failed, raw: r.wires };

@@ -23,13 +23,13 @@ export function faultsIn(job: Job, at: Places, wires: Map<number, number[]>): st
   const owner = new Map<number, number>();
   for (const [net, pairs] of wires) for (let k = 0; k < pairs.length; k += 2) {
     const [a, b] = [pairs[k], pairs[k + 1]].sort((p, q) => p - q), la = Math.floor(a / size), lb = Math.floor(b / size), pa = a % size, pb = b % size;
-    const along = la === lb && (la === 1 ? pb - pa === w : pb - pa === 1 && pb % w !== 0), up = lb === la + 1 && pa === pb;
-    if (a < 0 || b >= size * 3 || !(along || up)) { bad.push(`net ${net} jumps`); continue; }
+    const along = la === lb && (la % 2 ? pb - pa === w : pb - pa === 1 && pb % w !== 0), up = lb === la + 1 && pa === pb;
+    if (a < 0 || b >= size * 4 || !(along || up)) { bad.push(`net ${net} jumps`); continue; }
     for (const n of [a, b]) {
       const o = owner.get(n); if (o !== undefined && o !== net) bad.push(`nets ${o} and ${net} touch`); owner.set(n, net);
       const l = Math.floor(n / size), q = n % size, x = q % w - core.x, y = Math.floor(q / w) - core.y;
       if (l === 0) { const t = taken.get(q); if (t !== undefined && t !== net) bad.push(`net ${net} runs into a cell`); if (x >= 0 && x < core.sites && y >= 0 && y < core.rows * 8 && (y % 8 === 0 || y % 8 === 7)) bad.push(`net ${net} runs into a power rail`); }
-      if (l === 2 && Math.floor(q / w) % 2) bad.push(`net ${net} is between the tracks of the third layer`);
+      if ((l === 2 && Math.floor(q / w) % 2) || (l === 3 && (q % w) % 2)) bad.push(`net ${net} is between the tracks of layer ${l + 1}`);
     }
   }
   // joined up? Points of a net that a wire joins are one piece, and so are the points where wires meet the same pin.
