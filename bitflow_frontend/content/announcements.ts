@@ -9,6 +9,19 @@ import type { AnnouncementPost } from "../lib/announcements";
 
 export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
+    id: "change-one-line",
+    kind: "feature",
+    publishedAt: "2026-12-25T08:12:00Z",
+    title: "Change one line, and the front page changes with it",
+    body: `The front page is now painted by one line of Verilog, running as logic gates in your browser. Swap an operator or type your own line, and the picture changes at once.
+
+- Scroll down to see the same line as a waveform, as gates, as a finished chip and on a board
+- Press "Open it on the Bench" to keep going, with a screen and a knob for the speed
+- Try (x & y) + t first
+
+No account needed. If you're signed in, the front page takes you to your dashboard, so sign out or open a private window to see it.`,
+  },
+  {
     id: "one-broken-cell",
     kind: "feature",
     publishedAt: "2026-12-25T06:50:00Z",
