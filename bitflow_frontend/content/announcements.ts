@@ -11,7 +11,7 @@ export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
     id: "compare-verilog-sites",
     kind: "feature",
-    publishedAt: "2026-12-26T23:00:00Z",
+    publishedAt: "2026-12-25T15:27:00Z",
     title: "Which Verilog site is right for you?",
     body: `It might not be this one. There's a new page that puts HDLBits, Codiode, QuickSilicon, HDL2Chips, EDA Playground and BitFlow side by side: bitflowvlsi.com/compare
 
