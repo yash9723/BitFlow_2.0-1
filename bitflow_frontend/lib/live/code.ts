@@ -6,7 +6,8 @@ export const CODE_KEY = "bitflow_live_code", FROM_KEY = "bitflow_live_from";
 /** The Sandbox, with the code from here (components/ImportToSandbox.tsx). */
 export const TO_SANDBOX = "/import?from=live";
 
-/** The page opens on this one, already laid out (lib/live/start.json, from scripts/make-live-start.ts). None of the examples may be the answer to one of our problems. */
+/** The page opens on this one, already laid out (lib/live/start.json, from scripts/make-live-start.ts). None of the examples may be the answer to one of our problems.
+ *  No { } around sums: people try + 1 first, and in there it would count as 32 bits wide. */
 export const START = `// Each number is the sum of the two before it, while run is 1.
 module fibonacci (
   input            clk, rst,
@@ -15,8 +16,13 @@ module fibonacci (
 );
   reg [7:0] next;
   always @(posedge clk)
-    if (rst)      {f, next} <= {8'd0, 8'd1};
-    else if (run) {f, next} <= {next, f + next};
+    if (rst) begin
+      f    <= 0;
+      next <= 1;
+    end else if (run) begin
+      f    <= next;
+      next <= f + next;
+    end
 endmodule
 `;
 export const EXAMPLES: { name: string; code: string }[] = [
