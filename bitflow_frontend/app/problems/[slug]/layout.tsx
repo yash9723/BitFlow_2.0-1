@@ -110,14 +110,15 @@ export default async function Layout({ children, params }: { children: React.Rea
           </section>
         )}
 
-        <section className="overflow-hidden rounded-xl border border-rim">
-          <div className="space-y-4 p-5">
+        <section className="grid overflow-hidden rounded-xl border border-rim sm:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
+          <div className="space-y-4 self-center p-5 sm:p-7">
             <h2 className="font-display text-lg">Try it, and see what happened</h2>
             <p className="max-w-[60ch] text-body text-pretty text-pale">Every answer is run against hidden tests. If yours is wrong, you see which checks it failed, with your own design&apos;s waveform from the failing test.</p>
             {ways}
           </div>
+          {/* Only the receipt and the wave: the code beside them would be most of an answer. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/sandbox/judge.webp" width={1400} height={871} loading="lazy" alt="A 4-bit counter after a wrong answer: the judge's receipt names the two checks that failed, with the design's own waveform under it and the code beside it" className="h-auto w-full border-t border-rim object-cover object-[0%_0%] max-md:h-[330px]" />
+          <img src="/sandbox/judge.webp" width={800} height={963} loading="lazy" alt="After a wrong answer: the judge's receipt names the two checks that failed, with the design's own waveform under it" className="h-auto w-full max-sm:border-t sm:border-l border-rim" />
         </section>
 
         {faq.length > 0 && (

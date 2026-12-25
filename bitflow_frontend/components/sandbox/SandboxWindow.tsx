@@ -4,6 +4,7 @@
  * is run as a test, so keep the two in step. The pictures are real sessions with one small design, a light that breathes in and out.
  */
 import Link from "next/link";
+import GoOn from "@/components/sandbox/GoOn";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { SITE_URL, breadcrumbs, jsonLd } from "@/lib/site";
@@ -44,6 +45,7 @@ export default function SandboxWindow() {
     <div className="min-h-screen bg-void font-ui text-bright">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(schema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbs([["Sandbox", "/sandbox"]])) }} />
+      <GoOn />
       <SiteHeader />
       <main className="mx-auto max-w-[1200px] px-6 pb-24 pt-12 md:px-10 md:pt-16">
         <h1 className="font-pixel text-pixel-2 text-balance sm:text-pixel-3 lg:text-pixel-4">An online Verilog simulator that goes all the way to a chip</h1>

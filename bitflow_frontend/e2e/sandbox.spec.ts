@@ -21,6 +21,17 @@ test("a visitor sees what the Sandbox does, not the Sandbox", async ({ page, req
   for (const id of tasks) await expect(page.locator(`[id="${id}"]`), id).toHaveCount(1);
 });
 
+test("a pairing invite or a guide's tour asks for the account, and keeps where it was going; a post's link gets the page", async ({ page }) => {
+  await page.goto("/sandbox?pair=abc.def");
+  await expect(page).toHaveURL(/\/login\?next=%2Fsandbox%3Fpair%3Dabc\.def$/);
+  await page.goto("/sandbox?guide=sandbox.first-simulation");
+  await expect(page).toHaveURL(/\/login\?next=%2Fsandbox%3Fguide%3Dsandbox\.first-simulation$/);
+  await page.goto("/sandbox?utm_source=linkedin");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("online Verilog simulator");
+  await page.waitForTimeout(1_000);
+  await expect(page).toHaveURL(/\/sandbox\?utm_source=linkedin$/);
+});
+
 test("running a design still needs an account", async ({ request }) => {
   for (const path of ["/api/simulate", "/api/synthesize", "/api/formal", "/api/asic", "/api/layout"]) {
     const res = await request.post(path, { data: { verilog: "module a; endmodule", top: "a" } });
