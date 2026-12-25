@@ -16,7 +16,7 @@ import { guideHash } from "./guide-hash";
 const root = join(__dirname, ".."), base = process.argv[2] ?? "http://localhost:3400", file = join(root, "public/downloads/BitFlow-User-Guide.pdf");
 const { chromium } = createRequire(join(root, "e2e/package.json"))("@playwright/test");
 const CSS = `:root { color-scheme: light !important } html, body, body :has(main) { display: block !important; position: static !important; height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; background: #fff !important }
-  [class*="fixed"], [data-guide-help], main button { display: none !important } li, tr, dl > div, img { break-inside: avoid } h2, h3, h3 + p, h3 + p + p { break-after: avoid } dl > div, dl { orphans: 3; widows: 3 }
+  [class*="fixed"], [data-guide-help], main button { display: none !important } li, tr, p, dl > div, img { break-inside: avoid } h2, h3, h3 + p, h3 + p + p { break-after: avoid } dl > div, dl { orphans: 3; widows: 3 }
   main pre { white-space: pre-wrap !important; overflow-wrap: anywhere } main img { max-height: 520px !important; width: auto !important; max-width: min(100%, 580px) !important } .mark { position: absolute; font-size: 3px; color: #fff; white-space: nowrap }`;
 
 (async () => {
@@ -30,7 +30,7 @@ const CSS = `:root { color-scheme: light !important } html, body, body :has(main
     await route.fulfill({ contentType: "image/jpeg", body: Buffer.from(jpeg, "base64") });
   });
   const page = await context.newPage(); await page.goto(`${base}/guide/print`); await page.addStyleTag({ content: CSS });
-  await page.evaluate(async () => { document.documentElement.setAttribute("data-theme", "paper"); for (const i of Array.from(document.images)) i.loading = "eager"; await Promise.all(Array.from(document.images).map((i) => i.decode())); await document.fonts.ready; });
+  await page.evaluate(async () => { document.title = "BitFlow user guide"; document.documentElement.setAttribute("data-theme", "paper"); for (const i of Array.from(document.images)) i.loading = "eager"; await Promise.all(Array.from(document.images).map((i) => i.decode())); await document.fonts.ready; });
   const print = () => page.pdf({ format: "A4", scale: 0.8, printBackground: true, outline: true, tagged: true, displayHeaderFooter: true, headerTemplate: "<span></span>", margin: { top: "16mm", bottom: "18mm", left: "18mm", right: "18mm" },
     footerTemplate: '<div style="width:100%;text-align:center;font-size:10px;color:#555"><span class="pageNumber"></span></div>' });
   const text = (pdf: Buffer) => { const f = join(mkdtempSync(join(tmpdir(), "guide-pdf-")), "guide.pdf"); writeFileSync(f, pdf); return execFileSync("pdftotext", ["-enc", "UTF-8", f, "-"], { encoding: "utf8", maxBuffer: 1 << 26 }).split("\f").slice(0, -1); };

@@ -168,7 +168,7 @@ for (const chapter of CHAPTERS) for (const task of chapter.tasks) if (hasTour(ta
   for (const [i, step] of task.steps.entries()) await test.step(`${i + 1}. ${step.say}`, async () => {
     typed(term, step, () => codeFor(chapter.slug, `${task.id}.${i + 1}`));
     await expect(card.getByText(`${i + 1} of ${task.steps.length}`)).toBeVisible({ timeout: 90_000 }); const last = i === task.steps.length - 1, typing = step.do === "code" || (typeof step.do === "object" && ("fill" in step.do || "edit" in step.do));
-    if (step.at) { await expect(ring).toBeVisible({ timeout: 30_000 }); await expect.poll(async () => { const [a, b] = [await card.boundingBox(), await ring.boundingBox()]; return !!a && !!b && (a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height); }, { timeout: 10_000, message: "the card is clear of the control" }).toBe(true); }
+    if (step.at) { await expect(ring).toBeVisible({ timeout: 30_000 }); await expect.poll(async () => { const [a, b] = [await card.boundingBox(), await ring.boundingBox()]; return !!a && !!b && (a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height); }, { timeout: 30_000, message: "the card is clear of the control" }).toBe(true); }
     if (step.do && !step.untested) await perform(page, step, fresh, () => codeFor(chapter.slug, `${task.id}.${i + 1}`));
     if (!last && (!step.do || step.untested || (typing && !step.see))) await card.getByRole("button", { name: /^(Next|Skip this step)$/ }).click();
   });

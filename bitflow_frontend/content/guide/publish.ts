@@ -64,7 +64,7 @@ const chapter: Chapter = {
       ],
       trouble: [
         { q: "There's no **Embed** button.", a: "Only designs in Verilog have one, because those run in the reader's own browser." },
-        { q: "I changed the design, and the page still shows the old one.", a: "The page shows what you shared. Share the design again, and use the new code." },
+        { q: "I changed the design, and the page still shows the old one.", a: "It shows what you shared last. Open the saved project in the Sandbox and share it again. The link stays the same, so your page changes by itself." },
       ],
     },
   ],

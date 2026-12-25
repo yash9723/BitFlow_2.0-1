@@ -22,7 +22,7 @@ function place(b: Box | null, w: number, h: number, look: boolean) {
   const x = b ? fit(b.x + b.w / 2 - w / 2, vw - w) : vw - w - edge, y = b ? fit(b.y, vh - h) : vh - h - edge;
   const corner = { left: b && b.x + b.w / 2 > vw / 2 ? edge : Math.max(edge, vw - w - edge), top: b && b.y + b.h / 2 > vh / 2 ? edge : vh - h - edge };
   if (!b) return { left: x, top: y };
-  if (look && (corner.left >= b.x + b.w || corner.left + w <= b.x || corner.top >= b.y + b.h || corner.top + h <= b.y)) return corner;
+  if (look && (corner.left >= b.x + b.w + gap || corner.left + w + gap <= b.x || corner.top >= b.y + b.h + gap || corner.top + h + gap <= b.y)) return corner;
   if (b.y + b.h + gap + h <= vh - edge) return { left: x, top: Math.max(edge, b.y + b.h + gap) };
   if (b.y - gap - h >= edge) return { left: x, top: Math.min(vh - h - edge, b.y - gap - h) };
   if (b.x + b.w + gap + w <= vw - edge) return { left: Math.max(edge, b.x + b.w + gap), top: y };
