@@ -6,6 +6,8 @@
  * Shapes are SVG text in an <img>; the words are laid out around it, because the drawing library has no fonts inside an <img>.
  */
 import type { ReactElement } from "react";
+import { ROWS, RUNS, down, edge } from "@/lib/bugs/draw";
+import { KNOWN, divide } from "@/lib/bugs/srt";
 import { runTile } from "@/lib/chip/run";
 import { spot } from "@/lib/chip/rules";
 import { chip, unpack } from "@/lib/chip/server";
@@ -70,6 +72,16 @@ export function liveSvg(): string {
   const lines = METAL.map((c, l) => { let d = ""; for (let i = 0; i < w.length; i += 6) if (w[i + 1] === l) d += `M${w[i + 2]} ${(tile.h - w[i + 3]).toFixed(2)}L${w[i + 4]} ${(tile.h - w[i + 5]).toFixed(2)}`; return `<path d="${d}" stroke="${c}" stroke-width="0.14" stroke-linecap="round" fill="none"/>`; }).join("");
   let dots = ""; for (let i = 0; i < w.length; i += 6) if (w[i + 1] === CONTACT) dots += rect(w[i + 2] - 0.13, tile.h - w[i + 3] - 0.13, 0.26, 0.26, "rgba(255,255,255,.3)");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="630" height="630" viewBox="${(tile.w - side) / 2} ${(tile.h - side) / 2} ${side} ${side}">${rect(0, 0, tile.w, tile.h, FLOOR)}${cells}${lines}${dots}</svg>`;
+}
+/** The Pentium's table, with the famous remainder in its gap; and the first milliseconds of WIRE's box. */
+export function tableSvg(): string {
+  const w = 36, h = 1500, top = 205, d = divide(KNOWN[0].a, KNOWN[0].b), fill: Record<string, string> = { 2: "rgba(0,232,122,.62)", 1: "rgba(0,232,122,.24)" };
+  const cells = RUNS.filter((r) => r.q > 0).map((r) => rect((r.D - 16) * w, down(r.to + 1) * h - top, w - 2, ((r.to - r.from + 1) / ROWS) * h, fill[r.q])).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="630" height="630" viewBox="-10 0 630 630"><g>${cells}<path d="${edge(w, h, 1)}" transform="translate(0 ${-top})" fill="none" stroke="${INK}" stroke-width="3" stroke-dasharray="10 8"/><circle cx="${(d.D - 16) * w + w / 2 - 1}" cy="${((down(d.steps[d.hole].P) - 0.5 / ROWS) * h - top).toFixed(1)}" r="13" fill="#ff4f4f" stroke="${INK}" stroke-width="4"/></g></svg>`;
+}
+export function wakeSvg(): string {
+  const at = 390, ticks = Array.from({ length: 16 }, (_, k) => `H${at + k * 14}V150h7V210`).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="630" height="630" viewBox="0 0 630 630">${rect(110, 90, at - 110, 450, "rgba(255,184,77,.12)")}<path d="M20 210${ticks}H610" fill="none" stroke="${BLUE}" stroke-width="4"/><path d="M20 370H110V310H${at}V370H610" fill="none" stroke="#ffb84d" stroke-width="5"/><path d="M20 510H110V440H${at}V510H610" fill="none" stroke="#ff4f4f" stroke-width="8"/></svg>`;
 }
 /** ponytail: a picture holds this many tiles, from the middle out; a drawing of thousands of cells takes a server seconds. */
 const TILES = 36;
@@ -169,6 +181,11 @@ export async function picture(what: readonly string[]): Promise<ReactElement | n
   if (kind === "race" && a && b) return race(a, b);
   if (kind === "core" && a === undefined) return core();
   if (kind === "live" && a === undefined) return beside("Type Verilog, get a chip", "Change a line, and its cells find their places, get wired up and start running. In your browser, on real SkyWater cells.", liveSvg());
+  if (kind === "famous-bugs" && b === undefined) {
+    if (a === undefined) return beside("Bugs that made history", "The Pentium that got divisions wrong, and the NASA telescope that failed as it was switched on. Break them, mend them, and prove it.", tableSvg());
+    if (a === "pentium-division") return beside("The $475 million division", "Type two numbers, and watch a remainder fall through the gap in the Pentium's table.", tableSvg());
+    if (a === "wire-telescope") return beside("The telescope that lost its cover", "Its reset was waiting for a clock that hadn't started yet. Switch it on and see how often the cover goes.", wakeSvg());
+  }
   if (kind === "wave" && b === undefined) return wave(a === undefined ? today() : /^\d{1,5}$/.test(a) ? Number(a) : 0);
   return null;
 }

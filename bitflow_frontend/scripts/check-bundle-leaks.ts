@@ -34,8 +34,8 @@ const SECRETS = ["JWT_SECRET", "ADMIN_SECRET", "DATABASE_URL", "BACKEND_URL", "B
 // Silicon Heist (lib/heist/challenges.ts): every line of a reference answer, hint or writeup that isn't also in the
 // public brief or source must stay on the server.
 const HEIST = CHALLENGES.flatMap((c) => {
-  const pub = new Set(`${c.brief}\n${c.source}`.split("\n").map((l) => l.trim()));
-  const secret = [referenceAnswer(c), c.writeup, ...c.hints.map((h) => h.text), ...(c.kind === "detect" ? [c.clean] : [])];
+  const pub = new Set(`${c.brief}\n${c.source}\n${c.kind === "proof" ? c.starter : ""}`.split("\n").map((l) => l.trim()));
+  const secret = [referenceAnswer(c), c.writeup, ...c.hints.map((h) => h.text), ...(c.kind === "detect" ? [c.clean] : []), ...(c.kind === "proof" ? c.checks.flatMap((k) => [k.harness, k.miss]) : [])];
   return secret.flatMap((t) => t.split("\n")).map((l) => l.trim()).filter((l) => l.length >= 24 && !pub.has(l)).map((l) => [c.id, l] as const);
 });
 

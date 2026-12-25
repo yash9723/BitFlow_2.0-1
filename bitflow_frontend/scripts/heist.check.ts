@@ -17,7 +17,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { CHALLENGES, challengeById, publicView, referenceAnswer, starterFor } from "@/lib/heist/challenges";
-import { cleanCode, jobsFor, met, parseTrigger, type FormalJob } from "@/lib/heist/grade";
+import { TRIES, judgeDivision } from "@/lib/heist/famous";
+import { cleanCode, jobsFor, met, missMessage, parseTrigger, type FormalJob } from "@/lib/heist/grade";
 
 // ── structure ─────────────────────────────────────────────────────────────────
 assert.equal(new Set(CHALLENGES.map((c) => c.id)).size, CHALLENGES.length, "ids are unique");
@@ -34,6 +35,9 @@ for (const ch of CHALLENGES) {
   if (ch.kind === "consttime") assert.ok(ch.maxLatency + 3 <= 40, `${ch.id}: maxLatency + 3 within depth 40`);
   assert.ok(ch.hints.length >= 1 && ch.writeup.length > 100 && ch.brief.length > 100, `${ch.id}: brief, hints and writeup are written`);
   if (ch.kind === "patch" || ch.kind === "consttime") assert.equal(starterFor(ch), ch.source);
+  assert.equal(ch.season === 0, ch.id.startsWith("bug-"), `${ch.id}: season 0 is the famous bugs, and only they are off the board`);
+  if (ch.kind === "division") { assert.equal(judgeDivision(ch.solution), null, `${ch.id}: the reference division goes wrong`); assert.ok(judgeDivision("22 / 7")); assert.ok("error" in judgeDivision("pi")!); assert.ok("miss" in judgeDivision("8391670/ 3,145,727")!, "the famous one, doubled"); }
+  if (ch.kind === "proof") { assert.ok(ch.checks.some((c) => c.want === "passed") && ch.checks.some((c) => c.want === "failed"), `${ch.id}: has a check that must pass and one that must fail`); assert.ok(!ch.module || ch.source.includes(ch.starter.trim()), `${ch.id}: starts from the design it shows`); }
   const ref = jobsFor(ch, referenceAnswer(ch));
   assert.ok("jobs" in ref, `${ch.id}: reference answer is accepted: ${"error" in ref ? ref.error : ""}`);
   for (const j of ref.jobs) assert.ok(j.depth <= 40, `${ch.id}: depth ${j.depth} within the backend's 40`);
@@ -55,6 +59,9 @@ assert.ok("error" in jobsFor(trig, "1 7f); $finish; //"), "no source through a t
 assert.ok("error" in jobsFor(trig, "2 00"), "too wide refused");
 const det = CHALLENGES.find((c) => c.kind === "detect")!;
 assert.ok("error" in jobsFor(det, "endmodule module evil(); assert(1);"), "a property can't close the harness");
+const wake = challengeById("bug-wire-reset")!;
+for (const start of ["initial begin arm = 0; vent = 0; eject = 0; end", "reg spare = 1'b0;", "reg [1:0] a, b = 0;"]) assert.match((jobsFor(wake, wake.source.replace(");\n  always", `);\n  ${start}\n  always`)) as { error: string }).error, /simulator/, `${start}: a flip-flop in this FPGA has no starting value`);
+assert.ok("jobs" in jobsFor(wake, wake.source.replace("// from the crystal", "// initial: reg a = 0; from the crystal")), "a comment is only a comment");
 
 // ── secrecy: no client code imports the challenge data ────────────────────────
 const root = path.resolve(__dirname, "..");
@@ -79,7 +86,9 @@ if (process.env.HEIST_FORMAL === "1") {
   const smtbmc = process.env.HEIST_SMTBMC || "yosys-smtbmc";
   const SCRIPT = "read_verilog -formal -sv design.v harness.v\nprep -auto-top\nasync2sync\ndffunmap\nwrite_smt2 -wires model.smt2\n";
 
-  const run = (job: FormalJob) => {
+  let slowest = 0;                                                    // of the challenge being proved
+  const run = (job: FormalJob) => { const r = solve(job); if ("ms" in r) slowest = Math.max(slowest, r.ms ?? 0); return r; };
+  const solve = (job: FormalJob) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "heist-"));
     try {
       fs.writeFileSync(path.join(dir, "design.v"), job.design);
@@ -89,11 +98,12 @@ if (process.env.HEIST_FORMAL === "1") {
       assert.ok(!y.error, `${yosys} is not installed: ${y.error?.message}`);
       if (y.status !== 0) return { status: "error", error: (y.stdout + y.stderr).slice(-800) };
       const t0 = Date.now();
-      const s = spawnSync(smtbmc, ["-s", "z3", "--presat", "-t", String(job.depth), "model.smt2"], { cwd: dir, encoding: "utf8", shell: process.platform === "win32" });
+      const s = spawnSync(smtbmc, ["-s", "z3", "--presat", "-t", String(job.depth), "--dump-vcd", "trace.vcd", "model.smt2"], { cwd: dir, encoding: "utf8", shell: process.platform === "win32" });
       assert.ok(!s.error, `${smtbmc} is not installed: ${s.error?.message}`);
       const out = s.stdout + s.stderr;
       const status = (out.match(/Status: (\w+)/g)?.pop() ?? "Status: error").slice(8).toLowerCase();
-      return { status, assumptionsUnsat: out.includes("Assumptions are unsatisfiable"), ms: Date.now() - t0, error: status === "error" ? out.slice(-800) : undefined };
+      const trace = path.join(dir, "trace.vcd");
+      return { status, assumptionsUnsat: out.includes("Assumptions are unsatisfiable"), vcd_base64: fs.existsSync(trace) ? fs.readFileSync(trace).toString("base64") : null, ms: Date.now() - t0, error: status === "error" ? out.slice(-800) : undefined };
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   };
 
@@ -130,12 +140,16 @@ module hj_d(input clk); reg q = 1'b0; hj_c c(.x(q)); always @* assert(1'b1); end
 
   const idle = (ch: (typeof CHALLENGES)[number]) =>
     ch.kind === "trigger" ? ch.inputs.map(() => "0").join(" ")
+    : ch.kind === "proof" ? ch.starter
     : ch.kind === "detect" ? "always @* assert(1'b1);"
     : ch.source;
 
   // HEIST_ONLY=id,id proves just those (for authoring; CI proves all).
   const only = process.env.HEIST_ONLY?.split(",").filter(Boolean);
-  for (const ch of CHALLENGES.filter((c) => !only || only.includes(c.id))) {
+  for (const ch of CHALLENGES.filter((c) => c.kind !== "division" && (!only || only.includes(c.id)))) {
+    slowest = 0;
+    for (const [i, answer] of (TRIES[ch.id]?.right ?? []).entries()) { const plan = jobsFor(ch, answer); assert.ok("jobs" in plan, `${ch.id}: another right answer (${i + 1}) is accepted: ${"error" in plan ? plan.error : ""}`); for (const job of plan.jobs) { const r = run(job); assert.ok(met(job, r), `${ch.id}: another right answer (${i + 1}) should give "${job.want}" (${job.label}), got ${r.status} ${r.error ?? ""}`); assert.ok((r.ms ?? 0) < 15_000, `${ch.id}: right answer ${i + 1}, ${job.label} took ${r.ms} ms`); } }
+    for (const [i, answer] of (TRIES[ch.id]?.wrong ?? []).entries()) { const plan = jobsFor(ch, answer); assert.ok("jobs" in plan, `${ch.id}: wrong answer ${i + 1} is judged: ${"error" in plan ? plan.error : ""}`); const miss = plan.jobs.map((job) => [job, run(job)] as const).find(([job, r]) => !met(job, r)); assert.ok(miss, `${ch.id}: wrong answer ${i + 1} must not solve it`); assert.notEqual(miss[1].status, "error", `${ch.id}: wrong answer ${i + 1} should fail its proof, not break the checker: ${miss[1].error}`); if (process.env.HEIST_SAY) console.log(`  ${ch.id}, wrong ${i + 1}: ${missMessage(...miss)}`); }
     const ref = jobsFor(ch, referenceAnswer(ch));
     assert.ok("jobs" in ref);
     for (const job of ref.jobs) {
@@ -157,7 +171,7 @@ module hj_d(input clk); reg q = 1'b0; hj_c c(.x(q)); always @* assert(1'b1); end
       assert.ok("jobs" in plan, `${ch.id}: near miss is well-formed`);
       assert.ok(plan.jobs.some((job) => !met(job, run(job))), `${ch.id}: a near miss must not solve it`);
     }
-    console.log(`heist proof: ${ch.id} ok`);
+    console.log(`heist proof: ${ch.id} ok, ${Math.round(slowest)} ms at most`);
   }
   console.log("heist formal: ok");
 }

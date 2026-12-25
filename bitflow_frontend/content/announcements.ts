@@ -9,6 +9,20 @@ import type { AnnouncementPost } from "../lib/announcements";
 
 export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
+    id: "famous-bugs",
+    kind: "feature",
+    publishedAt: "2027-01-05T23:00:00Z",
+    title: "Two bugs that made history, and you can fix them",
+    body: `There's a new page: bitflowvlsi.com/famous-bugs
+
+- **The $475 million division.** In 1994 Intel's Pentium got some divisions wrong, because of a few empty cells in a table. Type two numbers and watch a remainder fall through one of them
+- **The telescope that lost its cover.** In 1999 NASA switched on a box on its new space telescope, and the telescope was lost. The reset was there, but it was waiting for a clock that hadn't started yet. Switch it on yourself and count how often the cover goes
+
+Each one has three steps. You mend the Verilog, and then you write the check that would have caught it. A solver looks for any way to make your answer go wrong. When it finds none, you've proved it.
+
+Anyone can read the stories and break things. Having your answer checked needs an account, and the steps give XP. They don't count for the Silicon Heist board.`,
+  },
+  {
     id: "compare-verilog-sites",
     kind: "feature",
     publishedAt: "2026-12-25T15:27:00Z",

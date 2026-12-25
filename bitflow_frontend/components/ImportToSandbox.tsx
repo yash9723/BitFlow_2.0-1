@@ -2,7 +2,7 @@
 /**
  * components/ImportToSandbox.tsx — /import: a file sent by the browser extension's "Open in BitFlow" button
  * (extensions/browser) opens in the Sandbox. The file rides in the URL fragment (#bitflow-import=<base64url JSON
- * { name, code, from }>), which never reaches the server. Nothing is written until the learner says yes, so a link
+ * { name, code, from }>), which never reaches the server. A famous bug (/famous-bugs) comes the same way, with its testbench. Nothing is written until the learner says yes, so a link
  * can't replace their Sandbox code by itself. Writes the editors the way ForkButton does.
  * ?from=live brings the code from the live chip (/live), which waits in this browser's own storage, with a testbench made for it. If the
  * Sandbox still has only its first example in it, there's nothing to ask about.
@@ -16,7 +16,7 @@ import { CURRENT_KEY } from "@/components/ProjectsMenu";
 
 const MAX = 200_000;
 const TESTBENCH = /(^tb[_.]|_tb\.|^test_?bench)/i;
-interface Incoming { name: string; code: string; from: string; /** A test for it, from the live chip. */ testbench?: string }
+interface Incoming { name: string; code: string; from: string; /** A test for it, from the live chip or a famous bug. */ testbench?: string }
 
 /** The live chip's code, or why there's none. */
 function fromLive(): Incoming | string {
@@ -42,7 +42,7 @@ export function readImport(hash: string): Incoming | string {
     if (v.code.length > MAX) return "That file is too big for the Sandbox (200 KB at most).";
     let from = "";
     try { from = typeof v.from === "string" ? new URL(v.from).host : ""; } catch { /* no source shown */ }
-    return { name, code: v.code, from };
+    return { name, code: v.code, from, ...(typeof v.testbench === "string" && v.testbench.length <= MAX ? { testbench: v.testbench } : {}) };
   } catch {
     return "This link is damaged, so the file can't be read.";
   }

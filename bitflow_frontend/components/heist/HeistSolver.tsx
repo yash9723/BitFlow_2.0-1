@@ -1,6 +1,6 @@
 "use client";
 /**
- * components/heist/HeistSolver.tsx — the answer side of a Silicon Heist challenge (app/heist/[id]/page.tsx): write the
+ * components/heist/HeistSolver.tsx — the answer side of a Silicon Heist challenge (app/heist/[id]/page.tsx) or of a famous bug's step (app/famous-bugs/[slug]/page.tsx): write the
  * answer, take hints, submit to /api/heist/[id] for formal grading, read the writeup once solved. Drafts stay in this
  * browser (localStorage); the server stores only attempts, hints and the solve.
  */
@@ -21,6 +21,8 @@ interface Props {
   starter: string; answerHelp: string; inputs: string[]; maxCycles: number;
   hintCosts: number[]; hints: string[]; worth: number; points: number;
   solved: boolean; earned: number; writeup: string | null;
+  /** The answer is assertions, not a whole design. */ property?: boolean;
+  /** Where signing in comes back to, when the challenge isn't shown under /heist. */ back?: string;
 }
 
 type Verdict = { tone: "ok" | "miss" | "error"; text: string } | null;
@@ -70,7 +72,7 @@ export default function HeistSolver(p: Props) {
     setVerdict({ tone: "ok", text: data.firstSolve ? `Solved. +${data.points} points.` : "Solved again. Your points are already counted." });
   }
 
-  const code = p.kind !== "trigger";
+  const code = p.kind !== "trigger" && p.kind !== "division";
   const nextCost = p.hintCosts[hints.length];
 
   return (
@@ -88,8 +90,11 @@ export default function HeistSolver(p: Props) {
 
       {code ? (
         <div className="h-[420px] overflow-hidden rounded-xl border border-rim">
-          <Editor value={answer} onChange={setAnswer} language="verilog" lint={p.kind !== "detect"} />
+          <Editor value={answer} onChange={setAnswer} language="verilog" lint={p.kind !== "detect" && !p.property} />
         </div>
+      ) : p.kind === "division" ? (
+        <input value={answer} onChange={(e) => setAnswer(e.target.value)} spellCheck={false} autoComplete="off" aria-label="A division, like 22 / 7" placeholder="22 / 7"
+               className="w-full rounded-xl border border-rim bg-black/30 p-4 font-term text-[15px] text-bright focus:outline-none focus:ring-2 focus:ring-phosphor" />
       ) : (
         <textarea value={answer} onChange={(e) => setAnswer(e.target.value)} rows={10} spellCheck={false}
                   aria-label="Trigger sequence, one line per clock cycle"
@@ -104,7 +109,7 @@ export default function HeistSolver(p: Props) {
             {busy === "submit" ? "Checking with the solver…" : "Submit for grading"}
           </button>
         ) : (
-          <Link href={`/login?next=/heist/${p.id}`} className="rounded-lg bg-phosphor px-4 py-2 font-term text-[13px] text-void">Sign in to submit</Link>
+          <Link href={`/login?next=${encodeURIComponent(p.back ?? `/heist/${p.id}`)}`} className="rounded-lg bg-phosphor px-4 py-2 font-term text-[13px] text-void">Sign in to submit</Link>
         )}
         {code && answer !== p.starter && (
           <button onClick={() => setAnswer(p.starter)} className="font-term text-[12px] text-dim hover:text-pale">Start over</button>
@@ -121,7 +126,7 @@ export default function HeistSolver(p: Props) {
         <div className="space-y-2">
           <h3 className="font-term text-[11px] uppercase tracking-[0.16em] text-dim">Hints</h3>
           {hints.map((h, i) => (
-            <div key={i} className="rounded-lg border border-rim px-4 py-3 text-[13px]"><Readme md={h} /></div>
+            <div key={i} className="rounded-lg border border-rim px-4 py-3 text-[13px]"><Readme prose md={h} /></div>
           ))}
           {!solved && nextCost !== undefined && p.signedIn && (
             <button onClick={takeHint} disabled={!!busy} className="font-term text-[12px] text-info hover:underline disabled:opacity-50">
@@ -134,7 +139,7 @@ export default function HeistSolver(p: Props) {
       {writeup && (
         <div className="rounded-xl border border-phosphor/30 p-5">
           <h3 className="font-term text-[11px] uppercase tracking-[0.16em] text-phosphor">Writeup</h3>
-          <div className="mt-2"><Readme md={writeup} /></div>
+          <div className="mt-2"><Readme prose md={writeup} /></div>
         </div>
       )}
     </section>

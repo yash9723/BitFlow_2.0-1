@@ -4,9 +4,12 @@
  * server-only (scripts/heist.check.ts fails if a client file imports it). What reaches the browser is a PublicChallenge.
  *
  * Every design uses the same port convention: `clk`, a synchronous active-high `rst`, then the listed ports.
+ *
+ * Season 0 isn't on the board: its challenges are the steps of the famous bugs (lib/heist/famous.ts, shown at /famous-bugs), which are
+ * judged, stored and paid like the rest. They use two kinds of their own, `division` and `proof`, whose designs don't follow the ports above.
  */
 
-export type HeistKind = "trigger" | "patch" | "consttime" | "detect";
+export type HeistKind = "trigger" | "patch" | "consttime" | "detect" | "division" | "proof";
 
 export interface Port { name: string; width: number }
 
@@ -63,13 +66,32 @@ export interface DetectChallenge extends Base {
   solution: string;      // a reference property
 }
 
-export type Challenge = TriggerChallenge | PatchChallenge | ConstTimeChallenge | DetectChallenge;
+/** Give a division the Pentium's table gets wrong ("a / b"), judged by lib/bugs/srt.ts. */
+export interface DivisionChallenge extends Base { kind: "division"; solution: string }
+
+/** One run of the solver: the answer goes in wherever ANSWER stands, and `miss` is what to say when the verdict isn't `want`. */
+export interface Check { design: string; harness: string; depth: number; want: "passed" | "failed"; label: string; miss: string; /** Says it with the values the solver found, given each of the harness's signals in the first cycle. */ tell?: (at: (signal: string) => bigint) => string }
+export const ANSWER = "/*ANSWER*/";
+
+/** Whatever its checks say: a design or a property, dropped into harnesses of the challenge's own. */
+export interface ProofChallenge extends Base {
+  kind: "proof";
+  ask: string;           // what to do, in a few words
+  help: string;          // what to submit
+  starter: string;
+  module?: string;       // the answer is a design and must define this; without it, it's assertions
+  refuse?: { re: RegExp; why: string }[];
+  checks: Check[];
+  solution: string;
+}
+
+export type Challenge = TriggerChallenge | PatchChallenge | ConstTimeChallenge | DetectChallenge | DivisionChallenge | ProofChallenge;
 
 /** What the browser gets: no golden design, no reference answer, hints only once unlocked. */
 export interface PublicChallenge {
   id: string; season: number; kind: HeistKind; title: string; points: number; difficulty: Base["difficulty"];
   brief: string; source: string; top: string;
-  inputs?: Port[]; outputs?: Port[]; maxCycles?: number; guessWidth?: number; maxLatency?: number;
+  inputs?: Port[]; outputs?: Port[]; maxCycles?: number; guessWidth?: number; maxLatency?: number; ask?: string; help?: string; property?: boolean;
   hintCosts: number[];
 }
 
@@ -78,6 +100,8 @@ export const KIND_LABEL: Record<HeistKind, string> = {
   patch: "Patch it",
   consttime: "Close the timing leak",
   detect: "Write the detector",
+  division: "Find another one",
+  proof: "Prove it",
 };
 
 export const KIND_ANSWER: Record<HeistKind, string> = {
@@ -85,4 +109,6 @@ export const KIND_ANSWER: Record<HeistKind, string> = {
   patch: "Your fixed design: the whole module, same name and ports.",
   consttime: "Your constant-time checker: the whole module, same name and ports.",
   detect: "Assertions over the design's ports, e.g. always @* if (!rst) assert(...);",
+  division: "Two whole numbers, like 22 / 7.",
+  proof: "Your answer, checked by the solver.",
 };

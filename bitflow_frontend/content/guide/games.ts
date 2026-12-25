@@ -100,6 +100,22 @@ const chapter: Chapter = {
       trouble: [{ q: "Can I still take a hint after I've solved it?", a: "No, and you don't need one. The writeup explains the whole job." }],
     },
     {
+      id: "famous-bug", title: "Watch a famous chip bug happen", page: "/famous-bugs/pentium-division", who: "visitor", words: "pentium fdiv division intel nasa wire telescope history table remainder bugs that made history",
+      why: "In 1994 Intel's newest chip got some divisions wrong. This is a divider with the same mistake, and you can see where it happens.",
+      steps: [
+        { say: "The two numbers that made it famous are already here. Press **Divide**.", at: { role: "button", name: "Divide" }, do: "click", see: { text: "It should hold +2" }, shot: "after" },
+        { say: "The first few digits are right. The red ones are wrong.", at: { text: "This chip says" } },
+        { say: "Every dot is what's left to divide, one step after another. Move **Step** back to see how it climbed into the empty row.", at: { role: "slider", name: "Step" } },
+        { say: "Now press **Two random numbers** as often as you like. It'll get them right: only about one division in 9 billion goes wrong, which is why nobody noticed.", at: { role: "button", name: "Two random numbers" }, do: "click" },
+        { say: "Further down, **Now mend it** has three steps. You find a division of your own that fails, mend the table, and write the check that was missing.", at: { role: "heading", name: "Now mend it" } },
+        { say: "Every step has a short text, the design, and a box for your answer. A solver judges it, as in Silicon Heist, and you need an account for that.", at: { role: "link", name: "Find another one" } },
+      ],
+      trouble: [
+        { q: "Where's the other one?", a: "On **Famous bugs**, in the menu: the NASA telescope that failed as it was switched on." },
+        { q: "Do these count for the Silicon Heist board?", a: "No. They give XP, and that's all." },
+      ],
+    },
+    {
       id: "storm-sweep", title: "Compare many versions of one design", page: "/storm", who: "visitor", words: "bitstorm sweep parameters pareto front design space explore architecture area speed",
       why: "Should an adder have 1 stage or 4? BitStorm builds every version you ask for, tests them all and shows which are worth keeping.",
       steps: [

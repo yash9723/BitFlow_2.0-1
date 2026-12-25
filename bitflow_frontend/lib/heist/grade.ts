@@ -9,15 +9,17 @@
  *   consttime  two copies of the answer get different guesses (anyconst); `done` must rise on the same cycle in
  *              both, `ok` must not differ before it, must be right when it rises, and must come within maxLatency
  *   detect     the answer's assertions must hold on the clean design and fail on the trojaned one
+ *   proof      the answer goes into the challenge's own harnesses (lib/heist/famous.ts), and each must give its verdict
  *
  * Player code is read with `read_verilog -formal`, so assume/restrict in it would make any property vacuous:
  * those, macros and includes are refused, and an unsatisfiable-assumptions result is a fail.
  *
  *   jobsFor(ch, answer)    -> { jobs } | { error }   pure: what to run and the verdict each run must give
  */
-import type { Challenge, ConstTimeChallenge, DetectChallenge, PatchChallenge, Port, TriggerChallenge } from "@/lib/heist/types";
+import { ANSWER, type Challenge, type Check, type ConstTimeChallenge, type DetectChallenge, type PatchChallenge, type Port, type ProofChallenge, type TriggerChallenge } from "@/lib/heist/types";
+import { parseVcd } from "@/lib/vcd-parser";
 
-export interface FormalJob { design: string; harness: string; depth: number; want: "passed" | "failed"; label: string }
+export interface FormalJob extends Pick<Check, "tell"> { design: string; harness: string; depth: number; want: "passed" | "failed"; label: string; miss?: string }
 export type Jobs = { jobs: FormalJob[] } | { error: string };
 
 export const MAX_CODE = 20_000;
@@ -180,8 +182,8 @@ endmodule
 function detectJobs(ch: DetectChallenge, answer: string): Jobs {
   const bad = cleanCode(answer, MAX_PROPERTY);
   if (bad) return { error: bad };
-  if (/\b(module|endmodule|initial)\b/.test(answer)) return { error: "Write only the assertions: no module, endmodule or initial." };
-  if (!/\bassert\b/.test(answer)) return { error: "Your answer needs at least one assert." };
+  const not = onlyAssertions(answer);
+  if (not) return { error: not };
   const harness = `(* top *) module heist_top(input clk${freeIns(ch.inputs)});
 ${RESET}
 ${wires(ch.outputs)}
@@ -197,8 +199,24 @@ endmodule
   ] };
 }
 
+const noComments = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/.*$/gm, "");
+const onlyAssertions = (answer: string) =>
+  /\b(module|endmodule|initial)\b/.test(answer) ? "Write only the assertions: no module, endmodule or initial." : !/\bassert\b/.test(answer) ? "Your answer needs at least one assert." : null;
+
+function proofJobs(ch: ProofChallenge, answer: string): Jobs {
+  const code = noComments(answer);
+  const bad = cleanCode(answer, ch.module ? MAX_CODE : MAX_PROPERTY)
+    ?? (ch.module ? (new RegExp(`\\bmodule\\s+${ch.module}\\b`).test(code) ? null : `Keep the module name: module ${ch.module}.`) : onlyAssertions(code))
+    ?? ch.refuse?.find((r) => r.re.test(code))?.why;
+  if (bad) return { error: bad };
+  const put = (text: string) => text.split(ANSWER).join(answer);
+  return { jobs: ch.checks.map((c) => ({ ...c, design: put(c.design), harness: put(c.harness) })) };
+}
+
 export function jobsFor(ch: Challenge, answer: string): Jobs {
   switch (ch.kind) {
+    case "proof": return proofJobs(ch, answer);
+    case "division": return { jobs: [] };        // worked out, not proved: judgeDivision in lib/heist/famous.ts
     case "trigger": return triggerJobs(ch, answer);
     case "patch": return patchJobs(ch, answer);
     case "consttime": return constTimeJobs(ch, answer);
@@ -206,16 +224,24 @@ export function jobsFor(ch: Challenge, answer: string): Jobs {
   }
 }
 
-export interface FormalOutcome { status: string; assumptionsUnsat?: boolean; error?: string }
+export interface FormalOutcome { status: string; assumptionsUnsat?: boolean; error?: string; vcd_base64?: string | null }
 
 /** Did one run give the verdict it had to? An error or vacuous assumptions never counts. */
 export const met = (job: FormalJob, r: FormalOutcome) => !r.assumptionsUnsat && r.status === job.want;
+
+/** The harness's signals in the first cycle of the solver's counterexample. */
+function firstCycle(vcd: string): (signal: string) => bigint {
+  const { signals } = parseVcd(Buffer.from(vcd, "base64").toString("latin1"), "heist_top");
+  const first = new Map(signals.map((s) => [s.name, s.changes[0]?.value ?? "0"]));
+  return (name) => BigInt(`0b${(first.get(name) ?? "0").replace(/[^01]/g, "0") || "0"}`);
+}
 
 /** Plain words for a run that didn't give the verdict it had to. */
 export function missMessage(job: FormalJob, r: FormalOutcome): string {
   if (r.status === "error") return `The checker couldn't run your answer: ${(r.error ?? "it didn't compile").split("\n").slice(-3).join(" ")}`;
   if (r.assumptionsUnsat) return "Your answer constrains the inputs so nothing can happen. Remove the constraint.";
-  return ({
+  if (job.tell && r.status === "failed" && r.vcd_base64) try { return job.tell(firstCycle(r.vcd_base64)); } catch { /* the plain words below do */ }
+  return job.miss ?? ({
     "the payload fires": "That sequence doesn't fire the trojan.",
     "matches the clean design on every input": "Some input sequence still makes your design differ from the clean one.",
     "constant-time and correct": "Your checker's timing or result still depends on the guess, or it isn't right.",

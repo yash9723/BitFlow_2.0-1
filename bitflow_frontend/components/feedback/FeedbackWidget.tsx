@@ -27,7 +27,7 @@ const NEW_DAYS = 7, MAX_SNOOZES = 2, DAY_MS = 86_400_000;
 const FULL_SCREEN = /^\/(sandbox|flash|admin)(\/|$)|^\/(problems|arena|studio)\/.+/;
 
 /** Someone here is in the middle of something: the survey waits. */
-const LESSON = /^\/(lab|academy|core|heist)\/.+/;
+const LESSON = /^\/(lab|academy|core|heist|famous-bugs)\/.+/;
 
 interface SurveyState { done?: boolean; snoozes?: number; until?: number }
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };

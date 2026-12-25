@@ -39,7 +39,7 @@ export async function statsFor(userId: string): Promise<AchievementStats> {
     solved, firstTry, submissions, counterexamples, langs, cleanLayouts, positiveSlack, speed, recentSubs, xp,
     beginnerTotal, contests, recruited, lessons, labs, onRealBoard, perfectQuizzes, cards, cardsMature,
     designs, followers, following, starsGiven, comments, repoComments, checksPassed, ipPublished, storms, mocks,
-    credentials, certificates, league, promotions, heist, cores, sumo,
+    credentials, certificates, league, promotions, solves, cores, sumo,
   ] = await Promise.all([
     prisma.userProgress.findMany({ where: { userId, solved: true }, select: { question: { select: { difficulty: true, category: true, learningLevel: true } } } }),
     prisma.submission.findMany({ where: { userId, accepted: true, attemptNumber: 1, submissionType: "SUBMIT" }, distinct: ["problemId"], select: { problemId: true } }),
@@ -79,6 +79,7 @@ export async function statsFor(userId: string): Promise<AchievementStats> {
     prisma.coreEntry.findMany({ where: { userId, rules: RULES }, select: { season: true, cycles: true, mhz: true, areaUm2: true } }),
     prisma.sumoBot.findMany({ where: { userId, rules: SUMO_RULES }, select: { house: true } }),
   ]);
+  const heist = solves.filter((h) => challengeById(h.challengeId)?.season !== 0);   // the famous bugs' steps are kept beside the Heist's, and aren't part of it
   // First blood: the earliest ranked solve of a challenge is yours (same rule as lib/heist/server.ts, read not stored).
   const firsts = heist.length ? await prisma.heistSolve.groupBy({
     by: ["challengeId"],

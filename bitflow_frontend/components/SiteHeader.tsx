@@ -45,6 +45,7 @@ export const NAV_LINKS: { href: string; label: string; wide?: boolean | "extra" 
 const MORE_LINKS: { href: string; label: string }[] = [
   { href: "/guide", label: "User guide" },
   { href: "/announcements", label: "Announcements" },
+  { href: "/famous-bugs", label: "Famous bugs" },
   { href: "/heist", label: "Silicon Heist" },
   { href: "/sumo", label: "Gate Sumo" },
   { href: "/wave", label: "Wave of the Day" },

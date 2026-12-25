@@ -15,6 +15,7 @@ import { awardXp } from "@/lib/xp";
 import { checkAchievements } from "@/lib/achievements-server";
 import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
 import { CHALLENGES, SEASONS, challengeById, publicView, starterFor } from "@/lib/heist/challenges";
+import { isDivision, judgeDivision } from "@/lib/heist/famous";
 import { jobsFor, met, missMessage } from "@/lib/heist/grade";
 import type { Challenge } from "@/lib/heist/types";
 
@@ -115,6 +116,8 @@ export async function submit(userId: string, id: string, answer: string): Promis
   if (!ch) return { error: "No such challenge.", status: 404 };
   const plan = jobsFor(ch, answer);
   if ("error" in plan) return { error: plan.error, status: 400 };
+  const sum = isDivision(ch) ? judgeDivision(answer) : null;
+  if (sum && "error" in sum) return { error: sum.error, status: 400 };
 
   const row = await prisma.heistSolve.upsert({
     where: { userId_challengeId: { userId, challengeId: id } },
@@ -122,6 +125,7 @@ export async function submit(userId: string, id: string, answer: string): Promis
     update: { attempts: { increment: 1 } },
   });
 
+  if (sum) return { solved: false, message: sum.miss };
   for (const job of plan.jobs) {
     const res = await formalOnBackend(job.design, job.harness, "bmc", job.depth);
     if (res.status !== 200) return { error: "The checker is busy or unreachable. Try again in a minute.", status: 503 };

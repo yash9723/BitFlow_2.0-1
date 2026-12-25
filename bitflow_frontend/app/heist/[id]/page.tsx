@@ -3,12 +3,13 @@
  * (components/heist/HeistSolver.tsx). Only the public view reaches the page (lib/heist/server.ts detail).
  */
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import Readme from "@/components/Readme";
 import HeistSolver from "@/components/heist/HeistSolver";
 import { getSessionUser } from "@/lib/auth-utils";
+import { homeOf } from "@/lib/bugs/cases";
 import { detail } from "@/lib/heist/server";
 import { KIND_ANSWER, KIND_LABEL } from "@/lib/heist/types";
 import { pageMeta } from "@/lib/site";
@@ -24,6 +25,8 @@ export default async function HeistChallengePage({ params }: { params: { id: str
   const user = await getSessionUser();
   const d = await detail(params.id, user?.id ?? null);
   if (!d) notFound();
+  const home = homeOf(params.id);
+  if (home) redirect(home);      // a famous bug's step
   const c = d.challenge;
   const ports = [...(c.inputs ?? []).map((p) => `input ${p.width > 1 ? `[${p.width - 1}:0] ` : ""}${p.name}`),
                  ...(c.outputs ?? []).map((p) => `output ${p.width > 1 ? `[${p.width - 1}:0] ` : ""}${p.name}`)];
@@ -40,7 +43,7 @@ export default async function HeistChallengePage({ params }: { params: { id: str
 
         <div className="mt-8 grid gap-8 lg:grid-cols-2">
           <div className="min-w-0 space-y-6">
-            <Readme md={c.brief} />
+            <Readme prose md={c.brief} />
             <section aria-labelledby="src">
               <h2 id="src" className="font-term text-[12px] uppercase tracking-[0.16em] text-pale">The design · {c.top}</h2>
               {ports.length > 0 && <p className="mt-1 font-term text-[11px] text-dim">clk, rst (synchronous, active high), {ports.join(", ")}</p>}

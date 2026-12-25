@@ -8,6 +8,7 @@
  */
 import type { Challenge, PublicChallenge } from "@/lib/heist/types";
 import { MORE_CHALLENGES } from "@/lib/heist/challenges-more";
+import { FAMOUS } from "@/lib/heist/famous";
 
 export const SEASONS = [
   { id: 1, title: "Season 1: Ghosts in the netlist", startsAt: "2026-12-14T00:00:00Z", endsAt: "2027-03-14T00:00:00Z" },
@@ -271,6 +272,7 @@ always @* if (step > 8'd1) assert(!(mode && !was_mode) || was_trap);`,
 The property doesn't need to know any of that. It states the security rule: **\`mode\` only rises after a trap.** It holds on the clean design and fails on this one, and it would catch any other backdoor into supervisor mode too. Writing the rule instead of hunting the bug is what makes formal properties good at finding trojans you didn't know about.`,
   },
   ...MORE_CHALLENGES,
+  ...FAMOUS,          // season 0: not on the board, shown at /famous-bugs
 ];
 
 const BY_ID = new Map(CHALLENGES.map((c) => [c.id, c]));
@@ -283,11 +285,12 @@ export function publicView(ch: Challenge): PublicChallenge {
     ...(ch.kind === "trigger" ? { inputs: ch.inputs, outputs: ch.outputs, maxCycles: ch.maxCycles } : {}),
     ...(ch.kind === "patch" || ch.kind === "detect" ? { inputs: ch.inputs, outputs: ch.outputs } : {}),
     ...(ch.kind === "consttime" ? { guessWidth: ch.guessWidth, maxLatency: ch.maxLatency } : {}),
+    ...(ch.kind === "proof" ? { ask: ch.ask, help: ch.help, property: !ch.module } : {}),
   };
 }
 
 /** The answer a player starts from: the source for designs, nothing for triggers and properties. */
-export const starterFor = (ch: Challenge) => (ch.kind === "patch" || ch.kind === "consttime" ? ch.source : "");
+export const starterFor = (ch: Challenge) => (ch.kind === "patch" || ch.kind === "consttime" ? ch.source : ch.kind === "proof" ? ch.starter : "");
 
 /** The reference answer, for the check script only. */
 export const referenceAnswer = (ch: Challenge) => (ch.kind === "patch" ? ch.golden : ch.solution);

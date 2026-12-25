@@ -43,7 +43,7 @@ const NO_TASK: [page: RegExp, why: string][] = [
   [/^\/admin(\/|$)/, "only for our own team"],
   [/^\/checks\//, "a report: a task in Checks for your repository opens one"],
   [/^\/embed\//, "only inside other people's pages"],
-  [/^\/import$/, "opened by the browser extension's button"],
+  [/^\/import$/, "opened by the browser extension's button, and by a famous bug's link"],
   [/^\/core\/teach$/, "for teachers, who the guide isn't for yet"],
   [/^\/(email\/confirm|unsubscribe|reset-password|guardian\/)/, "opened from a link we send; Settings and privacy says what happens there"],
   [/^\/guide\//, "the guide itself"],

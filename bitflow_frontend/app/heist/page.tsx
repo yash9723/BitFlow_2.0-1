@@ -15,7 +15,7 @@ export const metadata = pageMeta("/heist", "Silicon Heist",
   "A hardware-security CTF: find trojan triggers, patch backdoors, close timing leaks and write the properties that catch them, all graded by a formal checker.");
 
 const KINDS: HeistKind[] = ["trigger", "patch", "consttime", "detect"];
-const KIND_NOTE: Record<HeistKind, string> = {
+const KIND_NOTE: Partial<Record<HeistKind, string>> = {
   trigger: "Drive the design until the hidden payload fires.",
   patch: "Remove the trojan. The checker proves nothing else changed.",
   consttime: "Make the timing independent of the secret.",
