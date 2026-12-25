@@ -272,10 +272,14 @@ export interface SubmissionResult {
   xpEarned:       number;
   /** Your total XP after it (signed in only): shows when a level was crossed */
   totalXp?:       number | null;
-  /** Compile or runtime error message, if any */
+  /** The design never ran: it doesn't compile. */
+  compileError?:  boolean;
+  /** Why it wasn't accepted, in up to a few lines. */
   errorMessage?:  string;
   /** Your design's own signals on the first failing hidden test (wrong answers only). */
   failingWaveform?: import("@/lib/grading").FailingWaveform | null;
+  /** Timing problems: the clock it reached (when every result was right) and the one it needs. */
+  timing?: { fmaxMhz: number | null; targetMhz: number } | null;
   /** Shortest input sequence where the design and the reference solution differ. */
   counterexample?: import("@/lib/grading").Counterexample | null;
   /** Optimization scores of an accepted design. */

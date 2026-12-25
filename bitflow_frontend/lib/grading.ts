@@ -6,6 +6,7 @@
  * leave the server; the client only sees the resulting verdicts.
  */
 
+import { gradeMessage } from "@/lib/grade-message";
 import { dutScope, traceBug, type TraceStep } from "@/lib/trace";
 import { sentinelPassed } from "@/lib/regression";
 export { sentinelPassed };
@@ -40,6 +41,8 @@ export interface GradeResult {
   stdout:          string | null;
   stderr:          string | null;
   exitCode:        number | null;
+  /** The design never ran: it doesn't compile. */
+  compileError?:   boolean;
   errorMessage?:   string;
 }
 
@@ -546,7 +549,8 @@ export async function gradeDesign(q: GradableQuestion, designCode: string): Prom
       stdout:          r.stdout ?? null,
       stderr:          r.stderr ?? null,
       exitCode:        r.exit_code ?? null,
-      errorMessage:    ok ? undefined : r.stderr || r.stdout || "Tests failed",
+      compileError:    !ok && r.status === "compile_error",
+      errorMessage:    ok ? undefined : gradeMessage(r),
     };
   }
 

@@ -38,7 +38,7 @@ function verdict(r: Row): { label: string; cls: string } {
     return r.accepted
       ? { label: "Accepted", cls: "text-phosphor" }
       // Single-testbench problems record no per-test counts (0/0).
-      : { label: r.numTestsTotal ? `${r.numTestsPassed}/${r.numTestsTotal} passed` : "Wrong answer", cls: "text-warn" };
+      : { label: r.simStatus === "COMPILE_ERROR" ? "Doesn't compile" : r.numTestsTotal ? `${r.numTestsPassed}/${r.numTestsTotal} passed` : "Wrong answer", cls: "text-warn" };
   }
   return r.simStatus === "SUCCESS"
     ? { label: "Ran", cls: "text-info" }

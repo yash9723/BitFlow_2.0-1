@@ -12,7 +12,9 @@ import type { SubmissionResult } from "@/lib/problem-types";
 
 const RULE = "-".repeat(30);
 const pad = (k: string, v: string) => `${k.padEnd(10)}${v}`;
-const verdictOf = (r: SubmissionResult) => (r.accepted ? "ACCEPTED" : r.errorMessage ? "ERROR" : "WRONG ANSWER");
+const verdictOf = (r: SubmissionResult) => (r.accepted ? "ACCEPTED" : r.compileError ? "DOESN'T COMPILE" : r.timing?.fmaxMhz && r.passed === r.total ? "TOO SLOW" : r.total > 0 && r.passed === r.total ? "NOT ACCEPTED" : "WRONG ANSWER");
+/** The reason, unless a failed test in the list says it already. */
+const reasonOf = (r: SubmissionResult) => (r.accepted || r.verdicts.some((v) => !v.passed) ? "" : r.errorMessage ?? "");
 
 /** The receipt as plain text, for TEAR (copy). */
 export function receiptText(r: SubmissionResult, title: string): string {
@@ -25,6 +27,7 @@ export function receiptText(r: SubmissionResult, title: string): string {
     pad("TIME", `${Math.round(r.totalDurationMs)} ms`),
     ...(r.xpEarned > 0 ? [pad("XP", `+${r.xpEarned}`)] : []),
     RULE,
+    ...(reasonOf(r) ? [reasonOf(r)] : []),
     ...r.verdicts.map((v, i) => `${v.passed ? "PASS" : "FAIL"} #${i + 1} ${v.description}`),
     RULE, `${when} UTC`, "bitflowvlsi.com",
   ].join("\n");
@@ -67,6 +70,12 @@ const SubmissionReceipt = memo(function SubmissionReceipt({ result, title }: { r
           <Row k="TESTS" v={`${result.passed}/${result.total}`} />
           <Row k="TIME" v={`${Math.round(result.totalDurationMs)} ms`} />
           {result.xpEarned > 0 && <Row k="XP" v={`+${result.xpEarned}`} />}
+          {reasonOf(result) && (
+            <>
+              <hr className="my-1.5 border-0 border-t border-dashed border-[#0b0f0c]/40" />
+              <p className={`no-ligatures whitespace-pre-wrap break-words ${fail}`}>{reasonOf(result)}</p>
+            </>
+          )}
           {details && result.verdicts.length > 0 && (
             <>
               <hr className="my-1.5 border-0 border-t border-dashed border-[#0b0f0c]/40" />

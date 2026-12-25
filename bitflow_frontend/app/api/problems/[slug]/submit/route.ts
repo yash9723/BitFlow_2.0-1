@@ -169,7 +169,7 @@ export async function POST(
     testbenchCode,
     language:        testbenchLanguage === "python" ? "python" : language,
     submissionType:  "SUBMIT",
-    simStatus:       grade.accepted ? "SUCCESS" : "RUNTIME_ERROR",
+    simStatus:       grade.accepted ? "SUCCESS" : grade.compileError ? "COMPILE_ERROR" : "RUNTIME_ERROR",
     simStdout:       grade.stdout,
     simStderr:       grade.stderr,
     simExitCode:     grade.exitCode,
@@ -242,7 +242,9 @@ export async function POST(
       xpEarned:        (saved?.xpEarned ?? 0) + dailyBonusXp,   // what was actually awarded
       dailyBonusXp,
       totalXp,
-      errorMessage:    grade.errorMessage,
+      compileError:    grade.compileError,
+      // During a locked test, only what they can fix without knowing the hidden tests.
+      errorMessage:    attempt && !grade.compileError && !tooSlow && !writesTb ? undefined : grade.errorMessage,
       failingWaveform: await failingWaveform,
       counterexample:  cx,
       metrics:         scores,
