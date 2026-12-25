@@ -116,6 +116,24 @@ const chapter: Chapter = {
       ],
     },
     {
+      id: "catch-ai", title: "Find an AI's mistake", page: "/catch/1", who: "visitor", words: "catch the ai artificial intelligence language model llm generated verilog bug wrong test verification counterexample weekly corner case",
+      why: "An AI model was asked for a small module. What it wrote builds and passes a simple test, and it's wrong. You look for the input that shows it.",
+      steps: [
+        { say: "On the left is what the AI was asked for, and below that its own code, word for word.", at: { role: "heading", name: "What it wrote" }, shot: true },
+        { say: "This is the simple test it passed. `a` goes in, and `n` says how many 0 bits come before its first 1.", at: { role: "region", name: "The test, case by case" } },
+        { say: "Ask what the test left out. Every number in it has a 1 somewhere, so try the one that doesn't: type `0` for the first `a`.", at: { role: "textbox", name: "a in case 1" }, do: { fill: "0" } },
+        { say: "Press **Enter**. The AI's design runs in your browser and answers at once.", at: { role: "textbox", name: "a in case 1" }, do: { press: "Enter" }, see: { role: "button", name: "n in case 1 is 7" } },
+        { say: "All eight bits of 0 are 0, so `n` should be 8. The design says 7. Press that **7**.", at: { role: "button", name: "n in case 1 is 7" }, do: "click", see: { role: "button", name: "That's wrong" } },
+        { say: "Press **That's wrong**. You have five tries at this, and changing the test costs none of them.", at: { role: "button", name: "That's wrong" }, do: "click", see: { role: "heading", name: "What went wrong" }, shot: "after" },
+        { say: "Now you can read why, and the line to blame is marked in the code. A new one comes out every Monday on **Catch the AI**." },
+      ],
+      trouble: [
+        { q: "It says the output is right there.", a: "Then the design did what it was asked for in that cycle. It costs one try. If something else in your test is wrong, it tells you so." },
+        { q: "I've used all my tries.", a: "The answer comes out when the next one does. After that, the page shows it to anyone who asks." },
+        { q: "Do I get XP?", a: "Yes, for finding this week's while you're signed in. Older ones are for practice." },
+      ],
+    },
+    {
       id: "storm-sweep", title: "Compare many versions of one design", page: "/storm", who: "visitor", words: "bitstorm sweep parameters pareto front design space explore architecture area speed",
       why: "Should an adder have 1 stage or 4? BitStorm builds every version you ask for, tests them all and shows which are worth keeping.",
       steps: [

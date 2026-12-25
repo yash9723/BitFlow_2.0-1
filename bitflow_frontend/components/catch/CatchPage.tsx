@@ -29,7 +29,7 @@ export default function CatchPage({ n }: { n: number }) {
           </section>
           <section aria-labelledby="how"><h2 id="how" className="font-pixel text-pixel-2">How it works</h2>
             <ul className="mt-7 max-w-[62ch] list-disc space-y-3 pl-5 text-body text-pretty text-pale marker:text-ghost">
-              <li>The questions are ours, and so is a design that does what they ask. The mistakes are real: we asked a model many times and kept answers that look right and aren&apos;t.</li>
+              <li>The questions are ours, and so is a design that does what they ask. The mistakes are real. We asked a small model 822 times: 116 answers passed a simple test, and at least 43 of those were still wrong. We keep only code that builds in both Yosys and Icarus Verilog.</li>
               <li>Its design runs in your browser, on its own logic gates. Every test starts from a reset, and an output is read at the end of its cycle, just before the clock ticks.</li>
               <li>You have {TRIES} tries at pointing. Changing the test costs nothing, so be sure before you point.</li>
               <li>Finding this week&apos;s gives {XP} XP if you&apos;re signed in. You can play without an account.</li>

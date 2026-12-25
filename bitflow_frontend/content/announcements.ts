@@ -9,6 +9,22 @@ import type { AnnouncementPost } from "../lib/announcements";
 
 export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
+    id: "catch-the-ai",
+    kind: "feature",
+    publishedAt: "2027-01-05T23:00:00Z",
+    title: "Catch the AI: a wrong design every Monday",
+    body: `There's a new page: bitflowvlsi.com/catch
+
+We asked a small AI model for Verilog modules, 822 times. 116 answers passed a simple test, and at least 43 of those were still wrong. Every Monday there's a new one to catch.
+
+- You see what the AI was asked for and what it wrote, word for word
+- You set the inputs, and its design answers at once
+- When an output isn't what was asked for, point at it. You have five tries
+- Then you find out what went wrong, and in which line
+
+Anyone can play. Finding this week's gives 40 XP if you're signed in.`,
+  },
+  {
     id: "famous-bugs",
     kind: "feature",
     publishedAt: "2026-12-25T19:07:00Z",

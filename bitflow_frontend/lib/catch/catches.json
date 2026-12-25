@@ -1,5 +1,62 @@
 [
  {
+  "id": "lead-zeros",
+  "title": "a counter for the zeros in front of a number",
+  "model": "qwen3.5:4b",
+  "asked": "25 December 2026",
+  "ask": "n is how many 0 bits a has before its first 1, counted from the most significant bit. For a = 0, n is 8.\n\nIt is plain logic, without a clock.",
+  "code": "module lead_zeros(\n  input [7:0] a,\n  output [3:0] n\n);\n\nreg [3:0] n_reg;\n\nalways @(*)\nbegin\n  if (a[7] == 1)\n    n_reg = 4'd0;\n  else if (a[6] == 1)\n    n_reg = 4'd1;\n  else if (a[5] == 1)\n    n_reg = 4'd2;\n  else if (a[4] == 1)\n    n_reg = 4'd3;\n  else if (a[3] == 1)\n    n_reg = 4'd4;\n  else if (a[2] == 1)\n    n_reg = 4'd5;\n  else if (a[1] == 1)\n    n_reg = 4'd6;\n  else\n    n_reg = 4'd7;\nend\n\nassign n = n_reg;\n\nendmodule",
+  "rightCode": "module lead_zeros(\n  input [7:0] a,\n  output [3:0] n\n);\nassign n = a[7]?0:a[6]?1:a[5]?2:a[4]?3:a[3]?4:a[2]?5:a[1]?6:a[0]?7:8;\nendmodule\n",
+  "clocked": false,
+  "inputs": [
+   [
+    "a",
+    8
+   ]
+  ],
+  "outputs": [
+   [
+    "n",
+    4
+   ]
+  ],
+  "test": [
+   [
+    128
+   ],
+   [
+    64
+   ],
+   [
+    1
+   ],
+   [
+    255
+   ],
+   [
+    16
+   ]
+  ],
+  "why": "The last else stands for two cases: only bit 0 is 1, and no bit is 1 at all. It answers 7 to both. For 0, all eight bits are 0, so n has to be 8.",
+  "lines": [
+   25,
+   25
+  ],
+  "net": "[[[\"a\",\"input\",[2,3,4,5,6,7,8,9]],[\"n\",\"output\",[10,11,12,\"0\"]]],[\"$_NOT_:A,Y\",\"$_AND_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_NAND_:A,B,Y\"],[[0,4,13],[1,13,3,14],[2,5,14,15],[2,6,15,16],[2,7,16,17],[2,8,17,18],[2,9,18,10],[3,4,5,19],[2,6,7,20],[4,19,20,21],[2,8,9,22],[1,21,22,11],[1,20,22,12]]]",
+  "right": "[[[\"a\",\"input\",[2,3,4,5,6,7,8,9]],[\"n\",\"output\",[10,11,12,13]]],[\"$_NOT_:A,Y\",\"$_AND_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_NAND_:A,B,Y\"],[[0,3,14],[1,2,14,15],[2,4,15,16],[2,5,16,17],[2,6,17,18],[2,7,18,19],[2,8,19,20],[2,9,20,10],[2,2,3,21],[3,2,3,22],[2,5,4,23],[4,22,23,24],[2,6,7,25],[4,24,25,26],[2,8,9,27],[1,26,27,11],[1,21,23,28],[4,21,23,29],[1,25,27,30],[1,29,30,12],[1,28,30,13]]]",
+  "show": {
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "claim": {
+    "cycle": 0,
+    "output": 0
+   }
+  }
+ },
+ {
   "id": "run-max",
   "title": "the highest number so far",
   "model": "qwen3.5:4b",
@@ -64,7 +121,7 @@
     2
    ]
   ],
-  "why": "It compares x and max as unsigned numbers. max_reg is declared signed, which looks right, but x is a plain input, and Verilog only compares two numbers as signed when both of them are. So −1, which is 255 in 8 bits, counts as larger than 5.",
+  "why": "It compares x and max_reg as unsigned numbers. max_reg is declared signed, which looks right, but x is a plain input, and Verilog only compares two numbers as signed when both of them are. So −1, which is 255 in 8 bits, counts as larger than 5.",
   "lines": [
    21,
    21
@@ -91,6 +148,1016 @@
    ],
    "claim": {
     "cycle": 2,
+    "output": 0
+   }
+  }
+ },
+ {
+  "id": "chaser",
+  "title": "a light that runs back and forth",
+  "model": "qwen3.5:4b",
+  "asked": "25 December 2026",
+  "ask": "A light that runs back and forth over 6 lamps, numbered 0 to 5. pos is the lamp that is on. In each cycle with en at 1 it moves one lamp along: 0, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0, 1 and so on. The lamps at the ends are on for one step only, like the others. After reset it is at 0.\n\nEverything happens on the rising edge of clk. rst is a synchronous reset, active when it is 1.",
+  "code": "module chaser(\n  input clk,\n  input rst,\n  input en,\n  output [2:0] pos\n);\n\n  reg [2:0] state;\n\n  always @(posedge clk) begin\n    if (rst)\n      state <= 3'b0;\n    else if (en)\n      case (state)\n        3'd0: state <= 3'd1;\n        3'd1: state <= 3'd2;\n        3'd2: state <= 3'd3;\n        3'd3: state <= 3'd4;\n        3'd4: state <= 3'd5;\n        3'd5: state <= 3'd4;\n        default: state <= 3'd0;\n      endcase\n  end\n\n  assign pos = state;\n\nendmodule",
+  "rightCode": "module chaser(\n  input clk,\n  input rst,\n  input en,\n  output reg [2:0] pos\n);\nreg back;\nalways @(posedge clk) if (rst) begin pos<=0; back<=0; end else begin if (en) begin if (!back) begin pos<=pos+1; if (pos==4) back<=1; end else begin pos<=pos-1; if (pos==1) back<=0; end end end\nendmodule\n",
+  "clocked": true,
+  "inputs": [
+   [
+    "en",
+    1
+   ]
+  ],
+  "outputs": [
+   [
+    "pos",
+    3
+   ]
+  ],
+  "test": [
+   [
+    1
+   ],
+   [
+    1
+   ],
+   [
+    1
+   ],
+   [
+    1
+   ],
+   [
+    1
+   ],
+   [
+    1
+   ],
+   [
+    1
+   ]
+  ],
+  "why": "Where the light goes next depends on its direction as well as its place, and this design only remembers the place. From lamp 4 it always goes to 5, also on the way back. So it bounces once and then flickers between 4 and 5 for ever.",
+  "lines": [
+   19,
+   19
+  ],
+  "net": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"en\",\"input\",[4]],[\"pos\",\"output\",[5,6,7]]],[\"$_AND_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_XOR_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_NAND_:A,B,Y\",\"$_DFF_P_:C,D,Q\"],[[0,7,4,8],[0,6,8,9],[1,3,9,10],[0,4,5,11],[2,4,5,12],[0,10,12,13],[0,6,5,14],[3,7,14,15],[4,4,15,16],[1,6,11,17],[1,3,17,18],[0,16,18,19],[3,7,4,20],[0,15,20,21],[0,10,21,22],[5,2,13,5],[5,2,19,6],[5,2,22,7]]]",
+  "right": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"en\",\"input\",[4]],[\"pos\",\"output\",[5,6,7]]],[\"$_NOT_:A,Y\",\"$_NAND_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_XOR_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_DFF_P_:C,D,Q\"],[[0,4,8],[1,4,5,9],[2,4,5,10],[2,3,10,11],[3,9,11,12],[4,13,5,14],[3,4,14,15],[1,6,15,16],[2,6,15,17],[2,3,17,18],[3,16,18,19],[5,6,5,20],[1,13,20,21],[3,6,5,22],[5,13,22,23],[3,4,21,24],[3,23,24,25],[1,7,25,26],[2,7,25,27],[2,3,27,28],[3,26,28,29],[5,6,9,30],[3,13,30,31],[5,7,31,32],[2,8,20,33],[2,13,33,34],[2,3,34,35],[3,32,35,36],[6,2,12,5],[6,2,19,6],[6,2,29,7],[6,2,36,13]]]",
+  "show": {
+   "rows": [
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [
+     0
+    ]
+   ],
+   "claim": {
+    "cycle": 7,
+    "output": 0
+   }
+  }
+ },
+ {
+  "id": "shift-arith",
+  "title": "a shifter for signed numbers",
+  "model": "qwen3.5:4b",
+  "asked": "25 December 2026",
+  "ask": "Shift the signed 8-bit number a to the right by the number of places in by, which can be anything from 0 to 15. Keep the sign: the bits that come in at the top are copies of a's sign bit.\n\nIt is plain logic, without a clock.",
+  "code": "module shift_arith(\n  input [7:0] a,\n  input [3:0] by,\n  output reg [7:0] y\n);\n  assign y = {a[7], a} >> by;\nendmodule",
+  "rightCode": "module shift_arith(\n  input [7:0] a,\n  input [3:0] by,\n  output [7:0] y\n);\nwire signed [7:0] s = $signed(a) >>> by; assign y = by>=8 ? {8{a[7]}} : s;\nendmodule\n",
+  "clocked": false,
+  "inputs": [
+   [
+    "a",
+    8
+   ],
+   [
+    "by",
+    4
+   ]
+  ],
+  "outputs": [
+   [
+    "y",
+    8
+   ]
+  ],
+  "test": [
+   [
+    64,
+    2
+   ],
+   [
+    7,
+    1
+   ],
+   [
+    128,
+    1
+   ],
+   [
+    240,
+    1
+   ]
+  ],
+  "why": "It puts one copy of the sign bit in front of a and then shifts. That's enough for one place. From two places on, zeros come in behind that copy, so −128 shifted by 2 gives 96 instead of −32.",
+  "lines": [
+   6,
+   6
+  ],
+  "net": "[[[\"a\",\"input\",[2,3,4,5,6,7,8,9]],[\"by\",\"input\",[10,11,12,13]],[\"y\",\"output\",[14,15,16,17,18,19,20,21]]],[\"$_NOT_:A,Y\",\"$_MUX_:A,B,S,Y\",\"$_OR_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_NAND_:A,B,Y\"],[[0,12,22],[0,11,23],[0,10,24],[1,4,5,10,25],[2,23,25,26],[1,2,3,10,27],[2,11,27,28],[3,13,12,29],[4,28,29,30],[5,26,30,31],[4,23,9,32],[4,24,32,33],[4,13,22,34],[5,33,34,35],[3,13,22,36],[1,6,7,10,37],[1,8,9,10,38],[1,37,38,11,39],[5,36,39,40],[4,31,40,41],[5,35,41,14],[4,11,9,42],[1,7,8,10,43],[1,9,43,23,44],[5,36,44,45],[1,5,6,10,46],[2,23,46,47],[1,3,4,10,48],[2,11,48,49],[4,29,49,50],[5,47,50,51],[5,45,51,15],[5,23,38,52],[5,24,42,53],[5,52,53,54],[5,36,54,55],[2,23,37,56],[2,11,25,57],[4,29,57,58],[5,56,58,59],[5,55,59,16],[5,32,36,60],[2,23,43,61],[2,11,46,62],[4,29,62,63],[5,61,63,64],[5,60,64,17],[5,29,39,65],[5,33,36,66],[5,65,66,18],[4,29,44,19],[4,29,54,20],[4,29,32,21]]]",
+  "right": "[[[\"a\",\"input\",[2,3,4,5,6,7,8,9]],[\"by\",\"input\",[10,11,12,13]],[\"y\",\"output\",[14,15,16,17,18,19,20,9]]],[\"$_NOT_:A,Y\",\"$_MUX_:A,B,S,Y\",\"$_NOR_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_NAND_:A,B,Y\"],[[0,9,21],[0,11,22],[1,2,3,10,23],[1,4,5,10,24],[1,23,24,11,25],[1,6,7,10,26],[1,8,9,10,27],[1,26,27,11,28],[1,25,28,12,29],[1,29,9,13,14],[1,3,4,10,30],[1,5,6,10,31],[1,30,31,11,32],[1,7,8,10,33],[1,9,33,22,34],[1,32,34,12,35],[1,35,9,13,15],[1,24,26,11,36],[1,9,27,22,37],[1,36,37,12,38],[1,38,9,13,16],[2,13,12,39],[3,21,39,40],[3,11,31,41],[3,22,33,42],[4,39,42,43],[5,41,43,44],[5,40,44,17],[1,9,28,39,18],[1,9,34,39,19],[1,9,37,39,20]]]",
+  "show": {
+   "rows": [
+    [
+     255,
+     13
+    ]
+   ],
+   "claim": {
+    "cycle": 0,
+    "output": 0
+   }
+  }
+ },
+ {
+  "id": "bcd-add",
+  "title": "an adder for two decimal digits",
+  "model": "qwen3.5:4b",
+  "asked": "25 December 2026",
+  "ask": "Add two decimal digits. a and b are each from 0 to 9. sum is the last digit of the result and carry is 1 if the result is 10 or more: 7 + 5 gives carry 1 and sum 2. If a or b is more than 9, sum and carry are both 0.\n\nIt is plain logic, without a clock.",
+  "code": "module bcd_add(\n  input [3:0] a,\n  input [3:0] b,\n  output carry,\n  output [3:0] sum\n);\n  reg [3:0] sum_reg;\n  reg carry_out;\n\n  always @(*) begin\n    if (a > 9 || b > 9) begin\n      sum_reg = 4'b0000;\n      carry_out = 1'b0;\n    end else begin\n      sum_reg = a + b;\n      if (sum_reg >= 10) begin\n        sum_reg = sum_reg - 10;\n        carry_out = 1'b1;\n      end else begin\n        carry_out = 1'b0;\n      end\n    end\n  end\n\n  assign carry = carry_out;\n  assign sum = sum_reg;\nendmodule",
+  "rightCode": "module bcd_add(\n  input [3:0] a,\n  input [3:0] b,\n  output carry,\n  output [3:0] sum\n);\nwire [4:0] t = a+b; wire bad = a>9 || b>9; assign carry = !bad && t>9; assign sum = bad ? 0 : t>9 ? t-10 : t;\nendmodule\n",
+  "clocked": false,
+  "inputs": [
+   [
+    "a",
+    4
+   ],
+   [
+    "b",
+    4
+   ]
+  ],
+  "outputs": [
+   [
+    "carry",
+    1
+   ],
+   [
+    "sum",
+    4
+   ]
+  ],
+  "test": [
+   [
+    3,
+    4
+   ],
+   [
+    7,
+    5
+   ],
+   [
+    0,
+    0
+   ],
+   [
+    5,
+    5
+   ]
+  ],
+  "why": "sum_reg has only 4 bits, so it holds 15 at most. 8 + 8 is 16, which doesn't fit: the top bit falls off and 0 is left. That isn't 10 or more, so there's no carry either. It goes wrong for every pair that adds up to more than 15: 7 + 9, 8 + 8, 8 + 9 and 9 + 9.",
+  "lines": [
+   15,
+   15
+  ],
+  "net": "[[[\"a\",\"input\",[2,3,4,5]],[\"b\",\"input\",[6,7,8,9]],[\"carry\",\"output\",[10]],[\"sum\",\"output\",[11,12,13,14]]],[\"$_NAND_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_XOR_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_NOT_:A,Y\",\"$_OR_:A,B,Y\",\"$_NOR_:A,B,Y\"],[[0,8,4,15],[0,7,3,16],[1,6,2,17],[2,7,3,18],[0,17,18,19],[0,16,19,20],[2,8,4,21],[0,20,21,22],[0,15,22,23],[3,9,5,24],[3,23,24,25],[3,20,21,26],[4,26,27],[3,17,18,28],[0,26,28,29],[5,3,4,30],[0,5,30,31],[5,8,7,32],[0,9,32,33],[1,31,33,34],[1,29,34,35],[0,25,34,36],[1,25,35,10],[2,6,2,37],[1,34,37,11],[0,25,28,38],[3,25,28,39],[1,35,39,12],[1,27,34,40],[1,38,40,13],[6,29,36,14]]]",
+  "right": "[[[\"a\",\"input\",[2,3,4,5]],[\"b\",\"input\",[6,7,8,9]],[\"carry\",\"output\",[10]],[\"sum\",\"output\",[11,12,13,14]]],[\"$_OR_:A,B,Y\",\"$_NAND_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_XOR_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_NOT_:A,Y\"],[[0,3,4,15],[1,5,15,16],[0,8,7,17],[1,9,17,18],[2,16,18,19],[1,7,3,20],[2,6,2,21],[3,7,3,22],[1,21,22,23],[1,20,23,24],[1,8,4,25],[3,8,4,26],[1,24,26,27],[4,24,26,28],[4,21,22,29],[1,28,29,30],[1,25,27,31],[1,9,5,32],[0,9,5,33],[1,32,33,34],[4,31,34,35],[1,30,35,36],[1,31,33,37],[2,32,37,38],[5,38,39],[1,36,38,40],[2,19,40,10],[3,6,2,41],[2,19,41,11],[2,29,40,42],[4,29,40,43],[2,19,43,12],[0,28,42,44],[0,30,38,45],[1,44,45,46],[2,19,46,13],[2,30,39,47],[0,35,47,48],[2,19,36,49],[2,48,49,14]]]",
+  "show": {
+   "rows": [
+    [
+     7,
+     9
+    ]
+   ],
+   "claim": {
+    "cycle": 0,
+    "output": 0
+   }
+  }
+ },
+ {
+  "id": "mailbox",
+  "title": "a flag for a mailbox",
+  "model": "qwen3.5:4b",
+  "asked": "25 December 2026",
+  "ask": "A flag for a mailbox. write sets full to 1 and read sets it to 0. If both come in the same cycle, full is 1 afterwards. lost goes to 1 when there is a write while full is already 1 and there is no read in that same cycle. lost stays 1 until a read comes, and a write in the same cycle as that read doesn't matter.\n\nEverything happens on the rising edge of clk. rst is a synchronous reset, active when it is 1.",
+  "code": "module mailbox(\n  input clk,\n  input rst,\n  input write,\n  input read,\n  output full,\n  output lost\n);\n\nreg full_reg = 1'b0;\nreg lost_reg = 1'b0;\nreg lost_intermediate;\n\nalways @(posedge clk or posedge rst) begin\n  if (rst) begin\n    full_reg <= 1'b0;\n    lost_reg <= 1'b0;\n  end else begin\n    lost_intermediate = write && full_reg && !read;\n    \n    if (write) begin\n      full_reg <= 1'b1;\n    end\n    \n    if (read) begin\n      full_reg <= 1'b0;\n      lost_reg <= lost_intermediate;\n    end\n    \n    lost_reg <= lost_reg || lost_intermediate;\n  end\nend\n\nassign full = full_reg;\nassign lost = lost_reg;\n\nendmodule",
+  "rightCode": "module mailbox(\n  input clk,\n  input rst,\n  input write,\n  input read,\n  output reg full,\n  output reg lost\n);\n\nalways @(posedge clk) if (rst) begin full<=0; lost<=0; end else begin if (write) full<=1; else if (read) full<=0; if (read) lost<=0; else if (write && full) lost<=1; end\nendmodule\n",
+  "clocked": true,
+  "inputs": [
+   [
+    "write",
+    1
+   ],
+   [
+    "read",
+    1
+   ]
+  ],
+  "outputs": [
+   [
+    "full",
+    1
+   ],
+   [
+    "lost",
+    1
+   ]
+  ],
+  "test": [
+   [
+    1,
+    0
+   ],
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    1
+   ],
+   [
+    0,
+    0
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    0,
+    1
+   ]
+  ],
+  "why": "When one block assigns a register twice in the same cycle, the last assignment wins. If write and read come together, full_reg is set to 1 and then, further down, to 0, so the new message is lost. The same thing happens to lost_reg: the last line puts the old value back, so a read never clears it.",
+  "lines": [
+   25,
+   30
+  ],
+  "net": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"write\",\"input\",[4]],[\"read\",\"input\",[5]],[\"full\",\"output\",[6]],[\"lost\",\"output\",[7]]],[\"$_NOR_:A,B,Y\",\"$_NAND_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_DFF_PP0_:C,D,Q,R\"],[[0,6,4,8],[0,5,8,9],[1,6,4,10],[0,5,10,11],[2,7,11,12],[3,2,12,7,3],[3,2,9,6,3]]]",
+  "right": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"write\",\"input\",[4]],[\"read\",\"input\",[5]],[\"full\",\"output\",[6]],[\"lost\",\"output\",[7]]],[\"$_NOT_:A,Y\",\"$_NAND_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_DFF_P_:C,D,Q\"],[[0,3,8],[1,4,8,9],[2,3,5,10],[1,6,10,11],[1,9,11,12],[3,6,4,13],[4,7,13,14],[3,10,14,15],[5,2,12,6],[5,2,15,7]]]",
+  "show": {
+   "rows": [
+    [
+     1,
+     1
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "claim": {
+    "cycle": 1,
+    "output": 0
+   }
+  }
+ },
+ {
+  "id": "window",
+  "title": "a window that can go around the end",
+  "model": "qwen3.5:4b",
+  "asked": "25 December 2026",
+  "ask": "A window on a circle of 256 places, 0 to 255, where 0 follows 255. The window starts at lo and goes upwards to hi, and both ends belong to it. hit is 1 when x is in the window. If lo is larger than hi, the window goes through 255 and on from 0.\n\nIt is plain logic, without a clock.",
+  "code": "module window(\n  input [7:0] x,\n  input [7:0] lo,\n  input [7:0] hi,\n  output reg hit\n);\n\nassign hit = (x >= lo && x <= hi) || ((lo > hi) && (x < lo || x > hi));\n\nendmodule",
+  "rightCode": "module window(\n  input [7:0] x,\n  input [7:0] lo,\n  input [7:0] hi,\n  output hit\n);\nassign hit = lo<=hi ? (x>=lo && x<=hi) : (x>=lo || x<=hi);\nendmodule\n",
+  "clocked": false,
+  "inputs": [
+   [
+    "x",
+    8
+   ],
+   [
+    "lo",
+    8
+   ],
+   [
+    "hi",
+    8
+   ]
+  ],
+  "outputs": [
+   [
+    "hit",
+    1
+   ]
+  ],
+  "test": [
+   [
+    5,
+    3,
+    9
+   ],
+   [
+    2,
+    3,
+    9
+   ],
+   [
+    12,
+    3,
+    9
+   ],
+   [
+    250,
+    240,
+    10
+   ],
+   [
+    5,
+    240,
+    10
+   ]
+  ],
+  "why": "When lo is larger than hi, every number is either below lo or above hi, so the second half of the line is always true. It should ask for x >= lo or x <= hi. The test had only looked at numbers inside such a window, and there 1 is right.",
+  "lines": [
+   8,
+   8
+  ],
+  "net": "[[[\"x\",\"input\",[2,3,4,5,6,7,8,9]],[\"lo\",\"input\",[10,11,12,13,14,15,16,17]],[\"hi\",\"input\",[18,19,20,21,22,23,24,25]],[\"hit\",\"output\",[26]]],[\"$_NOT_:A,Y\",\"$_NAND_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_OR_:A,B,Y\"],[[0,18,27],[0,19,28],[0,20,29],[0,21,30],[0,22,31],[0,23,32],[0,24,33],[0,11,34],[0,12,35],[0,13,36],[0,14,37],[0,15,38],[0,17,39],[0,25,40],[0,2,41],[0,5,42],[0,6,43],[0,7,44],[0,8,45],[0,9,46],[1,33,16,47],[1,17,40,48],[1,47,48,49],[1,23,38,50],[1,39,25,51],[2,24,16,52],[3,48,51,53],[3,50,53,54],[3,52,54,55],[1,31,14,56],[1,32,15,57],[1,56,57,58],[3,22,37,59],[4,58,59,60],[3,55,60,61],[1,21,36,62],[1,30,13,63],[3,62,63,64],[3,29,12,65],[2,20,12,66],[3,64,66,67],[1,28,11,68],[5,27,10,69],[2,19,11,70],[1,69,70,71],[1,68,71,72],[1,67,72,73],[1,62,65,74],[3,63,74,75],[1,73,75,76],[1,61,76,77],[1,55,58,78],[1,49,51,79],[3,78,79,80],[1,77,80,81],[1,27,10,82],[1,67,82,83],[4,71,83,84],[1,61,84,85],[1,81,85,86],[1,33,8,87],[1,40,9,88],[1,87,88,89],[1,23,44,90],[1,24,45,91],[1,25,46,92],[3,91,92,93],[1,90,93,94],[4,89,94,95],[1,31,6,96],[1,32,7,97],[1,96,97,98],[1,22,43,99],[1,95,99,100],[4,98,100,101],[1,21,42,102],[1,30,5,103],[3,102,103,104],[3,29,4,105],[2,20,4,106],[3,104,106,107],[3,28,3,108],[1,18,41,109],[2,19,3,110],[3,109,110,111],[1,107,111,112],[1,107,108,113],[1,102,105,114],[3,103,114,115],[3,113,115,116],[1,112,116,117],[1,101,117,118],[1,95,98,119],[1,89,92,120],[3,119,120,121],[1,118,121,122],[3,27,2,123],[4,112,123,124],[1,101,124,125],[1,122,125,126],[1,17,46,127],[1,38,7,128],[1,14,43,129],[1,34,3,130],[3,10,41,131],[1,130,131,132],[1,13,42,133],[3,35,4,134],[5,34,3,135],[3,132,135,136],[2,12,4,137],[3,133,137,138],[1,136,138,139],[1,133,134,140],[1,36,5,141],[1,37,6,142],[3,141,142,143],[3,140,143,144],[1,139,144,145],[1,129,145,146],[1,128,146,147],[1,15,44,148],[1,16,45,149],[3,148,149,150],[1,147,150,151],[1,39,9,152],[5,16,45,153],[3,152,153,154],[1,151,154,155],[3,126,155,156],[1,127,156,157],[1,86,157,26]]]",
+  "right": "[[[\"x\",\"input\",[2,3,4,5,6,7,8,9]],[\"lo\",\"input\",[10,11,12,13,14,15,16,17]],[\"hi\",\"input\",[18,19,20,21,22,23,24,25]],[\"hit\",\"output\",[26]]],[\"$_NOT_:A,Y\",\"$_NAND_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_OR_:A,B,Y\"],[[0,12,27],[0,13,28],[0,14,29],[0,15,30],[0,16,31],[0,17,32],[0,18,33],[0,19,34],[0,20,35],[0,21,36],[0,22,37],[0,24,38],[0,23,39],[0,25,40],[0,2,41],[0,3,42],[0,5,43],[0,6,44],[0,7,45],[0,9,46],[1,39,7,47],[1,37,6,48],[2,47,48,49],[1,22,44,50],[1,21,43,51],[1,36,5,52],[2,51,52,53],[2,35,4,54],[3,20,4,55],[2,53,55,56],[1,34,3,57],[1,18,41,58],[1,19,42,59],[2,58,59,60],[1,58,59,61],[1,57,61,62],[1,56,62,63],[1,51,54,64],[2,52,64,65],[1,63,65,66],[1,50,66,67],[1,49,67,68],[1,38,8,69],[1,40,9,70],[1,69,70,71],[1,25,46,72],[1,23,45,73],[3,24,8,74],[2,70,72,75],[2,73,75,76],[2,74,76,77],[1,68,77,78],[1,71,72,79],[1,78,79,80],[1,33,2,81],[2,50,57,82],[2,81,82,83],[2,49,60,84],[2,83,84,85],[2,56,85,86],[1,77,86,87],[1,80,87,88],[1,17,40,89],[1,16,38,90],[1,89,90,91],[1,32,25,92],[1,31,24,93],[1,92,93,94],[4,91,94,95],[1,14,37,96],[1,15,39,97],[2,96,97,98],[1,30,23,99],[1,29,22,100],[2,99,100,101],[2,98,101,102],[2,95,102,103],[1,13,36,104],[1,12,35,105],[1,104,105,106],[1,28,21,107],[1,27,20,108],[1,107,108,109],[4,106,109,110],[1,10,33,111],[5,10,33,112],[2,11,34,113],[3,11,19,114],[2,112,114,115],[2,111,115,116],[2,110,116,117],[1,103,117,118],[5,113,115,119],[1,110,119,120],[1,106,107,121],[1,120,121,122],[1,103,122,123],[1,95,99,124],[4,98,124,125],[2,91,92,126],[4,125,126,127],[1,123,127,128],[2,118,128,129],[1,88,129,130],[5,88,129,131],[1,32,9,132],[1,10,41,133],[1,11,42,134],[1,133,134,135],[5,11,42,136],[1,27,4,137],[2,136,137,138],[1,135,138,139],[1,13,43,140],[5,27,4,141],[2,140,141,142],[1,139,142,143],[1,28,5,144],[1,29,6,145],[2,144,145,146],[1,143,146,147],[1,15,45,148],[1,14,44,149],[2,148,149,150],[1,147,150,151],[1,31,8,152],[1,30,7,153],[2,152,153,154],[1,151,154,155],[5,31,8,156],[1,17,46,157],[2,156,157,158],[1,155,158,159],[1,132,159,160],[1,131,160,161],[1,130,161,26]]]",
+  "show": {
+   "rows": [
+    [
+     1,
+     163,
+     0
+    ]
+   ],
+   "claim": {
+    "cycle": 0,
+    "output": 0
+   }
+  }
+ },
+ {
+  "id": "sum4",
+  "title": "the sum of the last four numbers",
+  "model": "qwen3.5:4b",
+  "asked": "25 December 2026",
+  "ask": "sum is the total of the last 4 values of x that came with valid at 1. When there have been fewer than 4 since reset, it is the total of those there are. Cycles with valid at 0 change nothing.\n\nEverything happens on the rising edge of clk. rst is a synchronous reset, active when it is 1.",
+  "code": "module sum4(\n  input clk,\n  input rst,\n  input valid,\n  input [3:0] x,\n  output reg [5:0] sum\n);\nalways @(posedge clk) begin\n  if (rst)\n    sum <= 6'd0;\n  else if (valid)\n    sum <= sum + x;\nend\nendmodule",
+  "rightCode": "module sum4(\n  input clk,\n  input rst,\n  input valid,\n  input [3:0] x,\n  output [5:0] sum\n);\nreg [3:0] a,b,c,d;\nalways @(posedge clk) if (rst) begin a<=0;b<=0;c<=0;d<=0; end else begin if (valid) begin a<=x; b<=a; c<=b; d<=c; end end\nassign sum = a+b+c+d;\nendmodule\n",
+  "clocked": true,
+  "inputs": [
+   [
+    "valid",
+    1
+   ],
+   [
+    "x",
+    4
+   ]
+  ],
+  "outputs": [
+   [
+    "sum",
+    6
+   ]
+  ],
+  "test": [
+   [
+    1,
+    1
+   ],
+   [
+    1,
+    2
+   ],
+   [
+    1,
+    3
+   ],
+   [
+    1,
+    4
+   ],
+   [
+    0,
+    9
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "why": "It adds every number and never takes one away. When the fifth one comes, the first should drop out of the sum, but the design doesn't keep the numbers it has seen, so it can't.",
+  "lines": [
+   12,
+   12
+  ],
+  "net": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"valid\",\"input\",[4]],[\"x\",\"input\",[5,6,7,8]],[\"sum\",\"output\",[9,10,11,12,13,14]]],[\"$_NAND_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_XOR_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_DFF_P_:C,D,Q\"],[[0,12,8,15],[0,11,7,16],[0,10,6,17],[1,9,5,18],[2,10,6,19],[0,18,19,20],[0,17,20,21],[2,11,7,22],[0,21,22,23],[1,16,23,24],[0,15,24,25],[3,12,8,26],[1,4,26,27],[1,25,27,28],[0,13,28,29],[4,13,28,30],[4,3,30,31],[1,29,31,32],[2,14,29,33],[4,3,33,34],[1,4,5,35],[0,4,18,36],[4,9,35,37],[4,3,37,38],[1,36,38,39],[5,18,19,40],[0,4,40,41],[4,4,10,42],[4,3,42,43],[1,41,43,44],[5,21,22,45],[0,4,45,46],[4,4,11,47],[4,3,47,48],[1,46,48,49],[0,15,26,50],[5,24,50,51],[0,4,51,52],[4,12,4,53],[4,3,53,54],[1,52,54,55],[6,2,32,13],[6,2,34,14],[6,2,39,9],[6,2,44,10],[6,2,49,11],[6,2,55,12]]]",
+  "right": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"valid\",\"input\",[4]],[\"x\",\"input\",[5,6,7,8]],[\"sum\",\"output\",[9,10,11,12,13,14]]],[\"$_NOT_:A,Y\",\"$_MUX_:A,B,S,Y\",\"$_AND_:A,B,Y\",\"$_NAND_:A,B,Y\",\"$_XOR_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_DFF_P_:C,D,Q\"],[[0,3,15],[1,16,5,4,17],[2,15,17,18],[1,19,6,4,20],[2,15,20,21],[1,22,7,4,23],[2,15,23,24],[1,25,8,4,26],[2,15,26,27],[1,28,16,4,29],[2,15,29,30],[1,31,19,4,32],[2,15,32,33],[1,34,22,4,35],[2,15,35,36],[1,37,25,4,38],[2,15,38,39],[1,40,28,4,41],[2,15,41,42],[1,43,31,4,44],[2,15,44,45],[1,46,34,4,47],[2,15,47,48],[1,49,37,4,50],[2,15,50,51],[1,52,40,4,53],[2,15,53,54],[1,55,43,4,56],[2,15,56,57],[1,58,46,4,59],[2,15,59,60],[1,61,49,4,62],[2,15,62,63],[3,28,16,64],[4,28,16,65],[3,40,65,66],[4,40,65,67],[3,52,67,68],[4,52,67,9],[2,64,66,69],[3,31,19,70],[4,31,19,71],[3,43,71,72],[5,43,71,73],[6,69,73,74],[4,69,73,75],[3,55,75,76],[5,55,75,77],[7,68,77,78],[2,74,76,79],[2,70,72,80],[3,34,22,81],[4,34,22,82],[3,46,82,83],[5,46,82,84],[6,80,84,85],[4,80,84,86],[3,58,86,87],[5,58,86,88],[6,79,88,89],[4,79,88,90],[3,78,90,91],[4,78,90,11],[3,89,91,92],[2,85,87,93],[2,81,83,94],[3,37,25,95],[4,37,25,96],[3,49,96,97],[5,49,96,98],[6,94,98,99],[4,94,98,100],[3,61,100,101],[5,61,100,102],[6,93,102,103],[4,93,102,104],[3,92,104,105],[4,92,104,12],[3,103,105,106],[3,95,97,107],[3,99,101,108],[3,107,108,109],[4,107,108,110],[3,106,110,111],[4,106,110,13],[4,68,77,10],[3,109,111,14],[8,2,18,16],[8,2,21,19],[8,2,24,22],[8,2,27,25],[8,2,30,28],[8,2,33,31],[8,2,36,34],[8,2,39,37],[8,2,42,40],[8,2,45,43],[8,2,48,46],[8,2,51,49],[8,2,54,52],[8,2,57,55],[8,2,60,58],[8,2,63,61]]]",
+  "show": {
+   "rows": [
+    [
+     1,
+     1
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "claim": {
+    "cycle": 5,
+    "output": 0
+   }
+  }
+ },
+ {
+  "id": "sum3-sat",
+  "title": "a sum with an upper limit",
+  "model": "qwen3.5:4b",
+  "asked": "25 December 2026",
+  "ask": "Add the three unsigned numbers a, b and c. If the total is more than 255, y is 255.\n\nIt is plain logic, without a clock.",
+  "code": "module sum3_sat(\n  input [7:0] a,\n  input [7:0] b,\n  input [7:0] c,\n  output reg [7:0] y\n);\n\nassign y = {a + b + c} > 255 ? 255 : (a + b + c);\n\nendmodule",
+  "rightCode": "module sum3_sat(\n  input [7:0] a,\n  input [7:0] b,\n  input [7:0] c,\n  output [7:0] y\n);\nwire [9:0] s = a+b+c; assign y = s>255 ? 255 : s;\nendmodule\n",
+  "clocked": false,
+  "inputs": [
+   [
+    "a",
+    8
+   ],
+   [
+    "b",
+    8
+   ],
+   [
+    "c",
+    8
+   ]
+  ],
+  "outputs": [
+   [
+    "y",
+    8
+   ]
+  ],
+  "test": [
+   [
+    1,
+    2,
+    3
+   ],
+   [
+    100,
+    50,
+    20
+   ],
+   [
+    200,
+    50,
+    5
+   ],
+   [
+    0,
+    0,
+    0
+   ]
+  ],
+  "why": "The braces are the trap. Inside { }, Verilog works a sum out in the width of its own numbers, 8 bits here, so { a + b + c } can never be more than 255 and the limit is never used. Without the braces, the 255 beside it would have made the sum wide enough.",
+  "lines": [
+   8,
+   8
+  ],
+  "net": "[[[\"a\",\"input\",[2,3,4,5,6,7,8,9]],[\"b\",\"input\",[10,11,12,13,14,15,16,17]],[\"c\",\"input\",[18,19,20,21,22,23,24,25]],[\"y\",\"output\",[26,27,28,29,30,31,32,33]]],[\"$_NAND_:A,B,Y\",\"$_XOR_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_OR_:A,B,Y\"],[[0,2,10,34],[1,2,10,35],[0,18,35,36],[1,18,35,26],[2,34,36,37],[0,3,11,38],[1,3,11,39],[0,19,39,40],[3,19,39,41],[4,37,41,42],[1,37,41,27],[2,38,40,43],[0,4,12,44],[1,4,12,45],[0,20,45,46],[3,20,45,47],[5,43,47,48],[1,43,47,49],[0,42,49,50],[1,42,49,28],[0,48,50,51],[2,44,46,52],[0,5,13,53],[1,5,13,54],[0,21,54,55],[3,21,54,56],[5,52,56,57],[1,52,56,58],[0,51,58,59],[1,51,58,29],[0,57,59,60],[2,53,55,61],[0,6,14,62],[1,6,14,63],[0,22,63,64],[3,22,63,65],[5,61,65,66],[1,61,65,67],[0,60,67,68],[1,60,67,30],[0,66,68,69],[2,62,64,70],[0,7,15,71],[1,7,15,72],[0,23,72,73],[3,23,72,74],[5,70,74,75],[1,70,74,76],[0,69,76,77],[1,69,76,31],[0,75,77,78],[2,71,73,79],[0,8,16,80],[1,8,16,81],[0,24,81,82],[3,24,81,83],[5,79,83,84],[1,79,83,85],[0,78,85,86],[1,78,85,32],[0,84,86,87],[0,80,82,88],[3,9,17,89],[3,25,89,90],[3,88,90,91],[3,87,91,33]]]",
+  "right": "[[[\"a\",\"input\",[2,3,4,5,6,7,8,9]],[\"b\",\"input\",[10,11,12,13,14,15,16,17]],[\"c\",\"input\",[18,19,20,21,22,23,24,25]],[\"y\",\"output\",[26,27,28,29,30,31,32,33]]],[\"$_NAND_:A,B,Y\",\"$_XOR_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_NOR_:A,B,Y\"],[[0,2,10,34],[1,2,10,35],[0,18,35,36],[2,18,35,37],[0,8,16,38],[1,8,16,39],[0,24,39,40],[3,38,40,41],[4,9,17,42],[5,25,42,43],[3,41,43,44],[0,41,43,45],[0,7,15,46],[1,7,15,47],[0,23,47,48],[3,46,48,49],[2,24,39,50],[4,49,50,51],[1,49,50,52],[0,6,14,53],[1,6,14,54],[0,22,54,55],[3,53,55,56],[2,23,47,57],[4,56,57,58],[0,5,13,59],[1,5,13,60],[0,21,60,61],[3,59,61,62],[2,22,54,63],[4,62,63,64],[0,4,12,65],[1,4,12,66],[0,20,66,67],[3,65,67,68],[2,21,60,69],[4,68,69,70],[0,3,11,71],[1,3,11,72],[0,19,72,73],[3,71,73,74],[2,20,66,75],[4,74,75,76],[3,34,36,77],[2,19,72,78],[5,77,78,79],[1,74,75,80],[0,79,80,81],[0,76,81,82],[1,68,69,83],[0,82,83,84],[0,70,84,85],[1,62,63,86],[0,85,86,87],[0,64,87,88],[1,56,57,89],[0,88,89,90],[0,58,90,91],[0,52,91,92],[3,51,92,93],[4,41,43,94],[0,25,42,95],[0,9,17,96],[3,95,96,97],[3,94,97,98],[0,93,98,99],[3,45,99,100],[0,45,99,101],[0,37,101,26],[2,77,78,102],[0,101,102,27],[2,79,80,103],[0,101,103,28],[2,82,83,104],[0,101,104,29],[2,85,86,105],[0,101,105,30],[2,88,89,106],[0,101,106,31],[1,52,91,107],[4,100,107,32],[0,44,93,33]]]",
+  "show": {
+   "rows": [
+    [
+     255,
+     0,
+     1
+    ]
+   ],
+   "claim": {
+    "cycle": 0,
+    "output": 0
+   }
+  }
+ },
+ {
+  "id": "bcd-count",
+  "title": "a two-digit decimal counter",
+  "model": "qwen3.5:4b",
+  "asked": "25 December 2026",
+  "ask": "A two-digit decimal counter. In each cycle with en at 1 it counts up by one if up is 1 and down by one if up is 0. After 99 comes 00, and counting down from 00 gives 99. Both digits are 0 after reset.\n\nEverything happens on the rising edge of clk. rst is a synchronous reset, active when it is 1.",
+  "code": "module bcd_count(\n  input clk,\n  input rst,\n  input en,\n  input up,\n  output reg [3:0] tens,\n  output reg [3:0] ones\n);\n\nalways @(posedge clk) begin\n    if (rst == 1) begin\n        tens <= 4'd0;\n        ones <= 4'd0;\n    end else if (en == 1) begin\n        if (up == 1) begin\n            {tens, ones} <= {tens, ones} + 2'b01;\n        end else begin\n            if ({tens, ones} == 8'h99) begin\n                {tens, ones} <= 4'd0;\n            end else begin\n                {tens, ones} <= {tens, ones} - 2'b01;\n            end\n        end\n    end\nend\n\nendmodule",
+  "rightCode": "module bcd_count(\n  input clk,\n  input rst,\n  input en,\n  input up,\n  output reg [3:0] tens,\n  output reg [3:0] ones\n);\n\nalways @(posedge clk) if (rst) begin tens<=0; ones<=0; end else begin if (en) begin if (up) begin if (ones==9) begin ones<=0; tens<= tens==9?0:tens+1; end else ones<=ones+1; end else begin if (ones==0) begin ones<=9; tens<= tens==0?9:tens-1; end else ones<=ones-1; end end end\nendmodule\n",
+  "clocked": true,
+  "inputs": [
+   [
+    "en",
+    1
+   ],
+   [
+    "up",
+    1
+   ]
+  ],
+  "outputs": [
+   [
+    "tens",
+    4
+   ],
+   [
+    "ones",
+    4
+   ]
+  ],
+  "test": [
+   [
+    1,
+    1
+   ],
+   [
+    1,
+    1
+   ],
+   [
+    1,
+    1
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    0,
+    0
+   ],
+   [
+    1,
+    1
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "why": "It treats the two digits as one 8-bit number and adds or takes away 1. So after 9 the ones go on to 10, 11 and up to 15 before the tens move, and one down from 00 gives 15 and 15. A decimal digit has to go from 9 back to 0 and carry.",
+  "lines": [
+   16,
+   21
+  ],
+  "net": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"en\",\"input\",[4]],[\"up\",\"input\",[5]],[\"tens\",\"output\",[6,7,8,9]],[\"ones\",\"output\",[10,11,12,13]]],[\"$_NOT_:A,Y\",\"$_AND_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_NAND_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_XOR_:A,B,Y\",\"$_DFF_P_:C,D,Q\"],[[0,11,14],[0,8,15],[0,7,16],[0,5,17],[1,16,6,18],[1,14,10,19],[2,12,8,20],[1,13,9,21],[1,20,21,22],[1,19,22,23],[3,18,23,24],[3,17,24,25],[4,11,10,26],[4,12,26,27],[4,13,27,28],[3,6,28,29],[2,6,28,30],[3,4,30,31],[1,29,31,32],[4,25,32,33],[1,11,10,34],[1,12,34,35],[1,13,35,36],[1,6,36,37],[4,17,37,38],[1,4,38,39],[1,4,36,40],[2,6,40,41],[4,39,41,42],[1,33,42,43],[2,3,43,44],[4,5,30,45],[1,39,45,46],[5,7,46,47],[2,3,47,48],[1,16,30,49],[4,5,49,50],[3,7,37,51],[3,5,51,52],[1,4,52,53],[1,50,53,54],[5,8,54,55],[2,3,55,56],[1,15,49,57],[5,9,57,58],[4,25,58,59],[2,15,51,60],[4,9,60,61],[3,9,60,62],[1,5,62,63],[3,61,63,64],[1,4,64,65],[3,59,65,66],[2,4,9,67],[2,3,67,68],[1,66,68,69],[5,4,10,70],[2,3,70,71],[5,10,5,72],[1,4,72,73],[3,11,73,74],[2,11,73,75],[2,3,75,76],[1,74,76,77],[3,17,26,78],[4,17,34,79],[1,4,79,80],[1,78,80,81],[3,12,81,82],[2,12,81,83],[2,3,83,84],[1,82,84,85],[6,13,27,86],[4,25,86,87],[4,13,35,88],[3,5,88,89],[4,36,89,90],[1,4,90,91],[3,87,91,92],[2,13,4,93],[2,3,93,94],[1,92,94,95],[7,2,44,6],[7,2,48,7],[7,2,56,8],[7,2,69,9],[7,2,71,10],[7,2,77,11],[7,2,85,12],[7,2,95,13]]]",
+  "right": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"en\",\"input\",[4]],[\"up\",\"input\",[5]],[\"tens\",\"output\",[6,7,8,9]],[\"ones\",\"output\",[10,11,12,13]]],[\"$_NOT_:A,Y\",\"$_NOR_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_NAND_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_MUX_:A,B,S,Y\",\"$_XOR_:A,B,Y\",\"$_DFF_P_:C,D,Q\"],[[0,4,14],[1,11,10,15],[2,12,11,16],[2,10,16,17],[1,13,17,18],[2,5,18,19],[3,13,10,20],[2,16,20,21],[4,5,21,22],[1,14,22,23],[4,19,23,24],[5,6,24,25],[1,3,25,26],[1,7,6,27],[4,7,6,28],[1,27,28,29],[2,8,7,30],[2,6,30,31],[1,9,31,32],[2,5,32,33],[3,9,6,34],[2,30,34,35],[3,5,35,36],[6,33,36,29,37],[3,24,37,38],[1,7,24,39],[1,3,39,40],[4,38,40,41],[5,8,27,42],[2,33,42,43],[2,8,28,44],[3,8,28,45],[4,5,44,46],[3,45,46,47],[4,43,47,48],[3,24,48,49],[1,8,24,50],[1,3,50,51],[4,49,51,52],[7,9,45,53],[2,36,53,54],[7,9,31,55],[2,5,55,56],[4,54,56,57],[4,24,57,58],[2,9,24,59],[1,3,58,60],[4,59,60,61],[5,4,10,62],[1,3,62,63],[3,14,11,64],[4,11,10,65],[2,15,65,66],[3,19,66,67],[2,22,66,68],[4,4,68,69],[3,67,69,70],[4,64,70,71],[1,3,71,72],[5,12,15,73],[2,19,73,74],[2,12,65,75],[3,12,65,76],[4,5,75,77],[3,76,77,78],[4,4,78,79],[3,74,79,80],[1,4,12,81],[1,3,81,82],[4,80,82,83],[7,13,17,84],[2,5,84,85],[5,13,76,86],[3,22,86,87],[4,4,87,88],[3,85,88,89],[1,13,4,90],[1,3,90,91],[4,89,91,92],[8,2,26,6],[8,2,41,7],[8,2,52,8],[8,2,61,9],[8,2,63,10],[8,2,72,11],[8,2,83,12],[8,2,92,13]]]",
+  "show": {
+   "rows": [
+    [
+     1,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "claim": {
+    "cycle": 1,
+    "output": 0
+   }
+  }
+ },
+ {
+  "id": "apart",
+  "title": "the distance between two signed numbers",
+  "model": "qwen3.5:4b",
+  "asked": "25 December 2026",
+  "ask": "a and b are signed 8-bit numbers (two's complement). y is how far apart they are, as an unsigned number: 5 and 3 are 2 apart, and so are 3 and 5.\n\nIt is plain logic, without a clock.",
+  "code": "module apart(\n  input [7:0] a,\n  input [7:0] b,\n  output [7:0] y\n);\n  reg [7:0] y_reg;\n\n  always @(*) begin\n    if (a > b)\n      y_reg = a - b;\n    else\n      y_reg = b - a;\n  end\n\n  assign y = y_reg;\nendmodule",
+  "rightCode": "module apart(\n  input [7:0] a,\n  input [7:0] b,\n  output [7:0] y\n);\nassign y = $signed(a)>$signed(b) ? a-b : b-a;\nendmodule\n",
+  "clocked": false,
+  "inputs": [
+   [
+    "a",
+    8
+   ],
+   [
+    "b",
+    8
+   ]
+  ],
+  "outputs": [
+   [
+    "y",
+    8
+   ]
+  ],
+  "test": [
+   [
+    5,
+    3
+   ],
+   [
+    3,
+    5
+   ],
+   [
+    100,
+    20
+   ],
+   [
+    7,
+    7
+   ]
+  ],
+  "why": "It compares a and b as unsigned numbers, because that's what plain ports are. −1 is stored as 255 then, which looks larger than 0, so it works out 255 − 0 instead of 0 − (−1). As long as both have the same sign, nobody notices.",
+  "lines": [
+   9,
+   9
+  ],
+  "net": "[[[\"a\",\"input\",[2,3,4,5,6,7,8,9]],[\"b\",\"input\",[10,11,12,13,14,15,16,17]],[\"y\",\"output\",[18,19,20,21,22,23,24,25]]],[\"$_NOT_:A,Y\",\"$_NAND_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_MUX_:A,B,S,Y\",\"$_XOR_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_NOR_:A,B,Y\"],[[0,4,26],[0,6,27],[0,10,28],[0,11,29],[0,13,30],[0,15,31],[0,16,32],[0,17,33],[1,2,28,34],[2,2,28,35],[3,34,35,36],[0,36,18],[1,3,29,37],[2,3,29,38],[3,37,38,39],[1,9,33,40],[1,8,32,41],[1,7,31,42],[2,7,31,43],[3,27,14,44],[1,27,14,45],[2,27,14,46],[1,5,30,47],[2,5,30,48],[3,26,12,49],[1,26,12,50],[2,26,12,51],[1,35,38,52],[3,37,52,53],[1,51,53,54],[3,50,54,55],[1,48,55,56],[3,47,56,57],[1,46,57,58],[3,45,58,59],[1,43,59,60],[3,42,60,61],[1,41,61,62],[3,36,39,63],[2,9,33,64],[3,40,64,65],[2,8,32,66],[3,41,66,67],[3,65,67,68],[3,63,68,69],[3,47,48,70],[3,50,51,71],[3,70,71,72],[3,42,43,73],[3,45,46,74],[3,73,74,75],[3,72,75,76],[1,69,76,77],[3,64,66,78],[3,77,78,79],[1,62,79,80],[3,40,80,81],[4,35,34,81,82],[5,39,82,19],[1,34,37,83],[3,38,83,84],[0,84,85],[4,53,84,81,86],[6,71,86,20],[1,50,84,87],[3,51,87,88],[4,55,88,81,89],[5,70,89,21],[1,72,85,90],[1,47,49,91],[3,48,91,92],[3,90,92,93],[1,90,92,94],[4,57,93,81,95],[6,74,95,22],[1,45,93,96],[3,46,96,97],[4,59,97,81,98],[5,73,98,23],[1,75,94,99],[1,42,44,100],[3,43,100,101],[3,99,101,102],[4,61,102,81,103],[6,67,103,24],[1,66,102,104],[3,40,41,105],[1,104,105,106],[3,80,106,107],[7,65,107,25]]]",
+  "right": "[[[\"a\",\"input\",[2,3,4,5,6,7,8,9]],[\"b\",\"input\",[10,11,12,13,14,15,16,17]],[\"y\",\"output\",[18,19,20,21,22,23,24,25]]],[\"$_NOT_:A,Y\",\"$_NAND_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_MUX_:A,B,S,Y\",\"$_XOR_:A,B,Y\"],[[0,10,26],[0,11,27],[0,13,28],[0,14,29],[0,17,30],[0,4,31],[0,7,32],[0,8,33],[1,26,2,34],[2,26,2,35],[3,34,35,36],[0,36,18],[1,27,3,37],[2,27,3,38],[3,37,38,39],[1,30,9,40],[4,30,9,41],[5,17,9,42],[1,16,33,43],[2,16,33,44],[1,32,15,45],[2,32,15,46],[3,45,46,47],[1,29,6,48],[2,29,6,49],[0,49,50],[3,48,49,51],[3,47,51,52],[0,52,53],[1,28,5,54],[2,28,5,55],[1,12,31,56],[0,56,57],[2,12,31,58],[1,35,38,59],[3,37,59,60],[1,58,60,61],[3,56,61,62],[1,55,62,63],[3,54,63,64],[2,53,64,65],[1,46,48,66],[1,45,66,67],[1,65,67,68],[0,68,69],[1,43,68,70],[3,44,70,71],[1,42,71,72],[3,43,44,73],[3,42,73,74],[3,54,55,75],[3,56,58,76],[3,75,76,77],[3,74,77,78],[3,36,39,79],[3,52,79,80],[1,78,80,81],[3,40,81,82],[1,72,82,83],[6,35,34,83,84],[7,39,84,19],[1,34,37,85],[1,38,85,86],[0,86,87],[6,60,87,83,88],[5,76,88,20],[1,58,86,89],[1,56,89,90],[6,62,90,83,91],[7,75,91,21],[1,77,86,92],[1,54,57,93],[3,55,93,94],[1,92,94,95],[0,95,96],[6,64,96,83,97],[5,51,97,22],[1,48,64,98],[1,49,98,99],[1,48,95,100],[3,49,100,101],[6,99,101,83,102],[5,47,102,23],[1,52,95,103],[1,46,50,104],[3,45,104,105],[3,103,105,106],[6,69,106,83,107],[5,73,107,24],[1,68,74,108],[2,41,44,109],[3,40,109,110],[1,108,110,111],[2,71,111,112],[1,43,106,113],[1,44,113,114],[5,42,114,115],[1,83,115,116],[1,112,116,25]]]",
+  "show": {
+   "rows": [
+    [
+     238,
+     0
+    ]
+   ],
+   "claim": {
+    "cycle": 0,
+    "output": 0
+   }
+  }
+ },
+ {
+  "id": "ones-sum",
+  "title": "an internet checksum",
+  "model": "qwen3.5:4b",
+  "asked": "25 December 2026",
+  "ask": "Add up bytes the way internet checksums do. In each cycle with valid at 1, x is added to sum. If the addition carries out of the top, 1 is added to the result. clear sets sum to 0, and an x in the same cycle isn't added.\n\nEverything happens on the rising edge of clk. rst is a synchronous reset, active when it is 1.",
+  "code": "module ones_sum(\n  input clk,\n  input rst,\n  input clear,\n  input valid,\n  input [7:0] x,\n  output [7:0] sum\n);\n\n  reg [7:0] sum_reg;\n\n  always @(posedge clk) begin\n    if (rst) begin\n      sum_reg <= 8'b0;\n    end else if (clear && valid) begin\n      sum_reg <= 8'b0;\n    end else if (valid) begin\n      sum_reg <= sum_reg + x + {1{sum_reg[7]}};\n    end\n  end\n\n  assign sum = sum_reg;\n\nendmodule",
+  "rightCode": "module ones_sum(\n  input clk,\n  input rst,\n  input clear,\n  input valid,\n  input [7:0] x,\n  output reg [7:0] sum\n);\nwire [8:0] t = sum + x; wire [7:0] u = t[7:0] + t[8];\n\nalways @(posedge clk) if (rst) begin sum<=0; end else begin if (clear) sum<=0; else if (valid) sum<=u; end\nendmodule\n",
+  "clocked": true,
+  "inputs": [
+   [
+    "clear",
+    1
+   ],
+   [
+    "valid",
+    1
+   ],
+   [
+    "x",
+    8
+   ]
+  ],
+  "outputs": [
+   [
+    "sum",
+    8
+   ]
+  ],
+  "test": [
+   [
+    0,
+    1,
+    10
+   ],
+   [
+    0,
+    1,
+    20
+   ],
+   [
+    0,
+    0,
+    5
+   ],
+   [
+    0,
+    1,
+    200
+   ],
+   [
+    0,
+    1,
+    50
+   ],
+   [
+    1,
+    0,
+    0
+   ]
+  ],
+  "why": "Two things are wrong. clear only works while valid is 1 as well, because the line asks for both. And it adds the old sum's top bit where the carry belongs. In the test the two happened to be the same.",
+  "lines": [
+   15,
+   18
+  ],
+  "net": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"clear\",\"input\",[4]],[\"valid\",\"input\",[5]],[\"x\",\"input\",[6,7,8,9,10,11,12,13]],[\"sum\",\"output\",[14,15,16,17,18,19,20,21]]],[\"$_NAND_:A,B,Y\",\"$_XOR_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_DFF_P_:C,D,Q\"],[[0,14,6,22],[1,14,6,23],[0,21,23,24],[2,21,23,25],[0,5,25,26],[3,5,14,27],[4,5,4,28],[5,3,28,29],[4,27,29,30],[4,26,30,31],[0,22,24,32],[0,15,7,33],[1,15,7,34],[0,32,34,35],[2,32,34,36],[0,5,36,37],[3,5,15,38],[4,29,38,39],[4,37,39,40],[0,33,35,41],[0,16,8,42],[1,16,8,43],[0,41,43,44],[2,41,43,45],[0,5,45,46],[3,5,16,47],[4,29,47,48],[4,46,48,49],[0,42,44,50],[0,17,9,51],[1,17,9,52],[0,50,52,53],[2,50,52,54],[0,5,54,55],[3,5,17,56],[4,29,56,57],[4,55,57,58],[0,51,53,59],[0,18,10,60],[1,18,10,61],[0,59,61,62],[2,59,61,63],[0,5,63,64],[3,5,18,65],[4,29,65,66],[4,64,66,67],[0,60,62,68],[0,19,11,69],[1,19,11,70],[0,68,70,71],[2,68,70,72],[0,5,72,73],[3,5,19,74],[4,29,74,75],[4,73,75,76],[0,69,71,77],[0,20,12,78],[1,20,12,79],[0,77,79,80],[2,77,79,81],[0,5,81,82],[3,5,20,83],[4,29,83,84],[4,82,84,85],[0,78,80,86],[0,13,86,87],[3,13,86,88],[4,5,88,89],[4,87,89,90],[0,21,90,91],[3,21,90,92],[4,29,92,93],[4,91,93,94],[6,2,31,14],[6,2,40,15],[6,2,49,16],[6,2,58,17],[6,2,67,18],[6,2,76,19],[6,2,85,20],[6,2,94,21]]]",
+  "right": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"clear\",\"input\",[4]],[\"valid\",\"input\",[5]],[\"x\",\"input\",[6,7,8,9,10,11,12,13]],[\"sum\",\"output\",[14,15,16,17,18,19,20,21]]],[\"$_NOT_:A,Y\",\"$_AND_:A,B,Y\",\"$_XOR_:A,B,Y\",\"$_NAND_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_DFF_P_:C,D,Q\"],[[0,5,22],[1,14,6,23],[2,14,6,24],[3,21,13,25],[4,21,13,26],[3,20,12,27],[2,20,12,28],[0,28,29],[3,19,11,30],[3,18,10,31],[2,18,10,32],[3,17,9,33],[4,17,9,34],[3,16,8,35],[3,15,7,36],[2,15,7,37],[3,23,37,38],[3,36,38,39],[2,16,8,40],[3,39,40,41],[3,35,41,42],[3,34,42,43],[3,33,43,44],[3,32,44,45],[3,31,45,46],[2,19,11,47],[3,46,47,48],[1,30,48,49],[4,29,49,50],[3,27,50,51],[3,26,51,52],[3,25,52,53],[1,24,53,54],[2,24,53,55],[4,22,55,56],[4,5,14,57],[5,3,4,58],[1,57,58,59],[1,56,59,60],[2,23,37,61],[1,54,61,62],[6,54,61,63],[3,5,63,64],[4,5,15,65],[1,58,65,66],[1,64,66,67],[2,39,40,68],[1,62,68,69],[6,62,68,70],[3,5,70,71],[4,5,16,72],[1,58,72,73],[1,71,73,74],[3,33,34,75],[6,42,75,76],[1,69,76,77],[6,69,76,78],[3,5,78,79],[4,5,17,80],[1,58,80,81],[1,79,81,82],[2,32,44,83],[1,77,83,84],[6,77,83,85],[3,5,85,86],[4,5,18,87],[1,58,87,88],[1,86,88,89],[2,46,47,90],[3,84,90,91],[6,84,90,92],[3,5,92,93],[4,5,19,94],[1,58,94,95],[1,93,95,96],[3,22,20,97],[6,29,49,98],[3,91,98,99],[4,91,98,100],[1,5,100,101],[3,99,101,102],[3,97,102,103],[1,58,103,104],[1,25,26,105],[6,51,105,106],[3,101,106,107],[4,21,5,108],[1,58,108,109],[1,107,109,110],[7,2,60,14],[7,2,67,15],[7,2,74,16],[7,2,82,17],[7,2,89,18],[7,2,96,19],[7,2,104,20],[7,2,110,21]]]",
+  "show": {
+   "rows": [
+    [
+     0,
+     1,
+     1
+    ],
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "claim": {
+    "cycle": 2,
+    "output": 0
+   }
+  }
+ },
+ {
+  "id": "updown-sat",
+  "title": "a volume control",
+  "model": "qwen3.5:4b",
+  "asked": "25 December 2026",
+  "ask": "A volume control. level goes up by one when up is 1 and down by one when down is 1. If both are 1, it stays where it is. It never goes above 10 or below 0. After reset it is 5.\n\nEverything happens on the rising edge of clk. rst is a synchronous reset, active when it is 1.",
+  "code": "module updown_sat(\n  input clk,\n  input rst,\n  input up,\n  input down,\n  output [3:0] level\n);\n  reg [3:0] level_reg;\n\n  always @(posedge clk) begin\n    if (rst) begin\n      level_reg <= 4'd5;\n    end else begin\n      if (up && !down) begin\n        level_reg <= level_reg + 1'b1;\n      end else if (!up && down) begin\n        level_reg <= level_reg - 1'b1;\n      end else begin\n        level_reg <= level_reg;\n      end\n    end\n  end\n\n  assign level = level_reg;\nendmodule",
+  "rightCode": "module updown_sat(\n  input clk,\n  input rst,\n  input up,\n  input down,\n  output reg [3:0] level\n);\n\nalways @(posedge clk) if (rst) begin level<=5; end else begin if (up && !down && level<10) level<=level+1; else if (down && !up && level>0) level<=level-1; end\nendmodule\n",
+  "clocked": true,
+  "inputs": [
+   [
+    "up",
+    1
+   ],
+   [
+    "down",
+    1
+   ]
+  ],
+  "outputs": [
+   [
+    "level",
+    4
+   ]
+  ],
+  "test": [
+   [
+    1,
+    0
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    0,
+    1
+   ],
+   [
+    0,
+    0
+   ],
+   [
+    1,
+    1
+   ],
+   [
+    0,
+    1
+   ],
+   [
+    0,
+    1
+   ]
+  ],
+  "why": "It never looks at the limits. Above 10, the level goes on to 15. Below 0, a 4-bit number wraps around, so turning the volume down once too often makes it 15.",
+  "lines": [
+   14,
+   17
+  ],
+  "net": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"up\",\"input\",[4]],[\"down\",\"input\",[5]],[\"level\",\"output\",[6,7,8,9]]],[\"$_NOT_:A,Y\",\"$_AND_:A,B,Y\",\"$_XOR_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_NAND_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_MUX_:A,B,S,Y\",\"$_NOR_:A,B,Y\",\"$_DFF_P_:C,D,Q\"],[[0,8,10],[0,7,11],[0,3,12],[0,5,13],[1,13,4,14],[2,5,4,15],[3,6,15,16],[4,12,16,17],[5,11,14,18],[3,7,14,19],[4,6,19,20],[2,6,19,21],[6,7,21,15,22],[1,12,22,23],[4,8,14,24],[7,8,14,25],[3,8,14,26],[1,18,20,27],[3,26,27,28],[4,15,28,29],[5,10,15,30],[1,12,30,31],[4,29,31,32],[5,20,24,33],[4,25,27,34],[4,33,34,35],[1,15,35,36],[4,9,36,37],[5,9,36,38],[1,12,38,39],[1,37,39,40],[8,2,17,6],[8,2,23,7],[8,2,32,8],[8,2,40,9]]]",
+  "right": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"up\",\"input\",[4]],[\"down\",\"input\",[5]],[\"level\",\"output\",[6,7,8,9]]],[\"$_NOT_:A,Y\",\"$_OR_:A,B,Y\",\"$_NAND_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_XOR_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_DFF_P_:C,D,Q\"],[[0,5,10],[1,8,7,11],[2,9,11,12],[3,10,4,13],[2,12,13,14],[1,9,6,15],[1,11,15,16],[2,5,16,17],[1,4,17,18],[2,14,18,19],[0,19,20],[4,6,19,21],[1,3,21,22],[2,7,14,23],[2,7,20,24],[4,7,14,25],[2,6,25,26],[1,6,25,27],[3,19,27,28],[2,26,28,29],[3,24,29,30],[5,3,30,31],[2,23,26,32],[2,8,14,33],[4,8,14,34],[2,32,34,35],[4,32,34,36],[2,19,36,37],[3,8,20,38],[5,3,38,39],[2,37,39,40],[3,33,35,41],[6,9,14,42],[6,41,42,43],[2,19,43,44],[5,9,19,45],[5,3,45,46],[3,44,46,47],[7,2,22,6],[7,2,31,7],[7,2,40,8],[7,2,47,9]]]",
+  "show": {
+   "rows": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "claim": {
+    "cycle": 6,
+    "output": 0
+   }
+  }
+ },
+ {
+  "id": "lap",
+  "title": "a counter with a limit",
+  "model": "qwen3.5:4b",
+  "asked": "25 December 2026",
+  "ask": "count starts at 0 after reset and goes up by one in every cycle until it has reached limit. In the cycle after that it is 0 again. limit can be changed at any time, also to a value that count has already passed: then count goes to 0 in the next cycle.\n\nEverything happens on the rising edge of clk. rst is a synchronous reset, active when it is 1.",
+  "code": "module lap(\n  input clk,\n  input rst,\n  input [3:0] limit,\n  output [3:0] count\n);\n  reg [3:0] count_reg;\n  \n  always @(posedge clk) begin\n    if (rst) begin\n      count_reg <= 4'b0;\n    end else begin\n      if (limit < count_reg) begin\n        count_reg <= 4'b0;\n      end else begin\n        count_reg <= count_reg + 1;\n      end\n    end\n  end\n  \n  assign count = count_reg;\nendmodule",
+  "rightCode": "module lap(\n  input clk,\n  input rst,\n  input [3:0] limit,\n  output reg [3:0] count\n);\n\nalways @(posedge clk) if (rst) begin count<=0; end else begin count <= count>=limit ? 0 : count+1; end\nendmodule\n",
+  "clocked": true,
+  "inputs": [
+   [
+    "limit",
+    4
+   ]
+  ],
+  "outputs": [
+   [
+    "count",
+    4
+   ]
+  ],
+  "test": [
+   [
+    3
+   ],
+   [
+    3
+   ],
+   [
+    3
+   ],
+   [
+    3
+   ]
+  ],
+  "why": "It goes back to 0 only when count is already above limit, so it counts one too far: with a limit of 3 it goes 0, 1, 2, 3, 4. The test stopped just as it got to 3.",
+  "lines": [
+   13,
+   13
+  ],
+  "net": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"limit\",\"input\",[4,5,6,7]],[\"count\",\"output\",[8,9,10,11]]],[\"$_NOT_:A,Y\",\"$_AND_:A,B,Y\",\"$_NAND_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_DFF_P_:C,D,Q\"],[[0,9,12],[0,4,13],[0,6,14],[0,7,15],[1,8,13,16],[2,12,5,17],[2,16,17,18],[2,10,14,19],[3,12,5,20],[1,19,20,21],[3,10,14,22],[2,11,15,23],[1,22,23,24],[1,21,24,25],[2,18,25,26],[3,11,15,27],[2,22,27,28],[2,23,28,29],[1,26,29,30],[3,3,30,31],[4,8,31,32],[1,8,9,33],[5,8,9,34],[4,31,34,35],[1,10,33,36],[5,10,33,37],[4,31,37,38],[5,11,36,39],[4,31,39,40],[6,2,32,8],[6,2,35,9],[6,2,38,10],[6,2,40,11]]]",
+  "right": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"limit\",\"input\",[4,5,6,7]],[\"count\",\"output\",[8,9,10,11]]],[\"$_NOT_:A,Y\",\"$_NAND_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_DFF_P_:C,D,Q\"],[[0,8,12],[0,6,13],[0,9,14],[0,11,15],[1,5,14,16],[1,12,4,17],[1,16,17,18],[1,13,10,19],[2,5,14,20],[3,19,20,21],[1,18,21,22],[1,7,15,23],[2,13,10,24],[3,23,24,25],[1,22,25,26],[4,7,15,27],[4,3,27,28],[1,26,28,29],[4,8,29,30],[3,8,9,31],[5,8,9,32],[4,29,32,33],[3,10,31,34],[5,10,31,35],[4,29,35,36],[5,11,34,37],[4,29,37,38],[6,2,30,8],[6,2,33,9],[6,2,36,10],[6,2,38,11]]]",
+  "show": {
+   "rows": [
+    [
+     0
+    ],
+    [
+     0
+    ]
+   ],
+   "claim": {
+    "cycle": 1,
+    "output": 0
+   }
+  }
+ },
+ {
+  "id": "people",
+  "title": "a counter for the people in a room",
+  "model": "qwen3.5:4b",
+  "asked": "25 December 2026",
+  "ask": "Count the people in a room. In a cycle with enter at 1, someone comes in; in a cycle with leave at 1, someone goes out. One person can come in while another goes out. n is the number of people in the room after the cycle. It is 0 after reset, and never goes below 0 or above 15.\n\nEverything happens on the rising edge of clk. rst is a synchronous reset, active when it is 1.",
+  "code": "module people(\n  input clk,\n  input rst,\n  input enter,\n  input leave,\n  output [3:0] n\n);\n\nreg [3:0] n_reg;\n\nalways @(posedge clk or posedge rst) begin\n  if (rst) begin\n    n_reg <= 4'b0;\n  end else begin\n    if (enter) begin\n      n_reg <= n_reg + 1;\n    end\n    if (leave) begin\n      n_reg <= n_reg - 1;\n    end\n  end\nend\n\nassign n = n_reg;\n\nendmodule",
+  "rightCode": "module people(\n  input clk,\n  input rst,\n  input enter,\n  input leave,\n  output reg [3:0] n\n);\n\nalways @(posedge clk) if (rst) begin n<=0; end else begin if (enter && !leave && n!=15) n<=n+1; else if (leave && !enter && n!=0) n<=n-1; end\nendmodule\n",
+  "clocked": true,
+  "inputs": [
+   [
+    "enter",
+    1
+   ],
+   [
+    "leave",
+    1
+   ]
+  ],
+  "outputs": [
+   [
+    "n",
+    4
+   ]
+  ],
+  "test": [
+   [
+    1,
+    0
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    1
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ],
+  "why": "If one person comes in while another goes out, both ifs are true, and both assign n_reg. The last one wins, so the room loses someone who's still there. It also has no lowest or highest number: someone leaving an empty room makes it 15.",
+  "lines": [
+   15,
+   19
+  ],
+  "net": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"enter\",\"input\",[4]],[\"leave\",\"input\",[5]],[\"n\",\"output\",[6,7,8,9]]],[\"$_NOT_:A,Y\",\"$_OR_:A,B,Y\",\"$_XOR_:A,B,Y\",\"$_NAND_:A,B,Y\",\"$_MUX_:A,B,S,Y\",\"$_NOR_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_DFF_PP0_:C,D,Q,R\"],[[0,5,10],[1,4,5,11],[2,6,11,12],[3,7,5,13],[2,7,5,14],[3,6,14,15],[2,6,14,16],[4,7,16,11,17],[3,8,10,18],[5,8,10,19],[2,8,5,20],[6,13,15,21],[7,20,21,22],[4,8,22,11,23],[3,19,21,24],[1,15,18,25],[3,24,25,26],[3,11,26,27],[7,9,27,28],[8,2,12,6,3],[8,2,17,7,3],[8,2,23,8,3],[8,2,28,9,3]]]",
+  "right": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"enter\",\"input\",[4]],[\"leave\",\"input\",[5]],[\"n\",\"output\",[6,7,8,9]]],[\"$_NOT_:A,Y\",\"$_AND_:A,B,Y\",\"$_NAND_:A,B,Y\",\"$_NOR_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_MUX_:A,B,S,Y\",\"$_DFF_P_:C,D,Q\"],[[0,5,10],[1,10,4,11],[2,10,4,12],[1,7,6,13],[1,9,8,14],[2,13,14,15],[1,11,15,16],[2,11,15,17],[3,9,8,18],[3,7,6,19],[2,18,19,20],[2,5,20,21],[4,4,21,22],[2,17,22,23],[5,6,23,24],[3,3,24,25],[2,7,17,26],[6,12,16,7,27],[2,6,27,28],[5,6,27,29],[2,23,29,30],[3,7,23,31],[3,3,31,32],[1,30,32,33],[2,26,28,34],[1,8,17,35],[6,12,16,8,36],[2,34,36,37],[5,34,36,38],[2,23,38,39],[3,8,23,40],[3,3,40,41],[1,39,41,42],[6,17,22,37,43],[3,35,43,44],[2,9,44,45],[3,9,44,46],[3,3,46,47],[1,45,47,48],[7,2,25,6],[7,2,33,7],[7,2,42,8],[7,2,48,9]]]",
+  "show": {
+   "rows": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "claim": {
+    "cycle": 1,
     "output": 0
    }
   }

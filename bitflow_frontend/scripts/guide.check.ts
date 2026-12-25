@@ -47,7 +47,7 @@ const NO_TASK: [page: RegExp, why: string][] = [
   [/^\/core\/teach$/, "for teachers, who the guide isn't for yet"],
   [/^\/(email\/confirm|unsubscribe|reset-password|guardian\/)/, "opened from a link we send; Settings and privacy says what happens there"],
   [/^\/guide\//, "the guide itself"],
-  [/^\/(settings|studio|learn\/roadmap|famous-bugs)$/, "a way in to pages that have tasks"],
+  [/^\/(settings|studio|learn\/roadmap|famous-bugs|catch)$/, "a way in to pages that have tasks"],
   [/^\/(achievements|notifications)$/, "opened by a task in XP, streaks and leagues, and in Profile and community"],
   [/^\/(skills|interview\/mock\/|replay\/)/, "answers count against a clock there, or did: told in words in Interviews and credentials"],
   [/^\/(c|s|u|verify)\//, "somebody's own page: tasks lead to it from the profile, Explore and the Sandbox"],

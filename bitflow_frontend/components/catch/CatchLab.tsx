@@ -64,7 +64,7 @@ export default function CatchLab({ c, newest }: { c: Catch; newest: boolean }) {
           <p className="text-small text-ghost">{found ? `Caught in ${found.cycles} ${found.cycles === 1 ? word : `${word}s`}` : over ? "No tries left" : `${left} of ${TRIES} tries left`}</p>
         </div>
         <p className="mt-2 max-w-[66ch] text-body text-pretty text-pale">Set the inputs. The outputs are what its design really does. When one of them isn&apos;t what was asked for, press it.</p>
-        <div className="mt-5 overflow-x-auto rounded-xl border border-rim bg-pit/40 pb-3" tabIndex={0} role="region" aria-label="The test, cycle by cycle">
+        <div className="mt-5 overflow-x-auto rounded-xl border border-rim bg-pit/40 pb-3" tabIndex={0} role="region" aria-label={`The test, ${word} by ${word}`}>
           <table className="border-separate border-spacing-0 text-small">
             <thead><tr><th scope="col" className="sticky left-0 z-10 bg-pit px-4 py-2 text-left font-normal text-ghost">{Word}</th>{rows.map((_, t) => <th key={t} scope="col" className="min-w-[46px] py-2 text-center font-mono font-normal text-ghost">{t + 1}</th>)}</tr></thead>
             <tbody>

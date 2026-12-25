@@ -142,11 +142,11 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends yosys z3
           HEIST_FORMAL=1 npm run check -- heist.check
-          BUGS_SIM=1 npm run check -- famous-bugs.check      # the Verilog of the famous bugs, run beside the picture of it
+          BUGS_SIM=1 npm run check -- famous-bugs.check catch.check      # the Verilog of the famous bugs and of the AI's mistakes, run beside what the pages show
       - name: Board Lab (every starter synthesizes and fails a goal, both simulators agree, the ready-made benches run, every lesson runs the same once placed on a chip), Gate Sumo entries and Living Chip tiles with YoWASP
         run: |
           npm install --no-save --prefix "$RUNNER_TEMP/yw" @yowasp/yosys@0.52.893 @yowasp/nextpnr-ice40@0.7.519
-          YOWASP_YOSYS="$RUNNER_TEMP/yw/node_modules/@yowasp/yosys/gen/bundle.js" YOWASP_NEXTPNR="$RUNNER_TEMP/yw/node_modules/@yowasp/nextpnr-ice40/gen/bundle.js" npm run check -- lab.check lab-engine.check lab-bench.check lab-placed.check sumo.check chip-tile.check home-line.check
+          YOWASP_YOSYS="$RUNNER_TEMP/yw/node_modules/@yowasp/yosys/gen/bundle.js" YOWASP_NEXTPNR="$RUNNER_TEMP/yw/node_modules/@yowasp/nextpnr-ice40/gen/bundle.js" npm run check -- lab.check lab-engine.check lab-bench.check lab-placed.check sumo.check chip-tile.check home-line.check catch.check
 
   web:
     name: Frontend type-check + build
