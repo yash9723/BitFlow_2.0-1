@@ -11,7 +11,7 @@ export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
     id: "famous-bugs",
     kind: "feature",
-    publishedAt: "2027-01-05T23:00:00Z",
+    publishedAt: "2026-12-25T19:07:00Z",
     title: "Two bugs that made history, and you can fix them",
     body: `There's a new page: bitflowvlsi.com/famous-bugs
 
