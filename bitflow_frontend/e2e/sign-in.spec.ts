@@ -1,6 +1,6 @@
 /**
- * e2e/sign-in.spec.ts — signing up or out changes what a page shows. Pages such as a problem are one thing to a visitor and another to a
- * learner, and the app keeps pages in memory while you move around: neither may be shown the other's.
+ * e2e/sign-in.spec.ts — a page such as a problem is one thing to a visitor and another to a learner, and the app keeps pages in memory while
+ * you move around: someone who has just signed up must not be shown the visitor's page again. Signing out brings it back.
  */
 import { expect, test } from "@playwright/test";
 
