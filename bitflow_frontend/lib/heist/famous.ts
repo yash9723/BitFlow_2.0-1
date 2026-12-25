@@ -184,7 +184,7 @@ Your check has to hold for two different tables that are both right, and fail fo
 always @* assert(3*next <= 8*d && 3*next >= -8*d);
 \`\`\`
 
-One line. It never mentions a cell of the table, so it catches the empty ones, a digit in the wrong place, and slips nobody has made yet. Edelman makes the same point in his paper on the bug: people who believe that part of a table can't be reached don't write a test for it.
+One line. It never mentions a cell of the table, so it catches the empty ones, a digit in the wrong place, and slips nobody has made yet. Vaughan Pratt made the same point about this very bug: people who believe that part of a table can't be reached don't write a test for it.
 
 A property that holds before and after every step is called an **invariant**. It turns "we ran a trillion divisions" into "there's no division left to run".`,
   },

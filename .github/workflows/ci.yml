@@ -142,6 +142,7 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends yosys z3
           HEIST_FORMAL=1 npm run check -- heist.check
+          BUGS_SIM=1 npm run check -- famous-bugs.check      # the Verilog of the famous bugs, run beside the picture of it
       - name: Board Lab (every starter synthesizes and fails a goal, both simulators agree, the ready-made benches run, every lesson runs the same once placed on a chip), Gate Sumo entries and Living Chip tiles with YoWASP
         run: |
           npm install --no-save --prefix "$RUNNER_TEMP/yw" @yowasp/yosys@0.52.893 @yowasp/nextpnr-ice40@0.7.519

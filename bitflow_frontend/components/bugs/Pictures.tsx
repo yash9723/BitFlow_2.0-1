@@ -8,7 +8,7 @@ const FILL: Record<string, string> = { "2": "rgb(var(--bf-phosphor) / 0.6)", "1"
 export function TablePicture() {
   const w = 24, h = 900, d = divide(KNOWN[0].a, KNOWN[0].b), P = d.steps[d.hole].P;
   return (
-    <svg viewBox="0 118 384 220" role="img" aria-label="Part of the Pentium's table. The top band stops just short of the line it has to reach, and a red dot sits in the gap." className="block h-auto w-full max-w-[430px]">
+    <svg viewBox="0 118 384 220" role="img" aria-label="Part of the Pentium's table. The top band has to cover everything under a dashed line, and in every column it leaves out a corner. A red dot sits in one of them." className="block h-auto w-full max-w-[430px]">
       {RUNS.filter((r) => r.q > 0).map((r) => <rect key={`${r.D}:${r.from}`} x={(r.D - 16) * w} y={down(r.to + 1) * h} width={w - 1.5} height={((r.to - r.from + 1) / ROWS) * h} fill={FILL[r.q]} />)}
       <path d={edge(w, h, 1)} fill="none" stroke="rgb(var(--bf-pale))" strokeWidth={1.5} strokeDasharray="5 4" />
       <circle cx={(d.D - 16) * w + w / 2 - 0.75} cy={(down(P) - 0.5 / ROWS) * h} r={6} fill="rgb(var(--bf-danger))" stroke="rgb(var(--bf-bright))" strokeWidth={2} />

@@ -40,6 +40,7 @@ export default async function HeistPage() {
           by a formal checker (Yosys and Z3), not by a stored flag, so any correct answer counts. Hints cost points.
           The season ends {ends.toUTCString().slice(5, 16)}; writeups open when you solve a challenge, or for everyone then.
         </p>
+        <p className="mt-3 text-[14px] text-pale">These are made up. For two that really happened, see <Link href="/famous-bugs" className="text-info hover:underline">Bugs that made history</Link>.</p>
         {user ? (
           <p className="mt-4 font-term text-[12px] text-ghost">
             You: <span className="text-phosphor">{myPoints}</span> points · {mine.length} of {challenges.length} solved

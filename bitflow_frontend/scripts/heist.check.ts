@@ -109,6 +109,11 @@ if (process.env.HEIST_FORMAL === "1") {
 
   /** Cheats a design answer could try: steal the top module, or turn a free harness input into a driven output. */
   const attacks = (ch: (typeof CHALLENGES)[number]): [string, string][] => {
+    if (ch.kind === "proof" && ch.module) {        // the same two, on the one module people send
+      const steal = `${ch.starter}\nmodule hj_a(input x); endmodule\nmodule hj_b(input x); hj_a a(.x(x)); endmodule\nmodule hj_c(input x); hj_b b(.x(x)); endmodule\nmodule hj_d(input clk); reg q; hj_c c(.x(q)); always @* assert(1'b1); endmodule\n`;
+      const port = ch.id === "bug-pentium-fix" ? "p8" : "por_n";
+      return [["top hijack", steal], ...["0", "1"].map((v): [string, string] => { const pinned = ch.starter.replace(new RegExp(`\\binput(\\s+(?:signed\\s*)?(?:\\[\\d+:0\\]\\s*)?)${port}\\b`), `output$1${port}`).replace(/\);\n/, `);\n  assign ${port} = ${v};\n`); assert.notEqual(pinned, ch.starter); return [`${port} driven to ${v} from inside`, pinned]; })];
+    }
     if (ch.kind !== "patch" && ch.kind !== "consttime") return [];
     const hijack = `${ch.source}
 module hj_a(input x); endmodule

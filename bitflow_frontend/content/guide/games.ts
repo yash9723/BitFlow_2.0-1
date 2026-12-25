@@ -103,9 +103,9 @@ const chapter: Chapter = {
       id: "famous-bug", title: "Watch a famous chip bug happen", page: "/famous-bugs/pentium-division", who: "visitor", words: "pentium fdiv division intel nasa wire telescope history table remainder bugs that made history",
       why: "In 1994 Intel's newest chip got some divisions wrong. This is a divider with the same mistake, and you can see where it happens.",
       steps: [
-        { say: "The two numbers that made it famous are already here. Press **Divide**.", at: { role: "button", name: "Divide" }, do: "click", see: { text: "It should hold +2" }, shot: "after" },
+        { say: "Press **How it was found**. That's the division a mathematics professor noticed in 1994: 1 divided by a number near 824 billion.", at: { role: "button", name: "How it was found" }, do: "click", see: { text: "1.21265962489" }, shot: "after" },
         { say: "The first few digits are right. The red ones are wrong.", at: { text: "This chip says" } },
-        { say: "Every dot is what's left to divide, one step after another. Move **Step** back to see how it climbed into the empty row.", at: { role: "slider", name: "Step" } },
+        { say: "Every dot is what's left to divide, one step after another. The red one fell into an empty row. Move **Step** back to see how it got there.", at: { role: "slider", name: "Step" } },
         { say: "Now press **Two random numbers** as often as you like. It'll get them right: only about one division in 9 billion goes wrong, which is why nobody noticed.", at: { role: "button", name: "Two random numbers" }, do: "click" },
         { say: "Further down, **Now mend it** has three steps. You find a division of your own that fails, mend the table, and write the check that was missing.", at: { role: "heading", name: "Now mend it" } },
         { say: "Every step has a short text, the design, and a box for your answer. A solver judges it, as in Silicon Heist, and you need an account for that.", at: { role: "link", name: "Find another one" } },
