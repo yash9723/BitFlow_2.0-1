@@ -18,7 +18,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { SiteLinks } from "@/components/SiteFooter";
 import { useAuth } from "@/hooks/useAuth";
-import AsciiChips from "@/components/AsciiChips";
+import { First, LineBar } from "@/components/home/First";
+import { LineProvider } from "@/components/home/line";
 import WhenNear, { Waiting } from "@/components/home/WhenNear";
 import type { HomeTile } from "@/lib/chip/home";
 
@@ -201,7 +202,8 @@ export default function LandingPage({ facts, tiles }: { facts: HomeFacts; tiles:
   ].join(", ");
 
   return (
-    <main className="min-h-screen bg-void text-bright font-ui overflow-x-hidden selection:bg-phosphor/30">
+    <LineProvider>
+    <main className="min-h-screen bg-void text-bright font-ui overflow-x-clip selection:bg-phosphor/30">
       <nav className="relative z-20 grid grid-cols-[1fr_auto_1fr] items-center px-6 py-4 border-b border-rim/50 bg-void/80 backdrop-blur-md">
         <Link href="/" className={`justify-self-start flex items-center gap-2 ${FOCUS}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -213,40 +215,13 @@ export default function LandingPage({ facts, tiles }: { facts: HomeFacts; tiles:
             <Link key={link.label} href={link.href} className={`hover:text-bright transition-colors ${FOCUS}`}>{link.label}</Link>
           ))}
         </div>
-        <Link href="/login" className={`justify-self-end px-4 py-2 rounded-md border border-rim text-body text-pale hover:text-bright hover:border-muted transition-colors ${FOCUS}`}>
+        <Link href="/login" className={`col-start-3 justify-self-end px-4 py-2 rounded-md border border-rim text-body text-pale hover:text-bright hover:border-muted transition-colors ${FOCUS}`}>
           Sign in
         </Link>
       </nav>
 
-      {/* Hero: the claim, then the thing itself. Chips drift in the space to the right of the words and pass under the bench. */}
-      <div className="relative">
-        <AsciiChips className="absolute inset-0 opacity-25 [mask-image:linear-gradient(90deg,transparent_52%,black_76%)]" />
-        <section className={`relative z-10 ${WRAP} pt-10 md:pt-12 pb-20`}>
-          {/* One line from lg up, also in the fallback font: wrapping until the pixel font arrives would move the whole page. */}
-          <h1 className="font-pixel text-pixel-3 sm:text-pixel-4 lg:whitespace-nowrap text-bright">
-            {SITE_TAGLINE}.
-          </h1>
-          {/* Beside each other from lg up, so the running chip below is on a laptop's first screen. */}
-          <div className="mt-6 flex flex-col gap-x-12 gap-y-7 lg:flex-row lg:items-center lg:justify-between">
-            <p className="text-lead text-pretty text-pale max-w-[58ch]">
-              BitFlow is an online Verilog and SystemVerilog simulator and learning platform for RTL design,
-              verification and digital electronics: write, simulate and debug right in your browser, with nothing to install.
-            </p>
-            <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-3">
-              <Link href="/login?mode=register" className={PRIMARY}>Create a free account</Link>
-              <Link href="/lab/bench" className={`text-body ${LINK}`}>Write some Verilog without one</Link>
-            </div>
-          </div>
-          <div className="mt-10">
-            <Bench tiles={tiles} />
-            <p className="mt-4 text-body text-pretty text-ghost max-w-[78ch]">
-              That code, as a finished chip layout on SkyWater&apos;s 130 nm process. Each bar is a real logic cell in its real
-              place, and your browser is simulating all of them now.{" "}
-              <Link href="/chip" className={LINK}>See the whole chip</Link>
-            </p>
-          </div>
-        </section>
-      </div>
+      <First />
+      <LineBar />
 
       <section aria-labelledby="open-title" className={`${WRAP} py-20 border-t border-rim/60`}>
         <h2 id="open-title" className={H2}>Open any of these now, no account needed</h2>
@@ -362,5 +337,6 @@ export default function LandingPage({ facts, tiles }: { facts: HomeFacts; tiles:
         </div>
       </footer>
     </main>
+    </LineProvider>
   );
 }
