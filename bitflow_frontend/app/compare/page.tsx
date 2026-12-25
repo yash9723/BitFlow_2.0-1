@@ -2,7 +2,7 @@
 import Link from "next/link";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
-import { BEHIND, CHECKED, OURS, ROWS, SITES, type Fact, type Row } from "@/lib/compare";
+import { BEHIND, CHECKED, CHIPDEV, OURS, ROWS, SITES, type Fact, type Row } from "@/lib/compare";
 import { prisma } from "@/lib/prisma";
 import { SITE_URL, breadcrumbs, jsonLd, pageMeta } from "@/lib/site";
 
@@ -26,7 +26,7 @@ export default async function ComparePage() {
       <SiteHeader />
       <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12 md:px-10 md:pt-16">
         <h1 className="max-w-[20ch] font-pixel text-pixel-2 text-balance sm:text-pixel-3">Which Verilog site is right for you?</h1>
-        <p className="mt-6 max-w-[62ch] text-lead text-pretty text-pale">We make one of these, so read this with that in mind. Every fact about the others comes from their own pages, read on {day}, and links to where we found it.</p>
+        <p className="mt-6 max-w-[62ch] text-lead text-pretty text-pale">We make one of these, so read this with that in mind. What it says about the others comes from their own pages, read on {day}, and links to where we found it.</p>
 
         <section aria-labelledby="pick" className="mt-16">
           <h2 id="pick" className="font-pixel text-pixel-2">Start from what you need</h2>
@@ -75,7 +75,7 @@ export default async function ComparePage() {
           <section aria-labelledby="chipdev">
             <h2 id="chipdev" className="font-pixel text-pixel-2 text-balance">Did you use ChipDev?</h2>
             <div className="mt-7 max-w-[58ch] space-y-4 text-body text-pretty text-pale">
-              <p><a href="https://chipdev.io/" rel="nofollow noopener" className={LINK}>ChipDev has shut down.</a> If you were preparing for interviews there, this is what we have for that:</p>
+              <p><Said fact={CHIPDEV} /> If you were preparing for interviews there, this is what we have for that:</p>
               <ul className="list-disc space-y-2 pl-5 marker:text-ghost">
                 <li><Link href="/problems" className={LINK}>Problems</Link> graded by hidden tests. When you&apos;re wrong, it says which checks failed</li>
                 <li><Link href="/interview" className={LINK}>Mock interviews</Link> against the clock</li>
