@@ -1,27 +1,27 @@
 "use client";
 /**
- * components/HomePage.tsx — the landing page (mounted by app/page.tsx, which also owns its metadata and
- * structured data). Top to bottom: a finished chip tile running beside its Verilog, four things to open without an
- * account (each running here too), what you work with, the learning path, the Academy's topics as the pins of a
- * chip, questions, and the way in. A visitor's first button that isn't "sign up" must lead somewhere open to them.
- * The path and the questions come from lib/home-path.ts and lib/home-faq.ts, which also feed the page's
- * structured data, so keep rendering every item of both.
+ * components/HomePage.tsx — the landing page (mounted by app/page.tsx, which also owns its metadata and structured data). One line of
+ * Verilog paints the first screen (components/home/First.tsx) and stays at the top while the page goes down through it: as a waveform,
+ * as gates, as a finished chip, on a board. Then bigger things made of gates, where to start, questions, and the way in. Whatever a
+ * visitor is invited to open must be open to them without an account, unless the link says it needs one.
+ * The path and the questions come from lib/home-path.ts and lib/home-faq.ts, which also feed the page's structured data, so keep
+ * rendering every item of both.
  */
 
 import SocialLinks from "@/components/SocialLinks";
 import { HOME_FAQ } from "@/lib/home-faq";
 import { type HomeFacts, homePath } from "@/lib/home-path";
-import { SITE_TAGLINE } from "@/lib/site";
-import { useEffect, useState, type ReactNode } from "react";
+import { circuitOf, readLine } from "@/lib/home/line";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { SiteLinks } from "@/components/SiteFooter";
 import { useAuth } from "@/hooks/useAuth";
 import { First, LineBar } from "@/components/home/First";
-import { LineProvider } from "@/components/home/line";
+import { LineProvider, useLine } from "@/components/home/line";
+import Painter from "@/components/home/Painter";
 import WhenNear, { Waiting } from "@/components/home/WhenNear";
-import type { HomeTile } from "@/lib/chip/home";
 
 /** Only pages a visitor can open: the Sandbox and the Arena ask for an account. */
 const NAV_LINKS = [
@@ -38,73 +38,7 @@ const PRIMARY = `inline-block px-6 py-3 rounded-md bg-phosphor text-void text-bo
 
 const LINK = `text-pale underline underline-offset-4 decoration-rim hover:text-bright hover:decoration-phosphor transition-colors ${FOCUS}`;
 
-/* ── The bench: a short design, and the chip it became, running ─────────────────────────────────── */
-
-const CODE_TOKEN = /(\b(?:module|endmodule|input|output|reg|always|posedge|assign|if|else)\b|\b\d+\b)/;
-
-/** Verilog with its keywords and numbers picked out. */
-function Code({ source }: { source: string }) {
-  return (
-    <pre className="font-mono text-small leading-[1.7] text-pale overflow-x-auto">
-      <code>
-        {source.split(CODE_TOKEN).map((part, i) =>
-          i % 2 === 0 ? part : <span key={i} className={/^\d/.test(part) ? "text-warn" : "text-phosphor"}>{part}</span>,
-        )}
-      </code>
-    </pre>
-  );
-}
-
-function Bench({ tiles }: { tiles: HomeTile[] }) {
-  const [picked, setPicked] = useState(0);
-  const example = tiles[picked];
-  return (
-    // Dark in either site theme: the code and the chip are drawn for a dark panel.
-    <div data-theme="dark" className="rounded-lg border border-rim bg-pit text-bright overflow-hidden">
-      <div className="flex gap-1 border-b border-rim bg-shaft px-2 pt-2 overflow-x-auto">
-        {tiles.map((e, i) => (
-          <button
-            key={e.id}
-            type="button"
-            aria-pressed={i === picked}
-            onClick={() => setPicked(i)}
-            className={`shrink-0 px-4 py-2 rounded-t-md font-mono text-caption transition-colors ${FOCUS} ${
-              i === picked ? "bg-pit text-bright border border-rim border-b-pit -mb-px" : "text-ghost hover:text-bright border border-transparent"
-            }`}
-          >
-            {e.tab}
-          </button>
-        ))}
-      </div>
-      <div className="grid grid-cols-1 lg:grid-cols-[5fr_7fr]">
-        <div className="p-5 md:p-7 border-b lg:border-b-0 lg:border-r border-rim">
-          <Code source={example.code} />
-        </div>
-        <div className="p-5 md:p-7 flex min-h-[440px] items-center">
-          <LiveTile key={example.id} tile={example.tile} name={example.tab} start={example.start} tip={example.tip} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ── What you work with ────────────────────────────────────────────────────────────────────────── */
-const TOOLS = [
-  {
-    title: "A Verilog IDE in your browser",
-    body: "Write, compile and simulate without leaving the page. There is no Vivado or ModelSim to install: open a problem and start typing.",
-  },
-  {
-    title: "A waveform for every run",
-    body: "Each simulation produces a waveform you can step through, so you can inspect signals and find the cycle where things went wrong.",
-  },
-  {
-    title: "A path that builds on itself",
-    body: "From number systems to state machines, each Academy chapter leans on the one before it, with problems tied to every concept.",
-  },
-];
-
-/* ── The Academy's topics, as the eight pins of a chip (1 to 4 down the left, 5 to 8 up the right) ── */
+/* ── The Academy's topics ──────────────────────────────────────────────────────────────────────── */
 const TOPICS = [
   { title: "Number systems", tags: "binary, hex, BCD" },
   { title: "Boolean algebra", tags: "K-maps, SOP, POS" },
@@ -116,46 +50,14 @@ const TOPICS = [
   { title: "Timing", tags: "setup, hold, skew" },
 ];
 
-function Pin({ n, side }: { n: number; side: "left" | "right" }) {
-  const topic = TOPICS[n - 1];
-  return (
-    <li>
-      <Link
-        href="/academy"
-        className={`group flex items-center gap-3 ${side === "left" ? "md:flex-row-reverse md:text-right" : ""} ${FOCUS}`}
-      >
-        <span aria-hidden className="h-2.5 w-6 shrink-0 bg-phosphor-dim group-hover:bg-phosphor-glow transition-colors" />
-        <span className="font-mono text-caption text-dim w-4 shrink-0">{n}</span>
-        <span>
-          <span className="block text-lead text-bright group-hover:text-phosphor transition-colors">{topic.title}</span>
-          <span className="block text-small text-ghost">{topic.tags}</span>
-        </span>
-      </Link>
-    </li>
-  );
-}
-
-function Pinout({ chapters }: { chapters: number }) {
-  const pins = "flex flex-col justify-between gap-6 md:py-6";
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-y-6">
-      <ol className={pins}>{[1, 2, 3, 4].map((n) => <Pin key={n} n={n} side="left" />)}</ol>
-      <div aria-hidden className="hidden md:flex relative w-44 lg:w-56 flex-col items-center justify-center rounded-md border border-rim bg-shaft">
-        <span className="absolute top-0 left-1/2 -translate-x-1/2 h-4 w-8 rounded-b-full border border-t-0 border-rim bg-void" />
-        <span className="absolute top-5 left-4 h-2 w-2 rounded-full bg-warn" />
-        <span className="font-pixel text-pixel-2 text-pale">ACADEMY</span>
-        <span className="mt-2 font-mono text-caption text-dim">{chapters} chapters</span>
-      </div>
-      <ol start={5} className={`${pins} md:flex-col-reverse`}>{[5, 6, 7, 8].map((n) => <Pin key={n} n={n} side="right" />)}</ol>
-    </div>
-  );
-}
-
 /** Loaded on its own, so the page's first load doesn't carry the programs. The box keeps its place. */
 const CorePreview = dynamic(() => import("@/components/core/CorePreview"), { ssr: false, loading: () => <div className="aspect-[380/416] rounded-xl bg-[#14171c]" /> });
-const LiveTile = dynamic(() => import("@/components/home/LiveTile"), { ssr: false, loading: () => <p className="w-full text-center text-small text-ghost">Powering up the chip…</p> });
+const Chip = dynamic(() => import("@/components/home/Chip"), { ssr: false, loading: Waiting });
+const Gates = dynamic(() => import("@/components/home/Gates"), { ssr: false, loading: Waiting });
+const Waves = dynamic(() => import("@/components/home/Waves"), { ssr: false, loading: Waiting });
+const Picker = dynamic(() => import("@/components/home/Waves").then((m) => m.Picker), { ssr: false, loading: Waiting });
+const Board = dynamic(() => import("@/components/home/Board"), { ssr: false, loading: Waiting });
 const SumoPreview = dynamic(() => import("@/components/home/Previews").then((m) => m.SumoPreview), { ssr: false, loading: Waiting });
-const WavePreview = dynamic(() => import("@/components/home/Previews").then((m) => m.WavePreview), { ssr: false, loading: Waiting });
 
 /** A thing that's running, then what it is and the way in. */
 function Open({ className, title, children, href, link, live }: { className: string; title: string; children: ReactNode; href: string; link: string; live: ReactNode }) {
@@ -170,9 +72,74 @@ function Open({ className, title, children, href, link, live }: { className: str
 }
 
 const WRAP = "max-w-[1200px] mx-auto px-6 md:px-10";
-const H2 = "text-heading-sm md:text-heading text-balance text-bright";
+const H2 = "font-pixel text-pixel-2 text-balance text-bright sm:text-pixel-3";
 
-export default function LandingPage({ facts, tiles }: { facts: HomeFacts; tiles: HomeTile[] }) {
+/* ── The line, one level down at a time ────────────────────────────────────────────────────────── */
+
+/** One level: what it is in words, then the thing itself across the page. */
+function Level({ id, title, children, wide }: { id: string; title: ReactNode; children: ReactNode; wide: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className={`${WRAP} scroll-mt-20 py-16 md:py-20`}>
+      <div className="grid gap-x-14 gap-y-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end">
+        <h2 id={id} className={H2}>{title}</h2>
+        <div className="space-y-3 text-body text-pretty text-pale">{children}</div>
+      </div>
+      <div className="mt-10 md:mt-14">{wide}</div>
+    </section>
+  );
+}
+
+/** Everything here follows the line, so it can't be told in the page's own HTML; the words around it can. */
+function Levels() {
+  const { line, gates, rest, tap } = useLineGates();
+  return (
+    <div data-theme="dark" className="bg-void pb-8 text-bright">
+      {/* Stays at the top for as long as the page is about the line. */}
+      <LineBar />
+      <Level id="ticks" title="Every pixel is one tick of the clock"
+        wide={<div className="grid items-center gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"><WhenNear className="min-h-[230px]"><Picker /></WhenNear><WhenNear className="min-h-[232px]"><Waves /></WhenNear></div>}>
+        <p>x counts across, y counts down, and t moves on with every picture. This is the same line as a waveform, the way engineers read a circuit. Each run on BitFlow gives you one to step through.</p>
+        <p><Link href="/wave" className={LINK}>Solve today&apos;s wave</Link></p>
+      </Level>
+      <Level id="gates" title={<>That line is <span data-testid="line-gates" className="text-phosphor">{gates}</span> logic gates</>}
+        wide={<WhenNear className="min-h-[420px]"><Gates /></WhenNear>}>
+        <p>One row for each bit of the answer. A lit wire carries a 1 for the pixel you picked. Change the line and watch it turn into other gates. The other {rest} gates count x, y and t, and aren&apos;t drawn here.</p>
+        <p><Link href="/studio" className={LINK}>Draw your own circuit in the Studio</Link></p>
+      </Level>
+      <Level id="chip" title={tap ? "And this is it as a chip" : "This is one as a chip"}
+        wide={<WhenNear className="min-h-[640px]"><Chip /></WhenNear>}>
+        <p>Every bar is a real logic cell in its real place, slowed down so you can see it switch. Designs like this one share the Living Chip, and there&apos;s room on it for yours.</p>
+        <p className="flex flex-wrap gap-x-6 gap-y-2"><Link href="/chip" className={LINK}>See the whole chip</Link><Link href="/chip/how" className={LINK}>Watch us find one broken cell</Link></p>
+      </Level>
+      <Level id="board" title="Or put it on a board"
+        wide={<WhenNear className="aspect-[1100/734] sm:aspect-[1100/620]"><Board /></WhenNear>}>
+        <p>On the Bench your Verilog drives a screen, a speaker or a robot, all in the browser. The Board Lab starts you with one LED, and its lessons show how to put your design on a real FPGA board.</p>
+        <p className="flex flex-wrap gap-x-6 gap-y-2"><Link href={`/lab/bench?line=${encodeURIComponent(line)}`} className={LINK}>Open your line on the Bench</Link><Link href="/lab" className={LINK}>Start with one LED</Link></p>
+      </Level>
+    </div>
+  );
+}
+function useLineGates() { const { line, tap } = useLine(); return { line, tap, ...useMemo(() => { const r = readLine(line); if (!r.ok) return { gates: 0, rest: 0 }; const c = circuitOf(r.expr); return { gates: c.gates.length, rest: c.net.cells.filter((x) => !x.type.startsWith("$_DFF")).length - c.gates.length }; }, [line]) }; }
+
+/** The way in, on the visitor's own picture. */
+function Way() {
+  const { touched } = useLine();
+  return (
+    <section data-theme="dark" className="relative isolate flex min-h-[70svh] flex-col justify-end bg-void text-bright">
+      <div className="absolute inset-0 -z-10"><Painter again /></div>
+      <h2 className="mt-24 font-pixel text-pixel-3 sm:text-pixel-4 lg:text-pixel-6">
+        <span className="block w-fit bg-void pl-6 pr-7 pt-5 md:pl-10 lg:pr-9">{touched ? "You made this." : "One line did this."}</span>
+        <span className="block w-fit bg-void pl-6 pr-7 pt-2 md:pl-10 lg:pr-9">Now build more.</span>
+      </h2>
+      <div className="flex w-full flex-col gap-x-14 gap-y-6 bg-void px-6 pb-12 pt-8 md:px-10 lg:flex-row lg:items-center">
+        <p className="max-w-[52ch] text-lead text-pretty text-pale">A free account runs and grades your Verilog, saves your work and keeps your place. There&apos;s nothing to install.</p>
+        <Link href="/login?mode=register" className={`w-fit shrink-0 ${PRIMARY}`}>Create a free account</Link>
+      </div>
+    </section>
+  );
+}
+
+export default function LandingPage({ facts }: { facts: HomeFacts }) {
   const path = homePath(facts);
   const { user, loading } = useAuth();   // the full page renders while loading so crawlers and link previews see it
   const router = useRouter();
@@ -194,13 +161,6 @@ export default function LandingPage({ facts, tiles }: { facts: HomeFacts; tiles:
     );
   }
 
-  // Only counts that were read: the problem count needs the database.
-  const counts = [
-    ...(facts.problems ? [`${facts.problems} practice problems`] : []),
-    `${facts.chapters} Academy chapters`,
-    `${facts.lessons} Board Lab lessons`,
-  ].join(", ");
-
   return (
     <LineProvider>
     <main className="min-h-screen bg-void text-bright font-ui overflow-x-clip selection:bg-phosphor/30">
@@ -221,10 +181,10 @@ export default function LandingPage({ facts, tiles }: { facts: HomeFacts; tiles:
       </nav>
 
       <First />
-      <LineBar />
+      <Levels />
 
       <section aria-labelledby="open-title" className={`${WRAP} py-20 border-t border-rim/60`}>
-        <h2 id="open-title" className={H2}>Open any of these now, no account needed</h2>
+        <h2 id="open-title" className={H2}>Bigger things made of gates</h2>
         <div className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-x-12 gap-y-16">
           <Open className="lg:col-span-7" title="Two robots, each run by a circuit" href="/sumo" link="Build one and fight ours"
             live={<WhenNear className="min-h-[420px] sm:min-h-[505px]"><SumoPreview /></WhenNear>}>
@@ -236,62 +196,27 @@ export default function LandingPage({ facts, tiles }: { facts: HomeFacts; tiles:
             Snake in RISC-V assembly, on a processor that starts out as software. Each step of the track swaps in a piece
             of hardware you designed, down to the last gate.
           </Open>
-          <Open className="lg:col-span-7" title="Today&apos;s wave" href="/wave" link="Solve it"
-            live={<WhenNear className="min-h-[230px] lg:min-h-[292px]"><WavePreview /></WhenNear>}>
-            One line of Verilog draws y. You get six tries to find it, and everyone gets the same puzzle until midnight UTC.
-          </Open>
-          <Open className="lg:col-span-5" title="A bench with a screen, a speaker and a robot" href="/lab/bench" link="Run it"
-            live={
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src="/home/bench.webp" width={1100} height={734} loading="lazy" alt="A 3D FPGA board wired to a small screen showing coloured rings, and to a knob" className="w-full h-auto rounded-xl border border-rim" />
-            }>
-            Wire parts to your own ports and press run. Your Verilog becomes gates in the browser, and they draw every
-            pixel on that screen.
-          </Open>
         </div>
-      </section>
-
-      <section className={`${WRAP} py-20 grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-x-16 gap-y-8 border-t border-rim/60`}>
-        <div>
-          <h2 className={H2}>What you work with</h2>
-          <p className="mt-3 text-body text-ghost">{counts}.</p>
-        </div>
-        <dl className="divide-y divide-rim/60">
-          {TOOLS.map((tool) => (
-            <div key={tool.title} className="py-6 first:pt-0 last:pb-0 grid grid-cols-1 sm:grid-cols-[1fr_1.4fr] gap-x-10 gap-y-2">
-              <dt className="text-subhead text-bright">{tool.title}</dt>
-              <dd className="text-body text-ghost">{tool.body}</dd>
-            </div>
-          ))}
-        </dl>
       </section>
 
       {/* The path: where to start and where it leads. The same list is in the page's structured data (app/page.tsx). */}
-      <section aria-labelledby="path-title" className={`${WRAP} py-20 border-t border-rim/60`}>
-        <h2 id="path-title" className={H2}>From your first bit to a verified design</h2>
-        <ol className="mt-12 grid grid-cols-1 md:grid-cols-5">
+      <section aria-labelledby="path-title" className={`${WRAP} py-20 md:py-28 border-t border-rim/60`}>
+        <div className="grid gap-x-14 gap-y-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end">
+          <h2 id="path-title" className={H2}>Never written Verilog? Start here</h2>
+          <p className="text-body text-pretty text-pale">You don&apos;t need to know what a gate is. The Academy starts at what a bit is, and each step leans on the one before it.</p>
+        </div>
+        <ol className="mt-12 divide-y divide-rim/60 border-y border-rim/60">
           {path.map((step, i) => (
-            <li key={step.title} className="relative border-l md:border-l-0 md:border-t border-rim pl-6 md:pl-0 md:pr-6 pb-8 md:pb-0 md:pt-7">
-              <span aria-hidden className="absolute -left-[5px] top-0 md:left-0 md:-top-[5px] h-[9px] w-[9px] bg-phosphor" />
-              <Link href={step.href} className={`group block ${FOCUS}`}>
-                <span className="font-mono text-caption text-dim">{i + 1}</span>
-                <span className="block text-subhead text-bright mt-1 mb-2 group-hover:text-phosphor transition-colors">{step.title}</span>
-                <span className="block text-body text-ghost">{step.body}</span>
+            <li key={step.title}>
+              <Link href={step.href} className={`group grid gap-x-14 gap-y-2 py-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] ${FOCUS}`}>
+                <span className="flex items-baseline gap-4"><span className="w-4 font-mono text-small text-dim">{i + 1}</span><span className="text-heading-sm text-bright transition-colors group-hover:text-phosphor">{step.title}</span></span>
+                <span className="pl-8 text-body text-ghost lg:pl-0">{step.body}</span>
               </Link>
             </li>
           ))}
         </ol>
-        <p className="mt-10 text-body">
-          <Link href="/academy/roadmap" className={LINK}>
-            See the VLSI career roadmap
-          </Link>
-        </p>
-      </section>
-
-      <section aria-labelledby="topics-title" className={`${WRAP} py-20 border-t border-rim/60`}>
-        <h2 id="topics-title" className={H2}>What the Academy covers</h2>
-        <p className="mt-3 mb-10 text-body text-ghost max-w-[58ch]">Eight areas, in the order they build on each other. Every one opens the Academy.</p>
-        <Pinout chapters={facts.chapters} />
+        <p className="mt-8 max-w-[80ch] text-body leading-[1.9] text-ghost">In the Academy: {TOPICS.map((t, i) => <span key={t.title}>{i ? ", " : ""}<Link href="/academy" className={LINK}>{t.title.toLowerCase()}</Link> ({t.tags})</span>)}.{" "}
+          Or <Link href="/academy/roadmap" className={LINK}>see the VLSI career roadmap</Link>.</p>
       </section>
 
       {/* Questions people ask: the same list feeds the FAQPage data in app/page.tsx */}
@@ -310,13 +235,7 @@ export default function LandingPage({ facts, tiles }: { facts: HomeFacts; tiles:
         </div>
       </section>
 
-      <section className={`${WRAP} py-24 border-t border-rim/60`}>
-        <h2 className="font-pixel text-pixel-3 sm:text-pixel-4 text-bright max-w-[14ch]">Ready to compile your first design?</h2>
-        <p className="mt-6 mb-8 text-lead text-pretty text-pale max-w-[52ch]">
-          Make an account and write Verilog in your browser. There is nothing to install and nothing to wait for.
-        </p>
-        <Link href="/login?mode=register" className={PRIMARY}>Create a free account</Link>
-      </section>
+      <Way />
 
       <footer className="border-t border-rim/50">
         <div className={`${WRAP} py-12 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-10`}>

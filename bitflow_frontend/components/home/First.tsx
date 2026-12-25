@@ -49,7 +49,7 @@ export function First() {
             </p>
             <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-3">
               <Link href="/login?mode=register" className={`inline-block rounded-md bg-phosphor px-6 py-3 text-body font-semibold text-void transition-colors hover:bg-phosphor-glow ${FOCUS}`}>Create a free account</Link>
-              <Link href="/lab/bench" className={`text-body text-pale underline decoration-rim underline-offset-4 transition-colors hover:text-bright hover:decoration-phosphor ${FOCUS}`}>Open the Bench without one</Link>
+              <Link href={`/lab/bench?line=${encodeURIComponent(line)}`} className={`text-body text-pale underline decoration-rim underline-offset-4 transition-colors hover:text-bright hover:decoration-phosphor ${FOCUS}`}>Open it on the Bench without one</Link>
             </div>
           </div>
           {whole && <pre className="mt-6 overflow-x-auto rounded-md border border-rim bg-pit p-5 font-mono text-small leading-[1.7] text-pale">{moduleOf(line)}</pre>}
@@ -64,7 +64,7 @@ export function LineBar() {
     <div data-theme="dark" className="sticky top-0 z-30 border-y border-rim bg-void text-bright">
       <div className="mx-auto flex max-w-[1200px] items-center gap-6 px-6 py-3 md:px-10">
         <div className="min-w-0 flex-1"><LineBox id="line-bar" small /></div>
-        <div className="hidden h-[54px] w-[96px] shrink-0 overflow-hidden rounded sm:block"><Painter /></div>
+        <div className="hidden h-[54px] w-[96px] shrink-0 overflow-hidden rounded sm:block"><Painter again /></div>
       </div>
     </div>
   );

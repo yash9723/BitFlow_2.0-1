@@ -8,9 +8,9 @@ const chapter: Chapter = {
     {
       id: "look-around", title: "Look around without an account", page: "/", who: "visitor", words: "try demo free visitor guest",
       steps: [
-        { say: "The chip on the front page is real code, running as a finished layout. Press an input and it counts in bigger steps.", at: { role: "switch", name: "in[0]" }, do: "click", shot: "after" },
-        { say: "Further down are four things anyone can open: robots to fight, a CPU to build, a daily puzzle, and a bench with a screen and a speaker.", at: { role: "heading", name: "Open any of these now, no account needed" } },
-        { say: "Try today's puzzle. You guess the line of Verilog that draws a wave.", at: { role: "link", name: "Solve it" }, do: "click", see: { role: "heading", name: "Wave of the Day" }, shot: true },
+        { say: "One line of Verilog paints the front page, running as logic gates in your browser. Press **&** and the picture changes.", at: { role: "button", name: "x AND y" }, do: "click", shot: "after" },
+        { say: "Or type a line of your own with x, y and t. Everything further down follows it: the waveform, the gates and the board. After those come robots to fight and a CPU to build.", at: { role: "textbox", name: "The line of Verilog" }, do: { fill: "(x > y ? x - y : y - x) + t" } },
+        { say: "Try today's puzzle. You guess the line of Verilog that draws a wave.", at: { role: "link", name: "Solve today's wave" }, do: "click", see: { role: "heading", name: "Wave of the Day" }, shot: true },
       ],
       trouble: [{ q: "What needs an account?", a: "The Sandbox, solving problems, contests, and anything that's saved: projects, progress, XP and certificates. Accounts are free." }],
     },

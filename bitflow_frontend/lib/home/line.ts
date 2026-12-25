@@ -11,6 +11,8 @@ export const W = 160, H = 90, MAX_CHARS = 60;
 /** The operators a tap can put between x and y. Each of these lines has a finished layout. */
 export const TAPS = ["^", "&", "|", "+", "-"] as const;
 export type Tap = (typeof TAPS)[number];
+/** Each tap's file in layout/tiles/home, and its layout in lib/home/lines.json (scripts/make-home-lines.ts). */
+export const FILES: Record<Tap, string> = { "^": "xor", "&": "and", "|": "or", "+": "add", "-": "sub" };
 export const lineOf = (op: Tap) => `(x ${op} y) + t`;
 export const FIRST = lineOf("^");
 const NAMES: Widths = { x: 8, y: 8, t: 8 };

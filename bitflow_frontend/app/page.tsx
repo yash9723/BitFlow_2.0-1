@@ -2,7 +2,6 @@
 
 import HomePage from "@/components/HomePage";
 import { ACADEMY_TOPIC_META } from "@/lib/academy-meta";
-import { HOME_TILES } from "@/lib/chip/home";
 import { HOME_FAQ } from "@/lib/home-faq";
 import { type HomeFacts, homePath } from "@/lib/home-path";
 import { LESSONS } from "@/lib/lab/lessons";
@@ -51,7 +50,7 @@ export default async function Page() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(schemaFor(facts)) }} />
-      <HomePage facts={facts} tiles={HOME_TILES} />
+      <HomePage facts={facts} />
     </>
   );
 }

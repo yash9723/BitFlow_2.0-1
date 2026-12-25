@@ -1,7 +1,7 @@
 /** app/lab/bench/page.tsx — a bench of your own: parts, wires and your Verilog (components/lab/LabBench.tsx). Public; saving needs an account. */
 import type { Metadata } from "next";
 import Link from "next/link";
-import LabBench from "@/components/lab/LabBench";
+import Bench from "@/components/lab/BenchPage";
 import { SITE_URL, breadcrumbs, jsonLd, pageMeta } from "@/lib/site";
 
 const DESCRIPTION = "Wire a video screen, a speaker, a robot, a keypad or an LED matrix to your own Verilog on a 3D workbench. Your design becomes real gates in the browser and drives every part, with a logic analyser to clip on.";
@@ -17,7 +17,7 @@ export default function BenchPage() {
         <h1 className="font-serif text-[26px] sm:text-[30px] text-bright leading-tight">The Bench</h1>
         <p className="text-[14px] text-ghost leading-relaxed">A table, a box of parts and your Verilog. Put a screen, a speaker or a robot on the bench, wire it to your ports, and press run. Every pixel, note and turn of a wheel comes from your own gates.</p>
       </header>
-      <LabBench />
+      <Bench />
     </div>
   );
 }
