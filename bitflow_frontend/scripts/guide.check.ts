@@ -39,7 +39,7 @@ for (const c of CHAPTERS) {
 }
 /** Pages with no task yet, and why. A new page needs a task or a line here. */
 const NO_TASK: [page: RegExp, why: string][] = [
-  [/^\/(privacy|terms|about|socials|contact|announcements|lab\/credits)$/, "pages to read, with nothing to do"],
+  [/^\/(privacy|terms|about|socials|contact|announcements|compare|lab\/credits)$/, "pages to read, with nothing to do"],
   [/^\/admin(\/|$)/, "only for our own team"],
   [/^\/checks\//, "a report: a task in Checks for your repository opens one"],
   [/^\/embed\//, "only inside other people's pages"],
