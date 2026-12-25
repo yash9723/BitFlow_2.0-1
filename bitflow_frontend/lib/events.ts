@@ -14,6 +14,6 @@ export async function countPath(path: string): Promise<number> {
 }
 
 export type ProductEvent = "signup" | "invite-accepted" | "publish" | "star" | "follow" | "email-verified"
-  | "core-play" | "core-own-part" | "core-own-cpu";   // /core (app/api/core/event)
+  | "core-play" | "core-own-part" | "core-own-cpu" | "live-play";   // /core and /live (app/api/core/event)
 export const EVENT_PREFIX = "/events#";
 export const countEvent = (name: ProductEvent) => countPath(EVENT_PREFIX + name).then(() => undefined);

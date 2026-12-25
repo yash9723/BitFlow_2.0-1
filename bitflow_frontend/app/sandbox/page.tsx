@@ -119,6 +119,7 @@ const BoardPanel = dynamic(() => import("@/components/BoardPanel"), { ssr: false
 const SynthesisPanel = dynamic(() => import("@/components/SynthesisPanel"), { ssr: false });
 const CoveragePanel = dynamic(() => import("@/components/CoveragePanel"), { ssr: false });
 const AsicPanel = dynamic(() => import("@/components/AsicPanel"), { ssr: false });
+const LivePane = dynamic(() => import("@/components/live/LivePane"), { ssr: false });
 const LabReport      = dynamic(() => import("@/components/LabReport"), { ssr: false });
 const AIAssistantPanel = dynamic(() => import("@/components/AIAssistantPanel"), { ssr: false });
 const TimeTravel = dynamic(() => import("@/components/debug/TimeTravel"), { ssr: false });
@@ -460,6 +461,7 @@ function SandboxContent() {
   useEffect(() => { if (!aiTouched.current) setIsAIOpen(prefs.aiOpen); }, [prefs.aiOpen]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [synthOpen, setSynthOpen] = useState(false);
+  const [livePane, setLivePane] = useState(false), liveOn = livePane && designLanguage === "verilog";   // the live chip in the testbench's place
   const [asicOpen, setAsicOpen] = useState(false);
   // Cross-probing with the schematic: Yosys sees one combined design.v; map its lines to and from the files.
   const synthProject = useMemo(() => combineDesign(designCode, extraFiles), [designCode, extraFiles]);
@@ -964,14 +966,19 @@ function SandboxContent() {
            * min-w-0: same as left panel — prevents Monaco overflow.
            */}
           <div className="flex flex-col flex-1 overflow-hidden min-w-0">
-            <EditorTab filename={tbFile} sublabel={testbenchLanguage === "python" ? "cocotb testbench" : "Testbench"}
-              action={testbenchLanguage === "verilog" && designLanguage === "verilog" && (
-                <button onClick={generateTb} disabled={isRunning} title="Write a self-checking testbench for the top module of design.v"
+            <EditorTab filename={liveOn ? "Live chip" : tbFile} sublabel={liveOn ? "" : testbenchLanguage === "python" ? "cocotb testbench" : "Testbench"}
+              action={designLanguage === "verilog" && <>
+                <button onClick={() => setLivePane(!livePane)} aria-pressed={liveOn} title="A chip that follows your design as you type"
+                        className={`px-2 py-0.5 rounded border normal-case tracking-normal ${liveOn ? "border-phosphor/60 text-phosphor" : "border-rim text-ghost hover:text-phosphor hover:border-phosphor/50"}`}>
+                  {liveOn ? "Back to the testbench" : "Live chip"}
+                </button>
+                {testbenchLanguage === "verilog" && !liveOn && <button onClick={generateTb} disabled={isRunning} title="Write a self-checking testbench for the top module of design.v"
                         className="px-2 py-0.5 rounded border border-rim text-ghost hover:text-phosphor hover:border-phosphor/50 disabled:opacity-40 normal-case tracking-normal">
                   Generate testbench
-                </button>
-              )} />
-            <div className="flex-1 min-h-0">
+                </button>}
+              </>} />
+            {liveOn && <div className="flex-1 min-h-0"><LivePane design={projectDesign} where={(n) => { const at = synthProject.locate(n); return `${at.file}, line ${at.line}`; }} onLayOut={() => setAsicOpen(true)} /></div>}
+            <div className={liveOn ? "hidden" : "flex-1 min-h-0"}>
               <Editor
                 value={testbenchCode}
                 onChange={setTestbenchCode}

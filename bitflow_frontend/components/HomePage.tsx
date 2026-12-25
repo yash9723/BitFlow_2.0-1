@@ -107,10 +107,10 @@ function Levels() {
         <p>One row for each bit of the answer. A lit wire carries a 1 for the pixel you picked. Change the line and watch it turn into other gates. The other {rest} gates count x, y and t, and aren&apos;t drawn here.</p>
         <p><Link href="/studio" className={LINK}>Draw your own circuit in the Studio</Link></p>
       </Level>
-      <Level id="chip" title={tap ? "And this is it as a chip" : "This is one as a chip"}
+      <Level id="chip" title={tap ? "And this is it as a chip" : "And as a chip"}
         wide={<WhenNear className="min-h-[640px]"><Chip /></WhenNear>}>
         <p>Every bar is a real logic cell in its real place, slowed down so you can see it switch. Designs like this one share the Living Chip, and there&apos;s room on it for yours.</p>
-        <p className="flex flex-wrap gap-x-6 gap-y-2"><Link href="/chip" className={LINK}>See the whole chip</Link><Link href="/chip/how" className={LINK}>Watch us find one broken cell</Link></p>
+        <p className="flex flex-wrap gap-x-6 gap-y-2"><Link href="/live" className={LINK}>Type Verilog, get a chip</Link><Link href="/chip" className={LINK}>See the whole chip</Link><Link href="/chip/how" className={LINK}>Watch us find one broken cell</Link></p>
       </Level>
       <Level id="board" title="Or put it on a board"
         wide={<WhenNear className="aspect-[1100/734] sm:aspect-[1100/620]"><Board /></WhenNear>}>

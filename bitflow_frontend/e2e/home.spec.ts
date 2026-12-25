@@ -19,8 +19,8 @@ test("changing the line changes the picture and every section under it", async (
   await page.getByRole("heading", { name: "Every pixel is one tick of the clock" }).scrollIntoViewIfNeeded(); await page.getByRole("group", { name: /Pick a pixel/ }).focus(); await page.keyboard.press("ArrowLeft"); await expect(page.getByText("x 100, y 37")).toBeVisible();
   await expect(page.getByRole("img", { name: /^16 clock ticks from x 100\./ })).toBeVisible();
   await page.getByRole("heading", { name: /logic gates$/ }).scrollIntoViewIfNeeded(); await expect(page.getByRole("img", { name: new RegExp(`^${typed} gates\\. At x 100, y 37`) })).toBeVisible();
-  await page.getByRole("heading", { name: "This is one as a chip" }).scrollIntoViewIfNeeded(); await expect(page.getByText("nobody has laid it out yet")).toBeVisible();
-  await page.locator("#line-bar").fill("(x - y) + t"); await expect(line).toHaveValue("(x - y) + t"); await expect(page.getByText("nobody has laid it out yet")).toHaveCount(0); await expect(page.getByRole("img", { name: /^The finished layout of out <= \(x - y\) \+ t/ })).toBeVisible();
+  await page.getByRole("heading", { name: "And as a chip" }).scrollIntoViewIfNeeded(); await expect(page.getByText("Nobody has laid your own line out yet")).toBeVisible();
+  await page.locator("#line-bar").fill("(x - y) + t"); await expect(line).toHaveValue("(x - y) + t"); await expect(page.getByText("Nobody has laid your own line out yet")).toHaveCount(0); await expect(page.getByRole("img", { name: /^The finished layout of out <= \(x - y\) \+ t/ })).toBeVisible();
 });
 
 test("the finished chip draws what the line says", async ({ page }) => {
