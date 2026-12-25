@@ -191,7 +191,7 @@ export async function picture(what: readonly string[]): Promise<ReactElement | n
   if (kind === "famous-bugs" && b === undefined) {
     if (a === undefined) return beside("Bugs that made history", "The Pentium that got divisions wrong, and the NASA telescope that failed as it was switched on. Break them, mend them, and prove it.", tableSvg());
     if (a === "pentium-division") return beside("The $475 million division", "Type two numbers, and watch a remainder fall through the gap in the Pentium's table.", tableSvg());
-    if (a === "wire-telescope") return beside("The telescope that lost its cover", "Its reset was waiting for a clock that hadn't started yet. Switch it on and see how often the cover goes.", wakeSvg());
+    if (a === "wire-telescope") return beside("The telescope that lost its cover", "Its reset was waiting for a clock that hadn't started. Switch it on and see.", wakeSvg());
   }
   if (kind === "catch" && a === undefined) return beside("Catch the AI", "It wrote this Verilog. It builds, it passes the obvious test, and it's wrong. Can you find the inputs that show it?", catchSvg());
   if (kind === "wave" && b === undefined) return wave(a === undefined ? today() : /^\d{1,5}$/.test(a) ? Number(a) : 0);
