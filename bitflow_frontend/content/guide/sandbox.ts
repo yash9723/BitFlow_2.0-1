@@ -144,6 +144,28 @@ const chapter: Chapter = {
       ],
     },
     {
+      id: "live-chip", title: "Watch your code become a chip", page: "/live", who: "visitor", words: "live chip layout place route cells wires sky130 try",
+      why: "The live chip lays your design out again after every change, so you can see what a line of code costs in cells and wires.",
+      steps: [
+        { say: "The page opens on a small design that's already a chip, and running: it works out Fibonacci numbers. Every bar is a real cell. It flashes when its output changes.", at: { role: "img", name: "The chip of fibonacci" }, shot: true, wide: 1100 },
+        { say: "Pick another design under **Start from**, or type your own. The tools download the first time, about 6 MB.", at: { role: "combobox", name: "Start from" }, do: { choose: "Rule 90" }, see: { role: "img", name: "The chip of rule90" }, shot: "after", wide: 1100 },
+        { say: "Press **One clock tick** to stop it and follow it one step at a time. **Run** starts it again.", at: { role: "button", name: "One clock tick" }, do: "click" },
+        { say: "Press **Copy a link to this** to show somebody. The code travels inside the link and isn't sent to us.", at: { role: "button", name: "Copy a link to this" } },
+      ],
+      trouble: [
+        { q: "It stopped letting me type.", a: "Without an account you get five minutes. Your code is kept: create a free account and it opens in the Sandbox." },
+        { q: "Is this the chip a factory would make?", a: "No. It's laid out by simplified rules, so you can see the idea at once. For a layout that's checked against the factory's rules, see [Turn it into a chip](#chip-numbers)." },
+      ],
+    },
+    {
+      id: "live-chip-beside-your-code", title: "Watch a chip follow your code", page: "/sandbox", who: "learner", words: "live chip layout place route cells wires",
+      steps: [
+        { say: "Press **Live chip**, above the testbench. The chip of your design takes the testbench's place. The tools download the first time, about 6 MB.", at: { role: "button", name: "Live chip" }, do: "click", see: { role: "img", name: "The chip of" }, shot: "after", wide: 1100 },
+        { say: "Type in your design, and the chip follows a moment later. If a line has a mistake, the last good chip stays and the line is named below it.", at: { role: "tab", name: "design.v" } },
+        { say: "Press **Back to the testbench** when you're done.", at: { role: "button", name: "Back to the testbench" }, do: "click", see: { role: "button", name: "Generate testbench" } },
+      ],
+    },
+    {
       id: "chip-numbers", title: "Turn it into a chip", page: "/sandbox", who: "learner", server: true, words: "asic layout gds sky130 area timing fmax power tapeout openroad",
       steps: [
         { say: "Press **ASIC**. It builds your design from the cells of a real process, SkyWater's 130 nm.", at: { role: "button", name: "ASIC" }, do: "click", see: { role: "region", name: "Summary" } },

@@ -20,6 +20,10 @@ export const STUDIO_TOOLS: StudioTool[] = [
     blurb: "Two minutes, one waveform, one line of Verilog. Work out which circuit made the output, in six tries and as few gates as you can. A new one every day, no account needed.",
   },
   {
+    href: "/live", title: "The live chip", icon: "▤",
+    blurb: "Type Verilog and a chip lays itself out beside it: real SkyWater cells, wired up and running, a moment after every change. It all happens in your browser, and you can try it without an account.",
+  },
+  {
     href: "/chip", title: "The Living Chip", icon: "▦",
     blurb: "One shared chip where every tile is somebody's design, laid out for real and running live. Zoom in until you can watch single logic cells switch, then add a tile of your own.",
   },

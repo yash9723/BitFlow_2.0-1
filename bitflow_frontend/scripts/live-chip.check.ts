@@ -5,13 +5,17 @@
  *                                                                      the laid-out cells against the Verilog for 20,000 cycles each.
  *                                                                      Every second one starts from the chip of the same code before an edit.
  */
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { CELLS, pinsOf, toNet, widthOf } from "@/lib/chip/tile";
 import { compile } from "@/lib/core/compile";
 import { layOut, type LiveChip } from "@/lib/live/chip";
 import { faultsIn } from "@/lib/live/check";
+import { EXAMPLES, START, fromHash, toHash } from "@/lib/live/code";
 import { SHAPES, dice } from "@/lib/live/grid";
 import { toCells, type Mapped } from "@/lib/live/map";
+import first from "@/lib/live/start.json";
 import { synthesize, type RunYosys } from "@/lib/synth/run";
 
 const CYCLES = 20_000, fail = (what: string) => { console.error("✗", what); process.exitCode = 1; };
@@ -63,6 +67,11 @@ async function main() {
   const c = layOut(netlist(5), 0.1), long = [...c.raw.entries()].filter(([, p]) => p.length > 8), cut = new Map(c.raw).set(long[0][0], long[0][1].slice(0, -4)), touch = new Map(c.raw).set(long[1][0], [...long[1][1], ...long[2][1].slice(0, 2)]), over = { x: c.at.x.slice(), row: c.at.row.slice() }; over.x[0] = over.x[1]; over.row[0] = over.row[1];
   if (!faultsIn(c.job, c.at, cut).length || !faultsIn(c.job, c.at, touch).length || !faultsIn(c.job, over, c.raw).length) fail("the judge missed a chip broken on purpose");
   console.log(`✓ ${wired} of 60 made-up netlists (${cells} cells) placed and wired with nothing touching, ${((Date.now() - t) / 1000).toFixed(1)} s`);
+  // the examples: none is a problem's answer, as far as its name and its problem's go; and the chip the page opens on is the first one's
+  const problems = readFileSync(join(__dirname, "../prisma/seed.ts"), "utf8") + readdirSync(join(__dirname, "../prisma"), { recursive: true }).map(String).filter((f) => /\.ts$/.test(f)).map((f) => readFileSync(join(__dirname, "../prisma", f), "utf8")).join("\n");
+  for (const e of EXAMPLES) { const top = /module (\w+)/.exec(e.code)![1]; if (new RegExp(`(slug|title): *["'][^"']*${top.replace(/\d+$/, "")}`, "i").test(problems)) fail(`the example ${e.name} is one of our problems`); }
+  if (EXAMPLES[0].code !== START || !Object.keys(first.io).every((p) => START.includes(p))) fail("lib/live/start.json isn't the first example: run scripts/make-live-start.ts");
+  const again = await fromHash(await toHash(EXAMPLES[3].code)); if (again !== EXAMPLES[3].code || (await fromHash("#v=!!")) !== null || (await fromHash("#v=AAAA")) !== null) fail("a share link doesn't bring its code back, or takes nonsense");
   if (!bundle) return;
   const run = (await import(pathToFileURL(bundle).href)).runYosys as RunYosys; let good = 0, refused = 0, done = 0, most = 0, edits = 0, carried = 0; const wrong: string[] = [], why = new Map<string, number>();
   for (let s = Number(part) + 1; s <= Number(count); s += Number(of)) {

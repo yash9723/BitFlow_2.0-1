@@ -7,7 +7,7 @@ import { getSessionUser } from "@/lib/auth-utils";
 import { METAL } from "@/lib/live/draw";
 import { pageMeta } from "@/lib/site";
 
-export const metadata = pageMeta("/live", "The live chip: type Verilog and watch it become a chip", "Type Verilog and a chip lays itself out beside it: real SkyWater cells, wired up and running in your browser, a moment after every change.");
+export const metadata = pageMeta("/live", "The live chip: type Verilog and watch it become a chip", "Type Verilog and a chip lays itself out beside it: real SkyWater cells, wired up and running in your browser, a moment after every change.", "/share/live");
 const LINK = "text-pale underline decoration-rim underline-offset-4 transition-colors hover:text-bright hover:decoration-phosphor focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor";
 const swatch = (c: string) => <span aria-hidden className="mr-2 inline-block h-2.5 w-5 align-middle" style={{ background: c }} />;
 

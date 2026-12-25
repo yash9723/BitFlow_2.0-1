@@ -15,6 +15,10 @@ import { PITCH_UM } from "@/lib/chip/draw";
 import { racer } from "@/lib/core/league-server";
 import { Machine, PartsCore, SIDE } from "@/lib/core/machine";
 import { PROGRAMS } from "@/lib/core/programs";
+import { CONTACT, METAL } from "@/lib/live/draw";
+import { runLive } from "@/lib/live/run";
+import first from "@/lib/live/start.json";
+import type { Shown } from "@/lib/live/worker";
 import { counting, programsOf } from "@/lib/core/season";
 import { assemble } from "@/lib/riscv/asm";
 import { RIM, RING, ROBOT, replay } from "@/lib/sumo/ring";
@@ -57,6 +61,15 @@ export function tilesSvg(tiles: { tile: Tile; col: number; row: number }[], pad:
     return rect(ox, top - TILE_UM, TILE_UM, TILE_UM, FLOOR) + tile.cells.map(([kind, drive, x, y], i) => rect(ox + x, top - y - ROW_UM, Math.max(0.6, widthOf(kind, drive) - 0.3), ROW_UM - 0.4, lit.has(i) ? `rgb(${GLOW})` : paintOf(kind, clock.has(i)))).join("");
   }).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="630" height="630" viewBox="${(w - side) / 2} ${(h - side) / 2} ${side} ${side}">${cells}</svg>`;
+}
+/** The chip /live opens on, with its wires, and the cells that switched last lit. */
+export function liveSvg(): string {
+  const { tile } = first as unknown as Shown, run = runLive({ ...first, from: [], name: "" } as unknown as Shown), lit = new Set<number>(), side = Math.max(tile.w, tile.h) + 4, w = first.wires;
+  for (const p of run.inputs) if (!p.reset) run.set(p.name, 1); for (let k = 0; k < 48; k++) { run.step(); lit.clear(); run.changed((i) => lit.add(i)); }
+  const cells = tile.cells.map(([kind, drive, x, y], i) => rect(x + 0.08, tile.h - y - ROW_UM + 0.08, widthOf(kind, drive) - 0.16, ROW_UM - 0.16, lit.has(i) ? `rgb(${GLOW})` : paintOf(kind, false))).join("");
+  const lines = METAL.map((c, l) => { let d = ""; for (let i = 0; i < w.length; i += 6) if (w[i + 1] === l) d += `M${w[i + 2]} ${(tile.h - w[i + 3]).toFixed(2)}L${w[i + 4]} ${(tile.h - w[i + 5]).toFixed(2)}`; return `<path d="${d}" stroke="${c}" stroke-width="0.14" stroke-linecap="round" fill="none"/>`; }).join("");
+  let dots = ""; for (let i = 0; i < w.length; i += 6) if (w[i + 1] === CONTACT) dots += rect(w[i + 2] - 0.13, tile.h - w[i + 3] - 0.13, 0.26, 0.26, "rgba(255,255,255,.3)");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="630" height="630" viewBox="${(tile.w - side) / 2} ${(tile.h - side) / 2} ${side} ${side}">${rect(0, 0, tile.w, tile.h, FLOOR)}${cells}${lines}${dots}</svg>`;
 }
 /** ponytail: a picture holds this many tiles, from the middle out; a drawing of thousands of cells takes a server seconds. */
 const TILES = 36;
@@ -155,6 +168,7 @@ export async function picture(what: readonly string[]): Promise<ReactElement | n
   if (kind === "sumo" && a && b) return sumo(a, b);
   if (kind === "race" && a && b) return race(a, b);
   if (kind === "core" && a === undefined) return core();
+  if (kind === "live" && a === undefined) return beside("Type Verilog, get a chip", "Change a line, and its cells find their places, get wired up and start running. In your browser, on real SkyWater cells.", liveSvg());
   if (kind === "wave" && b === undefined) return wave(a === undefined ? today() : /^\d{1,5}$/.test(a) ? Number(a) : 0);
   return null;
 }

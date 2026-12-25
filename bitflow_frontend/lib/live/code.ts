@@ -6,55 +6,53 @@ export const CODE_KEY = "bitflow_live_code", FROM_KEY = "bitflow_live_from";
 /** The Sandbox, with the code from here (components/ImportToSandbox.tsx). */
 export const TO_SANDBOX = "/import?from=live";
 
-/** The page opens on this one, already laid out (lib/live/start.json, from scripts/make-live-start.ts). */
-export const START = `// Counts up while up is 1, and down while it's 0.
-module counter (
+/** The page opens on this one, already laid out (lib/live/start.json, from scripts/make-live-start.ts). None of the examples may be the answer to one of our problems. */
+export const START = `// Each number is the sum of the two before it, while run is 1.
+module fibonacci (
   input            clk, rst,
-  input            up,
-  output reg [7:0] q
+  input            run,
+  output reg [7:0] f
 );
+  reg [7:0] next;
   always @(posedge clk)
-    if (rst)     q <= 0;
-    else if (up) q <= q + 1;
-    else         q <= q - 1;
+    if (rst)      {f, next} <= {8'd0, 8'd1};
+    else if (run) {f, next} <= {next, f + next};
 endmodule
 `;
 export const EXAMPLES: { name: string; code: string }[] = [
-  { name: "Counter", code: START },
-  { name: "Adder, no clock", code: `// Plain logic: no registers and no clock. Change a or b.
-module adder (
+  { name: "Fibonacci", code: START },
+  { name: "Distance, no clock", code: `// How far apart are a and b? Plain logic, with no registers and no clock.
+module distance (
   input  [7:0] a, b,
-  output [8:0] sum,
-  output       equal
+  output [7:0] apart,
+  output       close
 );
-  assign sum   = a + b;
-  assign equal = a == b;
+  assign apart = a > b ? a - b : b - a;
+  assign close = apart < 16;
 endmodule
 ` },
-  { name: "Random numbers", code: `// A shift register that feeds itself: 65,535 numbers before it repeats.
-module random (
+  { name: "Rule 90", code: `// Every bit becomes the XOR of its two neighbours. Drawn row by row,
+// it makes Sierpinski's triangle.
+module rule90 (
   input             clk, rst,
-  output reg [15:0] r
+  output reg [15:0] row
 );
   always @(posedge clk)
-    if (rst) r <= 16'd1;
-    else     r <= {r[14:0], r[15] ^ r[13] ^ r[12] ^ r[10]};
+    if (rst || row == 0) row <= 16'h0100;
+    else                 row <= {row[14:0], 1'b0} ^ {1'b0, row[15:1]};
 endmodule
 ` },
-  { name: "Traffic light", code: `// Green, amber, red, and round again. Hold walk at 1 to end green sooner.
-module traffic (
+  { name: "Collatz", code: `// Halve an even number; triple an odd one and add 1. So far,
+// everybody who tried has ended up at 1.
+module collatz (
   input            clk, rst,
-  input            walk,
-  output reg       green, amber, red,
-  output reg [3:0] left
+  input      [2:0] from,
+  output reg [7:0] n
 );
   always @(posedge clk)
-    if (rst) begin {green, amber, red} <= 3'b100; left <= 9; end
-    else if (left == 0 || (walk && green)) begin
-      {green, amber, red} <= {red, green, amber};
-      left <= red ? 9 : green ? 2 : 7;
-    end
-    else left <= left - 1;
+    if (rst || n == 1) n <= {from, 1'b1};
+    else if (n[0])     n <= n + n + n + 1;
+    else               n <= n >> 1;
 endmodule
 ` },
 ];

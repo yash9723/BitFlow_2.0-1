@@ -26,7 +26,7 @@ const SHOWN: { pic: string; w: number; h: number; phone: string; code?: string; 
     text: "Press Lay out. OpenROAD places every cell and draws every wire on SkyWater's 130 nm process, and the result is checked against the factory's rules. A small design takes about a minute and a half. You get up to ten layouts a day, free." },
 ];
 const ALSO: [string, string][] = [
-  ["See your design as gates", "see-the-gates"], ["Try it on a virtual board", "virtual-board"], ["Check signals that cross between clocks", "clock-crossings"], ["Check that a change kept the behaviour", "same-behaviour"],
+  ["See your design as gates", "see-the-gates"], ["Watch a chip follow your code", "live-chip-beside-your-code"], ["Try it on a virtual board", "virtual-board"], ["Check signals that cross between clocks", "clock-crossings"], ["Check that a change kept the behaviour", "same-behaviour"],
   ["Keep several tests and run them all", "regression-tests"], ["Get a testbench written for you", "generate-a-testbench"], ["Work on it together, live", "work-in-pairs"], ["Share it with a link", "share-a-link"],
 ];
 

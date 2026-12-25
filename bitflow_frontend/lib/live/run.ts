@@ -10,7 +10,7 @@ export interface LivePort { name: string; bits: number; /** Looks like a reset, 
 export interface LiveRun {
   inputs: LivePort[]; outputs: LivePort[]; /** Has registers, so a clock. */ clocked: boolean;
   set(name: string, value: number): void; get(name: string): number;
-  /** One clock tick, or only new inputs if there's no clock. */ step(): void;
+  /** One clock tick, or only new inputs if there's no clock. */ step(): void; /** New inputs and no tick: only plain logic can change. */ look(): void;
   /** Calls back with every cell whose output changed since the last call. */ changed(each: (cell: number) => void): void;
 }
 const RESET = /^i?_?(a?rst|a?reset|areset|clear|clr)(_?[a-z]*)$/i;
@@ -26,6 +26,7 @@ export function runLive(chip: Shown): LiveRun {
     clocked, inputs: all.filter(([, p]) => p.direction === "input" && !(clocked && p.bits[0] === clock)).map(port), outputs: all.filter(([, p]) => p.direction === "output").map(port),
     set: (name, value) => sim.set[name](value), get: (name) => sim.get[name](),
     step() { sim.settle(0); if (clocked) { sim.clock(); sim.settle(0); } },
+    look() { sim.settle(0); },
     changed(each) { read.forEach((r, w) => { const now = r(); for (let d = (now ^ last[w]) >>> 0; d; d &= d - 1) each(w * 32 + 31 - Math.clz32(d & -d)); last[w] = now; }); },
   };
   // start from a reset, if there is one

@@ -9,6 +9,22 @@ import type { AnnouncementPost } from "../lib/announcements";
 
 export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
+    id: "live-chip",
+    kind: "feature",
+    publishedAt: "2026-12-25T23:00:00Z",
+    title: "Type Verilog, and watch it become a chip",
+    body: `There's a new page: bitflowvlsi.com/live. You type Verilog on the left, and a chip lays itself out on the right and starts running. Change a line, and the cells find their new places a moment later.
+
+- It uses the real cells of SkyWater's 130 nm process, and it all happens in your browser
+- In the Sandbox, press Live chip above the testbench and it follows your own design, up to 1,000 cells
+- You can copy a link to your chip, or save a video of it
+- Anyone can try it for five minutes without an account
+
+It's laid out by simplified rules, so you can see the idea at once. When you want the layout that's checked against the factory's rules, press ASIC and then Lay out in the Sandbox.
+
+On the front page, your own line can become its own chip now, too.`,
+  },
+  {
     id: "wrong-answers-say-why",
     kind: "feature",
     publishedAt: "2026-12-25T11:45:00Z",

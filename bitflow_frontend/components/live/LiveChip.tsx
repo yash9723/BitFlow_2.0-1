@@ -22,11 +22,10 @@ export default function LiveChip({ live }: { live: Live }) {
   const s = useRef({ run: null as LiveRun | null, lit: new Float32Array(0), tick: 0, held: {} as Record<string, Held>, view: null as LiveView | null, calm: false, dirty: true });
   useEffect(() => { const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches; s.current.calm = calm; if (calm) setPlaying(false); }, []);
 
-  const tick = useRef(() => {}); tick.current = () => {
+  const show = (r: LiveRun) => { const c = s.current; r.changed((i) => { c.lit[i] = 1; }); c.dirty = true; setShown(Object.fromEntries([...r.outputs.map((p) => [p.name, r.get(p.name)]), ...r.inputs.map((p) => [p.name, c.held[p.name]?.value ?? 0])])); }, tick = useRef(() => {}); tick.current = () => {
     const c = s.current, r = c.run; if (!r) return;
     for (const p of r.inputs) { const h = c.held[p.name]; if (h && !h.mine && p.bits > 1 && c.tick % HOLD_TICKS === 0) h.value = Math.floor(Math.random() * (top(p.bits) + 1)); if (h) r.set(p.name, h.value); }
-    r.step(); c.tick++; r.changed((i) => { c.lit[i] = 1; }); c.dirty = true;
-    setShown(Object.fromEntries([...r.outputs.map((p) => [p.name, r.get(p.name)]), ...r.inputs.map((p) => [p.name, c.held[p.name]?.value ?? 0])]));
+    r.step(); c.tick++; show(r);
   };
   // A new chip starts from its reset. An input that was there before keeps what it was set to.
   useEffect(() => {
@@ -35,14 +34,15 @@ export default function LiveChip({ live }: { live: Live }) {
     c.held = next; setHeld(next); run.changed(() => {}); tick.current(); c.lit.fill(0);
   }, [run, chip]);
   useEffect(() => { if (!playing || !run) return; const go = setInterval(() => { if (!document.hidden) tick.current(); }, TICK_MS); return () => clearInterval(go); }, [playing, run]);
-  const put = (port: string, value: number) => { const c = s.current; c.held[port] = { value, mine: true }; setHeld({ ...c.held }); if (!playing || !c.run?.clocked) tick.current(); };
+  const put = (port: string, value: number) => { const c = s.current; c.held[port] = { value, mine: true }; setHeld({ ...c.held }); if (c.run) { c.run.set(port, value); c.run.look(); show(c.run); } };      // the registers wait for the clock
 
   useEffect(() => {
-    const el = canvas.current!, g = el.getContext("2d")!; let raf = 0, last = performance.now(), seen = true; const c = s.current; c.dirty = true;
+    const el = canvas.current; if (!el || !chip) return;      // no chip yet, so no canvas
+    const g = el.getContext("2d")!; let raf = 0, last = performance.now(), seen = true; const c = s.current; c.dirty = true;
     const size = () => { const d = Math.min(2, window.devicePixelRatio || 1); el.width = Math.round(el.clientWidth * d); el.height = Math.round(el.clientHeight * d); c.dirty = true; c.view = null; };
     const ro = new ResizeObserver(size); ro.observe(el); size(); const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; }); io.observe(el);
     const frame = (now: number) => {
-      raf = requestAnimationFrame(frame); const dt = Math.min(60, now - last); last = now; if (!seen || !chip) return;
+      raf = requestAnimationFrame(frame); const dt = Math.min(60, now - last); last = now; if (!seen) return;
       const age = c.calm || !since ? 1e9 : now - since, glow = c.lit.some((l) => l > 0.02); if (age > 1500 && !glow && !c.dirty) return; c.dirty = false;
       const want = fit(chip, el.width, el.height, Math.min(el.width, el.height) * 0.03), v = c.view, k = c.calm ? 1 : 1 - Math.exp(-dt / 90); c.view = v ? { scale: v.scale + (want.scale - v.scale) * k, w: v.w + (want.w - v.w) * k, h: v.h + (want.h - v.h) * k } : want;
       g.clearRect(0, 0, el.width, el.height);

@@ -20,7 +20,7 @@ const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outli
 const BUTTON = `rounded-md border border-rim px-3 py-1.5 text-small text-pale transition-colors hover:border-ghost hover:text-bright disabled:opacity-50 ${FOCUS}`;
 const LINK = `text-pale underline decoration-rim underline-offset-4 transition-colors hover:text-bright hover:decoration-phosphor ${FOCUS}`;
 const JOIN = `/login?mode=register&next=${encodeURIComponent(TO_SANDBOX)}`;
-const FIRST: Shown = { tile: first.tile, io: first.io, wires: Float32Array.from(first.wires), from: new Int32Array(first.tile.cells.length).fill(-1), name: "counter" } as unknown as Shown;
+const FIRST: Shown = { tile: first.tile, io: first.io, wires: Float32Array.from(first.wires), from: new Int32Array(first.tile.cells.length).fill(-1), name: "fibonacci" } as unknown as Shown;
 const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage is off: the page still works */ } } };
 
 function Video({ chip, code, ready }: { chip: Shown; code: string; /** The chip on screen is this code's. */ ready: boolean }) {
@@ -73,7 +73,7 @@ export default function LiveLab({ member }: { member: boolean }) {
   const clock = left === null ? null : `${Math.floor(left / 60_000)}:${String(Math.floor(left / 1000) % 60).padStart(2, "0")}`;
 
   return (
-    <div className="grid gap-x-8 gap-y-8 lg:h-[max(560px,calc(100svh-230px))] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+    <div className="grid gap-x-8 gap-y-8 lg:h-[max(500px,calc(100svh-232px))] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       <section aria-label="Your Verilog" className="flex min-h-0 flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <label className="flex items-center gap-2 text-small text-ghost">Start from
