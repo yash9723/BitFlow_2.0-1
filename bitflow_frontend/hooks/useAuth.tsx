@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
-import { usePathname } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 
 interface UserProfile {
   id: string;
@@ -43,6 +43,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const router = useRouter();
   const pathname = usePathname();
 
   const checkSession = useCallback(async () => {
@@ -123,7 +124,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       await fetch("/api/auth/logout", { method: "POST" });
       setUser(null);
-      window.location.assign("/login");   // a full load, so nothing this person saw stays in memory
+      router.push("/login");
     } catch (err) {
       console.error("Failed to logout:", err);
     }
