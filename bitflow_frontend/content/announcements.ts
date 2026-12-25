@@ -9,6 +9,18 @@ import type { AnnouncementPost } from "../lib/announcements";
 
 export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
+    id: "one-broken-cell",
+    kind: "feature",
+    publishedAt: "2026-12-25T06:50:00Z",
+    title: "Watch us find one broken cell",
+    body: `There's a 46-second film at the top of "How the Living Chip works". A counter says 0 when it should say 8, and the film follows the wrong answer back to the one cell that caused it.
+
+- Every cell in it is in its real place and lights when its output really changes
+- Press "Break the same cell yourself" under the film to try it on the page
+
+You'll find it at /chip/how. No account needed.`,
+  },
+  {
     id: "bitflow-3-apex",
     kind: "release",
     version: "3.0",
