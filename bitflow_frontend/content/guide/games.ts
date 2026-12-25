@@ -149,7 +149,7 @@ const chapter: Chapter = {
     {
       id: "chip-how", title: "See how nine lines of Verilog become a chip", page: "/chip/how", who: "visitor", words: "living chip how it works layout yosys librelane cells fault stuck at clock tree explain",
       steps: [
-        { say: "This page follows one small counter from its code to its finished layout. Scroll down to read. The drawing beside the text shows what each part is about.", at: { role: "heading", name: "Nine lines of Verilog", exact: true }, shot: true, wide: 1200 },
+        { say: "The film at the top shows how we find one broken cell. Below it, the page follows one small counter from its code to its finished layout. Scroll down to read. The drawing beside the text shows what each part is about.", at: { role: "heading", name: "Nine lines of Verilog", exact: true }, shot: true, wide: 1200 },
         { say: "Here each gate gets a real cell and a place on the chip.", at: { role: "heading", name: "Each gate becomes a real cell" } },
         { say: "Near the end you can break the chip. Press **Break one at random**. One cell's output is now stuck, and you're told how soon a test would notice.", at: { role: "button", name: "Break one at random" }, do: "click", see: { text: "oticed in" }, shot: "after", wide: 1200 },
         { say: "Try the same cell stuck at the other value, or click any other cell in the drawing.", at: { role: "button", name: "Stuck at 1" }, do: "click" },

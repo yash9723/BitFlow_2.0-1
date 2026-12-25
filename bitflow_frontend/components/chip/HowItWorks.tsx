@@ -6,7 +6,7 @@
  */
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { CYCLES, FACTS, faultsOf, firstWrong, inputs, outputs, stuck } from "@/lib/chip/faults";
+import { CYCLES, FACTS, FILM, faultsOf, firstWrong, inputs, outputs, stuck } from "@/lib/chip/faults";
 import { CLOCK, FLOOR, GLOW, LOGIC, REGISTER, ROW_UM, paintOf } from "@/lib/chip/paint";
 import { runTile } from "@/lib/chip/run";
 import { CELLS, TILE_UM, pinsOf, toNet, treeOf, widthOf, type Tile } from "@/lib/chip/tile";
@@ -70,7 +70,7 @@ const Num = ({ children }: { children: ReactNode }) => <strong className="font-s
 const Code = ({ children }: { children: string }) => <pre className="overflow-x-auto rounded-lg border border-rim bg-pit p-4 font-mono text-[13px] leading-[1.7] text-pale">{children}</pre>;
 
 export default function HowItWorks({ tile, code }: { tile: Tile; code: string }) {
-  const [at, setAt] = useState(0), [picked, setPicked] = useState<number | null>(null), [value, setValue] = useState<0 | 1>(0), steps = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(0), [picked, setPicked] = useState<number | null>(null), [value, setValue] = useState<0 | 1>(0), steps = useRef<HTMLDivElement>(null), result = useRef<HTMLDivElement>(null);
   const clock = useMemo(() => treeOf(tile, "clk").cells, [tile]), registers = tile.cells.filter((c) => CELLS[c[0]].ff).length, example = tile.cells.find((c) => isExample(c[0]))!;
   const faults = useMemo(() => faultsOf(tile), [tile]);
   // What the whole comparison says about the cell you broke. Worked out here, in a few milliseconds.
@@ -116,7 +116,7 @@ export default function HowItWorks({ tile, code }: { tile: Tile; code: string })
         <button type="button" className={BUTTON} aria-pressed={value === 0} onClick={() => setValue(0)}>Stuck at 0</button>
         <button type="button" className={BUTTON} aria-pressed={value === 1} onClick={() => setValue(1)}>Stuck at 1</button>
       </div>
-      <div role="status" data-testid="verdict" className="min-h-[84px] rounded-lg border border-rim bg-pit p-4 text-[15px]">
+      <div ref={result} role="status" data-testid="verdict" className="min-h-[84px] scroll-mt-[45svh] lg:scroll-mt-0 rounded-lg border border-rim bg-pit p-4 text-[15px]">
         {picked === null ? <span className="text-ghost">Nothing is broken yet.</span>
           : verdict === null ? <>That one belongs to the clock. The simulator runs registers on the clock pin itself, so this test can&apos;t see it. The layout&apos;s own checks have to.</>
           : verdict === "missed" ? <>Not noticed in {n(CYCLES)} cycles. Well found: that&apos;s one of the few that get past us.</>
@@ -132,11 +132,25 @@ export default function HowItWorks({ tile, code }: { tile: Tile; code: string })
       <p><Link href="/chip" className={LINK}>Put your design on the chip</Link></p></> },
   ];
   const now = parts[at];
+  const breakSame = () => { setPicked(FILM.cell); setValue(FILM.value); result.current?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
   return (
     <div className="mx-auto max-w-6xl px-4 pb-24 pt-10 font-display font-normal sm:px-6">
       <p className="text-[14px]"><Link href="/chip" className="text-info hover:underline">The Living Chip</Link></p>
-      <h1 className="mt-1 max-w-[22ch] font-serif text-[36px] leading-tight sm:text-[46px]">From nine lines of Verilog to a chip you can watch</h1>
-      <p className="mt-4 max-w-[62ch] text-[17px] leading-relaxed text-pale">The cells on the Living Chip are the ones in the finished layout, and your browser is simulating all of them. Here&apos;s how that works, what went wrong on the way, and how we know it&apos;s right.</p>
+      <div className="gap-14 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:items-center">
+        <div>
+          <h1 className="mt-1 max-w-[22ch] font-serif text-[36px] leading-tight sm:text-[46px]">From nine lines of Verilog to a chip you can watch</h1>
+          <p className="mt-4 max-w-[62ch] text-[17px] leading-relaxed text-pale">The cells on the Living Chip are the ones in the finished layout, and your browser is simulating all of them. Here&apos;s how that works, what went wrong on the way, and how we know it&apos;s right.</p>
+        </div>
+        <figure className="mt-8 lg:mt-0">
+          <video controls preload="none" playsInline poster="/film/one-broken-cell.jpg" aria-label="Film: One broken cell" className="aspect-video w-full rounded-lg border border-rim bg-void"><source src="/film/one-broken-cell.mp4" type="video/mp4" /></video>
+          <figcaption className="mt-3 text-[14px] text-ghost">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><button type="button" className={BUTTON} onClick={breakSame}>Break the same cell yourself</button><span>One broken cell, 46 seconds</span></div>
+            <details className="mt-2"><summary className="cursor-pointer hover:text-bright">What happens in the film</summary>
+              <p className="mt-2 max-w-[62ch] leading-relaxed">A counter on the chip goes from 0 to 7, then says 0 where it should say 8. The camera follows the wrong answer back to a register, then a gate, then the one cell whose output is stuck at 1. After that we break the chip {n(FACTS.faults)} times. Our check catches {n(FACTS.noticed)}, and {FACTS.faults - FACTS.noticed} get past us. It ends on an empty place on the chip.</p></details>
+            <p className="mt-2 text-[13px]">Music: <a href="https://ende.app" target="_blank" rel="noopener noreferrer" className={LINK}>Sascha Ende</a>, cut to length, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className={LINK}>CC BY 4.0</a></p>
+          </figcaption>
+        </figure>
+      </div>
       <div className="mt-10 gap-14 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
         <figure className="sticky top-14 z-10 -mx-4 bg-void px-4 pb-3 pt-2 sm:-mx-6 sm:px-6 lg:order-2 lg:top-24 lg:mx-0 lg:self-start lg:p-0">
           <div className="mx-auto w-[min(34svh,100%)] lg:w-full"><Drawing tile={tile} show={now.show} picked={picked} onPick={setPicked} broken={picked !== null && verdict !== null} /></div>

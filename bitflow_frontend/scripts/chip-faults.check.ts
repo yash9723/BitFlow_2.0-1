@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HOME_TILES } from "@/lib/chip/home";
-import { FACTS, faultsOf, firstWrong, inputs, outputs, stuck } from "@/lib/chip/faults";
+import { FACTS, FILM, faultsOf, firstWrong, inputs, outputs, stuck } from "@/lib/chip/faults";
 import { house, unpack } from "@/lib/chip/server";
 import { toNet, treeOf } from "@/lib/chip/tile";
 import { compile } from "@/lib/core/compile";
@@ -20,6 +20,11 @@ for (const tile of tiles) {
 when.sort((a, b) => a - b);
 assert.deepEqual([left, tried, when.length, when[when.length >> 1]], [FACTS.clock, FACTS.faults, FACTS.noticed, FACTS.half], "the numbers on /chip/how");
 console.log(`chip faults: ${when.length} of ${tried} noticed (${(100 * when.length / tried).toFixed(1)}%), half within ${when[when.length >> 1]} cycles`);
+
+// The film: the counter reaches 7, then says 0 instead of 8, because of that one cell.
+const counts = (net: ReturnType<typeof toNet>) => { const s = compile(net), out: number[] = []; for (let i = 0; i < 12; i++) { s.set.rst(i < 2 ? 1 : 0); s.set.in(0); s.settle(0); out.push(s.get.out()); s.clock(); } return out.slice(2, 11); };
+const counter = HOME_TILES[0].tile, broken = faultsOf(counter).find((f) => f.cell === FILM.cell && f.value === FILM.value)!;
+assert.equal(counter.cells[FILM.cell][0], "a211oi", "the film names the cell"); assert.deepEqual([counts(toNet(counter)), counts(stuck(toNet(counter), broken))], [[0, 1, 2, 3, 4, 5, 6, 7, 8], [0, 1, 2, 3, 4, 5, 6, 7, 0]], "what the film shows");
 
 // The program shown on the page is the one this counter runs as.
 const made: string[] = [], real = globalThis.Function;

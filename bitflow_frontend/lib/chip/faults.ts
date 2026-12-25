@@ -10,6 +10,8 @@ import type { BoardNetlist } from "@/lib/gate-sim";
 
 /** Clock cycles a tile is compared over. */
 export const CYCLES = 20_000;
+/** The cell the film on /chip/how follows. Held at 1, a counter that should say 8 says 0. */
+export const FILM = { cell: 18, value: 1 } as const;
 /** What the comparison notices on BitFlow's 12 tiles and the counter of /chip/how. `clock`: the cells it never breaks, all in the clock tree. */
 export const FACTS = { tiles: 13, clock: 73, faults: 4058, noticed: 4015, half: 9 };
 
