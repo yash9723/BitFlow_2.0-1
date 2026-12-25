@@ -52,6 +52,13 @@ export default async function Layout({ children, params }: { children: React.Rea
     isAccessibleForFree: true, inLanguage: "en",
   };
 
+  const ways = (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <Link href={login} className="rounded-lg bg-phosphor px-5 py-2.5 text-body font-semibold text-void transition-colors hover:bg-phosphor-glow">Create a free account</Link>
+      <Link href={login.replace("mode=register&", "")} className="text-body text-pale underline decoration-rim underline-offset-4 hover:text-bright">Sign in</Link>
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-void text-bright">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(schema) }} />
@@ -73,11 +80,9 @@ export default async function Layout({ children, params }: { children: React.Rea
           <ReportIssueLink slug={params.slug} className="font-mono text-[11px]" />
         </header>
 
-        <div className="rounded-xl border border-phosphor/30 bg-phosphor/5 p-5 flex flex-wrap items-center justify-between gap-4">
-          <p className="text-[13px] text-ghost">Sign in to write your solution, run it in the simulator and submit it for grading.</p>
-          <Link href={login} className="px-5 py-2.5 rounded-lg bg-phosphor text-void text-[13px] font-bold hover:bg-phosphor-glow transition-colors">
-            Sign in or create a free account →
-          </Link>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-xl border border-phosphor/30 bg-phosphor/5 p-5">
+          <p className="text-body text-pale">Solve it in your browser and have it graded. It&apos;s free.</p>
+          {ways}
         </div>
 
         <section className="space-y-3">
@@ -104,6 +109,16 @@ export default async function Layout({ children, params }: { children: React.Rea
             ))}
           </section>
         )}
+
+        <section className="overflow-hidden rounded-xl border border-rim">
+          <div className="space-y-4 p-5">
+            <h2 className="font-display text-lg">Try it, and see what happened</h2>
+            <p className="max-w-[60ch] text-body text-pretty text-pale">Every answer is run against hidden tests. If yours is wrong, you see which checks it failed, with your own design&apos;s waveform from the failing test.</p>
+            {ways}
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/sandbox/judge.webp" width={1400} height={871} loading="lazy" alt="A 4-bit counter after a wrong answer: the judge's receipt names the two checks that failed, with the design's own waveform under it and the code beside it" className="h-auto w-full border-t border-rim object-cover object-[0%_0%] max-md:h-[330px]" />
+        </section>
 
         {faq.length > 0 && (
           <section className="space-y-3">
