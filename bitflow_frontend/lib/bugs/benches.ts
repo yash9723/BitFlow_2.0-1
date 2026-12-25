@@ -20,7 +20,7 @@ module tb;
     if (!start && !done) begin
       $write("step %2d: row %6.3f, digit %2d", step + 1, p8 / 8.0, q);
       if (p8 == 31 && q == 0) $write("   <- it had to be 2");
-      $write("\n");
+      $write("\\n");
     end
   end
 

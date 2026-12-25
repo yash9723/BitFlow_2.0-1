@@ -53,6 +53,7 @@ assert.ok(Math.abs(gone / N - 1 / 4) < 0.01, `one in four, got ${gone / N}`); as
 // ── The stories ───────────────────────────────────────────────────────────────
 for (const c of CASES) {
   assert.ok(BENCHES[c.slug] && c.steps.some((s) => s.id === c.design), `${c.slug}: a design and its testbench`);
+  for (const [i, line] of BENCHES[c.slug].testbench.split("\n").entries()) assert.equal(line.split('"').length % 2, 1, `${c.slug}'s testbench, line ${i + 1}: a string isn't closed: ${line}`);
   c.steps.forEach((s, i) => { assert.equal(challengeById(s.id)?.season, 0, `${s.id} is a step`); assert.equal(homeOf(s.id), `/famous-bugs/${c.slug}?step=${i + 1}`); });
   for (const p of c.story) { assert.match(p.from.url, /^https:\/\//); assert.ok(p.seen.length, `${c.slug}: the words behind "${p.text.slice(0, 40)}"`); }
 }
@@ -81,7 +82,7 @@ if (process.env.BUGS_SIM === "1") {
     } finally { rmSync(dir, { recursive: true, force: true }); }
   };
   const divider = challengeById("bug-pentium-fix")!.source, box = challengeById("bug-wire-reset")!.source;
-  const said = run(divider, BENCHES["pentium-division"].testbench); assert.match(said, /step  1: row  2\.000, digit  1/); assert.match(said, /4195835 \/ 3145727 = 1\.3337390/); assert.match(said, /step  9: row  3\.875, digit  0   <- it had to be 2/); assert.match(said, /it should be        1\.33382045/);
+  const said = run(divider, BENCHES["pentium-division"].testbench); assert.match(said, /step  1: row  1\.000, digit  1/, "4195835 is 1.0004 with its point moved up"); assert.match(said, /4195835 \/ 3145727 = 1\.3337390/); assert.match(said, /step  9: row  3\.875, digit  0   <- it had to be 2/); assert.match(said, /it should be        1\.33382045/);
   const on = run(box, BENCHES["wire-telescope"].testbench); assert.match(on, /just switched on: +relay=x vent=x cover=x/); assert.match(on, /7 milliseconds later: relay=x/); assert.match(on, /first few ticks: +relay=0 vent=0 cover=0/); assert.match(on, /vent fired: +relay=1 vent=1 cover=0/);
   // The picture's divider is 71 bits wide and the Verilog 28, so their steps can differ; their answers may not.
   const pairs = KNOWN.filter((k) => k.b < 2n ** 24n).map((k) => [Number(k.a), Number(k.b)]); for (let k = 0; k < 4_000; k++) pairs.push([1 + rnd(2 ** 24 - 1), 1 + rnd(2 ** 24 - 1)]);
