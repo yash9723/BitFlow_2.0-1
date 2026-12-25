@@ -35,14 +35,14 @@ const chapter: Chapter = {
       why: "You can't read the hidden tests, but you can see what your design did in the one that failed.",
       steps: [
         { say: "This problem starts with an empty design, so it's a safe one to get wrong. Press **Submit**.", at: { role: "button", name: "Submit" }, do: "click", see: { role: "button", name: "Explain my failure" } },
-        { say: "You get a receipt. **ACCEPTED** is the only verdict that means it's right. **WRONG ANSWER** and **ERROR** both mean that a test failed. You don't lose XP.", at: { text: "VERDICT" }, shot: true, wide: 430 },
+        { say: "You get a receipt. **ACCEPTED** is the only verdict that means it's right. **WRONG ANSWER** means that a test failed, and under it are the first checks that did: `exp` is what the problem asks for, and `got` is what your design gave. You don't lose XP.", at: { text: "VERDICT" }, shot: true, wide: 430 },
         { say: "Under the receipt is a waveform of your design in the test that failed. Go through it from the left, and look for the first moment when an output isn't what the problem asks for. Here `count` is `x` from start to end: it never gets a value.", at: { role: "button", name: "Plot count as a line" }, shot: true, wide: 430 },
         { say: "For many problems, each output is drawn twice: **yours** and **expected**. Red bands show where they differ, and **Trace the bug** takes you to the line in your code." },
         { say: "Press **Run** to use the tests you can see, in `tb.v`.", at: { role: "button", name: "Run" }, do: "click", see: { text: "Simulation finished successfully" } },
-        { say: "Read **Output**. There's a line for each thing that was tested. `got` is what your design gave, and `exp` is what it should have been. Don't go by the green **PASS** above: it only means that the run got to its end.", at: { text: "got x" }, shot: true },
+        { say: "Read **Output**. There's a line for each thing that was tested. `got` is what your design gave, and `exp` is what it should have been. Don't go by the green **PASS** above: it only means that the run got to its end.", at: { text: "reset: got x" }, shot: true },
         { say: "**Explain my failure** asks the AI tutor about it. It helps you find the mistake, but it doesn't give you the answer.", at: { role: "button", name: "Explain my failure" } },
       ],
-      trouble: [{ q: "It says ERROR, and there's no waveform.", a: "Your code probably didn't compile, so there was nothing to run. Press **Run**. The first red line says what's wrong and where." }],
+      trouble: [{ q: "It says DOESN'T COMPILE.", a: "Nothing ran, because of a mistake in how the code is written. The receipt gives the line, such as `design.v:3: syntax error`. If that line looks right, check the end of the line above it for a missing `;`." }],
     },
     {
       id: "earlier-attempts", title: "Go back to an earlier attempt", page: "/problems/inverter", who: "learner", words: "history undo previous version restore load diff compare submissions attempts",
