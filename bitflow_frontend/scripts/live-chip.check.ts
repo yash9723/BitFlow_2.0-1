@@ -25,7 +25,7 @@ function netlist(seed: number): Mapped {
 }
 
 /** A module made up from a number: registers and wires of odd widths, and most of what people write between them. */
-export function verilog(seed: number): { code: string; clock: string | null; reset: string | null } {
+export function verilog(seed: number): { code: string; clock: string | null; reset: string | null; /** The reset is on when it's 0. */ low: boolean } {
   const roll = dice(seed * 7919 + 13), pick = (n: number) => Math.floor(roll() * n), of = <T,>(l: T[]) => l[pick(l.length)], clocked = roll() < 0.85, async_ = clocked && roll() < 0.25, low = async_ && roll() < 0.5, big = roll() < 0.12 ? 3 : 1;
   const inputs = Array.from({ length: 1 + pick(4) }, (_, i) => ({ n: `i${i}`, w: 1 + pick(8) })), regs = clocked ? Array.from({ length: 1 + pick(4 * big) }, (_, i) => ({ n: `r${i}`, w: 1 + pick(10) })) : [], wires: { n: string; w: number }[] = [], lines: string[] = [];
   const known = () => [...inputs, ...regs, ...wires], num = () => { const w = 1 + pick(8); return `${w}'d${pick(2 ** w)}`; };
@@ -36,20 +36,20 @@ export function verilog(seed: number): { code: string; clock: string | null; res
   if (clocked) { const zero = regs.map((r) => `${r.n} <= ${pick(2 ** r.w)};`).join(" "), next = regs.map((r) => (roll() < 0.3 ? `if (${e(1)}) ${r.n} <= ${e(2)};` : `${r.n} <= ${e(2)};`)).join(" "); lines.push(`always @(posedge clk${async_ ? ` or ${low ? "negedge" : "posedge"} rst` : ""}) if (${low ? "!" : ""}rst) begin ${zero} end else begin ${next} end`); }
   for (const o of outs) lines.push(`assign ${o.n} = ${e(2)};`);
   const start = () => (roll() < 0.2 ? ` = ${pick(4)}` : "");
-  return { clock: clocked ? "clk" : null, reset: clocked ? "rst" : null, code: `module t(${clocked ? "input clk, input rst, " : ""}${inputs.map((i) => `input [${i.w - 1}:0] ${i.n}`).join(", ")}, ${outs.map((o) => `output [${o.w - 1}:0] ${o.n}`).join(", ")});\n${regs.map((r) => `reg [${r.w - 1}:0] ${r.n}${start()};`).join("\n")}\n${lines.join("\n")}\nendmodule\n` };
+  return { clock: clocked ? "clk" : null, reset: clocked ? "rst" : null, low, code: `module t(${clocked ? "input clk, input rst, " : ""}${inputs.map((i) => `input [${i.w - 1}:0] ${i.n}`).join(", ")}, ${outs.map((o) => `output [${o.w - 1}:0] ${o.n}`).join(", ")});\n${regs.map((r) => `reg [${r.w - 1}:0] ${r.n}${start()};`).join("\n")}\n${lines.join("\n")}\nendmodule\n` };
 }
 
 /** The same code before somebody changed a sign or a number in it. */
 const earlier = (code: string, seed: number) => { const spots = [...code.matchAll(/ [+^&|-] |'d\d+/g)].filter((m) => m.index! > code.indexOf(");")), m = spots[seed % Math.max(1, spots.length)]; return m ? code.slice(0, m.index) + (m[0].startsWith("'d") ? "'d1" : m[0] === " + " ? " - " : " + ") + code.slice(m.index! + m[0].length) : code; };
 
 /** The first difference between the laid-out cells and the design's own gates, on random inputs. */
-async function differs(run: RunYosys, code: string, chip: LiveChip, clock: string | null, reset: string | null, cycles = CYCLES): Promise<string | null> {
+async function differs(run: RunYosys, code: string, chip: LiveChip, { clock, reset, low }: ReturnType<typeof verilog>, cycles = CYCLES): Promise<string | null> {
   const want = (await synthesize(run, "board", code)) as any; if (!want.ok) return `the Verilog: ${want.error}`;
   const a = compile(want), b = compile(toNet(chip.tile, chip.io)), names = Object.keys(want.ports), ins = names.filter((p) => want.ports[p].direction === "input" && p !== clock), outs = names.filter((p) => want.ports[p].direction === "output"), roll = dice(11);
   if (chip.failed.length) return `${chip.failed.length} nets without a wire`;
   const bad = faultsIn(chip.job, chip.at, chip.raw); if (bad.length) return bad.slice(0, 3).join("; ");
   for (let i = 0; i < cycles; i++) {
-    for (const p of ins) { const v = p === reset ? (i < 3 || (i < cycles / 4 && roll() < 0.005) ? 1 : 0) : Math.floor(roll() * 2 ** want.ports[p].bits.length); a.set[p](v); b.set[p](v); }
+    for (const p of ins) { const v = p === reset ? Number((i < 3 || (i < cycles / 4 && roll() < 0.005)) !== low) : Math.floor(roll() * 2 ** want.ports[p].bits.length); a.set[p](v); b.set[p](v); }
     a.settle(0); b.settle(0); for (const p of outs) if (a.get[p]() !== b.get[p]()) return `${p} is ${b.get[p]()} and should be ${a.get[p]()} in cycle ${i}`;
     if (clock) { a.clock(); b.clock(); }
   }
@@ -68,7 +68,7 @@ async function main() {
   for (let s = Number(part) + 1; s <= Number(count); s += Number(of)) {
     const v = verilog(s); done++; let said: string | null; try { const m = await toCells(run, v.code); if (!m.ok) { refused++; const w = m.error.split("\n")[0].slice(0, 80); why.set(w, (why.get(w) ?? 0) + 1); continue; } most = Math.max(most, m.cells.length);
       const old = s % 2 ? null : await toCells(run, earlier(v.code, s)), chip = layOut(m, 0.3, old?.ok ? layOut(old, 0.1) : undefined); if (old?.ok) { edits++; if (chip.from.some((o) => o >= 0)) carried++; }
-      said = await differs(run, v.code, chip, v.clock, v.reset); } catch (err) { said = String(err).slice(0, 200); }
+      said = await differs(run, v.code, chip, v); } catch (err) { said = String(err).slice(0, 200); }
     if (said) { wrong.push(`design ${s}: ${said}`); fail(wrong[wrong.length - 1]); } else good++;
   }
   console.log(`${wrong.length ? "✗" : "✓"} part ${part}: ${good} of ${done} designs are the same as their Verilog for ${CYCLES.toLocaleString("en")} cycles; ${wrong.length} wrong, ${refused} refused ${JSON.stringify([...why])}; the largest has ${most} cells; ${edits} were edits of an earlier chip and ${carried} of those took cells over from it; ${((Date.now() - t) / 1000).toFixed(0)} s`);

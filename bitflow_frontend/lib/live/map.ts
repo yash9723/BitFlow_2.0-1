@@ -45,7 +45,7 @@ export async function toCells(run: RunYosys, design: string): Promise<({ ok: tru
   for (const [name, c] of Object.entries<any>(m.cells ?? {})) {
     if (c.type === "$scopeinfo") continue;
     const at = c.type.lastIndexOf("_"), kind = c.type.slice(0, at), size = c.type.slice(at + 1);
-    if (!SHAPES[c.type]) return { ok: false, error: /LATCH/.test(c.type) ? "This makes a latch: a value held without a clock. Give every branch a value, or use a register." : `The live chip has no cell for ${c.type}.` };
+    if (!SHAPES[c.type]) return { ok: false, error: /LATCH/.test(c.type) ? "This makes a latch: a value held without a clock. Give every branch a value, and make sure each register changes somewhere besides its reset." : `The live chip has no cell for ${c.type}.` };
     const nets = pinsOf(kind).map((p) => { const b = c.connections[p]?.[0]; return b !== undefined ? net(b) : p in CELLS[kind].o ? net(-1 - ids.size) : 0; });      // an output nobody reads still drives a net of its own
     if (CELLS[kind].ff) { const k = nets[pinsOf(kind).indexOf("CLK")]; if (clock !== null && clock !== k) return { ok: false, error: "The live chip runs every register on the rising edge of one clock." }; clock = k; }
     cells.push({ kind, drive: size, nets, name });
