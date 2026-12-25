@@ -1,0 +1,98 @@
+[
+ {
+  "id": "run-max",
+  "title": "the highest number so far",
+  "model": "qwen3.5:4b",
+  "asked": "25 December 2026",
+  "ask": "Keep the largest signed 8-bit x seen in cycles with valid at 1. any is 1 once there has been at least one. clear forgets everything, and an x in the same cycle as clear isn't counted. While any is 0, max is 0.\n\nEverything happens on the rising edge of clk. rst is a synchronous reset, active when it is 1.",
+  "code": "module run_max(\n  input clk,\n  input rst,\n  input clear,\n  input valid,\n  input [7:0] x,\n  output [7:0] max,\n  output any\n);\nreg signed [7:0] max_reg;\nreg signed any_reg;\n\nalways @(posedge clk) begin\n  if (rst) begin\n    max_reg <= 8'd0;\n    any_reg <= 1'b0;\n  end else if (clear) begin\n    max_reg <= 8'd0;\n    any_reg <= 1'b0;\n  end else if (valid) begin\n    if (!any_reg || x > max_reg) begin\n      max_reg <= x;\n      any_reg <= 1'b1;\n    end\n  end\nend\n\nassign max = max_reg;\nassign any = any_reg;\nendmodule",
+  "rightCode": "module run_max(\n  input clk,\n  input rst,\n  input clear,\n  input valid,\n  input [7:0] x,\n  output reg [7:0] max,\n  output reg any\n);\n\nalways @(posedge clk) if (rst) begin max<=0; any<=0; end else begin if (clear) begin max<=0; any<=0; end else if (valid) begin any<=1; if (!any || $signed(x)>$signed(max)) max<=x; end end\nendmodule\n",
+  "clocked": true,
+  "inputs": [
+   [
+    "clear",
+    1
+   ],
+   [
+    "valid",
+    1
+   ],
+   [
+    "x",
+    8
+   ]
+  ],
+  "outputs": [
+   [
+    "max",
+    8
+   ],
+   [
+    "any",
+    1
+   ]
+  ],
+  "test": [
+   [
+    0,
+    1,
+    5
+   ],
+   [
+    0,
+    1,
+    9
+   ],
+   [
+    0,
+    1,
+    3
+   ],
+   [
+    0,
+    0,
+    20
+   ],
+   [
+    1,
+    0,
+    0
+   ],
+   [
+    0,
+    1,
+    2
+   ]
+  ],
+  "why": "It compares x and max as unsigned numbers. max_reg is declared signed, which looks right, but x is a plain input, and Verilog only compares two numbers as signed when both of them are. So −1, which is 255 in 8 bits, counts as larger than 5.",
+  "lines": [
+   21,
+   21
+  ],
+  "net": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"clear\",\"input\",[4]],[\"valid\",\"input\",[5]],[\"x\",\"input\",[6,7,8,9,10,11,12,13]],[\"max\",\"output\",[14,15,16,17,18,19,20,21]],[\"any\",\"output\",[22]]],[\"$_NOT_:A,Y\",\"$_NOR_:A,B,Y\",\"$_NAND_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_XNOR_:A,B,Y\",\"$_MUX_:A,B,S,Y\",\"$_DFF_P_:C,D,Q\"],[[0,13,23],[0,12,24],[0,11,25],[0,10,26],[0,17,27],[0,16,28],[0,15,29],[0,6,30],[1,3,4,31],[2,19,25,32],[2,20,24,33],[3,32,33,34],[2,21,23,35],[2,18,26,36],[3,35,36,37],[3,34,37,38],[4,18,26,39],[4,19,25,40],[3,39,40,41],[2,39,40,42],[4,21,23,43],[4,20,24,44],[3,43,44,45],[3,41,45,46],[3,38,46,47],[2,27,9,48],[4,27,9,49],[3,28,8,50],[2,49,50,51],[3,48,51,52],[3,48,49,53],[5,16,8,54],[3,53,54,55],[2,29,7,56],[2,14,30,57],[4,29,7,58],[2,57,58,59],[2,56,59,60],[2,55,60,61],[2,52,61,62],[2,47,62,63],[2,34,42,64],[2,45,64,65],[2,35,65,66],[2,63,66,67],[4,14,30,68],[2,56,68,69],[1,59,69,70],[3,55,70,71],[2,47,71,72],[2,67,72,73],[2,22,73,74],[3,5,74,75],[6,14,6,75,76],[3,31,76,77],[6,15,7,75,78],[3,31,78,79],[6,16,8,75,80],[3,31,80,81],[6,17,9,75,82],[3,31,82,83],[6,18,10,75,84],[3,31,84,85],[6,19,11,75,86],[3,31,86,87],[6,20,12,75,88],[3,31,88,89],[6,21,13,75,90],[3,31,90,91],[4,22,5,92],[3,31,92,93],[7,2,77,14],[7,2,79,15],[7,2,81,16],[7,2,83,17],[7,2,85,18],[7,2,87,19],[7,2,89,20],[7,2,91,21],[7,2,93,22]]]",
+  "right": "[[[\"clk\",\"input\",[2]],[\"rst\",\"input\",[3]],[\"clear\",\"input\",[4]],[\"valid\",\"input\",[5]],[\"x\",\"input\",[6,7,8,9,10,11,12,13]],[\"max\",\"output\",[14,15,16,17,18,19,20,21]],[\"any\",\"output\",[22]]],[\"$_NOT_:A,Y\",\"$_NOR_:A,B,Y\",\"$_NAND_:A,B,Y\",\"$_AND_:A,B,Y\",\"$_OR_:A,B,Y\",\"$_MUX_:A,B,S,Y\",\"$_DFF_P_:C,D,Q\"],[[0,21,23],[0,20,24],[0,11,25],[0,18,26],[0,9,27],[0,16,28],[0,7,29],[0,14,30],[1,3,4,31],[2,15,29,32],[3,30,6,33],[2,32,33,34],[4,15,29,35],[2,28,8,36],[3,35,36,37],[2,34,37,38],[2,17,27,39],[4,28,8,40],[3,39,40,41],[2,38,41,42],[2,26,10,43],[4,17,27,44],[3,43,44,45],[2,42,45,46],[2,19,25,47],[4,26,10,48],[3,47,48,49],[2,46,49,50],[2,24,12,51],[4,19,25,52],[3,51,52,53],[2,50,53,54],[2,23,13,55],[4,24,12,56],[3,55,56,57],[2,54,57,58],[4,23,13,59],[3,22,59,60],[2,58,60,61],[3,5,61,62],[5,14,6,62,63],[3,31,63,64],[5,15,7,62,65],[3,31,65,66],[5,16,8,62,67],[3,31,67,68],[5,17,9,62,69],[3,31,69,70],[5,18,10,62,71],[3,31,71,72],[5,19,11,62,73],[3,31,73,74],[5,20,12,62,75],[3,31,75,76],[5,21,13,62,77],[3,31,77,78],[4,22,5,79],[3,31,79,80],[6,2,64,14],[6,2,66,15],[6,2,68,16],[6,2,70,17],[6,2,72,18],[6,2,74,19],[6,2,76,20],[6,2,78,21],[6,2,80,22]]]",
+  "show": {
+   "rows": [
+    [
+     0,
+     1,
+     128
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     0
+    ]
+   ],
+   "claim": {
+    "cycle": 2,
+    "output": 0
+   }
+  }
+ }
+]

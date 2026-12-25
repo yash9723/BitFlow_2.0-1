@@ -27,7 +27,7 @@ const SITEMAP_PAGES: [path: string, priority: number][] = [
   ...ACADEMY_TOPIC_META.map((t): [string, number] => [`/academy/${t.slug}`, 0.8]),
   ["/guide", 0.8], ["/guide/reference", 0.7], ...CHAPTERS.map((c): [string, number] => [`/guide/${c.slug}`, 0.7]),
   ["/articles", 0.8], ...ARTICLES.map((a): [string, number] => [`/articles/${a.slug}`, 0.7]),
-  ["/leaderboard", 0.6], ["/problems", 0.8], ["/sandbox", 0.9], ["/compare", 0.8], ["/privacy", 0.3], ["/terms", 0.3], ["/contact", 0.4], ["/flash", 0.7], ["/explore", 0.6], ["/heist", 0.7], ["/famous-bugs", 0.9], ...CASES.map((c): [string, number] => [`/famous-bugs/${c.slug}`, 0.9]), ["/core/teach", 0.8], ["/chip/how", 0.8],
+  ["/leaderboard", 0.6], ["/problems", 0.8], ["/sandbox", 0.9], ["/compare", 0.8], ["/privacy", 0.3], ["/terms", 0.3], ["/contact", 0.4], ["/flash", 0.7], ["/explore", 0.6], ["/heist", 0.7], ["/famous-bugs", 0.9], ["/catch", 0.9], ...CASES.map((c): [string, number] => [`/famous-bugs/${c.slug}`, 0.9]), ["/core/teach", 0.8], ["/chip/how", 0.8],
   ...STUDIO_TOOLS.map((t): [string, number] => [t.href, 0.7]),
   ...CHALLENGES.map((c): [string, number] => [`/studio/challenges/${c.id}`, 0.5]),
 ];
