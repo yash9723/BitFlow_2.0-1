@@ -23,11 +23,12 @@ import { LineProvider, useLine } from "@/components/home/line";
 import Painter from "@/components/home/Painter";
 import WhenNear, { Waiting } from "@/components/home/WhenNear";
 
-/** Only pages a visitor can open: the Sandbox and the Arena ask for an account. */
+/** Only pages a visitor can open. The Sandbox shows them what it does; the Arena asks for an account. */
 const NAV_LINKS = [
   { label: "Learn", href: "/learn" },
   { label: "Academy", href: "/academy" },
   { label: "Problems", href: "/problems" },
+  { label: "Sandbox", href: "/sandbox" },
   { label: "Board Lab", href: "/lab" },
   { label: "Studio", href: "/studio" },
   { label: "Living Chip", href: "/chip" },
@@ -172,7 +173,7 @@ export default function LandingPage({ facts }: { facts: HomeFacts }) {
         </Link>
         <div className="hidden md:flex items-center gap-6 lg:gap-8 text-body text-ghost justify-self-center">
           {NAV_LINKS.map((link) => (
-            <Link key={link.label} href={link.href} className={`hover:text-bright transition-colors ${FOCUS}`}>{link.label}</Link>
+            <Link key={link.label} href={link.href} className={`hover:text-bright transition-colors ${link.href === "/chip" ? "max-lg:hidden" : ""} ${FOCUS}`}>{link.label}</Link>
           ))}
         </div>
         <Link href="/login" className={`col-start-3 justify-self-end px-4 py-2 rounded-md border border-rim text-body text-pale hover:text-bright hover:border-muted transition-colors ${FOCUS}`}>
@@ -182,6 +183,17 @@ export default function LandingPage({ facts }: { facts: HomeFacts }) {
 
       <First />
       <Levels />
+
+      <div className="border-t border-rim/60">
+        <Level id="own" title="Now write your own"
+          wide={<Link href="/sandbox" className={`block overflow-hidden rounded-lg border border-rim transition-colors hover:border-muted ${FOCUS}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/sandbox/wave.webp" width={1920} height={1093} loading="lazy" alt="The Sandbox: nine lines of Verilog, their test, and the waveform of the run, where a light's brightness climbs and falls twice" className="h-auto w-full object-cover object-[0%_100%] max-md:h-[340px]" />
+          </Link>}>
+          <p>Nine lines make a light breathe in and out. In the Sandbox you write them, run them, step through the wave, prove the brightness never jumps, and lay them out as a chip on SkyWater&apos;s 130 nm process. It&apos;s free, and it needs an account.</p>
+          <p><Link href="/sandbox" className={LINK}>See what the Sandbox does</Link></p>
+        </Level>
+      </div>
 
       <section aria-labelledby="open-title" className={`${WRAP} py-20 border-t border-rim/60`}>
         <h2 id="open-title" className={H2}>Bigger things made of gates</h2>
