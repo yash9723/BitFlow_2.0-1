@@ -58,7 +58,7 @@
  },
  {
   "id": "run-max",
-  "title": "the highest number so far",
+  "title": "a register that keeps the highest number",
   "model": "qwen3.5:4b",
   "asked": "25 December 2026",
   "ask": "Keep the largest signed 8-bit x seen in cycles with valid at 1. any is 1 once there has been at least one. clear forgets everything, and an x in the same cycle as clear isn't counted. While any is 0, max is 0.\n\nEverything happens on the rising edge of clk. rst is a synchronous reset, active when it is 1.",

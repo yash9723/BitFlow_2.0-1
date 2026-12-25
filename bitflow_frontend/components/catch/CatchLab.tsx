@@ -4,7 +4,7 @@
  * that isn't what it was asked for (rules: lib/catch/game.ts). The AI's design runs in this browser; only the pointing goes to /api/catch.
  * The test, the tries and what's been found stay in this browser's storage.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MOST, TRIES, play, signed, type Catch, type Claim, type Port, type Rows } from "@/lib/catch/game";
 import type { Found } from "@/lib/catch/list";
 import { compile } from "@/lib/core/compile";
@@ -25,11 +25,12 @@ const Bit = ({ on, was }: { on: number; was: number | undefined }) => (
 
 export default function CatchLab({ c, newest }: { c: Catch; newest: boolean }) {
   const sim = useMemo(() => compile(unpackNet(c.net)), [c.net]), word = c.clocked ? "cycle" : "case", Word = c.clocked ? "Cycle" : "Case";
-  const [rows, setRows] = useState<Rows>(c.test), [pick, setPick] = useState<Claim | null>(null), [tried, setTried] = useState<Tried[]>([]), [found, setFound] = useState<Saved["found"]>(), [xp, setXp] = useState(0), [say, setSay] = useState<{ tone: "ok" | "miss" | "error"; text: string } | null>(null), [busy, setBusy] = useState(false), [neg, setNeg] = useState(false), [shown, setShown] = useState<Found | null>(null), read = useRef(false);
+  const [rows, setRows] = useState<Rows>(c.test), [pick, setPick] = useState<Claim | null>(null), [tried, setTried] = useState<Tried[]>([]), [found, setFound] = useState<Saved["found"]>(), [xp, setXp] = useState(0), [say, setSay] = useState<{ tone: "ok" | "miss" | "error"; text: string } | null>(null), [busy, setBusy] = useState(false), [neg, setNeg] = useState(false), [shown, setShown] = useState<Found | null>(null), [ready, setReady] = useState(false);
   const out = useMemo(() => play(sim, c, rows), [sim, c, rows]), left = TRIES - tried.length, over = !found && left <= 0, wide = [...c.inputs, ...c.outputs].some(([, w]) => w >= 8), told = found ?? shown;
 
-  useEffect(() => { const s = load(c.n); if (s.rows?.length) setRows(s.rows); setTried(s.tried ?? []); setFound(s.found); setXp(s.xp ?? 0); read.current = true; }, [c.n]);
-  useEffect(() => { if (read.current) try { localStorage.setItem(key(c.n), JSON.stringify({ rows, tried, found, xp } satisfies Saved)); } catch { /* storage is off: the game still works */ } }, [c.n, rows, tried, found, xp]);
+  useEffect(() => { const s = load(c.n); if (s.rows?.length) setRows(s.rows); setTried(s.tried ?? []); setFound(s.found); setXp(s.xp ?? 0); setReady(true); }, [c.n]);
+  // Not before the saved state is in: the first render would write an empty one over it.
+  useEffect(() => { if (ready) try { localStorage.setItem(key(c.n), JSON.stringify({ rows, tried, found, xp } satisfies Saved)); } catch { /* storage is off: the game still works */ } }, [ready, c.n, rows, tried, found, xp]);
 
   const change = (next: Rows) => { setRows(next); setPick(null); setSay(null); };
   const set = (t: number, i: number, v: number) => change(rows.map((r, k) => (k === t ? r.map((x, j) => (j === i ? v : x)) : r)));
