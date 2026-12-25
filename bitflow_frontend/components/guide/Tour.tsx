@@ -10,22 +10,23 @@ import CopyCode from "@/components/guide/CopyCode";
 import Rich from "@/components/guide/Rich";
 import { CHAPTERS } from "@/content/guide";
 import { findTarget } from "@/lib/guide/find";
+import type { Target } from "@/lib/guide/types";
 
 export const TOUR_KEY = "bf_guide_tour";
 const BUTTON = "rounded-md border border-rim px-3 py-1.5 text-[13px] text-pale hover:border-ghost hover:text-bright focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor";
 
 type Box = { x: number; y: number; w: number; h: number };
-/** Where the card goes: beside the control, never on it. When there's only something to look at, in the far corner, out of the way, if that's clear of it. */
+/** Where the card goes: beside the control, never on it. When there's only something to look at, in the far corner, out of the way, if that's clear of it. Always on the screen, even when the control isn't. */
 function place(b: Box | null, w: number, h: number, look: boolean) {
   const vw = window.innerWidth, vh = window.innerHeight, gap = 16, edge = 12, fit = (v: number, max: number) => Math.max(edge, Math.min(max - edge, v));
   const x = b ? fit(b.x + b.w / 2 - w / 2, vw - w) : vw - w - edge, y = b ? fit(b.y, vh - h) : vh - h - edge;
   const corner = { left: b && b.x + b.w / 2 > vw / 2 ? edge : Math.max(edge, vw - w - edge), top: b && b.y + b.h / 2 > vh / 2 ? edge : vh - h - edge };
   if (!b) return { left: x, top: y };
   if (look && (corner.left >= b.x + b.w || corner.left + w <= b.x || corner.top >= b.y + b.h || corner.top + h <= b.y)) return corner;
-  if (b.y + b.h + gap + h <= vh - edge) return { left: x, top: b.y + b.h + gap };
-  if (b.y - gap - h >= edge) return { left: x, top: b.y - gap - h };
-  if (b.x + b.w + gap + w <= vw - edge) return { left: b.x + b.w + gap, top: y };
-  if (b.x - gap - w >= edge) return { left: b.x - gap - w, top: y };
+  if (b.y + b.h + gap + h <= vh - edge) return { left: x, top: Math.max(edge, b.y + b.h + gap) };
+  if (b.y - gap - h >= edge) return { left: x, top: Math.min(vh - h - edge, b.y - gap - h) };
+  if (b.x + b.w + gap + w <= vw - edge) return { left: Math.max(edge, b.x + b.w + gap), top: y };
+  if (b.x - gap - w >= edge) return { left: Math.min(vw - w - edge, b.x - gap - w), top: y };
   return corner;
 }
 
@@ -36,7 +37,7 @@ export default function Tour({ id, onClose }: { id: string; onClose: () => void 
   const [slug, taskId] = id.split("."), task = CHAPTERS.find((c) => c.slug === slug)?.tasks.find((t) => t.id === taskId);
   const [was] = useState(() => { try { const s = JSON.parse(sessionStorage.getItem(TOUR_KEY) ?? "{}"); return s.id === id ? { at: Number(s.at) || 0, acted: !!s.acted } : { at: 0, acted: false }; } catch { return { at: 0, acted: false }; } });
   const [at, setAt] = useState(was.at), [acted, setActed] = useState(was.acted);
-  const [box, setBox] = useState<Box | null>(null), moved = useRef({ at: -1, y: 0, own: false }), card = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<Box | null>(null), moved = useRef<{ to?: Target; y: number; own: boolean }>({ y: 0, own: false }), card = useRef<HTMLDivElement>(null);
   const step = task?.steps[at], last = !!task && at === task.steps.length - 1, finished = last && acted;
   const signIn = usePathname() === "/login" && !task?.page.startsWith("/login"), typing = step?.do === "code" || (typeof step?.do === "object" && ("fill" in step.do || "edit" in step.do));
   const target = signIn ? undefined : finished && step?.see ? step.see : step?.at;      // pressing a button can rename it, so then follow what it became
@@ -55,8 +56,8 @@ export default function Tour({ id, onClose }: { id: string; onClose: () => void 
       raf = requestAnimationFrame(look); if (t - seen < 120) return; seen = t;
       const el = findTarget(target); if (!el) { setBox(null); return; }
       let y = el.getBoundingClientRect().y + window.scrollY; for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) y += p.scrollTop;      // where it is however far things are scrolled
-      const m = moved.current; if (m.at !== at || (!m.own && Math.abs(y - m.y) > 40)) {
-        moved.current = { at, y, own: false }; const margin = el.style.scrollMarginTop, big = el.getBoundingClientRect().height + 2 * ((card.current?.offsetHeight ?? 220) + 28) > window.innerHeight;
+      const m = moved.current; if (m.to !== target || (!m.own && Math.abs(y - m.y) > 40)) {
+        moved.current = { to: target, y, own: false }; const margin = el.style.scrollMarginTop, big = el.getBoundingClientRect().height + 2 * ((card.current?.offsetHeight ?? 220) + 28) > window.innerHeight;
         el.style.scrollMarginTop = "72px";      // a big one goes to the top, below the site's bar, so the card has room under it
         el.scrollIntoView({ block: big ? "start" : "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); el.style.scrollMarginTop = margin;
       }

@@ -125,9 +125,12 @@ test("the tour points, waits, and moves on when the person has done it", async (
 });
 
 test("the tour goes after its control when the page grows above it", async ({ page }) => {
-  const task = CHAPTERS.find((c) => c.slug === "games")!.tasks.find((t) => t.id === "storm-sweep")!; await quiet(page); await page.goto(tourOf("games", task));
+  const task = CHAPTERS.find((c) => c.slug === "games")!.tasks.find((t) => t.id === "storm-sweep")!; await quiet(page); await page.emulateMedia({ reducedMotion: "reduce" }); await page.goto(tourOf("games", task));
   const ring = page.locator("[data-guide-tour] > [aria-hidden]"), inView = () => expect.poll(async () => { const b = await ring.boundingBox(); return !!b && b.y >= 0 && b.y < page.viewportSize()!.height; }).toBe(true);
   await inView(); await page.waitForTimeout(800); await page.evaluate(() => { const d = document.createElement("div"); d.style.height = "1500px"; document.querySelector("main")!.prepend(d); }); await page.waitForTimeout(300); await inView();
+  // Once they scroll themselves it leaves the page alone, and the card stays on the screen.
+  await page.mouse.move(683, 430); await page.mouse.wheel(0, -5000);
+  await expect.poll(async () => { const [c, r] = [await page.getByRole("dialog", { name: /^Guide: / }).boundingBox(), await ring.boundingBox()], h = page.viewportSize()!.height; return !!c && !!r && (r.y > h || r.y + r.height < 0) && c.y >= 0 && c.y + c.height <= h; }).toBe(true);
 });
 
 test("someone signed out is asked to sign in, and the tour carries on afterwards", async ({ page, context }) => {
