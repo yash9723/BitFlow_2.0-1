@@ -11,7 +11,7 @@ export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
     id: "live-chip",
     kind: "feature",
-    publishedAt: "2026-12-25T23:00:00Z",
+    publishedAt: "2026-12-25T14:54:00Z",
     title: "Type Verilog, and watch it become a chip",
     body: `There's a new page: bitflowvlsi.com/live. You type Verilog on the left, and a chip lays itself out on the right and starts running. Change a line, and the cells find their new places a moment later.
 
