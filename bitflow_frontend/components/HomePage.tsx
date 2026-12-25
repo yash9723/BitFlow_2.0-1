@@ -97,7 +97,7 @@ function Levels() {
       {/* Stays at the top for as long as the page is about the line. */}
       <LineBar />
       <Level id="ticks" title="Every pixel is one tick of the clock"
-        wide={<div className="grid items-center gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"><WhenNear className="min-h-[230px]"><Picker /></WhenNear><WhenNear className="min-h-[232px]"><Waves /></WhenNear></div>}>
+        wide={<div className="grid items-center gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"><WhenNear className="min-h-[225px] lg:min-h-[282px]"><Picker /></WhenNear><WhenNear className="min-h-[232px]"><Waves /></WhenNear></div>}>
         <p>x counts across, y counts down, and t moves on with every picture. This is the same line as a waveform, the way engineers read a circuit. Each run on BitFlow gives you one to step through.</p>
         <p><Link href="/wave" className={LINK}>Solve today&apos;s wave</Link></p>
       </Level>
@@ -128,8 +128,8 @@ function Way() {
     <section data-theme="dark" className="relative isolate flex min-h-[70svh] flex-col justify-end bg-void text-bright">
       <div className="absolute inset-0 -z-10"><Painter again /></div>
       <h2 className="mt-24 font-pixel text-pixel-3 sm:text-pixel-4 lg:text-pixel-6">
-        <span className="block w-fit bg-void pl-6 pr-7 pt-5 md:pl-10 lg:pr-9">{touched ? "You made this." : "One line did this."}</span>
-        <span className="block w-fit bg-void pl-6 pr-7 pt-2 md:pl-10 lg:pr-9">Now build more.</span>
+        <span className="block w-fit whitespace-nowrap bg-void pl-6 pr-7 pt-5 md:pl-10 lg:pr-9">{touched ? "You made this." : "One line did this."}</span>
+        <span className="block w-fit whitespace-nowrap bg-void pl-6 pr-7 pt-2 md:pl-10 lg:pr-9">Now build more.</span>
       </h2>
       <div className="flex w-full flex-col gap-x-14 gap-y-6 bg-void px-6 pb-12 pt-8 md:px-10 lg:flex-row lg:items-center">
         <p className="max-w-[52ch] text-lead text-pretty text-pale">A free account runs and grades your Verilog, saves your work and keeps your place. There&apos;s nothing to install.</p>

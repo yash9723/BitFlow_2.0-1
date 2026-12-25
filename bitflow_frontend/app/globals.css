@@ -26,6 +26,10 @@
 /* Base layer: resets and CSS custom properties                               */
 /* ─────────────────────────────────────────────────────────────────────────── */
 
+/* Stands in for the pixel font until it's here: a plain font every device has, squeezed to its width and height so nothing moves when it
+   arrives. Measured from Jersey 10: 0.78 of Arial's width, 0.80 em above the line and 0.27 em below. */
+@font-face { font-family: "Pixel stand-in"; src: local("Arial"), local("Liberation Sans"), local("Helvetica"), local("Roboto"); size-adjust: 78%; ascent-override: 102.6%; descent-override: 34.6%; line-gap-override: 0%; }
+
 @layer base {
   /* Code is shown as typed: the mono font's ligatures would draw Verilog's "<=" (nonblocking assignment) as a "less than or equal" sign and "==" as a bar. */
   pre, code, kbd, samp, .no-ligatures { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }

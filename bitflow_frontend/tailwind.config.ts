@@ -67,7 +67,7 @@ const config: Config = {
         // Inter at its normal weight, for reading text (font-display and font-serif are bold by a rule in globals.css)
         ui:      ["var(--font-ui)", "sans-serif"],
         // Blocky pixel lettering for the pixel UI (components/pixel)
-        pixel:   ["var(--font-pixel)", "monospace"],
+        pixel:   ["var(--font-pixel)", "Pixel stand-in", "monospace"],
         // Departure Mono: pixel monospace for terminal-style output, labels and the receipt
         term:    ["var(--font-term)", "monospace"],
         // Headings, branding, body copy — Inter, site-wide

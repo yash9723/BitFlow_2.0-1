@@ -44,7 +44,7 @@ test("the line opens on the Bench, and a draft left there stays", async ({ page 
   const drafts = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /bench/i.test(k)).sort()));
   await page.goto("/lab/bench"); await expect.poll(drafts).toContain("Rings"); const draft = await drafts();
   await page.goto("/"); await page.locator("#line").fill("(x | y) - t"); await page.getByRole("link", { name: "Open it on the Bench without one" }).click();
-  await expect(page).toHaveURL(/\/lab\/bench\?line=/); await expect(page.locator(".view-lines")).toContainText(/front page/, { timeout: 30_000 }); await expect(page.getByRole("button", { name: "Keep a copy on my bench" })).toBeVisible();
+  await expect(page).toHaveURL(/\/lab\/bench\?line=/); await expect(page.locator(".view-lines")).toContainText(/front.page/, { timeout: 30_000 }); await expect(page.getByRole("button", { name: "Keep a copy on my bench" })).toBeVisible();
   await page.waitForTimeout(900); expect(await drafts()).toBe(draft);
 });
 

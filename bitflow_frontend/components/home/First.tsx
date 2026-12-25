@@ -32,17 +32,19 @@ export function First() {
       <div className="absolute inset-0 -z-10"><Painter /></div>
       <Working />
       <div className="mt-[34svh] flex flex-col items-start sm:mt-[30svh] lg:mt-24">
+        {/* Never wrapped: until the pixel font is here its stand-in is wider, and a wrapped line would push everything down. */}
         <h1 className="font-pixel text-pixel-3 sm:text-pixel-4 lg:text-pixel-6">
-          <span className="block w-fit bg-void pl-6 pr-7 pt-5 md:pl-10 lg:pr-9">Learn Verilog</span>
-          <span className="block w-fit bg-void pl-6 pr-7 pt-2 md:pl-10 lg:pr-9">by building<span className="hidden sm:inline"> hardware.</span></span>
-          <span className="block w-fit bg-void pl-6 pr-7 pt-2 sm:hidden">hardware.</span>
+          <span className="block w-fit whitespace-nowrap bg-void pl-6 pr-7 pt-5 md:pl-10 lg:pr-9">Learn Verilog</span>
+          <span className="block w-fit whitespace-nowrap bg-void pl-6 pr-7 pt-2 md:pl-10 lg:pr-9">by building<span className="hidden sm:inline"> hardware.</span></span>
+          <span className="block w-fit whitespace-nowrap bg-void pl-6 pr-7 pt-2 sm:hidden">hardware.</span>
         </h1>
         <div className="w-full bg-void px-6 pb-7 pt-6 sm:w-fit sm:pt-8 sm:pr-12 md:pl-10">
           <LineBox id="line" />
         </div>
         <div className="w-full bg-void px-6 pb-9 md:px-10">
           <div className="flex flex-col-reverse gap-x-14 gap-y-6 sm:flex-col lg:flex-row lg:items-center">
-            <p className="max-w-[56ch] text-body text-pretty text-pale">
+            {/* In pixels: a width in letters changes when the font arrives, and the wrapping with it. */}
+            <p className="max-w-[560px] text-body text-pretty text-pale">
               BitFlow is an online Verilog and SystemVerilog simulator and learning platform for RTL design, verification and digital
               electronics. That line runs in your browser as logic gates, and they&apos;re painting this.{" "}
               <button type="button" aria-expanded={whole} onClick={() => setWhole(!whole)} className={`text-pale underline decoration-rim underline-offset-4 hover:text-bright hover:decoration-phosphor ${FOCUS}`}>{whole ? "Hide the file" : "See the whole file"}</button>
