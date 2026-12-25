@@ -87,8 +87,8 @@ export function treeOf(tile: Tile, pin: "clk" | "rst"): { cells: Set<number>; ne
   return { cells, nets };
 }
 
-/** The tile as gates, without its clock tree (every register runs on clk itself): every cell output keeps its own net number, so a changed net is a flashing cell. */
-export function toNet(tile: Tile): BoardNetlist {
+/** The tile as gates, without its clock tree (every register runs on clk itself): every cell output keeps its own net number, so a changed net is a flashing cell. `io` is for a live chip, which has its design's own ports (lib/live/chip.ts). */
+export function toNet(tile: Tile, io: Record<string, { direction: "input" | "output"; bits?: number[] }> = PORTS): BoardNetlist {
   const clock = treeOf(tile, "clk"), reset = treeOf(tile, "rst").nets, clk = tile.ports.clk[0], rst = tile.ports.rst[0];
   let next = tile.nets + 2; const cells: BoardNetlist["cells"] = [], bit = (n: number): Bit => (n === 0 ? "0" : n === 1 ? "1" : n);
   const build = (f: Fn, pin: (v: string) => Bit, y?: number): Bit => {
@@ -115,5 +115,5 @@ export function toNet(tile: Tile): BoardNetlist {
       for (const [o, f] of Object.entries(c.o)) build(parseFn(f), (v) => (v === c.ff!.q[1] ? build({ op: "!", a: { op: "var", v: "q" } }, () => q) : get(v)), nets[pins.indexOf(o)]);
     } else for (const [o, f] of Object.entries(c.o)) build(parseFn(f), (v) => pin.get(v)!, nets[pins.indexOf(o)]);
   });
-  return { ports: Object.fromEntries(Object.entries(PORTS).map(([n, p]) => [n, { direction: p.direction, bits: tile.ports[n].map(bit) }])), cells } as BoardNetlist;
+  return { ports: Object.fromEntries(Object.entries(io).map(([n, p]) => [n, { direction: p.direction, bits: (p.bits ?? tile.ports[n]).map(bit) }])), cells } as BoardNetlist;
 }
