@@ -171,6 +171,7 @@ jobs:
   e2e:
     name: End-to-end smoke tests (Playwright)
     runs-on: ubuntu-latest
+    timeout-minutes: 60      # about 35 when all is well; a run that hung on 2026-12-25 would have gone on for six hours
     defaults:
       run:
         working-directory: bitflow_frontend

@@ -68,8 +68,9 @@ async function main() {
   if (!faultsIn(c.job, c.at, cut).length || !faultsIn(c.job, c.at, touch).length || !faultsIn(c.job, over, c.raw).length) fail("the judge missed a chip broken on purpose");
   console.log(`✓ ${wired} of 60 made-up netlists (${cells} cells) placed and wired with nothing touching, ${((Date.now() - t) / 1000).toFixed(1)} s`);
   // the examples: none is a problem's answer, as far as its name and its problem's go; and the chip the page opens on is the first one's
-  const problems = readFileSync(join(__dirname, "../prisma/seed.ts"), "utf8") + readdirSync(join(__dirname, "../prisma"), { recursive: true }).map(String).filter((f) => /\.ts$/.test(f)).map((f) => readFileSync(join(__dirname, "../prisma", f), "utf8")).join("\n");
-  for (const e of EXAMPLES) { const top = /module (\w+)/.exec(e.code)![1]; if (new RegExp(`(slug|title): *["'][^"']*${top.replace(/\d+$/, "")}`, "i").test(problems)) fail(`the example ${e.name} is one of our problems`); }
+  const problems = ["prisma", "content", "lib/problems", "lib/arena", "lib/heist", "lib/studio"].flatMap((d) => readdirSync(join(__dirname, "..", d), { recursive: true }).map(String).filter((f) => /\.ts$/.test(f) && !/announcements|guide/.test(f)).map((f) => readFileSync(join(__dirname, "..", d, f), "utf8"))).join("\n");
+  if (!/slug: *"up-down-counter"/.test(problems)) fail("the examples aren't being compared with the problems any more: where did they go?");
+  for (const e of EXAMPLES) { const top = /module (\w+)/.exec(e.code)![1]; if (new RegExp(`(slug|title): *["'\\x60][^"'\\x60]*${top}`, "i").test(problems)) fail(`the example ${e.name} is one of our problems`); }
   if (EXAMPLES[0].code !== START || !Object.keys(first.io).every((p) => START.includes(p))) fail("lib/live/start.json isn't the first example: run scripts/make-live-start.ts");
   const again = await fromHash(await toHash(EXAMPLES[3].code)); if (again !== EXAMPLES[3].code || (await fromHash("#v=!!")) !== null || (await fromHash("#v=AAAA")) !== null) fail("a share link doesn't bring its code back, or takes nonsense");
   if (!bundle) return;

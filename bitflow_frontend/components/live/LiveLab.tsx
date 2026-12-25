@@ -1,7 +1,7 @@
 "use client";
 /**
  * components/live/LiveLab.tsx — /live: Verilog on one side, its chip on the other, laid out again after every change (hooks/useLiveChip.ts).
- * A visitor without an account can change the code for five minutes and make chips of up to 150 cells; the code then goes with them into
+ * A visitor without an account can change the code for five minutes and make chips of up to 250 cells; the code then goes with them into
  * the Sandbox. The clock, the code and the share link all stay in the browser.
  */
 import Link from "next/link";

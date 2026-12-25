@@ -24,7 +24,7 @@ test("a visitor changes the code and the chip follows; a mistake points at its l
   await page.getByRole("button", { name: "Stop", exact: true }).click(); const q = () => page.getByLabel("Outputs").innerText().then((t) => Number(/q = (\d+)/.exec(t.replace(/\s+/g, " "))![1])), was = await q();
   await page.getByRole("button", { name: "One clock tick" }).click(); await expect.poll(q).toBe((was + 5) % 65536);
   await page.getByRole("button", { name: "up = 1" }).click(); await page.getByRole("button", { name: "One clock tick" }).click(); await expect.poll(q).toBe(((was + 5) % 65536) ^ 0xff);
-  await box(page).fill((await box(page).inputValue()).replace("q + 5", "q + ")); await expect(page.getByText(/^Line 8: /)).toBeVisible({ timeout: 20_000 }); await expect(page.getByRole("img", { name: /^The chip of wide/ })).toBeVisible();
+  await box(page).fill((await box(page).inputValue()).replace("q + 5", "q + ")); await expect(page.getByText(/^Line 8: /)).toBeVisible({ timeout: 20_000 }); await expect(page.getByRole("img", { name: /^The chip of wide/ })).toBeVisible(); await expect(page.getByText("Still showing wide")).toBeVisible();
   await box(page).fill("module endless(input [7:0] a, output reg [7:0] y);\n  integer i;\n  always @* begin y = a; for (i = 0; i < 8; i = i - 1) y = y + 1; end\nendmodule\n"); await expect(page.getByText(/loop that never ends/)).toBeVisible({ timeout: 30_000 });
   await box(page).fill("module again(input a, b, output y);\n  assign y = a & ~b;\nendmodule\n"); await expect(page.getByRole("img", { name: /^The chip of again/ })).toBeVisible({ timeout: 90_000 });
 });
@@ -59,5 +59,5 @@ test("the front page lays out a visitor's own line", async ({ page }) => {
   test.setTimeout(150_000); await page.goto("/"); await page.locator("#line-bar").fill("(x & ~y) ^ t"); await page.getByRole("heading", { name: "And as a chip" }).scrollIntoViewIfNeeded();
   await page.getByRole("button", { name: "Lay out my line" }).click(); await expect(page.getByText("laid out just now in your browser")).toBeVisible({ timeout: 90_000 }); await expect(page.getByRole("img", { name: /^The finished layout of out <= \(x & ~y\) \^ t/ })).toBeVisible();
   await page.locator("#line-bar").fill("(x | ~y) - t"); await expect(page.getByRole("img", { name: /^The finished layout of out <= \(x \| ~y\) - t/ })).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: /See its wires/ }).click(); await expect(page).toHaveURL(/\/live$/); await expect(box(page)).toHaveValue(/out <= \(x \| ~y\) - t;/);
+  await page.getByRole("button", { name: /See its wires/ }).click(); await expect(page).toHaveURL(/\/live$/); await expect(box(page)).toHaveValue(/out <= \(x \| ~y\) - t;/); await expect(page.getByRole("img", { name: /^The chip of tile/ })).toBeVisible({ timeout: 60_000 });      // it fits, without an account
 });

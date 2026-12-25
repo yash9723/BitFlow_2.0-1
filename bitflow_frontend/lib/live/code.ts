@@ -1,7 +1,7 @@
 /** lib/live/code.ts — the live chip's examples, its share links, and where a visitor's code and time are kept: in their own browser only. */
 
-/** A visitor without an account gets this long from their first change, and chips up to this size. The clock is in their own browser, so clearing it starts over. */
-export const FREE_MS = 5 * 60_000, FREE_CELLS = 150, MOST_CELLS = 1000;
+/** A visitor without an account gets this long from their first change, and chips up to this size: enough for any example, and for a line from the front page. The clock is in their own browser, so clearing it starts over. */
+export const FREE_MS = 5 * 60_000, FREE_CELLS = 250, MOST_CELLS = 1000;
 export const CODE_KEY = "bitflow_live_code", FROM_KEY = "bitflow_live_from";
 /** The Sandbox, with the code from here (components/ImportToSandbox.tsx). */
 export const TO_SANDBOX = "/import?from=live";

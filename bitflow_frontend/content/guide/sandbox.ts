@@ -154,7 +154,7 @@ const chapter: Chapter = {
       ],
       trouble: [
         { q: "It stopped letting me type.", a: "Without an account you get five minutes. Your code is kept: create a free account and it opens in the Sandbox." },
-        { q: "Is this the chip a factory would make?", a: "No. It's laid out by simplified rules, so you can see the idea at once. For a layout that's checked against the factory's rules, see [Turn it into a chip](#chip-numbers)." },
+        { q: "Is this the chip a factory would make?", a: "No. It's laid out by simplified rules, so you can see the idea at once. For a layout that's checked against the factory's rules, see **Turn it into a chip** on this page." },
       ],
     },
     {

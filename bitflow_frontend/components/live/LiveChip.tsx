@@ -65,6 +65,7 @@ export default function LiveChip({ live }: { live: Live }) {
       : <label key={p.name} className="flex items-center gap-2 font-mono text-small text-pale">{p.name}<input type="number" min={0} max={top(p.bits)} value={now} onChange={(e) => put(p.name, Math.min(top(p.bits), Math.max(0, Math.floor(Number(e.target.value) || 0))))} className={`w-[9ch] rounded-md border border-rim bg-pit px-2 py-1 text-bright ${FOCUS}`} /></label>; };
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
+      {live.problem && <p className="text-small text-warn">Still showing {chip.name}, the last chip that worked.</p>}
       <canvas ref={canvas} role="img" aria-label={`The chip of ${chip.name}: ${facts.cells} cells, running`} className="min-h-[260px] w-full flex-1" />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {run?.inputs.map(port)}

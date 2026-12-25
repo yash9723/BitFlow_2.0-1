@@ -11,6 +11,8 @@ export type LiveAsk = { id: number; /** Only fetch Yosys and lay out `start`; th
 /** What the page gets of a chip: enough to draw it and run it. */
 export type Shown = Omit<LiveChip, "raw" | "job" | "at" | "names" | "failed"> & { /** The top module. */ name: string };
 export type LiveAnswer = { id: number; ok: true; chip: Shown; ms: { cells: number; chip: number } } | { id: number; ok: false; error: string; /** The design is fine, but too big. */ cells?: number };
+/** The code has been read and it does end: what's left takes a while on a slow computer, but not for ever. */
+export type LiveRead = { read: number };
 
 let run: Promise<RunYosys> | null = null, last: LiveChip | undefined, waiting: LiveAsk | null = null, busy = false;
 
@@ -21,6 +23,7 @@ async function answer({ id, design, warm, most = 1000, start, yosys }: LiveAsk):
   if (warm) return null;
   const t = performance.now(), m = await toCells(yo, design); if (!m.ok) return { id, ok: false, error: m.error };
   if (m.cells.length > most) return { id, ok: false, error: `This design has ${m.cells.length} cells. The live chip holds up to ${most}.`, cells: m.cells.length };
+  self.postMessage({ read: id } satisfies LiveRead);
   const t1 = performance.now(), full = layOut(m, 0.3, last); if (!full.failed.length) last = full;
   if (full.failed.length) return { id, ok: false, error: "There wasn't room for every wire of this design. Try a smaller one." };
   const { tile, io, wires, from } = full, chip: Shown = { tile, io, wires, from, name: m.top };

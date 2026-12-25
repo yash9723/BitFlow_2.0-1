@@ -60,7 +60,7 @@ function carry(m: Mapped, job: Job, before: LiveChip, of: Int32Array): Places {
 
 /** Lays the cells out: from the last chip, if there is one. If some wire doesn't fit, tries again with more room. */
 export function layOut(m: Mapped, effort = 0.3, before?: LiveChip): LiveChip {
-  const was = before && heirs(m, before), took = was ? was.of.filter((o) => o >= 0).length : 0, kept = took / Math.max(1, m.cells.length), stay = !!before && took >= 0.4 * Math.max(1, Math.min(m.cells.length, before.names.length));      // a design that only grew is the same design
+  const was = before && heirs(m, before), took = was ? was.of.filter((o) => o >= 0).length : 0, kept = took / Math.max(1, m.cells.length), stay = !!before && took >= 0.4 * before.names.length && kept >= 0.3;      // a design that doubled is still the same design; one that began as a single gate isn't
   let job = jobOf(m, USE, stay ? before!.job : undefined), from: Places | undefined; if (stay) try { from = carry(m, job, before!, was!.of); } catch { job = jobOf(m); }
   // the same cells in the same places: nothing to tidy
   let at = from && was!.same ? from : place(job, { effort, from, loose: 1 - kept, held: from && Uint8Array.from(was!.of, (o) => (o >= 0 ? 1 : 0)), pull: PULL }), r = route(job, at);
