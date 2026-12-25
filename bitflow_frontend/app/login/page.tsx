@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "../../hooks/useAuth";
 import ConsentFields, { type ConsentValue } from "@/components/ConsentFields";
@@ -51,7 +51,6 @@ function ProviderMark({ provider }: { provider: string }) {
 }
 
 export default function LoginPage() {
-  const router = useRouter();
   const params = useSearchParams();
   const { login, register } = useAuth();
 
@@ -125,7 +124,8 @@ export default function LoginPage() {
       const go = safeNext(params.get("next"), res.user.role);
       // Let Bitzy celebrate for a moment, unless motion is reduced.
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      setTimeout(() => router.push(go), still ? 0 : 650);
+      // A full load, not router.push: the app remembers the pages this person saw as a visitor, and would show those again.
+      setTimeout(() => window.location.assign(go), still ? 0 : 650);
     } catch {
       fail("An unexpected error occurred. Please try again.");
     }
