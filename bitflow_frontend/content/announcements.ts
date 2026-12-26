@@ -11,7 +11,7 @@ export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
     id: "catch-the-ai",
     kind: "feature",
-    publishedAt: "2027-01-05T23:00:00Z",
+    publishedAt: "2026-12-26T02:47:00Z",
     title: "Catch the AI: a wrong design every Monday",
     body: `There's a new page: bitflowvlsi.com/catch
 
