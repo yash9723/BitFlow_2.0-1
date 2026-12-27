@@ -118,7 +118,7 @@ const chapter: Chapter = {
     },
     {
       id: "first-firmware", title: "Write your first firmware", page: "/firmware/light", who: "learner", server: true, words: "c task led register bit shift compile error gcc check answer xp embedded",
-      why: "The first task is one line long. The other seven go on from there.",
+      why: "The first task is one line long. The other 23 go on from there, up to a program that switches between two others.",
       steps: [
         { say: "Write your C here. Task 1 asks for one LED, and `LEDS` is the word that switches them. Each of its lowest eight bits is one LED.", at: { role: "textbox", name: "Your C" }, do: "code" },
         { say: "Press **Compile and run**. The compiler is GCC. If something's wrong, its message appears below and the line turns red.", at: { role: "button", name: "Compile and run" }, do: "click", see: { role: "button", name: "Run it again" } },

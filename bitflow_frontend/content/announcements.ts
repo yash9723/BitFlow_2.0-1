@@ -9,6 +9,19 @@ import type { AnnouncementPost } from "../lib/announcements";
 
 export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
+    id: "firmware-tasks",
+    kind: "feature",
+    publishedAt: "2027-01-06T00:00:00Z",
+    title: "Sixteen more firmware tasks, up to your own scheduler",
+    body: `bitflowvlsi.com/firmware now has 24 tasks in four parts. The new ones:
+
+- **The serial line.** Send text byte by byte, answer what somebody types, follow orders, and check packets that may have been damaged
+- **Interrupts.** Keep time while the program is busy, catch a press that lasts 2 milliseconds, queue up letters, and mend a program that reads two numbers at the wrong moment
+- **A small system.** Run a pedestrian crossing, talk over three wires, and share one CPU between two programs. In the last task they don't even cooperate: your interrupt takes turns between them, as an operating system does
+
+Together the 24 tasks give 905 XP. All of them work on the CPU you built yourself.`,
+  },
+  {
     id: "c-on-your-own-cpu",
     kind: "feature",
     publishedAt: "2026-12-27T13:12:00Z",

@@ -6,6 +6,7 @@
 import { execSync } from "node:child_process";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { RIGHT } from "../scripts/firmware/programs";
 
 const remote = !!process.env.E2E_BASE_URL && !/127\.0\.0\.1|localhost/.test(process.env.E2E_BASE_URL), base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3100";
 const setup = () => (JSON.parse(execSync(`npx tsx e2e/firmware-setup.ts ${Date.now().toString(36)}`, { cwd: path.resolve(__dirname, ".."), env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL ?? "file:./e2e.db" } }).toString().trim().split("\n").pop()!) as { token: string }).token;
@@ -43,6 +44,14 @@ test("firmware: a learner's mistake, wrong answer and right answer, and their ow
   await button(page, "Ours, in software").click(); await expect(log(page)).toContainText("Look at the LEDs."); await expect(page.getByText(/^Your CPU's first mistake/)).toHaveCount(0);
 });
 
+test("firmware: the last task, a program that takes turns between two others, runs and is right", async ({ page, context }) => {
+  test.skip(remote, "needs the e2e database for a learner"); test.setTimeout(120_000); await quiet(page); await context.addCookies([{ name: "bitflow_session", value: setup(), url: base }]);
+  await page.goto("/firmware"); for (const part of ["Registers and time", "The serial line", "Interrupts", "A small system"]) await expect(page.getByRole("heading", { level: 3, name: part })).toBeVisible(); await page.getByRole("link", { name: /Take turns/ }).click(); await expect(page.getByRole("heading", { level: 1, name: "Take turns" })).toBeVisible();
+  const code = page.getByRole("textbox", { name: "Your C" }); await button(page, "Check my answer").click(); await expect(page.getByText(/LED 1 0 times\. Both programs should get on/)).toBeVisible({ timeout: 30_000 });
+  await code.fill(RIGHT.turns); await code.press("Control+Enter"); await expect(page.locator("[data-led='1']")).not.toHaveCSS("opacity", "0.15", { timeout: 30_000 }); await page.waitForTimeout(2500); await expect(page.getByText(/^Running/)).toBeVisible(); await expect(page.getByRole("alert").filter({ hasText: /stack|memory/ })).toHaveCount(0);      // its second stack is among the variables, and that's no mistake
+  await button(page, "Check my answer").click(); await expect(page.getByText("That's it")).toBeVisible({ timeout: 30_000 }); await expect(page.getByText("+80 XP")).toBeVisible();
+});
+
 test("firmware: a phone shows it all without scrolling sideways", async ({ page }) => {
-  await quiet(page); await page.setViewportSize({ width: 390, height: 844 }); for (const p of ["/firmware", "/firmware/light", "/firmware/bounce"]) { await page.goto(p); await expect(button(page, "Reset the board")).toBeVisible(); expect(await page.evaluate(() => document.documentElement.scrollWidth), p).toBeLessThanOrEqual(390); }
+  await quiet(page); await page.setViewportSize({ width: 390, height: 844 }); for (const p of ["/firmware", "/firmware/light", "/firmware/bounce", "/firmware/turns"]) { await page.goto(p); await expect(button(page, "Reset the board")).toBeVisible(); expect(await page.evaluate(() => document.documentElement.scrollWidth), p).toBeLessThanOrEqual(390); }
 });
