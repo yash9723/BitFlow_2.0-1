@@ -103,7 +103,7 @@ const chapter: Chapter = {
       id: "run-c", title: "Run C on a small computer", page: "/firmware", who: "visitor", words: "firmware embedded c program led button serial uart interrupt microcontroller arduino board",
       why: "Firmware is the software closest to a chip: it switches pins and listens to buttons. This board shows what each line of it does.",
       steps: [
-        { say: "A program is already running. It switches eight LEDs so fast that some look dimmer than others. The row at the bottom shows which are on.", at: { role: "img", name: "LEDs on" }, shot: true, wide: 1366, tall: 760 },
+        { say: "A program is already running. It switches eight LEDs so fast that some look dimmer than others. The row at the bottom shows which are on.", at: { role: "img", name: "LEDs on" }, shot: true, wide: 1150, tall: 640 },
         { say: "Press **Type to it** for another program. This one waits for letters.", at: { role: "button", name: "Type to it" }, do: "click", see: { text: "Type something and press Enter." } },
         { say: "Type something here.", at: { role: "textbox", name: "Send to the board" }, do: { fill: "hello" } },
         { say: "Press **Send**. Each letter interrupts the program, and comes back as a capital.", at: { role: "button", name: "Send", exact: true }, do: "click", see: { text: "HELLO" }, shot: "after" },

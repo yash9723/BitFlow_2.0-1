@@ -37,7 +37,8 @@ function go(most: number, ms: number): number {
   return b.time - from;
 }
 function frame() {
-  const b = board!; post({ t: "frame", leds: b.glow(), text: String.fromCharCode(...b.sent.splice(0)), time: b.time, speed, interrupts: b.interrupts, lost: b.lost, state, line: line(b.core.pc), why });
+  // Running, an LED is as bright as the share of the time it's lit; on a board that stands still it's on or off.
+  const b = board!, glow = b.glow(), leds = state === "running" ? glow : glow.map((_, i) => (b.leds >> i) & 1); post({ t: "frame", leds, text: String.fromCharCode(...b.sent.splice(0)), time: b.time, speed, interrupts: b.interrupts, lost: b.lost, state, line: line(b.core.pc), why });
   const f = b.core.fault; if (f && !told) { told = true; post({ t: "fault", fault: f, line: line(f.pc) }); }
 }
 function tick() {
