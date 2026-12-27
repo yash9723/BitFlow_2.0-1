@@ -123,15 +123,12 @@ export class PartsCore implements Core {
   }
 }
 
-/** Reads give both CPUs the same answer within one instruction, so the software one can follow without its own buttons. */
-class Follower implements Bus {
-  constructor(private main: Machine, private data: Uint32Array, private screen: Uint8Array) {}
-  fetch(pc: number) { return this.main.fetch(pc); }
-  load(addr: number) { return this.main.read(addr, this.data, this.screen); }
-  store(addr: number, value: number) {
-    const i = (addr & 0xfff) >>> 2, page = addr >>> 12;
-    if (page === 0) this.data[i] = value; else if (page === SCREEN >>> 12) this.screen[i] = value & 15;
-  }
+/** What the hardware just did, for the software CPU beside it: the same instruction, and the same answer from the same address. So it needs no memory of its own, whatever computer it's in. */
+class Echo implements Bus {
+  word = 0; addr = -1; value = 0;
+  fetch() { return this.word; }
+  load(addr: number) { return addr === this.addr ? this.value : 0; }      // another address is a fault, and compare() says so
+  store() { /* the hardware's store counts */ }
 }
 
 /** Ports of rv_cpu, and the order in which its inputs arrive in a cycle (for compile()). */
@@ -140,14 +137,13 @@ export const CPU_PORTS = ["clk", "rst", "imem_addr", "imem_data", "dmem_addr", "
 
 export class NetlistCore implements Core {
   pc = 0; fault: Fault | null = null; readonly last = blank();
-  private model = new PartsCore(); private steps = 0; private follow: Follower | null = null;
-  private data = new Uint32Array(DATA_WORDS); private screen = new Uint8Array(SIDE * SIDE);
+  private model = new PartsCore(); private steps = 0; private echo = new Echo();
   constructor(private sim: Sim) {}
   /** The registers of the software CPU beside it: a netlist doesn't say which flip-flop is x5. */
   reg(n: number) { return this.model.reg(n); }
   reset() {
     const s = this.sim;
-    this.pc = 0; this.steps = 0; this.fault = null; this.follow = null; this.data.fill(0); this.screen.fill(0); this.model.reset(); Object.assign(this.last, blank());
+    this.pc = 0; this.steps = 0; this.fault = null; this.model.reset(); Object.assign(this.last, blank());
     // Reset only zeroes the PC. The registers are cleared the way start-up code does it: addi x1, x0, 0 and so on.
     this.cycle(1, 0);
     for (let r = 1; r < 32; r++) this.cycle(0, ((r << 7) | OPIMM) >>> 0);
@@ -166,13 +162,13 @@ export class NetlistCore implements Core {
     r.pc = this.pc; r.word = bus.fetch(this.pc);
     s.set.imem_data(r.word); s.settle(1);
     r.addr = s.get.dmem_addr(); r.we = s.get.dmem_we();
-    if (!r.we) { s.set.dmem_rdata((r.word & 0x7f) === LOAD ? bus.load(r.addr) : 0); }
+    const read = !r.we && (r.word & 0x7f) === LOAD, got = read ? bus.load(r.addr) : 0; if (!r.we) s.set.dmem_rdata(got);
     s.settle(2);
     r.wdata = s.get.dmem_wdata(); r.wbEn = s.get.wb_en(); r.wbRd = s.get.wb_rd(); r.wbData = s.get.wb_data();
 
     if (!this.fault) {
-      this.follow ??= new Follower(bus as Machine, this.data, this.screen);
-      this.model.step(this.follow);
+      this.echo.word = r.word; this.echo.addr = read ? r.addr : -1; this.echo.value = got;
+      this.model.step(this.echo);
       this.compare(this.model.last);
     }
     if (r.we) bus.store(r.addr, r.wdata);
@@ -214,12 +210,10 @@ export class Machine implements Bus {
   }
 
   fetch(pc: number) { return this.program[(pc >>> 2) & (PROGRAM_WORDS - 1)]; }
-  load(addr: number) { return this.read(addr, this.data, this.screen); }
-  /** What `addr` holds right now, for a CPU with this data memory and screen. Nothing changes by reading. */
-  read(addr: number, data: Uint32Array, screen: Uint8Array): number {
+  load(addr: number): number {
     const page = addr >>> 12, i = (addr & 0xfff) >>> 2;
-    if (page === 0) return data[i];
-    if (page === SCREEN >>> 12) return screen[i];
+    if (page === 0) return this.data[i];
+    if (page === SCREEN >>> 12) return this.screen[i];
     if (page === IO >>> 12) return i === 0 ? this.buttons : i === 1 ? this.random() : i === 2 ? this.steps : i === 3 ? this.frame : i === 4 ? this.score : 0;
     return 0;
   }
