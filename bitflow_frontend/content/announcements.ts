@@ -11,7 +11,7 @@ export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
     id: "firmware-tasks",
     kind: "feature",
-    publishedAt: "2027-01-06T00:00:00Z",
+    publishedAt: "2026-12-27T13:52:00Z",
     title: "Sixteen more firmware tasks, up to your own scheduler",
     body: `bitflowvlsi.com/firmware now has 24 tasks in four parts. The new ones:
 
