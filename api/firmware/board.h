@@ -1,19 +1,18 @@
-/* The board's devices. Each is a word at a fixed address: reading or writing it talks to the hardware. */
+/* The board's devices. Each is a word at a fixed address (board.ld): reading or writing it talks to the hardware. */
 #ifndef BOARD_H
 #define BOARD_H
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
-#define REG(n)        (*(volatile uint32_t *)(0x80000000u + 4u * (n)))
-#define LEDS          REG(0)   /* bit 0 to 7: one LED each */
-#define BUTTONS       REG(1)   /* bit 0 to 5: 1 while a button is held */
-#define UART_DATA     REG(2)   /* write a byte to send it; read the byte that came in */
-#define UART_STATUS   REG(3)
-#define TIME          REG(4)   /* clock ticks since the start */
-#define TIMER_PERIOD  REG(5)   /* the timer asks for an interrupt every so many ticks; 0 stops it */
-#define IRQ_ENABLE    REG(6)   /* which devices may interrupt */
-#define IRQ_PENDING   REG(7)   /* which are asking; write a 1 to clear it */
+extern volatile uint32_t LEDS;         /* bit 0 to 7: one LED each */
+extern volatile uint32_t BUTTONS;      /* bit 0 to 5: 1 while a button is held */
+extern volatile uint32_t UART_DATA;    /* write a byte to send it; read the byte that came in */
+extern volatile uint32_t UART_STATUS;
+extern volatile uint32_t TIME;         /* clock ticks since the start */
+extern volatile uint32_t TIMER_PERIOD; /* the timer asks for an interrupt every so many ticks; 0 stops it */
+extern volatile uint32_t IRQ_ENABLE;   /* which devices may interrupt */
+extern volatile uint32_t IRQ_PENDING;  /* which are asking; write a 1 to clear it */
 
 #define UART_READY    1        /* in UART_STATUS: you can send the next byte */
 #define UART_CAME     2        /* a byte has come in; write this bit back once you've read it */

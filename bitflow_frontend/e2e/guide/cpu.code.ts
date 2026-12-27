@@ -7,7 +7,7 @@ export default { "enter-the-league.3": ["", `module rv_cpu (
 );
   assign imem_addr = 0, dmem_addr = 0, dmem_wdata = 0, dmem_we = 0;
   assign wb_en = 0, wb_rd = 0, wb_data = 0;
-endmodule`], "first-firmware.0": ["", `#include "board.h"
+endmodule`], "first-firmware.1": ["", `#include "board.h"
 
 int main(void) {
   LEDS = 1 << 3;

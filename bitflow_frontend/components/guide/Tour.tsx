@@ -72,7 +72,7 @@ export default function Tour({ id, onClose }: { id: string; onClose: () => void 
     const spot = step?.at; if (!step?.do || !spot) return;
     const on = (e: Event) => {
       if (e.type === "keydown" && !(typeof step.do === "object" && "press" in step.do && (e as KeyboardEvent).key === step.do.press)) return;
-      if (findTarget(spot)?.contains(e.target as Node)) { save(id, at, true); setActed(true); }      // saved at once: a search loads the page again
+      if (findTarget(spot)?.contains(e.target as Node)) { save(id, at, true); setTimeout(() => setActed(true)); }      // saved at once: a search loads the page again. Noted after the page's own handlers: drawing in the middle of them can put a box's old text back
     };
     const kinds = ["click", "input", "change", "keydown"]; for (const k of kinds) document.addEventListener(k, on, true);
     return () => { for (const k of kinds) document.removeEventListener(k, on, true); };

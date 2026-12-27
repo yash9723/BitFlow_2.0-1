@@ -24,7 +24,7 @@ const KEYS = ["F1", "F2", "↑", "↓", "←", "→"], NAMES = ["Button 0, F1", 
 const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage is off: the page still works */ } } }, keyOf = (id: string) => `fw:${id}`;
 const n = (v: number) => v.toLocaleString("en"), count = (name: string) => navigator.sendBeacon?.(`/api/core/event?name=${name}`);
 /** What went wrong in the learner's own CPU, in a sentence. */
-const faulty = (f: Fault) => `Your CPU got ${f.what} wrong: ${n(f.got)} instead of ${n(f.want)}.`;
+const faulty = (f: Fault) => `Your CPU's first mistake is in ${f.what}: it says ${n(f.got)}, and it should be ${n(f.want)}.`;
 
 type Props = { signedIn: boolean } & ({ examples: (Example & { built: Built })[]; task?: undefined } | { examples?: undefined; task: Task & { saved: string | null; done: boolean } });
 export default function FirmwareLab({ signedIn, examples, task }: Props) {
@@ -66,7 +66,7 @@ export default function FirmwareLab({ signedIn, examples, task }: Props) {
   const say = (e: React.FormEvent) => { e.preventDefault(); send({ t: "type", bytes: [...new TextEncoder().encode(`${typed}\n`)] }); setTyped(""); };
 
   const { state } = live, stale = !!built && code !== of, size = built?.size, firstError = messages.find((m) => m.severity === "error"), warnings = messages.filter((m) => m.severity === "warning");
-  const status = !built ? "Nothing on the board yet" : state === "ended" ? "The program has ended" : state === "crashed" ? "Stopped" : state === "paused" ? (live.line ? `Paused at line ${live.line}` : "Paused, outside your code") : live.speed < 0.93 ? `Running at ${Math.round(live.speed * 100)}% of its speed` : "Running";
+  const status = !built ? "Nothing on the board yet" : state === "ended" ? "Finished, standing still" : state === "crashed" ? "Stopped" : state === "paused" ? (live.line ? `Paused at line ${live.line}` : "Paused, outside your code") : live.speed < 0.93 ? `Running at ${Math.round(live.speed * 100)}% of its speed` : "Running";
   return (
     <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
       {examples && <div className="-mb-2 flex flex-wrap items-center gap-x-6 gap-y-3 max-lg:order-first lg:col-span-2">
@@ -74,20 +74,20 @@ export default function FirmwareLab({ signedIn, examples, task }: Props) {
         <p className="min-w-[min(100%,30ch)] max-w-[90ch] flex-1 text-body text-pretty text-pale">{example!.about}</p>
       </div>}
       <section aria-label="The program" className="flex min-w-0 flex-col">
-        <div className="h-[440px] lg:h-auto lg:min-h-[560px] lg:flex-1"><CCode code={code} onChange={change} readOnly={!signedIn} messages={messages} line={state === "paused" && !stale && built ? live.line : 0} onRun={run} /></div>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           <button type="button" className={GO} disabled={!!busy || (!built && !signedIn)} onClick={run}>{busy === "build" ? "Compiling…" : built && !stale ? "Run it again" : "Compile and run"}</button>
           {task && signedIn && <button type="button" className={`${GO} !bg-info`} disabled={!!busy} onClick={check}>{busy === "check" ? "Checking…" : "Check my answer"}</button>}
           {signedIn && code !== start && <button type="button" className={BUTTON} onClick={() => { change(start); }}>Start over</button>}
           {!signedIn && <p className="text-small text-ghost"><Link href={`/login?next=${encodeURIComponent(task ? `/firmware/${task.id}` : "/firmware")}`} className="text-pale underline decoration-rim underline-offset-4 hover:text-bright">Sign in</Link> to change the code and compile it.</p>}
         </div>
-        <div aria-live="polite" className="mt-4 space-y-2 text-body text-pretty">
+        <div aria-live="polite" className="space-y-2 text-body text-pretty [&:not(:empty)]:mb-4">
           {error && <p role="alert" className="whitespace-pre-line break-words text-danger">{error}</p>}
           {!firstError && warnings.slice(0, 3).map((m) => <p key={`${m.line}:${m.col}`} className="text-small text-warn">Line {m.line}: {m.message}</p>)}
           {verdict && <div className={`rounded-xl border p-5 ${verdict.right ? "border-phosphor/40" : "border-warn/40"}`}><p className="text-lead font-semibold text-bright">{verdict.right ? "That's it" : "Not yet"}</p><p className="mt-1.5 text-pale">{verdict.say}</p>{verdict.xp > 0 && <p className="mt-2 text-small text-phosphor">+{verdict.xp} XP</p>}</div>}
           {task && solved && !verdict && <p className="text-small text-phosphor">You&apos;ve solved this one.</p>}
         </div>
-        {task && <div className="mt-2">{task.hints.slice(0, hints).map((h, i) => <p key={i} className="mt-2 max-w-[62ch] text-body text-pretty text-pale"><span className="text-ghost">Hint {i + 1}. </span><Rich text={h} /></p>)}{hints < task.hints.length && <button type="button" onClick={() => setHints(hints + 1)} className={`mt-3 text-small text-pale underline decoration-rim underline-offset-4 hover:text-bright ${FOCUS}`}>{hints ? "Another hint" : "Give me a hint"}</button>}</div>}
+        <div className="h-[440px] lg:h-auto lg:min-h-[560px] lg:flex-1"><CCode code={code} onChange={change} readOnly={!signedIn} messages={messages} line={state === "paused" && !stale && built ? live.line : 0} onRun={run} /></div>
+        {task && <div className="mt-3">{task.hints.slice(0, hints).map((h, i) => <p key={i} className="mt-2 max-w-[62ch] text-body text-pretty text-pale"><span className="text-ghost">Hint {i + 1}. </span><Rich text={h} /></p>)}{hints < task.hints.length && <button type="button" onClick={() => setHints(hints + 1)} className={`mt-3 text-small text-pale underline decoration-rim underline-offset-4 hover:text-bright ${FOCUS}`}>{hints ? "Another hint" : "Give me a hint"}</button>}</div>}
       </section>
 
       <section aria-label="The board" className={`min-w-0 ${examples ? "max-lg:order-first" : ""}`}>
@@ -99,8 +99,8 @@ export default function FirmwareLab({ signedIn, examples, task }: Props) {
             <div ref={dots} role="img" aria-label={live.on ? `LEDs on: ${live.on}` : "All LEDs off"} className="flex gap-1 rounded-md border border-white/15 bg-black/40 px-2 py-1 sm:ml-auto">{[7, 6, 5, 4, 3, 2, 1, 0].map((i) => <span key={i} className="flex w-4 flex-col items-center gap-0.5"><span className="mt-0.5 h-2.5 w-2.5 rounded-full bg-[#ffc24a] opacity-15" /><span className="font-mono text-[11px] leading-none text-[#c0c6d8]">{i}</span></span>)}</div>
           </div>
         </div>
-        {live.why && state === "crashed" && <p role="alert" className="mt-4 text-body text-pretty text-danger">{live.why}</p>}
-        {fault && <p role="alert" className="mt-4 text-body text-pretty text-warn">{faulty(fault.fault)}{fault.line ? ` That was on line ${fault.line} of your C.` : ""} The program goes on, but what it does from here can&apos;t be trusted.</p>}
+        {live.why && state === "crashed" && !fault && <p role="alert" className="mt-4 text-body text-pretty text-danger">{live.why}</p>}
+        {fault && <p role="alert" className="mt-4 text-body text-pretty text-warn">{faulty(fault.fault)}{fault.line ? ` That was on line ${fault.line} of your C.` : ""} {state === "crashed" ? "After that the program lost its way and stopped. Your C isn't to blame." : "The program goes on, but what it does from here can't be trusted."}</p>}
         {live.lost > 0 && <p className="mt-4 text-small text-warn">{n(live.lost)} {live.lost === 1 ? "byte" : "bytes"} got lost on the serial line: sent while the last one was still going out, or not read before the next came in.</p>}
 
         <div className="mt-4 flex flex-wrap items-center gap-2">

@@ -95,6 +95,8 @@ class TestBuild:
         ('int main(void) { __asm__("lbu a0,0(a0)\\n frobnicate"); }', "The assembly in this program isn't right."),
         ('#include <stdio.h>\nint main(void) { return 0; }', "Line 1: stdio.h: No such file"),
         ('#error stop\n', "Line 1: #error stop"),
+        ('#include "board.h"\nint main(void) {\n  int on = 1\n  LEDS = on;\n}\n', "Line 4: expected ',' or ';' before 'LEDS'"),
+        ('#include "board.h"\nint main(void) {\n  int on = 1;\n  on = !on\n  LEDS = on;\n}\n', "Line 4: expected ';' before 'LEDS'"),
     ])
     def test_what_it_says_when_something_is_wrong(self, client, source, says):
         r = build(client, source)

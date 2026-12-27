@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { studio } from "@/lib/3d/studio";
-import { reducedMotion } from "@/lib/3d/stage";
+import { reducedMotion, softwareGl } from "@/lib/3d/stage";
 import { VIEWS, type ViewId } from "@/lib/lab/boards3d";
 import { BOARD_HALF, REACH, SIZE, fits, isModule, type ModuleKind, type Placed } from "@/lib/lab/layout";
 import { SOCKETS, SOCKET_Y, buildBasys3, buildLab, buildTang, loadModel, socketAt } from "./boards";
@@ -58,7 +58,7 @@ type Pick = { kind: "btn" | "sw" | "key"; i: number } | { kind: "knob" | "robot"
 
 export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events: () => WorldEvents): World {
   const coarse = window.matchMedia?.("(pointer: coarse)").matches ?? false;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  const soft = softwareGl(), renderer = new THREE.WebGLRenderer({ antialias: !soft, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -87,13 +87,17 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
   }) }));
   desk.rotation.x = -Math.PI / 2; desk.position.y = -0.3; desk.receiveShadow = true; scene.add(desk);
 
-  let alive = true, frame = 0, last = 0, asked = 0, late = 0, waits = 0, quality = 3;
+  /** `rest`: milliseconds left to the page between two pictures. None, unless drawing one holds everything else up. */
+  let alive = true, frame = 0, last = 0, asked = 0, late = 0, waits = 0, quality = 3, rest = 0;
   const glowTex = glowTexture(), board = new THREE.Group(); scene.add(board);
-  const request = () => { if (!frame && alive) { asked = performance.now(); frame = requestAnimationFrame(draw); } };
-  /** A device that can't keep up gets fewer pixels, then no shadows, then fewer pixels again. */
+  const ask = () => { if (alive) { asked = performance.now(); frame = requestAnimationFrame(draw); } };
+  const request = () => { if (!frame && alive) { if (rest) frame = window.setTimeout(ask, rest); else ask(); } };
+  const plain = () => { sun.castShadow = false; renderer.shadowMap.needsUpdate = true; renderer.setPixelRatio(0.6); };
+  /** A device that can't keep up gets fewer pixels, then no shadows, then fewer pixels again, and then pauses between the pictures. */
   const keepUp = () => {
     late += performance.now() - asked;
     if (++waits < 24) return;
+    if (late / waits > 45 && !quality) rest = Math.min(400, rest + late / waits);
     if (late / waits > 45 && quality) {
       quality--;
       if (quality === 1) { sun.castShadow = false; renderer.shadowMap.needsUpdate = true; }
@@ -101,6 +105,7 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
     }
     late = waits = 0;
   };
+  if (soft) { quality = 0; rest = 120; plain(); }      // no graphics card: people need to type and click more than it needs to be smooth
   const moved = () => { renderer.shadowMap.needsUpdate = true; request(); };
 
   // ── Camera: frames what's on the bench ──
@@ -145,7 +150,7 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
     frame = 0;
     if (!alive) return;
     keepUp();
-    const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016); last = now;
+    const dt = Math.min(rest ? 0.4 : 0.05, last ? (now - last) / 1000 : 0.016); last = now;
     if (goal.on) {
       const k = 1 - Math.exp(-dt * 5.5);
       camera.position.lerp(goal.pos, k); controls.target.lerp(goal.target, k);

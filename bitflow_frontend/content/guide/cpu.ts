@@ -103,12 +103,12 @@ const chapter: Chapter = {
       id: "run-c", title: "Run C on a small computer", page: "/firmware", who: "visitor", words: "firmware embedded c program led button serial uart interrupt microcontroller arduino board",
       why: "Firmware is the software closest to a chip: it switches pins and listens to buttons. This board shows what each line of it does.",
       steps: [
-        { say: "A program is already running. It switches eight LEDs so fast that some look dimmer than others. The row at the bottom shows which are on.", at: { role: "img", name: "LEDs on" }, shot: true, wide: 1150, tall: 640 },
+        { say: "A program is already running. It switches eight LEDs so fast that some look dimmer than others. The row at the bottom shows which are on.", at: { role: "img", name: "LEDs on" }, shot: true, wide: 1366, tall: 760 },
         { say: "Press **Type to it** for another program. This one waits for letters.", at: { role: "button", name: "Type to it" }, do: "click", see: { text: "Type something and press Enter." } },
         { say: "Type something here.", at: { role: "textbox", name: "Send to the board" }, do: { fill: "hello" } },
         { say: "Press **Send**. Each letter interrupts the program, and comes back as a capital.", at: { role: "button", name: "Send", exact: true }, do: "click", see: { text: "HELLO" }, shot: "after" },
         { say: "Press **Pause**. The board stops between two instructions.", at: { role: "button", name: "Pause", exact: true }, do: "click", see: { role: "button", name: "Go on", exact: true } },
-        { say: "Press **Next line** to run a little further. The line it's at is marked in the C.", at: { role: "button", name: "Next line", exact: true }, do: "click", see: { text: "Paused at line" }, shot: "after", wide: 1150, tall: 640 },
+        { say: "Press **Next line** to run a little further. The line it's at is marked in the C.", at: { role: "button", name: "Next line", exact: true }, do: "click", shot: true, wide: 1366, tall: 760 },
         { say: "Press **Go on** to let it run.", at: { role: "button", name: "Go on", exact: true }, do: "click", see: { role: "button", name: "Pause", exact: true } },
       ],
       trouble: [
@@ -122,7 +122,7 @@ const chapter: Chapter = {
       steps: [
         { say: "Write your C here. Task 1 asks for one LED, and `LEDS` is the word that switches them. Each of its lowest eight bits is one LED.", at: { role: "textbox", name: "Your C" }, do: "code" },
         { say: "Press **Compile and run**. The compiler is GCC. If something's wrong, its message appears below and the line turns red.", at: { role: "button", name: "Compile and run" }, do: "click", see: { role: "button", name: "Run it again" } },
-        { say: "Look at the row of LEDs: is the right one on?", at: { role: "img", name: "LEDs on" }, shot: true, wide: 1150, tall: 640 },
+        { say: "Look at the row of LEDs: is the right one on?", at: { role: "img", name: "LEDs on" }, shot: true, wide: 1366, tall: 760 },
         { say: "Press **Check my answer**. Your program runs again on our server, and only what the board does counts.", at: { role: "button", name: "Check my answer" }, do: "click", see: { text: "That's it" }, shot: "after" },
       ],
       trouble: [

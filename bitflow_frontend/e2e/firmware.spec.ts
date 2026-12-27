@@ -38,8 +38,8 @@ test("firmware: a learner's mistake, wrong answer and right answer, and their ow
   await c("LEDS = 1 << 3;"); await button(page, "Check my answer").click(); await expect(page.getByText("That's it")).toBeVisible({ timeout: 30_000 }); await expect(page.getByText("+15 XP")).toBeVisible();
   await button(page, "Check my answer").click(); await expect(page.getByText("That's it")).toBeVisible({ timeout: 30_000 }); await expect(page.getByText("+15 XP")).toHaveCount(0);
   await page.goto("/firmware"); await expect(page.getByRole("link", { name: /Light one LED/ })).toContainText("Solved");
-  await button(page, "The one you built").click(); await expect(page.getByText(/Every instruction goes through the \d+ gates of your CPU/)).toBeVisible({ timeout: 150_000 }); await expect(page.getByRole("alert").filter({ hasText: /^Your CPU got .+ wrong: / })).toBeVisible();
-  await button(page, "Ours, in software").click(); await expect(log(page)).toContainText("Look at the LEDs."); await expect(page.getByText(/^Your CPU got/)).toHaveCount(0);
+  await button(page, "The one you built").click(); await expect(page.getByText(/Every instruction goes through the \d+ gates of your CPU/)).toBeVisible({ timeout: 150_000 }); await expect(page.getByRole("alert").filter({ hasText: /^Your CPU's first mistake is in .+: it says -?[\d,]+, and it should be -?[\d,]+\./ })).toBeVisible();
+  await button(page, "Ours, in software").click(); await expect(log(page)).toContainText("Look at the LEDs."); await expect(page.getByText(/^Your CPU's first mistake/)).toHaveCount(0);
 });
 
 test("firmware: a phone shows it all without scrolling sideways", async ({ page }) => {
