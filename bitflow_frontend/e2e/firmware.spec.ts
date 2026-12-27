@@ -26,7 +26,7 @@ test("firmware: a visitor can read a task but not compile, and no page says how 
   await quiet(page); await page.goto("/firmware"); const seen: string[] = []; page.on("response", async (r) => { if (/_next|firmware/.test(r.url())) seen.push(await r.text().catch(() => "")); });
   await page.getByRole("link", { name: /Buttons bounce/ }).click(); await expect(page.getByRole("heading", { level: 1, name: "Buttons bounce" })).toBeVisible(); await expect(button(page, "Compile and run")).toBeDisabled(); await expect(button(page, "Check my answer")).toHaveCount(0);
   await button(page, "Give me a hint").click(); await expect(page.getByText(/Counting every change from 0 to 1/)).toBeVisible(); expect(seen.length).toBeGreaterThan(0); for (const s of [...seen, await page.content()]) expect(s.includes("Some bounces were counted")).toBe(false);
-  for (const [path, data] of [["build", { source: "int main(void){}" }], ["check", { id: "blink", source: "int main(void){}" }]] as const) expect((await request.post(`${base}/api/firmware/${path}`, { data })).status()).toBe(401);
+  for (const [path, data] of [["compile", { source: "int main(void){}" }], ["check", { id: "blink", source: "int main(void){}" }]] as const) expect((await request.post(`${base}/api/firmware/${path}`, { data })).status()).toBe(401);
 });
 
 test("firmware: a learner's mistake, wrong answer and right answer, and their own CPU", async ({ page, context }) => {

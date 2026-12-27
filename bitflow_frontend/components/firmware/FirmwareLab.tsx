@@ -54,7 +54,7 @@ export default function FirmwareLab({ signedIn, examples, task }: Props) {
   const ask = async <T,>(path: string, body: object): Promise<T | null> => { const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((x) => x.json()).catch(() => null) as T | null; if (!r) setError("The compiler didn't answer. Check your connection and try again."); return r; };
   const run = async () => {
     if (busy) return; if (!counted.current) { counted.current = true; count("firmware-run"); } if (built && code === of) { load(built); return; } if (!signedIn) return;
-    setBusy("build"); setError(null); const r = await ask<BuildAnswer>("/api/firmware/build", { source: code }); setBusy(null); if (!r) return; setMessages(r.messages ?? []); if (!r.ok) { setError(r.error); return; } setBuilt(r); setOf(code); load(r);
+    setBusy("build"); setError(null); const r = await ask<BuildAnswer>("/api/firmware/compile", { source: code }); setBusy(null); if (!r) return; setMessages(r.messages ?? []); if (!r.ok) { setError(r.error); return; } setBuilt(r); setOf(code); load(r);
   };
   const check = async () => {
     if (busy || !task) return; setBusy("check"); setError(null); setVerdict(null); const r = await ask<{ ok: true; right: boolean; say: string; xp: number; messages: Message[] } | { ok: false; error: string; messages?: Message[] }>("/api/firmware/check", { id: task.id, source: code }); setBusy(null); if (!r) return;
