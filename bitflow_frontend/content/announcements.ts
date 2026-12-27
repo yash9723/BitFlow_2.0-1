@@ -11,7 +11,7 @@ export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
     id: "shape-your-own-transistors",
     kind: "feature",
-    publishedAt: "2027-01-25T00:00:00Z",
+    publishedAt: "2026-12-27T19:35:00Z",
     title: "Shape your own transistors",
     body: `There's a new page: bitflowvlsi.com/analog
 
