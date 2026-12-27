@@ -69,13 +69,13 @@ export default function Tour({ id, onClose }: { id: string; onClose: () => void 
 
   // What the person does, wherever they do it from (Ctrl+Enter counts as Run): the step is done when what it promises is there.
   useEffect(() => {
-    const spot = step?.at; if (!step?.do || !spot) return;
+    const spot = step?.at; if (!step?.do || !spot) return; let late: ReturnType<typeof setTimeout> | undefined;
     const on = (e: Event) => {
       if (e.type === "keydown" && !(typeof step.do === "object" && "press" in step.do && (e as KeyboardEvent).key === step.do.press)) return;
-      if (findTarget(spot)?.contains(e.target as Node)) { save(id, at, true); setTimeout(() => setActed(true)); }      // saved at once: a search loads the page again. Noted after the page's own handlers: drawing in the middle of them can put a box's old text back
+      if (findTarget(spot)?.contains(e.target as Node)) { save(id, at, true); late = setTimeout(() => setActed(true)); }      // saved at once: a search loads the page again. Noted after the page's own handlers: drawing in the middle of them can put a box's old text back
     };
     const kinds = ["click", "input", "change", "keydown"]; for (const k of kinds) document.addEventListener(k, on, true);
-    return () => { for (const k of kinds) document.removeEventListener(k, on, true); };
+    return () => { clearTimeout(late); for (const k of kinds) document.removeEventListener(k, on, true); };      // leaving a box for Next also counts as using it, and must not count for the next step
   }, [step, id, at]);
   useEffect(() => {
     if (!step?.do || last || (typing && !step.see)) return;      // someone typing says themselves when they've finished

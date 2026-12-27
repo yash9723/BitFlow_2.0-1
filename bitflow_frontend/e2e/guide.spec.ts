@@ -56,6 +56,7 @@ async function perform(page: Page, step: Step, fresh: string, code: () => [strin
 const simulator = async () => { try { return (await fetch(process.env.BACKEND_URL ? `${process.env.BACKEND_URL}/health` : "http://127.0.0.1:8100/health")).ok; } catch { return false; } };
 /** Replaces some code in whichever editor has it, as someone typing would: not before the page has had a moment to start listening. */
 const edit = async (page: Page, [from, to]: [string, string]) => {
+  for (const box of await page.locator("textarea:visible").all()) { const now = await box.inputValue(); if (now.includes(from)) return box.fill(now.replace(from, () => to)); }      // the lighter editor (components/CodeBox.tsx)
   const has = (from: string) => !!(window as any).monaco?.editor.getEditors().some((e: any) => e.getModel()?.getValue().includes(from));
   await page.waitForFunction(has, from); await page.waitForTimeout(1_000);
   await page.evaluate(([from, to]) => {
