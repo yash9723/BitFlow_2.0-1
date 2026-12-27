@@ -9,6 +9,21 @@ import type { AnnouncementPost } from "../lib/announcements";
 
 export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
+    id: "twelve-more-scripts",
+    kind: "feature",
+    publishedAt: "2027-01-20T00:00:00Z",
+    title: "Twelve more scripts for chip engineers",
+    body: `bitflowvlsi.com/scripts now has all 20 tasks. The new ones:
+
+- **What did the wire say?** All you have is the waveform of a serial line. Find out which text went over it
+- **Forty runs, how many bugs?** Sort a night of simulation logs into the bugs behind them, with a seed to repeat each one
+- **Which tests could you drop?** Pick the few tests that try everything the others do
+- **Draw the wafer.** Turn a tester's list into a map, and work out the yield
+- **Eight on real chip reports:** the highest clock speed, the cell behind most slow paths, power, routing, the busiest wire, and where the tools add cells
+
+Each script is tried on five sets of files that you haven't seen. They give 20 to 60 XP.`,
+  },
+  {
     id: "python-for-chip-engineers",
     kind: "feature",
     publishedAt: "2026-12-27T17:15:00Z",

@@ -39,6 +39,11 @@ test("scripts: an answer that only fits the sample is refused, the right one ear
   for (const [who, b, status] of [[them, { id: "wave", ticket, outputs: [], source: "" }, 409], [page, { id: "area", ticket, outputs: [], source: "" }, 409], [page, { id: "wave", ticket: `${ticket}x`, outputs: [], source: "" }, 409], [page, { id: "wave", ticket, outputs: "no", source: "" }, 400], [page, { id: "nothing", ticket, outputs: [], source: "" }, 404]] as const) expect(await call(who, "check", b)).toMatchObject({ status }); expect(await call(page, "check", { id: "wave", ticket, outputs: [], source: "" })).toMatchObject({ status: 200, body: { right: false, xp: 0 } }); await other.close();
 });
 
+test("scripts: every task can be solved on its page", async ({ page }) => {
+  test.setTimeout(240_000); await quiet(page); await page.goto("/scripts"); const tasks = await page.locator('main a[href^="/scripts/"]').evaluateAll((l) => l.map((a) => a.getAttribute("href")!.split("/")[2])); expect([...tasks].sort()).toEqual(Object.keys(RIGHT).sort());
+  for (const id of tasks) await test.step(id, async () => { await page.goto(`/scripts/${id}`); await code(page).fill(RIGHT[id]); await button(page, "Run").click(); await expect(page.getByText("Right for these files."), id).toBeVisible(LONG); });
+});
+
 test("scripts: a phone shows it all without scrolling sideways", async ({ page }) => {
-  await quiet(page); await page.setViewportSize({ width: 390, height: 844 }); for (const p of ["/scripts", "/scripts/corners", "/scripts/wave"]) { await page.goto(p); await expect(button(page, "Run")).toBeEnabled(); expect(await page.evaluate(() => document.documentElement.scrollWidth), p).toBeLessThanOrEqual(390); }
+  await quiet(page); await page.setViewportSize({ width: 390, height: 844 }); for (const p of ["/scripts", "/scripts/corners", "/scripts/wave", "/scripts/fanout", "/scripts/bugs"]) { await page.goto(p); await expect(button(page, "Run")).toBeEnabled(); expect(await page.evaluate(() => document.documentElement.scrollWidth), p).toBeLessThanOrEqual(390); }
 });
