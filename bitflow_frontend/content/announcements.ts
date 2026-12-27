@@ -9,6 +9,16 @@ import type { AnnouncementPost } from "../lib/announcements";
 
 export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
+    id: "see-the-chip-behind-the-report",
+    kind: "feature",
+    publishedAt: "2027-02-01T00:00:00Z",
+    title: "See the chip behind the report",
+    body: `Two pages have a new look, and more to see.
+
+- **bitflowvlsi.com/scripts:** timing reports now come with the chip they're about. Choose a path, and light runs along its real wires, waiting in each cell as long as the report says. One press takes you to its lines in the report
+- **bitflowvlsi.com/firmware:** the board is a photograph now, lit by its eight LEDs just as your program switches them. Under it, a logic analyser shows what each pin really did, down to 10 milliseconds`,
+  },
+  {
     id: "shape-your-own-transistors",
     kind: "feature",
     publishedAt: "2026-12-27T19:35:00Z",

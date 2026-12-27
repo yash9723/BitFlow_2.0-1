@@ -9,7 +9,7 @@ import type { ReactElement } from "react";
 import { ROWS, RUNS, down, edge } from "@/lib/bugs/draw";
 import { KNOWN, divide } from "@/lib/bugs/srt";
 import { CATCHES, latest } from "@/lib/catch/list";
-import { BARS } from "@/lib/scripts/example";
+import chipPicture from "@/lib/scripts/share.json";   // the slowest path of the chip on /scripts
 import analogPicture from "@/lib/analog/share.json";   // the amplifier of /analog
 import boardPicture from "@/lib/firmware/share.json";   // a photograph of the board on /firmware
 import fabPicture from "@/lib/fab/share.json";      // a photograph of the finished chip on /fab (lib/fab/scene.ts)
@@ -94,8 +94,6 @@ export function catchSvg(): string {
   const bits = (ones.length ? ones.slice(0, 2).map(([, i]) => c.test.slice(0, 5).map((r) => r[i])) : [[0, 1, 1, 0, 1]]).map((v) => [...v, ...Array<number>(Math.max(0, 5 - v.length)).fill(0)]);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="630" height="630" viewBox="0 0 630 630">${bits.map((v, k) => wave(v, 110 + k * 120, BLUE)).join("")}${wave([0, 1, 1, 0, 0], 390, INK)}${rect(420, 90, 170, 390, "rgba(255,79,79,.16)", ' rx="10"')}<path d="M478 235c0-56 72-58 72-6 0 36-40 38-40 78" fill="none" stroke="#ff4f4f" stroke-width="14" stroke-linecap="round"/><circle cx="510" cy="352" r="10" fill="#ff4f4f"/></svg>`;
 }
-/** How close a real chip comes to being too slow: what the example on /scripts draws. Red is below zero. */
-export const slackSvg = () => `<svg xmlns="http://www.w3.org/2000/svg" width="630" height="630" viewBox="0 0 630 630">${BARS.map((k, i) => k ? rect(20 + i * 24, 510 - k * 33, 18, k * 33, i < 8 ? "#ff4f4f" : GREEN, ' rx="3"') : rect(20 + i * 24, 506, 18, 4, DIM)).join("")}${rect(208, 90, 3, 440, INK)}</svg>`;
 /** ponytail: a picture holds this many tiles, from the middle out; a drawing of thousands of cells takes a server seconds. */
 const TILES = 36;
 async function wholeChip() {
@@ -202,7 +200,7 @@ export async function picture(what: readonly string[]): Promise<ReactElement | n
   if (kind === "fab" && a === undefined) return beside("Your own fab", "Make a slice of a real chip, step by step from a bare wafer. Then find out why some copies don't work.", fabPicture.jpg);
   if (kind === "firmware" && a === undefined) return beside("C on the CPU you built", "Write C, and it runs on a small RISC-V computer in your browser: LEDs, buttons, a serial line and interrupts.", boardPicture.jpg);
   if (kind === "analog" && a === undefined) return beside("Shape your own transistors", "Pull real transistors into shape and watch the circuit answer. Simulated in your browser, with SkyWater's own models.", analogPicture.jpg);
-  if (kind === "scripts" && a === undefined) return beside("Python for chip engineers", "Write the scripts they write, on real reports of chips we built. This one shows how much of a chip is too slow.", slackSvg());
+  if (kind === "scripts" && a === undefined) return beside("Python for chip engineers", "Write the scripts they write, on real reports of chips we built. This is the slowest path of one of them.", chipPicture.jpg);
   if (kind === "catch" && a === undefined) return beside("Catch the AI", "It wrote this Verilog. It builds, it passes the obvious test, and it's wrong. Can you find the inputs that show it?", catchSvg());
   if (kind === "wave" && b === undefined) return wave(a === undefined ? today() : /^\d{1,5}$/.test(a) ? Number(a) : 0);
   return null;
