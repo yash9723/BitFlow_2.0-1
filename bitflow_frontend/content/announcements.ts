@@ -11,7 +11,7 @@ export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
     id: "twelve-more-scripts",
     kind: "feature",
-    publishedAt: "2027-01-20T00:00:00Z",
+    publishedAt: "2026-12-27T18:20:00Z",
     title: "Twelve more scripts for chip engineers",
     body: `bitflowvlsi.com/scripts now has all 20 tasks. The new ones:
 
