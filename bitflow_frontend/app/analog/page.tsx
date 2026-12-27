@@ -34,9 +34,9 @@ export default async function AnalogPage() {
           <section aria-labelledby="real">
             <h2 id="real" className="font-pixel text-pixel-2 text-balance">How real is it?</h2>
             <div className="mt-5 max-w-[62ch] space-y-4 text-body text-pretty text-pale">
-              <p>The simulator is <a href="https://ngspice.sourceforge.io" className={LINK}>ngspice</a>, which engineers use too, built to run in your browser. The transistors are those of <a href="https://github.com/google/skywater-pdk" className={LINK}>SkyWater&apos;s 130 nm process</a>, with its own models for a typical chip at 27 °C.</p>
+              <p>The simulator is <a href="https://ngspice.sourceforge.io" className={LINK}>ngspice</a>, which engineers use too, built to run in your browser. The transistors are those of <a href="https://github.com/google/skywater-pdk" className={LINK}>SkyWater&apos;s 130 nm process</a>, with its own models for a typical chip at 27 °C. Only the last circuit goes from −40 to 125 °C.</p>
               <p>We compared it with the ordinary ngspice on 15,560 numbers from 90 circuits, and with SkyWater&apos;s own library on 1,000 transistors. The largest difference was about a millionth of a percent.</p>
-              <p>Widths and lengths on the chip are to scale. The heights aren&apos;t, and the wires are drawn as wide as they look good. They have no resistance here, and no two transistors differ by chance, as they do on a real chip.</p>
+              <p>Widths and lengths on the chip are to scale. The heights aren&apos;t, and the wires are drawn as wide as they look good. They have no resistance here, and all transistors of a kind are exactly alike, which they never are on a real chip. What chance would add is only worked out for the comparator, for its two inputs and from SkyWater&apos;s own numbers.</p>
               <p>Whose software this is, and under which licences: <a href="/analog/NOTICE.txt" className={LINK}>the notices</a>.</p>
             </div>
           </section>
