@@ -6,7 +6,9 @@
 import * as THREE from "three";
 import { dress } from "@/lib/3d/boardlook";
 import type { ModelParts, VIEWS } from "@/lib/lab/boards3d";
-import { BTN_X, CHIP_X, CHIP_Z, DIGIT_X, DISPLAY_Z, FRONT, GREEN, LED_X, LED_Z, SEGS, SW_X, TANG_LED, TOP, WIDTH, chipLabel, noParts, silk, type Kit, type Parts } from "./kit";
+import { BOARDS } from "@/lib/synth/boards";
+import { BTN_X, CHIP_X, CHIP_Z, DIGIT_X, DISPLAY_Z, FRONT, GREEN, LED_X, LED_Z, SEGS, SW_X, TANG_LED, TOP, WIDTH, noParts, type Kit, type Parts } from "./kit";
+import { partsOf, type Crumb } from "./parts";
 
 // ── The lab board ─────────────────────────────────────────────────────
 /** The header along the lab board's back edge, where wires to other parts plug in. */
@@ -43,17 +45,11 @@ export function buildLab(kit: Kit, colours: string): Parts {
   passives([[-4.75, -1.9], [-4.75, -1.65], [-2.05, -1.9, true], [-1.85, 0.45, true], [-4.85, -0.1, true], [-4.85, 0.25, true, true], [-3.9, 0.62, false], [-3.45, 0.62, false], [-3.0, 0.62, false], [-0.35, -2.75], [-0.35, -2.5],
     ...Array.from({ length: 6 }, (_, i) => [LED_X(i) + 0.42, LED_Z - 0.02, true, true] as [number, number, boolean, boolean]), [0.05, 0.15, true, true], [-1.15, 0.6, true, true], [-1.15, 0.25, true, true]]);
   const steel = metal("#d3d7db", 0.22);
-  add(rounded(0.72, 0.2, 0.46, 0.08), steel, -1.5, TOP + 0.11, -2.35);                              // the oscillator
-  add(rounded(0.95, 0.34, 0.86, 0.15), steel, -5.6, TOP + 0.18, -1.9);                              // USB-C
-  add(rounded(0.1, 0.16, 0.6, 0.07), std("#070808", { roughness: 0.9 }), -6.05, TOP + 0.18, -1.9);
-  add(rounded(0.62, 0.2, 0.5), plastic("#15171a"), -5.35, TOP + 0.12, 0.1);                         // the regulator
-  many(new THREE.BoxGeometry(0.12, 0.04, 0.14), steel, [[-5.57, TOP + 0.03, 0.4], [-5.35, TOP + 0.03, 0.4], [-5.13, TOP + 0.03, 0.4]]);
-  const power = kit.smdLed("#39ff9c", -5.55, TOP, -0.62, 0.16, 0.1); power(0.55);
-  for (const [x, z] of [[-4.55, 1.2], [-5.35, 1.35]]) {                                              // two electrolytics
-    add(new THREE.CylinderGeometry(0.24, 0.24, 0.5, 28), steel, x, TOP + 0.29, z);
-    add(new THREE.BoxGeometry(0.52, 0.07, 0.52), std("#15171a"), x, TOP + 0.035, z);
-    add(new THREE.CylinderGeometry(0.236, 0.236, 0.02, 28, 1, false, 0, Math.PI * 0.7), std("#1b2430"), x, TOP + 0.535, z);
-  }
+  const q = partsOf(kit, 0.1, (x) => x, (z) => z);
+  q.usbC(-5.72, -1.9); q.crystal(-1.5, -2.35, 5, 3.4); q.so(-5.35, 0.1, 6, 4, 4, ["3.3 V", "BUCK"]); q.coil(-4.55, 0.2, 5, 3); q.so(-1.55, 1.95, 5.4, 4, 4, ["SPI", "FLASH"], 1); q.qfn(-4.95, -2.35, 5, ["USB", "JTAG"], 8); q.tact(-2.35, -2.62, 3.4, "#d8322a", 0.8);
+  q.crumbs([...times(6, (i): Crumb => [-4.45 + i * 0.13, -2.05, i % 2 ? "c" : "r", true, 1.1]), ...times(7, (i): Crumb => [CHIP_X + 1.38, CHIP_Z - 0.75 + i * 0.25, "c", false, 1.1]), ...times(5, (i): Crumb => [-5.0 + i * 0.17, 0.72, i % 2 ? "r" : "c", true, 1.2]), ...times(4, (i): Crumb => [-1.85 + i * 0.16, 1.5, "c", true, 1.1]), ...times(8, (i): Crumb => [DIGIT_X(i >> 1) + (i % 2 ? 0.5 : 0.34), -0.82, "r", true, 1.2])]);
+  const power = kit.smdLed("#39ff9c", -5.55, TOP, -0.62, 0.16, 0.1); power(0.16);
+  q.can(-4.6, 1.3, 2.5, 5); q.can(-5.3, 1.3, 2.5, 5);
 
   for (const [x, z] of corners) {                                                                    // feet, and the screws that hold them
     add(new THREE.CylinderGeometry(0.2, 0.2, 0.22, 6), metal("#d9b65c", 0.3), x, TOP - 0.27, z);
@@ -110,128 +106,115 @@ export function buildLab(kit: Kit, colours: string): Parts {
   return p;
 }
 
-// ── Tang Nano 9K (58.5 × 22.5 mm) and 20K (54 × 22.5 mm), built to their layout ─────
-export function buildTang(kit: Kit, variant: "9k" | "20k"): Parts {
-  const { scene, std, add, flatOnTop, glow, smdLed, hitBox } = kit;
-  const p = noParts();
-  const L = variant === "9k" ? 58.5 : 54, mid = L / 2;
-  const mm = WIDTH / L, D = 22.5 * mm, T = 1.6 * mm;
-  const X = (x: number) => (x - mid) * mm, Z = (y: number) => (y - 11.25) * mm, top = T / 2;
-  const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number) => add(new THREE.BoxGeometry(w * mm, h * mm, d * mm), mat, X(x), top + (h * mm) / 2, Z(y));
-  add(new THREE.BoxGeometry(WIDTH, T, D), std("#16181d", { roughness: 0.6 }), 0, 0, 0);
-  const chipX = variant === "9k" ? 36 : 31;
-  const leds = Array.from({ length: 6 }, (_, i) => (variant === "9k" ? 23.5 : 19) + i * 2);
-  const btnX = variant === "9k" ? 8.6 : 44;
-  flatOnTop(WIDTH, D, new THREE.MeshBasicMaterial({ transparent: true, map: silk(WIDTH, D, (text) => {
-    text(variant === "9k" ? "TANG NANO 9K" : "TANG NANO 20K", X(variant === "9k" ? 14 : 12), Z(19.6), 34);
-    leds.forEach((x, i) => text(String(i), X(x), Z(17.2), 22));
-    text("S1", X(btnX), Z(6.4), 22); text("S2", X(btnX), Z(16.2), 22);
-    text(variant === "9k" ? "GW1NR-9" : "GW2AR-18", X(chipX), Z(17.4), 20);
-  }) }), 0, top + 0.002, 0);
+// ── Boards built in code to their makers' drawings: positions in mm from the back left corner ─────
+const SANS = 'ui-sans-serif, "Helvetica Neue", Arial, sans-serif';
+/** A real board, `L` × `D` mm: where things go, its parts, and what a learner presses. */
+function realBoard(kit: Kit, L: number, D: number) {
+  const mm = WIDTH / L, X = (x: number) => (x - L / 2) * mm, Z = (y: number) => (y - D / 2) * mm, q = partsOf(kit, mm, X, Z), p = noParts();
+  /** A small LED between its two soldered ends. */
+  const led = (colour: string, x: number, y: number, turned = false, body?: string) => { const g = q.at(x, y, turned ? 1 : 0); q.many(g, q.tin, 0.4, 0.42, 0.86, [[-0.82, 0, 0], [0.82, 0, 0]]); return kit.smdLed(colour, X(x), TOP, Z(y), (turned ? 0.8 : 1.15) * mm, (turned ? 1.15 : 0.8) * mm, body); };
+  const press = (part: { cap: THREE.Object3D; press(down: boolean): void }, x: number, y: number, i: number) => { const hit = kit.hitBox(X(x), TOP + 1.8 * mm, Z(y), 7 * mm, 5 * mm, 6 * mm, { kind: "btn", i }); part.cap.userData = { kind: "btn", i }; p.pickable.push(hit, part.cap); return part.press; };
+  /** Copper from a to b: at 45° first, then straight. */
+  const way = (ax: number, ay: number, bx: number, by: number): [number, number][] => { const dx = bx - ax, dy = by - ay, k = Math.min(Math.abs(dx), Math.abs(dy)); return [[X(ax), Z(ay)], [X(ax + Math.sign(dx) * k), Z(ay + Math.sign(dy) * k)], [X(bx), Z(by)]]; };
+  return { mm, X, Z, q, p, led, press, way };
+}
+const times = <T,>(n: number, f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i));
 
-  // Pin header pads along both long edges (the board ships without headers fitted).
-  const gold = std("#d4b25a", { metalness: 0.9, roughness: 0.25 });
-  const n = Math.floor((L - 3) / 2.4);
-  const pad = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.85 * mm, 0.85 * mm, 0.08 * mm, 16), gold, n * 2);
-  const hole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45 * mm, 0.45 * mm, 0.1 * mm, 12), std("#050505"), n * 2);
-  const m4 = new THREE.Matrix4();
-  for (let k = 0; k < n; k++) for (const [row, y] of [[0, 1.27], [1, 21.23]] as const) {
-    m4.makeTranslation(X(1.5 + k * 2.4), top, Z(y)); pad.setMatrixAt(row * n + k, m4);
-    m4.makeTranslation(X(1.5 + k * 2.4), top + 0.06 * mm, Z(y)); hole.setMatrixAt(row * n + k, m4);
-  }
-  scene.add(pad, hole);
-
-  const steel = std("#c9cdd2", { metalness: 0.95, roughness: 0.22 });
-  box(8.9, 3.2, 7.3, steel, 3.4, 11.25);                                  // USB-C
-  box(11.5, 5.6, 15, steel, L - 5.9, 11.25);                              // HDMI
-  add(new THREE.BoxGeometry(8 * mm, 4 * mm, 9.5 * mm), std("#050505"), X(L - 2.5), top + 2.9 * mm, Z(11.25));
-  box(10, 0.9, 10, std("#17191c", { roughness: 0.4 }), chipX, 11.25);    // the FPGA (QFN88)
-  flatOnTop(9.6 * mm, 9.6 * mm, new THREE.MeshStandardMaterial({ map: chipLabel(["GOWIN", variant === "9k" ? "GW1NR-9C" : "GW2AR-18C"]), roughness: 0.45 }), X(chipX), top + 0.92 * mm, Z(11.25));
-  box(5, 0.8, 5, std("#1b1d20"), variant === "9k" ? 17 : 13, 11.25);     // USB-JTAG bridge
-  box(3.2, 1, 2.5, steel, chipX - 9, 6);                                  // 27 MHz oscillator
-  box(5, 1.2, 4, std("#1b1d20"), chipX - 9.5, 14.8);                      // flash
-  if (variant === "9k") {
-    box(12, 2, 3.6, std("#efe6cf", { roughness: 0.7 }), 43.5, 3.6);       // LCD connector
-    box(12, 0.6, 1.2, std("#1a1a1a"), 43.5, 2.2);
-  } else {
-    box(5, 1.5, 5, std("#f4f4f0", { roughness: 0.4 }), 39.5, 5.5);         // WS2812 RGB LED
-  }
-  for (const [x, y] of [[13, 4], [21.5, 17.5], [30.5, 4.2], [42, 17.5]]) box(1.6, 0.6, 0.8, std("#9a7a55"), x * (L / 58.5), y);   // a few passives
-
-  p.leds = leds.map((x) => smdLed(TANG_LED, X(x), top, Z(18.8), 1.6 * mm, 0.9 * mm));
-  p.buttons = [3.6, 18.9].map((y, i) => {
-    box(4.2, 1.6, 3.2, std("#d8d8d8", { metalness: 0.6, roughness: 0.35 }), btnX, y);
-    const cap = add(new THREE.BoxGeometry(1.6 * mm, 0.9 * mm, 1.2 * mm), std("#1a1a1a"), X(btnX), top + 2 * mm, Z(y));
-    const hit = hitBox(X(btnX), top + 1.2 * mm, Z(y), 5.5 * mm, 3 * mm, 4.5 * mm, { kind: "btn", i });
-    p.pickable.push(hit, cap);
-    cap.userData = { kind: "btn", i };
-    return (down: boolean) => { cap.position.y = top + (down ? 1.75 : 2) * mm; };
-  });
+/** Sipeed's Tang Nano 9K (70 × 25.6 mm), laid out after the pin map on its wiki. */
+function buildTang9k(kit: Kit): Parts {
+  const L = 70, D = 25.6, { mm, X, Z, q, p, led, press, way } = realBoard(kit, L, D), rows = [1.35, D - 1.35], pin = (k: number) => 2.5 + k * 2.54;
+  kit.pcb(WIDTH, D * mm, "#0c0d10", [...rows.flatMap((y) => times(24, (k): [number, number, number, number] => [X(pin(k)), Z(y), 0.5 * mm, 0.86 * mm])), ...[2.3, D - 2.3].map((y): [number, number, number, number] => [X(67.4), Z(y), 1.05 * mm, 1.85 * mm])], ({ text, trace, pad, via }) => {
+    for (let k = 0; k < 22; k++) { trace(way(22 + k * 0.45, 7.6, pin(k), rows[0] + 1.2), 0.022); trace(way(22 + k * 0.45, 18.4, pin(k + 1), rows[1] - 1.2), 0.022); }
+    for (let k = 0; k < 14; k++) trace(way(32.4, 9 + k * 0.5, 47 + k * 0.7, 16.4), 0.02);
+    for (let k = 0; k < 8; k++) { trace(way(32.4, 9.4 + k * 0.36, 60, 9.6 + k * 0.8), 0.03); trace(way(21.4, 10 + k * 0.5, 14.8, 16 + k * 0.45), 0.02); }
+    for (const [x, y] of [[8, 16], [10, 15], [16.5, 12], [20, 22], [34.5, 17], [36, 4], [45, 9], [47, 5], [51, 9.5], [55, 20], [60, 5], [61, 20], [64, 4], [35, 21.5], [20.5, 3.6], [43, 16]]) via(X(x), Z(y), 0.32 * mm);
+    pad(X(pin(0)), Z(rows[0]), 1.7 * mm); pad(X(pin(0)), Z(rows[1]), 1.7 * mm);
+    text("TANG NANO", X(26.8), Z(19.6), 1.75 * mm); text("9K", X(26.8), Z(22), 2.3 * mm); text("SiPEED", X(33.6), Z(12.9), 1.75 * mm, 1); text("S1", X(6.6), Z(4.7), 1.1 * mm, 1); text("S2", X(6.6), Z(20.9), 1.1 * mm, 1);
+    for (let k = 0; k < 7; k++) for (let n = 0; n < 2; n++) pad(X(48.3 + k * 0.5), Z(n ? 15.5 : 10.2), 0.25 * mm, 0.8 * mm);
+  }, { round: 2 * mm, thick: 1.6 * mm, copper: "rgba(190,205,215,.12)", gap: "rgba(0,0,0,.45)", font: SANS, across: 2400 });
+  q.usbC(2.6, 12.8); q.hdmi(66.9, 12.8, 2);
+  q.qfn(12.7, 18.2, 4.5, ["BL702"], 12); q.qfn(15, 7.4, 3, ["PMU"], 5); q.qfn(26.9, 13, 10, ["GW1NR-LV9", "QN88PC6/I5", "GOWIN"], 22); q.so(41.2, 5.6, 5.4, 4.2, 4, ["PUYA", "P25Q32"], 1);
+  q.crystal(19.1, 20.6, 2.4, 1.9); q.crystal(37.7, 13.6, 2.7, 3.4); q.ffc(45.2, 20.2, 40, 0.5, 1); q.ffc(49.9, 12.8, 8, 0.5, 2, q.black);
+  for (const [x, y] of [[11, 10], [11, 4.9], [19.3, 5.8]]) q.coil(x, y, 2.1, 1.3);
+  q.coil(53, 5.2, 3, 1.6); q.so(56.6, 5.3, 1.9, 1.3, 1, [""], 1); for (const y of [10, 14.2]) q.qfn(58, y, 2.4, [""], 5, 1.2);
+  q.crumbs([...times(13, (i): Crumb => [8.7, 4 + i * 1.45, i % 3 ? "r" : "c"]), ...times(5, (i): Crumb => [10.2 + i * 1.5, 22.4, i % 2 ? "c" : "r", true]), ...times(9, (i): Crumb => [13.2 + (i % 3) * 1.2, 11 + Math.floor(i / 3) * 1.1, i % 2 ? "r" : "c"]),
+    ...times(12, (i): Crumb => [22 + (i % 6) * 1.75, i < 6 ? 5.2 : 3.4, i % 4 === 1 ? "r" : "c", true, 1.35]), ...times(4, (i): Crumb => [22 + [0, 1.6, 9.4, 11][i], 21.9, "c", true, 1.3]), ...times(4, (i): Crumb => [36.4 + (i % 2) * 1.5, 8.4 + Math.floor(i / 2) * 1.3, i % 2 ? "r" : "c"]),
+    ...times(5, (i): Crumb => [42.4 + (i % 2) * 1.4, 10.4 + Math.floor(i / 2) * 1.6, i % 2 ? "c" : "r", false]), ...times(8, (i): Crumb => [55.8, 8.3 + i * 1.05, "r"]), ...times(6, (i): Crumb => [46 + i * 1.3, 3.6, i % 2 ? "c" : "r", true]), ...times(4, (i): Crumb => [57.6 + i * 1.3, 17.6, "r", true])]);
+  p.leds = times(6, (i) => led(TANG_LED, 18.9, 17 - i * 1.55, false, "#e9e3b4"));
+  p.buttons = [20.9, 4.7].map((y, i) => press(q.tab(3.4, y, 3.4, 4), 3.4, y, i));   // btn[0] is pin 3, S2
   return p;
 }
 
-// ── Digilent Basys 3 (132 × 101 mm), built to its layout ────────────────
-// led[i] → LD i and sw[i] → SW i, counting from the right; btn[0] → BTNC, btn[1] → BTNU;
-// hex0 is the rightmost digit.
+/** Sipeed's Tang Nano 20K (54 × 22.5 mm), laid out after the drawing on its wiki. */
+function buildTang20k(kit: Kit): Parts {
+  const L = 54, D = 22.5, { mm, X, Z, q, p, led, press, way } = realBoard(kit, L, D), rows = [1.1, D - 1.1], pin = (k: number) => 2.65 + k * 2.54;
+  kit.pcb(WIDTH, D * mm, "#0c0d10", rows.flatMap((y) => times(20, (k): [number, number, number, number] => [X(pin(k)), Z(y), 0.5 * mm, 0.86 * mm])), ({ text, trace, pad, via, line }) => {
+    for (let k = 0; k < 18; k++) { trace(way(9.4 + k * 0.46, 5, pin(k), rows[0] + 1.1), 0.022); trace(way(9.4 + k * 0.46, 15.7, pin(k + 1), rows[1] - 1.1), 0.022); }
+    for (let k = 0; k < 14; k++) trace(way(19, 6.4 + k * 0.5, 22 + k * 1.1, 14.4), 0.02);
+    for (let k = 0; k < 8; k++) trace(way(19, 8 + k * 0.4, 44, 8 + k * 0.8), 0.03);
+    for (const [x, y] of [[20, 16], [21.5, 8.5], [27.2, 14], [30, 14], [36.8, 9], [41, 13], [43, 5], [20.6, 19], [8, 16.6], [7.4, 6.4], [44, 14], [36.5, 14], [26, 7.8]]) via(X(x), Z(y), 0.3 * mm);
+    pad(X(pin(0)), Z(rows[0]), 1.7 * mm); pad(X(pin(0)), Z(rows[1]), 1.7 * mm);
+    text("SiPEED", X(12.3), Z(3.55), 2 * mm); text("TANG NANO", X(29), Z(3.55), 2 * mm); text("20K", X(40.4), Z(3.55), 1.75 * mm);
+    for (const u of [-1, 1]) for (const v of [-1, 1]) line([[X(40.4 + u * 2.9), Z(3.5 + v * 0.55)], [X(40.4 + u * 2.9), Z(3.5 + v * 1.15)], [X(40.4 + u * 2.1), Z(3.5 + v * 1.15)]], 0.24 * mm);
+    text("S2", X(6.7), Z(4), 1.2 * mm, 1); text("S1", X(6.7), Z(18.3), 1.2 * mm, 1); text("LED5", X(18.4), Z(16.9), 0.95 * mm, 1); text("UPDATE", X(40.9), Z(10.9), 0.85 * mm, 1); text("1", X(42.5), Z(13), 1.4 * mm);
+    for (const x of [18, 20.3]) pad(X(x), Z(3.6), 1.7 * mm, 1.1 * mm); for (let k = 0; k < 4; k++) via(X(29.9 + k * 2), Z(5.8), 0.5 * mm); for (const y of [18, 19.6]) via(X(8.1), Z(y), 0.42 * mm);
+  }, { round: 2 * mm, thick: 1.6 * mm, copper: "rgba(190,205,215,.12)", gap: "rgba(0,0,0,.45)", font: SANS, across: 2400 });
+  q.usbC(2.6, 11.2); q.hdmi(50.2, 11.2, 2);
+  q.qfn(13.6, 10.35, 10, ["GW2AR-LV18", "QN88C8/I7", "GOWIN"], 22); q.qfn(20.4, 6.35, 1.8, [""], 4); q.qfn(24.4, 10.8, 5, ["BL616"], 10); q.qfn(33, 11.1, 6, ["64 Mbit", "FLASH"], 4, 5);
+  q.crystal(27, 6.35, 2, 1.6); q.coil(28.4, 12.1, 1.7, 1); q.pixel(38.4, 6.2, 2); q.tact(38.4, 10.8, 3, "#17181a", 0.7); for (const y of [8, 10.6]) q.qfn(42.4, y, 1.1, [""], 4, 2.2);
+  q.ffc(31.3, 16.9, 40, 0.5, 1);
+  q.crumbs([...times(8, (i): Crumb => [20.4, 8 + i * 0.95, i % 3 ? "c" : "r"]), ...times(8, (i): Crumb => [7.4, 7.2 + i * 1.05, i % 3 ? "r" : "c"]), ...times(10, (i): Crumb => [8.8 + i, 16.7, i % 3 ? "c" : "r", true]), ...times(8, (i): Crumb => [22.2 + (i % 4) * 0.95, 5.8 + Math.floor(i / 4) * 1, i % 2 ? "c" : "r", true]),
+    ...times(3, (i): Crumb => [28.5, 8.2 + i * 0.95, "c"]), ...times(7, (i): Crumb => [29.8 + i, 8, i % 2 ? "c" : "r", true]), ...times(3, (i): Crumb => [40.9, 5.4 + i * 0.95, "r"]), ...times(2, (i): Crumb => [18.4, 19.4 + i, "r"])]);
+  p.leds = times(6, (i) => led(TANG_LED, 9.7 + i * 1.47, 18.85, true, "#e9e3b4"));
+  p.buttons = [18.4, 4].map((y, i) => press(q.tab(3.3, y, 3.9, 2.9), 3.3, y, i));
+  return p;
+}
+export const buildTang = (kit: Kit, variant: "9k" | "20k") => (variant === "9k" ? buildTang9k(kit) : buildTang20k(kit));
+
+/**
+ * Digilent's Basys 3 (132 × 76 mm), laid out after the walk-around in its reference manual.
+ * led[i] is LD i and sw[i] is SW i, counting from the right; btn[0] is BTNC, btn[1] is BTNU; hex0 is the rightmost digit.
+ */
 export function buildBasys3(kit: Kit): Parts {
-  const { scene, std, add, flatOnTop, glow, smdLed, hitBox } = kit;
-  const p = noParts();
-  const L = 132, DD = 101, mm = WIDTH / L, T = 1.6 * mm;
-  const X = (x: number) => (x - L / 2) * mm, Z = (y: number) => (y - DD / 2) * mm, top = T / 2;
-  const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number) => add(new THREE.BoxGeometry(w * mm, h * mm, d * mm), mat, X(x), top + (h * mm) / 2, Z(y));
-  add(new THREE.BoxGeometry(WIDTH, T, DD * mm), std("#1d2b22", { roughness: 0.6 }), 0, 0, 0);
-  const colX = (i: number) => 112 - i * 6;
-  flatOnTop(WIDTH, DD * mm, new THREE.MeshBasicMaterial({ transparent: true, map: silk(WIDTH, DD * mm, (text) => {
-    text("BASYS 3", X(26), Z(8), 44);
-    text("DIGILENT", X(26), Z(15), 26);
-    for (let i = 0; i < 16; i++) { text(`LD${i}`, X(colX(i)), Z(83.5), 15); text(`SW${i}`, X(colX(i)), Z(99), 15); }
-    text("BTNC", X(118), Z(55.5), 16); text("BTNU", X(118), Z(45.5), 16);
-    text("BTNL", X(108), Z(55.5), 16); text("BTNR", X(128), Z(55.5), 16); text("BTND", X(118), Z(65.5), 16);
-    text("VGA", X(108), Z(14), 18); text("JA", X(126), Z(11), 18); text("JB", X(126), Z(25), 18); text("JC", X(7), Z(33), 18); text("JXADC", X(9), Z(53), 16);
-  }) }), 0, top + 0.002, 0);
+  const L = 132, D = 76.2, { mm, X, Z, q, p, led, press, way } = realBoard(kit, L, D), pins = BOARDS.basys3, ledX = (i: number) => 120 - i * 7.12, swX = (i: number) => 121.2 - i * 7.35;
+  const corners: [number, number][] = [[4.4, 4.2], [127.6, 4.2], [4.4, 72.6], [127.6, 72.6]];
+  kit.pcb(WIDTH, D * mm, "#0a3670", corners.map(([x, y]) => [X(x), Z(y), 1.6 * mm, 2.6 * mm]), ({ text, plate, trace, via, box, line }) => {
+    for (let i = 0; i < 16; i++) { const k = 15 - i; trace([[X(61.6 + k * 0.56), Z(36.4)], [X(61.6 + k * 0.56), Z(37.6 + Math.abs(7.5 - k) * 0.42)], [X(ledX(i) - 1.4), Z(37.6 + Math.abs(7.5 - k) * 0.42 + 8)], [X(ledX(i) - 1.4), Z(57)]], 0.02); trace([[X(61.8 + k * 0.56), Z(36.4)], [X(61.8 + k * 0.56), Z(40.4 + Math.abs(7.5 - k) * 0.42)], [X(swX(i) + 2), Z(48.6 + Math.abs(7.5 - k) * 0.42)], [X(swX(i) + 2), Z(62)]], 0.02); }
+    for (let k = 0; k < 8; k++) { trace(way(61, 27 + k * 0.6, 11, 14.5 + k * 1.5), 0.022); trace(way(61, 29 + k * 0.6, 11, 40 + k * 1.5), 0.022); trace(way(71, 27 + k * 0.6, 121, 14.5 + k * 1.5), 0.022); trace(way(71, 29 + k * 0.6, 121, 40 + k * 1.5), 0.022); }
+    for (let k = 0; k < 10; k++) { trace(way(62 + k * 0.8, 26, 58 + k * 1.6, 13.5), 0.022); trace(way(61, 26.6 + k * 0.45, 39.6, 10 + k * 0.7), 0.02); trace(way(71, 26.6 + k * 0.45, 92, 20 + k * 0.7), 0.02); }
+    for (let i = 0; i < 70; i++) via(X(12 + ((i * 37.7) % 108)), Z(9 + ((i * 23.3) % 46)), 0.34 * mm);
+    plate("BASYS 3", X(70.6), Z(51.2), 3.3 * mm, 25 * mm); text("DIGILENT", X(41), Z(22.6), 3 * mm); text("www.digilentinc.com", X(41), Z(25), 1.15 * mm); text("ARTIX-7", X(66), Z(39.2), 1.3 * mm); text("CLK100MHz (W5)", X(61.4), Z(44.8), 1.25 * mm);
+    for (let i = 0; i < 16; i++) { text(`LD${i}`, X(ledX(i)), Z(54.4), 1.3 * mm); text(`(${pins.leds[i].pin})`, X(ledX(i) + 2.7), Z(57.6), 1.05 * mm); text(`SW${i}`, X(swX(i)), Z(60.2), 1.25 * mm); text(`(${pins.switches![i].pin})`, X(swX(i)), Z(74.9), 1.15 * mm); }
+    for (const [name, k, x, y] of [["BTNC", 0, 106.4, 40], ["BTNU", 1, 106.2, 36.4], ["BTNL", 2, 87.4, 49], ["BTNR", 3, 108.4, 49], ["BTND", 4, 88.8, 52.6]] as const) text(`${name} (${pins.buttons[k].pin})`, X(x), Z(y), 1.15 * mm);
+    for (const [name, x, y] of [["JA", 13.4, 11.6], ["JXADC", 14.4, 36.4], ["JB", 118.6, 11.6], ["JC", 118.6, 36.4], ["PROG", 116.8, 10.4], ["DONE", 122.4, 9.6], ["POWER", 21.2, 15.4], ["JP2", 11.3, 9.2], ["JP1", 110.4, 11.6], ["OFF", 27, 10.6], ["ON", 27, 4], ["J6", 26.4, 19], ["USB", 84.6, 4.4]] as const) text(name, X(x), Z(y), 1.3 * mm);
+    for (const [y0, side] of [[13.4, 0], [38.7, 0], [13.4, 1], [38.7, 1]]) for (const [k, t] of [[0, "3V3"], [1, "GND"]] as const) text(t, X(side ? 116.2 : 15.8), Z(y0 + k * 2.6 + 0.4), 1.05 * mm);
+    box(X(66), Z(31.3), 11 * mm, 11 * mm); line([[X(16), Z(58.9)], [X(125), Z(58.9)]], 0.12 * mm);
+    text("7-SEGMENT DISPLAY", X(35.2), Z(40.6), 1.15 * mm);
+  }, { round: 0.6 * mm, thick: 1.6 * mm, copper: "rgba(120,185,255,.2)", gap: "rgba(2,14,40,.42)", font: SANS, across: 3072 });
+  q.vga(65.6, -0.4, -1); q.usbA(97.8, 6.6, -1); q.microUsb(34, 2, -1);
+  q.pmod(1, 20.3); q.pmod(1, 45.6); q.pmod(131, 20.3, 2); q.pmod(131, 45.6, 2);
+  q.qfp(34, 14.6, 10, ["FT2232HQ", "USB"], 16); q.qfp(97.5, 24.6, 9, ["PIC24FJ", "USB HID"], 11); q.qfn(66, 31.3, 10, ["XILINX", "ARTIX-7", "XC7A35T"], 2);
+  q.slide(21.2, 7.2, 7, 12).set(true); q.jumper(11.3, 5, 3, 1); q.jumper(110.4, 5.6, 4, 1); q.box(q.at(21.7, 19), q.black, 0, 0, 0, 5, 8.2, 2.5, 0.15); q.crystal(41.6, 19.4, 3.2, 2.5); q.crystal(76.4, 22.6, 3.2, 2.5); q.crystal(104.8, 22, 3.2, 2.5);
+  q.so(80.6, 36.4, 5.2, 4, 4, ["SPI", "FLASH"]); for (const [x, y, s] of [[46.5, 32, 4], [21, 29.6, 4], [30, 29.6, 4]]) q.coil(x, y, s, 2.2); q.qfn(25.4, 30, 4, ["LTC"], 6); q.qfn(41, 32, 4, ["LTC"], 6);
+  q.crumbs([...[[57.2, 24.6], [74.8, 24.6], [57.2, 38.6], [74.8, 38.6]].flatMap(([x, y]) => times(8, (i): Crumb => [x + (i % 4) * 1.5 - 2.2, y + Math.floor(i / 4) * 2.4 - 1.2, "c", true, 1.5])), ...[53.2, 78.6].flatMap((x) => times(5, (i): Crumb => [x, 27.6 + i * 1.7, "c", false, 1.5])),
+    ...times(16, (i): Crumb => [ledX(i) - 2.6, 57.6, "r", true, 1.2]), ...times(9, (i): Crumb => [104.6 + (i % 3) * 1.8, 25.6 + Math.floor(i / 3) * 1.8, "r", false, 1.3]), ...times(12, (i): Crumb => [20 + (i % 6) * 2.6, 33.6 + Math.floor(i / 6) * 2.2, i % 3 ? "c" : "r", true, 1.5]),
+    ...times(8, (i): Crumb => [24.6 + (i % 2) * 1.8, 12 + Math.floor(i / 2) * 1.7, i % 2 ? "c" : "r", false, 1.3]), ...times(8, (i): Crumb => [57 + i * 2.4, 16.2, "r", true, 1.3]), ...times(4, (i): Crumb => [30 + i * 2.6, 8, "c", true, 1.3]), ...times(6, (i): Crumb => [88 + (i % 3) * 1.8, 18.6 + Math.floor(i / 3) * 2.2, i % 2 ? "c" : "r", true, 1.3])]);
+  led("#39ff9c", 6.4, 9.4)(0.7); led("#39ff9c", 122.4, 6)(0.7);                                      // power good, configuration done
 
-  const steel = std("#c9cdd2", { metalness: 0.95, roughness: 0.22 });
-  box(27, 3, 21, std("#17191c", { roughness: 0.4 }), 66, 40);                          // Artix-7 (BGA)
-  flatOnTop(25 * mm, 19 * mm, new THREE.MeshStandardMaterial({ map: chipLabel(["XILINX", "ARTIX-7"]), roughness: 0.45 }), X(66), top + 3.02 * mm, Z(40));
-  box(31, 12, 12, std("#2a4a8a", { roughness: 0.4 }), 98, 6);                          // VGA connector
-  box(8, 3, 6, steel, 50, 3.5);                                                        // micro-USB (UART / JTAG)
-  box(14, 7, 10, steel, 24, 30);                                                       // USB host (type A)
-  for (const y of [18, 32]) box(6, 8, 13, std("#1a1a1a"), 129, y);                    // Pmod JA, JB
-  for (const y of [40, 60]) box(6, 8, 13, std("#1a1a1a"), 3, y);                       // Pmod JC, JXADC
-  box(5, 4, 10, std("#e8e8e8"), 8, 8);                                                 // power switch
-
-  // 4-digit 7-segment display
-  box(40, 6, 19, std("#101112", { roughness: 0.4 }), 34, 72);
-  const k = 12 * mm;   // SEGS is in units of a 12 mm digit
-  const segH = new THREE.BoxGeometry(0.42 * k, 0.3 * mm, 0.09 * k), segV = new THREE.BoxGeometry(0.09 * k, 0.3 * mm, 0.42 * k), dot = new THREE.CylinderGeometry(0.055 * k, 0.055 * k, 0.3 * mm, 12);
-  p.digits = Array.from({ length: 4 }, (_, d) => {
-    const cx = X(49 - d * 10), cz = Z(72), y = top + 6.15 * mm;
-    const lit = () => { const m = kit.shines(std("#2a1414", { emissive: new THREE.Color("#ff3b2f"), emissiveIntensity: 0 })); return [m, (b: number) => { m.emissiveIntensity = b * 2.6; }] as const; };
-    const segs = SEGS.map(([x, z, h]) => { const [m, set] = lit(); add(h ? segH : segV, m, cx + x * k, y, cz + z * k); return set; });
-    const [dpm, dp] = lit();
-    add(dot, dpm, cx + 0.42 * k, y, cz + 0.55 * k);
-    return [...segs, dp];
+  // The 4-digit display: pale segments that glow red, in a white box with a dark face
+  const cx = 35.2, cy = 48.4, k = 7.6 * mm, h = 7.1, face = q.at(cx, cy); q.box(face, q.white, 0, 0, 0, 37, h - 0.4, 12.4, 0.25); q.box(face, kit.plastic("#141517", 0.34), 0, h - 0.55, 0, 36.8, 0.5, 12.2, 0.1);
+  const y = TOP + (h + 0.02) * mm, segH = new THREE.BoxGeometry(0.43 * k, 0.1 * mm, 0.1 * k), segV = new THREE.BoxGeometry(0.1 * k, 0.1 * mm, 0.43 * k), dot = new THREE.CylinderGeometry(0.065 * k, 0.065 * k, 0.1 * mm, 16), lean = 0.12;
+  const pool = kit.fake(kit.spill("#ff3b2f", X(cx), TOP + 0.01, Z(cy + 7), 1)); pool.scale.set(4.6, 2, 1); const lit = Array(4).fill(0);
+  p.digits = times(4, (d) => {
+    const at = X(cx + 13 - d * 8.65), on = Array(8).fill(0), light = (n: number) => { const m = kit.shines(kit.std("#3b3836", { emissive: new THREE.Color("#ff2a1c"), emissiveIntensity: 0, roughness: 0.45, toneMapped: false })); return [m, (b: number) => { m.color.set(b > 0.05 ? "#5a0d08" : "#3b3836"); m.emissiveIntensity = b * 1.15; on[n] = b; lit[d] = on.reduce((s, v) => s + v, 0); pool.material.opacity = Math.min(0.3, lit.reduce((s, v) => s + v, 0) / 70); }] as const; };
+    const segs = SEGS.map(([x, z, flat], n) => { const [m, set] = light(n), s = kit.add(flat ? segH : segV, m, at + (x - z * lean) * k, y, Z(cy) + z * k); if (!flat) s.rotation.y = -lean; s.castShadow = false; return set; }), [m, set] = light(7);
+    kit.add(dot, m, at + 0.42 * k, y, Z(cy) + 0.52 * k).castShadow = false; return [...segs, set];
   });
 
-  p.leds = Array.from({ length: 16 }, (_, i) => smdLed(GREEN, X(colX(i)), top, Z(87), 2 * mm, 1.2 * mm));
-  p.switches = Array.from({ length: 16 }, (_, i) => {
-    const body = box(3.5, 4, 8, std("#1a1a1a"), colX(i), 93);
-    const knob = add(new THREE.BoxGeometry(2 * mm, 2.5 * mm, 2.6 * mm), std("#f2f2f2"), X(colX(i)), top + 5 * mm, Z(94.5));
-    body.userData = knob.userData = { kind: "sw", i };
-    p.pickable.push(body, knob);
-    return (on: boolean) => { knob.position.z = Z(on ? 91.5 : 94.5); };
-  });
-  const button = (x: number, y: number, i: number | null) => {
-    box(6, 3.5, 6, std("#2b2f33"), x, y);
-    const cap = add(new THREE.CylinderGeometry(1.8 * mm, 1.8 * mm, 1.5 * mm, 20), std("#1a1a1a"), X(x), top + 4.2 * mm, Z(y));
-    if (i === null) return () => {};
-    const hit = hitBox(X(x), top + 2.5 * mm, Z(y), 7 * mm, 6 * mm, 7 * mm, { kind: "btn", i });
-    p.pickable.push(hit, cap);
-    cap.userData = { kind: "btn", i };
-    return (down: boolean) => { cap.position.y = top + (down ? 3.6 : 4.2) * mm; };
-  };
-  p.buttons = [button(118, 60, 0), button(118, 50, 1)];
-  button(108, 60, null); button(128, 60, null); button(118, 70, null);   // BTNL, BTNR, BTND
+  p.leds = times(16, (i) => led(GREEN, ledX(i), 57.6, true));
+  p.switches = times(16, (i) => { const s = q.slide(swX(i), 67.6, 5.8, 13.4); s.body.traverse((o) => { o.userData = { kind: "sw", i }; }); p.pickable.push(...s.body.children); return s.set; });
+  const buttons = [[97.8, 44.4], [97.8, 36.9], [88.4, 44.4], [107.2, 44.4], [97.8, 51.9]].map(([x, y]) => ({ x, y, part: q.tact(x, y, 6) }));
+  p.buttons = buttons.slice(0, 2).map(({ x, y, part }, i) => press(part, x, y, i)); q.tact(116.8, 5.6, 6, "#d8322a");   // left, right and down aren't wired in the lab; the red one reloads the chip
   return p;
 }
 

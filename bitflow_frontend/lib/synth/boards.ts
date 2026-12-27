@@ -205,7 +205,8 @@ export const BOARDS: Record<BoardId, Board> = {
     uartTx: { pin: "17", label: "USB serial TX" },
     leds: list([10, 11, 13, 14, 15, 16], (i) => `LED ${i}`, { io: "LVCMOS18" }),
     ledsActiveLow: true,
-    buttons: list([3, 4], (i) => `S${i + 1} button (active low)`, { io: "LVCMOS18", pull: "UP" }).map((p) => ({ ...p, activeLow: true })),
+    // S1 is pin 4 and S2 pin 3 (Sipeed swapped the printing in October 2022; on boards made before, it is the other way round).
+    buttons: list([3, 4], (i) => `S${2 - i} button (active low)`, { io: "LVCMOS18", pull: "UP" }).map((p) => ({ ...p, activeLow: true })),
     // Headers J6 and J7, without the SD card (36-39) and LCD backlight (86) pins.
     gpio: [25, 26, 27, 28, 29, 30, 33, 34, 40, 35, 41, 42, 51, 53, 54, 55, 56, 57, 68, 69,
            63, 85, 84, 83, 82, 81, 80, 79, 77, 76, 75, 74, 73, 72, 71, 70, 48, 49, 31, 32].map((p) => ({ pin: String(p), label: `header pin ${p}` })),

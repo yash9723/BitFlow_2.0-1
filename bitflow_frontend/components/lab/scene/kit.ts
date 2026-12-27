@@ -70,7 +70,11 @@ export const noParts = (): Parts => ({ leds: [], rgb: null, digits: [], buttons:
 
 /** Draws a board's face, in board units: its colour, and where it is bare metal. */
 export interface Ink {
-  text(s: string, x: number, z: number, size?: number): void;
+  /** Printing; `turn` is in quarter turns to the left. */
+  text(s: string, x: number, z: number, size?: number, turn?: number): void;
+  /** Printed the other way round: the letters are the board showing through a white block. */
+  plate(s: string, x: number, z: number, size: number, w: number): void;
+  line(points: [number, number][], width?: number): void;
   /** Copper under the solder mask. */
   trace(points: [number, number][], width?: number): void;
   /** Bare gold-plated copper. */
@@ -111,12 +115,12 @@ export function makeKit(scene: THREE.Object3D, glowTex: THREE.Texture) {
   const spill = (color: THREE.ColorRepresentation, x: number, y: number, z: number, size: number) =>
     flatOnTop(size, size, new THREE.MeshBasicMaterial({ map: glowTex, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0 }), x, y, z);
   /** A small SMD LED: a lens that lights and a halo; returns its brightness setter. */
-  const smdLed = (color: string, x: number, y: number, z: number, w: number, d: number) => {
+  const smdLed = (color: string, x: number, y: number, z: number, w: number, d: number, body?: THREE.ColorRepresentation) => {
     const col = new THREE.Color(color);
-    const mat = shines(std(col.clone().lerp(new THREE.Color("#d9d3c0"), 0.55).multiplyScalar(0.6), { emissive: col, emissiveIntensity: 0, roughness: 0.3 })), light: Lamp = { at: new THREE.Vector3(x, y + w * 0.9, z), colour: col, level: 0, size: w * d }; lamps.push(light);
+    const mat = shines(std(body ?? col.clone().lerp(new THREE.Color("#d9d3c0"), 0.55).multiplyScalar(0.6), { emissive: col, emissiveIntensity: 0, roughness: 0.3 })), light: Lamp = { at: new THREE.Vector3(x, y + w * 0.9, z), colour: col, level: 0, size: Math.min(w * d, 0.0075) }; lamps.push(light);
     add(new THREE.BoxGeometry(w, w * 0.45, d), mat, x, y + w * 0.22, z);
     const halo = fake(glow(col, x, y + w, z, w * 7)), pool = fake(spill(col, x, y + 0.006, z, w * 9));
-    return (b: number) => { light.level = b; mat.emissiveIntensity = b * 1.8; halo.material.opacity = b * 0.6; pool.material.opacity = b * 0.5; };
+    return (b: number) => { light.level = b; mat.emissiveIntensity = b * (body ? 1 : 1.8); halo.material.opacity = b * 0.6; pool.material.opacity = b * 0.5; };
   };
   /** A round LED standing on the board, `r` across; returns a setter for its colour's red, green and blue (0–1). */
   const lamp = (body: THREE.ColorRepresentation, x: number, z: number, r: number) => {
@@ -169,8 +173,8 @@ export function makeKit(scene: THREE.Object3D, glowTex: THREE.Texture) {
     } };
   };
   /** A printed circuit board centred on the group, with drilled holes, copper and printing. */
-  const pcb = (w: number, d: number, mask: string, holes: [number, number][], draw: (ink: Ink) => void) => {
-    const S = Math.min(2048 / w, 190), W = Math.round(w * S), H = Math.round(d * S);
+  const pcb = (w: number, d: number, mask: string, holes: [x: number, z: number, drill?: number, ring?: number][], draw: (ink: Ink) => void, { round = 0.22, thick = 0.16, copper = "rgba(150,255,205,.13)", gap = "", font = FONT, across = 2048 } = {}) => {
+    const S = Math.min(across / w, across / 10.8), W = Math.round(w * S), H = Math.round(d * S);
     const colour = document.createElement("canvas"), surface = document.createElement("canvas");
     colour.width = surface.width = W; colour.height = surface.height = H;
     const c = colour.getContext("2d")!, s = surface.getContext("2d")!;     // surface: green is roughness, blue is metalness
@@ -179,16 +183,19 @@ export function makeKit(scene: THREE.Object3D, glowTex: THREE.Texture) {
     for (const g of [c, s]) { g.textAlign = "center"; g.textBaseline = "middle"; g.lineCap = g.lineJoin = "round"; }
     const gold = (path: (g: CanvasRenderingContext2D) => void) => { c.fillStyle = "#e3bd62"; s.fillStyle = "rgb(0,75,255)"; for (const g of [c, s]) { g.beginPath(); path(g); g.fill(); } };
     draw({
-      text(t, x, z, size = 0.15) { c.fillStyle = "rgba(232,240,236,.9)"; c.font = `600 ${size * S}px ${FONT}`; c.fillText(t, px(x), pz(z)); },
+      text(t, x, z, size = 0.15, turn = 0) { c.save(); c.translate(px(x), pz(z)); c.rotate((-turn * Math.PI) / 2); c.fillStyle = "rgba(232,240,236,.9)"; c.font = `600 ${size * S}px ${font}`; c.fillText(t, 0, 0); c.restore(); },
+      plate(t, x, z, size, pw) { c.fillStyle = "rgba(236,240,238,.94)"; c.beginPath(); c.roundRect(px(x - pw / 2), pz(z - size * 0.62), pw * S, size * 1.24 * S, size * 0.16 * S); c.fill(); c.fillStyle = mask; c.font = `800 ${size * S}px ${font}`; c.fillText(t, px(x), pz(z) + size * 0.04 * S, pw * S * 0.94); },
+      line(points, width = 0.02) { c.strokeStyle = "rgba(232,240,236,.8)"; c.lineWidth = width * S; c.beginPath(); points.forEach(([x, z], i) => (i ? c.lineTo(px(x), pz(z)) : c.moveTo(px(x), pz(z)))); c.stroke(); },
       trace(points, width = 0.035) {
         const line = (g: CanvasRenderingContext2D) => { g.beginPath(); points.forEach(([x, z], i) => (i ? g.lineTo(px(x), pz(z)) : g.moveTo(px(x), pz(z)))); g.lineWidth = width * S; g.stroke(); };
-        c.strokeStyle = "rgba(150,255,205,.13)"; line(c); s.strokeStyle = "rgb(0,88,0)"; line(s);
+        if (gap) { const own = width; width += 0.045; c.strokeStyle = gap; line(c); width = own; }
+        c.strokeStyle = copper; line(c); s.strokeStyle = "rgb(0,88,0)"; line(s);
       },
       pad(x, z, pw, pd = pw) { gold((g) => g.rect(px(x - pw / 2), pz(z - pd / 2), pw * S, pd * S)); },
       via(x, z, r = 0.045) { gold((g) => g.arc(px(x), pz(z), r * S, 0, 7)); c.fillStyle = "#050706"; c.beginPath(); c.arc(px(x), pz(z), r * S * 0.45, 0, 7); c.fill(); },
       box(x, z, bw, bd) { c.strokeStyle = "rgba(232,240,236,.55)"; c.lineWidth = 0.018 * S; c.strokeRect(px(x - bw / 2), pz(z - bd / 2), bw * S, bd * S); },
     });
-    for (const [x, z] of holes) gold((g) => g.arc(px(x), pz(z), 0.27 * S, 0, 7));
+    for (const [x, z, , ring = 0.27] of holes) gold((g) => g.arc(px(x), pz(z), ring * S, 0, 7));
     const texture = (canvas: HTMLCanvasElement, srgb: boolean) => {
       const t = new THREE.CanvasTexture(canvas);
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
@@ -196,16 +203,16 @@ export function makeKit(scene: THREE.Object3D, glowTex: THREE.Texture) {
       t.repeat.set(1 / w, 1 / d); t.offset.set(0.5, 0.5);                    // an extruded shape's texture coordinates are its own x and y
       return t;
     };
-    const r = 0.22, shape = new THREE.Shape(), a = w / 2, b = d / 2;
+    const r = round, shape = new THREE.Shape(), a = w / 2, b = d / 2;
     shape.moveTo(-a + r, -b); shape.lineTo(a - r, -b); shape.absarc(a - r, -b + r, r, -Math.PI / 2, 0, false); shape.lineTo(a, b - r); shape.absarc(a - r, b - r, r, 0, Math.PI / 2, false);
     shape.lineTo(-a + r, b); shape.absarc(-a + r, b - r, r, Math.PI / 2, Math.PI, false); shape.lineTo(-a, -b + r); shape.absarc(-a + r, -b + r, r, Math.PI, Math.PI * 1.5, false);
-    for (const [x, z] of holes) { const h = new THREE.Path(); h.absarc(x, -z, 0.17, 0, Math.PI * 2, true); shape.holes.push(h); }
+    for (const [x, z, drill = 0.17] of holes) { const h = new THREE.Path(); h.absarc(x, -z, drill, 0, Math.PI * 2, true); shape.holes.push(h); }
     const surfaceMap = texture(surface, false);
     const face = new THREE.MeshPhysicalMaterial({ map: texture(colour, true), roughnessMap: surfaceMap, metalnessMap: surfaceMap, roughness: 1, metalness: 1, clearcoat: 0.25, clearcoatRoughness: 0.3 });
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.16, bevelEnabled: false, curveSegments: 10 });
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false, curveSegments: 10 });
     geo.rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(geo, [face, std("#9a8b52", { roughness: 0.8 })]);
-    m.position.y = TOP - 0.16; m.castShadow = m.receiveShadow = true;
+    const m = new THREE.Mesh(geo, [face, std("#857d63", { roughness: 0.85 })]);
+    m.position.y = TOP - thick; m.castShadow = m.receiveShadow = true;
     scene.add(m);
     return m;
   };
