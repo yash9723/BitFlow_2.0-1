@@ -25,12 +25,12 @@ export default function FabPage() {
       <div className="mx-auto max-w-[1500px] px-4 pb-24 pt-8 sm:px-6 md:px-10">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-x-12 gap-y-3">
           <h1 className="font-pixel text-pixel-2 text-balance sm:text-pixel-3">Your own fab</h1>
-          <p className="max-w-[60ch] text-body text-pretty text-pale">This is a slice through a real chip, a small processor laid out here. It&apos;s 12 thousandths of a millimetre wide, and drawn to scale. Make it yourself, from a bare wafer.</p>
+          <p className="max-w-[60ch] text-body text-pretty text-pale">This is a slice through a real chip, a small processor laid out here. It&apos;s {Math.round(piece.h)} thousandths of a millimetre wide, and drawn to scale. Make it yourself, from a bare wafer.</p>
         </div>
         <MakeIt piece={piece as unknown as Piece} />
 
         <section aria-labelledby="wafer" className="mt-24 border-t border-rim/60 pt-14">
-          <h2 id="wafer" className="font-pixel text-pixel-2 text-balance">Now make hundreds of them</h2>
+          <h2 id="wafer" className="scroll-mt-24 font-pixel text-pixel-2 text-balance">Now make hundreds of them</h2>
           <p className="mb-10 mt-5 max-w-[68ch] text-body text-pretty text-pale">A wafer is 200 millimetres across and holds as many chips as fit. Dust falls on it while the wires are made, and some of the chips don&apos;t survive that. Each square is one chip, filled with copies of the processor. Every broken one is really simulated and tested.</p>
           <WaferLab design={chip as unknown as Design} />
         </section>

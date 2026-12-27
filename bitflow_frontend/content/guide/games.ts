@@ -202,6 +202,46 @@ const chapter: Chapter = {
       ],
       trouble: [{ q: "It says my browser can't save video.", a: "Try a current version of Chrome, Edge, Firefox or Safari." }],
     },
+    {
+      id: "fab-make", title: "Watch a chip being made", page: "/fab", who: "visitor", words: "fab factory wafer process steps lithography mask etch implant deposition cross section slice manufacturing silicon",
+      why: "A chip is made from the bottom up, one film at a time. Here you make a slice of a real one, in the real order.",
+      steps: [
+        { say: "This is a slice through a small processor, drawn to scale. Point at anything in it to see what it is.", at: { role: "img", name: "A slice through a 4-bit processor" }, shot: true, wide: 1200 },
+        { say: "Press **Start from a bare wafer**. The steps play one after another, with a sentence about each.", at: { role: "button", name: "Start from a bare wafer" }, do: "click", see: { role: "button", name: "Stop", exact: true } },
+        { say: "Press **Stop** to look at one for longer. It stays there until you press **Go on**.", at: { role: "button", name: "Stop", exact: true }, do: "click", see: { role: "button", name: "Go on", exact: true } },
+        { say: "**One step on** and **One step back** move by one. You can drag the bar below them as well.", at: { role: "button", name: "One step on" }, do: "click", shot: "after", wide: 1200 },
+        { say: "This is the same piece from above. Drag the white line to cut somewhere else, and the slice there gets made.", at: { role: "heading", name: "Where to cut" } },
+        { say: "**Across** turns the line.", at: { role: "button", name: "Across", exact: true }, do: "click" },
+        { say: "**Make a video** saves the whole thing as a short film.", at: { role: "button", name: "Make a video" } },
+      ],
+      trouble: [
+        { q: "Can I use my own chip?", a: "Yes. Lay a design out in the Sandbox, and press **See it being made** under the finished layout." },
+        { q: "Is that all a real factory does?", a: "No. It takes several hundred steps. We leave out cleaning, measuring and baking, and masks this chip doesn't need. The page says what else is simpler." },
+      ],
+    },
+    {
+      id: "fab-wafer", title: "Run a wafer and see why chips break", page: "/fab", who: "visitor", words: "yield dust defect wafer map test coverage escapes cost die size formula fab",
+      why: "Not every chip on a wafer works. How many do depends on the dust, the size of the chip and how long you test it.",
+      steps: [
+        { say: "Each square on the wafer is one chip. Green ones work, a cross is broken, and a ring is broken without the test noticing.", at: { role: "heading", name: "Now make hundreds of them" }, wide: 1200 },
+        { say: "Press **Look at a broken chip**, or press one on the wafer.", at: { role: "button", name: "Look at a broken chip" }, do: "click", see: { role: "heading", name: "What happened to this one" }, shot: "after", wide: 1200 },
+        { say: "You see the speck on the wires, what it did, and when the test noticed. Go to the next one.", at: { role: "button", name: "Next broken chip" }, do: "click" },
+        { say: "Move **Size of one chip**. Bigger chips catch more dust, so fewer of them work.", at: { role: "slider", name: "Size of one chip" } },
+        { say: "**Run another wafer** makes one with the same settings and new dust.", at: { role: "button", name: "Run another wafer" }, do: "click" },
+      ],
+      trouble: [{ q: "Can I make wafers of my own design?", a: "Yes. Write it on the live chip page and press **Make a wafer of it**." }],
+    },
+    {
+      id: "fab-case", title: "Find the machine that breaks the wafers", page: "/fab/case/in-common", who: "visitor", words: "yield engineer detective case wafer map commonality log which machine puzzle fab",
+      why: "This is what yield engineers do: compare the wafers that went wrong with the ones that didn't.",
+      steps: [
+        { say: "Every wafer has a map of its broken chips, and under it the machines it met. Look for wafers that are damaged in the same way.", at: { role: "region", name: "The wafers" }, shot: true, wide: 1200 },
+        { say: "Press a machine to mark every wafer that met it. The right one met all the bad wafers and none of the good ones.", at: { role: "button", name: "Mark every wafer that met Printer 1" }, do: "click", see: { text: "Marked: every wafer that met" } },
+        { say: "Choose a suspect.", at: { role: "radio", name: "Printer 1" }, do: "click" },
+        { say: "Press **That's it**. If it wasn't that one, you get a piece of evidence, and you have two tries left.", at: { role: "button", name: "That's it" }, do: "click", see: { text: "Not Printer 1." }, shot: "after", wide: 1200 },
+      ],
+      trouble: [{ q: "I'm out of tries.", a: "Press **Show me what it was**. Asking gives no XP. There are seven more cases." }],
+    },
   ],
 };
 export default chapter;

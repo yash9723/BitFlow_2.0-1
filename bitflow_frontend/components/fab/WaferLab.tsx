@@ -33,8 +33,8 @@ export default function WaferLab({ design: ours }: { design: Design }) {
   const [dust, setDust] = useState(4), [area, setArea] = useState(3), [clumps, setClumps] = useState(false), [ticks, setTicks] = useState(1), [seed, setSeed] = useState(3), [price, setPrice] = useState("1000");
   const order: Order = useMemo(() => ({ dust: DUST[dust], area: AREA[area], clumps: clumps ? 2 : 0, cycles: TICKS[ticks], seed }), [dust, area, clumps, ticks, seed]);
 
-  // The chip is only laid out once somebody comes near this part of the page.
-  useEffect(() => { const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); io.disconnect(); } }, { rootMargin: "500px" }); if (root.current) io.observe(root.current); return () => io.disconnect(); }, []);
+  // The chip is only laid out once somebody comes near this part of the page. A link from another page doesn't scroll to it by itself.
+  useEffect(() => { if (window.location.hash === "#wafer") { setNear(true); document.getElementById("wafer")?.scrollIntoView(); return; } const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); io.disconnect(); } }, { rootMargin: "500px" }); if (root.current) io.observe(root.current); return () => io.disconnect(); }, []);
   useEffect(() => { let mine: Design | null = null; try { mine = JSON.parse(sessionStorage.getItem(FROM_LIVE) ?? "null"); } catch { /* ours, then */ } setDesign(mine ?? ours); }, [ours]);
   useEffect(() => {
     if (!near || !design) return; const w = new Worker(new URL("../../lib/fab/worker.ts", import.meta.url), { type: "module" }); worker.current = w; setChip(null); setError(null);

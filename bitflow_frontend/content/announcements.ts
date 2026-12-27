@@ -9,6 +9,23 @@ import type { AnnouncementPost } from "../lib/announcements";
 
 export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
+    id: "your-own-fab",
+    kind: "feature",
+    publishedAt: "2026-12-31T00:00:00Z",
+    title: "Your own fab: make a chip, then find out why some don't work",
+    body: `There's a new page: bitflowvlsi.com/fab
+
+- **Make it.** Take a slice of a real chip from a bare wafer to the finished thing, in 58 steps. Stop anywhere, go back, or cut it somewhere else
+- **Run wafers.** Dust falls on hundreds of chips. Choose how much, how big a chip is and how long you test it, and look at what a speck did to the wires
+- **Which machine did it?** Eight cases with wafers, a log and a list of suspects, solved the way a yield engineer solves them. Each gives 30 XP if you're signed in
+
+You can bring your own chip. Press See it being made under a finished layout in the Sandbox, or Make a wafer of it on the live chip page.
+
+We compared our slices with KLayout, a professional layout tool, at 1,000 places in 17 chips, and found no difference. The page says what's simpler than in a real factory.
+
+This also corrected our layout viewer: it drew the first contacts taller than they are.`,
+  },
+  {
     id: "catch-the-ai",
     kind: "feature",
     publishedAt: "2026-12-26T02:47:00Z",
