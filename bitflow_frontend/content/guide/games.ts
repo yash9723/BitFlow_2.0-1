@@ -206,7 +206,7 @@ const chapter: Chapter = {
       id: "fab-make", title: "Watch a chip being made", page: "/fab", who: "visitor", words: "fab factory wafer process steps lithography mask etch implant deposition cross section slice manufacturing silicon",
       why: "A chip is made from the bottom up, one film at a time. Here you make a slice of a real one, in the real order.",
       steps: [
-        { say: "This is a piece of a small processor, cut open and drawn to scale. Point at anything in it to see what it is, and drag it to turn it.", at: { role: "img", name: "A slice through a 4-bit processor" }, shot: true, wide: 1200 },
+        { say: "This is a piece of a small processor, cut open and drawn to scale. The words beside it say what each step does. Point at anything in the chip to see what it is, and drag it to turn it.", at: { role: "heading", name: "Seal the chip" }, shot: true, wide: 1366, tall: 780 },
         { say: "Press **Start from a bare wafer**. The steps play one after another, with a sentence about each.", at: { role: "button", name: "Start from a bare wafer" }, do: "click", see: { role: "button", name: "Stop", exact: true } },
         { say: "Press **Stop** to look at one for longer. It stays there until you press **Go on**.", at: { role: "button", name: "Stop", exact: true }, do: "click", see: { role: "button", name: "Go on", exact: true } },
         { say: "**One step on** and **One step back** move by one. You can also press anywhere in the coloured bar: each block in it is a step.", at: { role: "button", name: "One step on" }, do: "click", shot: "after", wide: 1200 },

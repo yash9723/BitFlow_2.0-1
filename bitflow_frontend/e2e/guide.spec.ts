@@ -71,11 +71,11 @@ const onScreen = async (page: Page, el: Locator) => {
 };
 
 /** The control with a ring round it and the page about it, as WebP. Only written when it looks different. */
-async function photograph(page: Page, at: Locator, src: string, wide = 860) {
+async function photograph(page: Page, at: Locator, src: string, wide = 860, tall = 400) {
   await expect(page.locator("[role=status]:visible", { hasText: /Loading/ })).toHaveCount(0, { timeout: 60_000 }); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(400);
   await at.scrollIntoViewIfNeeded(); await page.waitForTimeout(100); await expect(page.locator("canvas[data-settling]")).toHaveCount(0, { timeout: 45_000 });      // the fab's 3D pictures get better while they stand still
   for (let was = "", i = 0; i < 20; i++) { const now = JSON.stringify(await at.boundingBox()); if (now === was) break; was = now; await page.waitForTimeout(250); }      // things slide in
-  const r = (await at.boundingBox())!, v = page.viewportSize()!, w = Math.min(v.width, Math.max(wide, r.width + 120)), h = Math.min(v.height, Math.max(400, r.height + 160));
+  const r = (await at.boundingBox())!, v = page.viewportSize()!, w = Math.min(v.width, Math.max(wide, r.width + 120)), h = Math.min(v.height, Math.max(tall, r.height + 160));
   const clip = { x: Math.max(0, Math.min(v.width - w, r.x + r.width / 2 - w / 2)), y: Math.max(0, Math.min(v.height - h, r.y + r.height / 2 - h / 2)), width: w, height: h };
   await page.evaluate((r) => { const d = document.createElement("div"); d.id = "guide-ring"; d.style.cssText = `position:fixed;z-index:9999;pointer-events:none;left:${r.x - 7}px;top:${r.y - 7}px;width:${r.width + 14}px;height:${r.height + 14}px;border:3px solid #ff4d8d;border-radius:10px;box-shadow:0 0 0 4px rgba(255,77,141,.25)`; document.body.append(d); }, r);
   // Links in the pictures are the real site's, not the test copy's.
@@ -107,13 +107,13 @@ for (const chapter of CHAPTERS) if (!ONLY || ONLY.includes(chapter.slug)) test.d
       const own = () => codeFor(chapter.slug, `${task.id}.${i + 1}`); typed(term, step, own); if (!step.at) return;
       const at = locate(page, step.at!); await expect(at).toBeVisible({ timeout: 60_000 });
       expect(await at.evaluate((el, [find, target]) => { const found = (0, eval)(`(${find})`)(target) as Element | null; return !!found && (found === el || found.contains(el) || el.contains(found)); }, [findTarget.toString(), step.at!] as const), "the tour points at the same thing").toBe(true);
-      if (SHOTS && step.shot === true) await photograph(page, at, shotOf(chapter.slug, task.id, i), step.wide);
+      if (SHOTS && step.shot === true) await photograph(page, at, shotOf(chapter.slug, task.id, i), step.wide, step.tall);
       if (step.untested) return;
       // What a step promises mustn't be there already, or the step would "work" whatever happened.
       if (step.see) expect(await locate(page, step.see).isVisible(), "what the step promises isn't there beforehand").toBe(false);
       await perform(page, step, fresh, own);
       if (step.see) { await expect(locate(page, step.see)).toBeVisible({ timeout: 90_000 }); await onScreen(page, locate(page, step.see)); }
-      if (SHOTS && step.shot === "after") await photograph(page, locate(page, step.see ?? step.at!), shotOf(chapter.slug, task.id, i), step.wide);
+      if (SHOTS && step.shot === "after") await photograph(page, locate(page, step.see ?? step.at!), shotOf(chapter.slug, task.id, i), step.wide, step.tall);
     });
   });
 });

@@ -42,6 +42,8 @@ export interface Step {
   shot?: true | "after";
   /** How much of the page is in the picture at least, across. 860 if not given. */
   wide?: number;
+  /** And how much of it from top to bottom. 400 if not given. */
+  tall?: number;
   /** Why the test only checks that the control is there and doesn't use it. */
   untested?: string;
 }

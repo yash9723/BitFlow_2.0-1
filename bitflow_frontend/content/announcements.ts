@@ -15,7 +15,7 @@ export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
     title: "Your own fab: make a chip, then find out why some don't work",
     body: `There's a new page: bitflowvlsi.com/fab
 
-- **Make it.** Take a slice of a real chip from a bare wafer to the finished thing, in 58 steps. Stop anywhere, go back, or cut it somewhere else
+- **Make it.** Take a piece of a real chip from a bare wafer to the finished thing, in 58 steps. Turn it, stop anywhere, go back, or cut it open somewhere else. You can save it as a video
 - **Run wafers.** Dust falls on hundreds of chips. Choose how much, how big a chip is and how long you test it, and look at what a speck did to the wires
 - **Which machine did it?** Eight cases with wafers, a log and a list of suspects, solved the way a yield engineer solves them. Each gives 30 XP if you're signed in
 
