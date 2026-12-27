@@ -4,6 +4,7 @@
  * Units: the lab board is 12 across; y is up, z towards the viewer. A board's top face is at y = TOP.
  */
 import * as THREE from "three";
+import type { Lamp } from "@/lib/3d/photo";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 export const LED_X = (i: number) => 5.3 - i * 0.9;            // LED 0 on the right
@@ -80,6 +81,9 @@ export interface Ink {
 
 export type Kit = ReturnType<typeof makeKit>;
 export function makeKit(scene: THREE.Object3D, glowTex: THREE.Texture) {
+  /** What throws light, for lib/3d/photo.ts; places are the group's own. */
+  const lamps: Lamp[] = [];
+  const shines = <M extends THREE.Material>(m: M) => { m.userData.shines = true; return m; }, fake = <O extends THREE.Object3D>(o: O) => { o.userData.halo = true; return o; };
   const std = (color: THREE.ColorRepresentation, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, ...extra });
   /** Moulded plastic with a slight shine. */
   const plastic = (color: THREE.ColorRepresentation, roughness = 0.42) => new THREE.MeshPhysicalMaterial({ color, roughness, clearcoat: 0.3, clearcoatRoughness: 0.4 });
@@ -109,22 +113,22 @@ export function makeKit(scene: THREE.Object3D, glowTex: THREE.Texture) {
   /** A small SMD LED: a lens that lights and a halo; returns its brightness setter. */
   const smdLed = (color: string, x: number, y: number, z: number, w: number, d: number) => {
     const col = new THREE.Color(color);
-    const mat = std(col.clone().multiplyScalar(0.25), { emissive: col, emissiveIntensity: 0, roughness: 0.3 });
+    const mat = shines(std(col.clone().lerp(new THREE.Color("#d9d3c0"), 0.55).multiplyScalar(0.6), { emissive: col, emissiveIntensity: 0, roughness: 0.3 })), light: Lamp = { at: new THREE.Vector3(x, y + w * 0.9, z), colour: col, level: 0, size: w * d }; lamps.push(light);
     add(new THREE.BoxGeometry(w, w * 0.45, d), mat, x, y + w * 0.22, z);
-    const halo = glow(col, x, y + w, z, w * 7), pool = spill(col, x, y + 0.006, z, w * 9);
-    return (b: number) => { mat.emissiveIntensity = b * 1.8; halo.material.opacity = b * 0.6; pool.material.opacity = b * 0.5; };
+    const halo = fake(glow(col, x, y + w, z, w * 7)), pool = fake(spill(col, x, y + 0.006, z, w * 9));
+    return (b: number) => { light.level = b; mat.emissiveIntensity = b * 1.8; halo.material.opacity = b * 0.6; pool.material.opacity = b * 0.5; };
   };
   /** A round LED standing on the board, `r` across; returns a setter for its colour's red, green and blue (0–1). */
   const lamp = (body: THREE.ColorRepresentation, x: number, z: number, r: number) => {
-    const mat = new THREE.MeshPhysicalMaterial({ color: body, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.06, emissive: new THREE.Color(0, 0, 0), emissiveIntensity: 0.85, toneMapped: false });
+    const mat = new THREE.MeshPhysicalMaterial({ color: body, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.06, emissive: new THREE.Color(0, 0, 0), emissiveIntensity: 0.85, toneMapped: false }); shines(mat);
     const y = TOP, dome = r * 0.75;
     add(new THREE.CylinderGeometry(r * 1.14, r * 1.14, 0.07, 32), mat, x, y + 0.1, z);
     add(new THREE.CylinderGeometry(r, r, dome, 32), mat, x, y + 0.13 + dome / 2, z);
     add(new THREE.SphereGeometry(r, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), mat, x, y + 0.13 + dome, z);
-    const halo = glow("#ffffff", x, y + 0.13 + dome, z, r * 7), pool = spill("#ffffff", x, y + 0.008, z, r * 11);
+    const halo = fake(glow("#ffffff", x, y + 0.13 + dome, z, r * 7)), pool = fake(spill("#ffffff", x, y + 0.008, z, r * 11)), light: Lamp = { at: new THREE.Vector3(x, y + 0.2 + dome, z), colour: new THREE.Color(1, 1, 1), level: 0, size: r * r * 0.5 }; lamps.push(light);
     return (red: number, green: number, blue: number) => {
       mat.emissive.setRGB(red, green, blue); halo.material.color.setRGB(red, green, blue); pool.material.color.setRGB(red, green, blue);
-      const b = Math.max(red, green, blue); halo.material.opacity = b * 0.7; pool.material.opacity = b * 0.55;
+      const b = Math.max(red, green, blue); light.level = b; if (b) light.colour.setRGB(red / b, green / b, blue / b); halo.material.opacity = b * 0.7; pool.material.opacity = b * 0.55;
     };
   };
   /** An invisible hit box over a part, so it can be clicked on a model whose meshes are merged. */
@@ -214,5 +218,5 @@ export function makeKit(scene: THREE.Object3D, glowTex: THREE.Texture) {
       many(new THREE.BoxGeometry(turned ? w + 0.01 : 0.05, 0.075, turned ? 0.05 : w + 0.01), end, turned ? [[x, TOP + 0.045, z - l / 2], [x, TOP + 0.045, z + l / 2]] : [[x - l / 2, TOP + 0.045, z], [x + l / 2, TOP + 0.045, z]]);
     }
   };
-  return { scene, std, plastic, metal, add, rounded, many, flatOnTop, glow, spill, smdLed, lamp, hitBox, chip, pcb, passives };
+  return { scene, lamps, shines, fake, std, plastic, metal, add, rounded, many, flatOnTop, glow, spill, smdLed, lamp, hitBox, chip, pcb, passives };
 }

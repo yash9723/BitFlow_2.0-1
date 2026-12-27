@@ -202,7 +202,7 @@ export const MODULES: Record<ModuleKind, (kit: Kit) => Module> = {
     mesh(bot, new THREE.SphereGeometry(0.06, 16, 12), kit.metal("#ccd0d4"), -0.33, 0.06, 0);
     const eyes = kit.metal("#d5d9dd", 0.3), board = mesh(bot, kit.rounded(0.05, 0.24, 0.54, 0.01), kit.plastic("#1c4fb8"), 0.36, 0.62, 0);
     for (const z of [-0.14, 0.14]) { const e = mesh(bot, new THREE.CylinderGeometry(0.1, 0.1, 0.12, 28), eyes, 0.43, 0.62, z), f = mesh(bot, new THREE.CylinderGeometry(0.075, 0.075, 0.125, 24), kit.std("#33383d", { roughness: 0.8 }), 0.433, 0.62, z); e.rotation.z = f.rotation.z = Math.PI / 2; }
-    const sensors = [-1, 0, 1].map((k) => { const m = kit.std("#3a1010", { emissive: new THREE.Color("#ff3b2f"), emissiveIntensity: 0 }); mesh(bot, new THREE.BoxGeometry(0.05, 0.03, 0.05), m, 0.4, 0.24, k * 0.12); return m; });
+    const sensors = [-1, 0, 1].map((k) => { const m = kit.shines(kit.std("#3a1010", { emissive: new THREE.Color("#ff3b2f"), emissiveIntensity: 0 })); mesh(bot, new THREE.BoxGeometry(0.05, 0.03, 0.05), m, 0.4, 0.24, k * 0.12); return m; });
     const parts = [deck, upper, board]; for (const m of parts) m.userData = { kind: "robot" };
     let was = "";
     const show = (view: unknown) => {

@@ -6,12 +6,13 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { photo } from "@/lib/3d/photo";
 import { studio } from "@/lib/3d/studio";
 import { reducedMotion, softwareGl } from "@/lib/3d/stage";
 import { VIEWS, type ViewId } from "@/lib/lab/boards3d";
 import { BOARD_HALF, REACH, SIZE, fits, isModule, type ModuleKind, type Placed } from "@/lib/lab/layout";
 import { SOCKETS, SOCKET_Y, buildBasys3, buildLab, buildTang, loadModel, socketAt } from "./boards";
-import { BTN_X, DIGIT_X, DISPLAY_Z, FRONT, LED_X, LED_Z, SW_X, TOP, canvasTexture, glowTexture, makeKit, noParts, type Parts } from "./kit";
+import { BTN_X, DIGIT_X, DISPLAY_Z, FRONT, LED_X, LED_Z, SW_X, TOP, canvasTexture, glowTexture, makeKit, noParts, type Kit, type Parts } from "./kit";
 import { MODULES, onMat, type Module } from "./modules";
 
 /** A wire from a part's pin to a port of the design (or some of its bits). */
@@ -69,14 +70,16 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#0a0d0c");
-  scene.environment = studio(renderer, true); scene.environmentIntensity = 0.6;
+  scene.environment = studio(renderer, true); scene.environmentIntensity = soft ? 0.6 : 0.36;
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 160);
   const controls = new OrbitControls(camera, dom);
   controls.enablePan = false; controls.maxPolarAngle = 1.38; controls.enableDamping = false;
   const sun = new THREE.DirectionalLight(0xfff4e6, 2.3); sun.position.set(-7, 15, 6); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 5; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
   const fill = new THREE.DirectionalLight(0x9fc4ff, 0.45); fill.position.set(9, 7, -5);
-  scene.add(sun, sun.target, fill);
+  if (soft) scene.add(sun, sun.target, fill);
+  /** With a graphics card, a photographer's light (lib/3d/photo.ts); without one, a lamp and a few pixels. */
+  const kits = new Map<string, { kit: Kit; group: THREE.Object3D }>(), shot = soft ? null : photo(renderer, scene, camera, () => [...kits.values()].flatMap(({ kit, group }) => kit.lamps.map((l) => (group.position.lengthSq() ? { ...l, at: l.at.clone().add(group.position) } : l))), "#0a0d0c"); if (shot) renderer.toneMapping = THREE.NoToneMapping;
 
   // The bench: a cutting mat that fades into the dark
   const desk = new THREE.Mesh(new THREE.PlaneGeometry(64, 64), new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0, transparent: true, map: canvasTexture(2048, 2048, (g) => {
@@ -91,7 +94,8 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
   let alive = true, frame = 0, last = 0, asked = 0, late = 0, waits = 0, quality = 3, rest = 0;
   const glowTex = glowTexture(), board = new THREE.Group(); scene.add(board);
   const ask = () => { if (alive) { asked = performance.now(); frame = requestAnimationFrame(draw); } };
-  const request = () => { if (!frame && alive) { if (rest) frame = window.setTimeout(ask, rest); else ask(); } };
+  const more = () => { if (!frame && alive) ask(); };
+  const request = () => { shot?.glow(); if (!frame && alive) { if (rest) frame = window.setTimeout(ask, rest); else ask(); } };
   const plain = () => { sun.castShadow = false; renderer.shadowMap.needsUpdate = true; renderer.setPixelRatio(0.6); };
   /** A device that can't keep up gets fewer pixels, then no shadows, then fewer pixels again, and then pauses between the pictures. */
   const keepUp = () => {
@@ -106,39 +110,38 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
     late = waits = 0;
   };
   if (soft) { quality = 0; rest = 120; plain(); }      // no graphics card: people need to type and click more than it needs to be smooth
-  const moved = () => { renderer.shadowMap.needsUpdate = true; request(); };
+  const moved = () => { renderer.shadowMap.needsUpdate = true; shot?.changed(); request(); };
 
   // ── Camera: frames what's on the bench ──
   const goal = { pos: new THREE.Vector3(), target: new THREE.Vector3(), on: false };
   let focused: string | null = null, touched = false;
   /** The lid: how far off it is, where it's going, and who to tell. `near`: the camera is at the chip. */
   const lid = { t: 0, to: 0, near: false, done: null as (() => void) | null };
+  /** The board itself, once it's there. */
+  const outline3 = new THREE.Box3();
   const spots = new Map<string, { at: Placed; group: THREE.Group; module: Module }>();
   const extent = () => {
     const box = new THREE.Box3();
     if (lid.near && parts.chip) { const { x, z, size } = parts.chip, r = size * 0.62; return box.set(new THREE.Vector3(x - r, 0, z - r), new THREE.Vector3(x + r, 0.4, z + r)); }
     if (focused && spots.has(focused)) { const { at } = spots.get(focused)!, [w, d] = SIZE[at.kind as ModuleKind]; return box.set(new THREE.Vector3(at.x - w / 2, 0, at.z - d / 2), new THREE.Vector3(at.x + w / 2, at.kind === "screen" ? 4.6 : 0.6, at.z + d / 2)); }
-    box.set(new THREE.Vector3(-BOARD_HALF.x, 0, view === "lab" ? -BOARD_HALF.z : -2.6), new THREE.Vector3(BOARD_HALF.x, 0.5, view === "lab" ? BOARD_HALF.z : 2.6));
-    if (view === "basys3") { box.min.z = -4.6; box.max.z = 4.6; }
+    if (outline3.isEmpty()) box.set(new THREE.Vector3(-BOARD_HALF.x, 0, view === "lab" ? -BOARD_HALF.z : -2.6), new THREE.Vector3(BOARD_HALF.x, 0.5, view === "lab" ? BOARD_HALF.z : 2.6)); else box.copy(outline3);
     for (const { at } of spots.values()) { const [w, d] = SIZE[at.kind as ModuleKind]; box.expandByPoint(new THREE.Vector3(at.x - w / 2, 0, at.z - d / 2)); box.expandByPoint(new THREE.Vector3(at.x + w / 2, at.kind === "screen" ? 4.4 : 0.6, at.z + d / 2)); }
     return box;
   };
-  /** The nearest place, in a direction, from which a box fits the canvas. */
+  /** The nearest place, in a direction, from which a box fits the canvas and sits in its middle. */
   const place = (dir: THREE.Vector3) => {
     const box = extent(), target = box.getCenter(new THREE.Vector3()); target.y = Math.min(target.y, 1.4);
-    const forward = dir.clone().negate().normalize(), right = forward.clone().cross(new THREE.Vector3(0, 1, 0)).normalize(), up = right.clone().cross(forward);
-    const v = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.9, h = v * camera.aspect;
-    let dist = 5;
-    for (let i = 0; i < 8; i++) {
-      const p = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).sub(target), depth = p.dot(forward);
-      dist = Math.max(dist, Math.abs(p.dot(right)) / h - depth, Math.abs(p.dot(up)) / v - depth);
+    const forward = dir.clone().negate().normalize(), right = forward.clone().cross(new THREE.Vector3(0, 1, 0)).normalize(), up = right.clone().cross(forward), v = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), h = v * camera.aspect, corners = Array.from({ length: 8 }, (_, i) => new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z)); let dist = 20;
+    for (let k = 0; k < 8; k++) {
+      let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const c of corners) { const p = c.clone().sub(target), depth = dist + p.dot(forward), x = p.dot(right) / (depth * h), y = p.dot(up) / (depth * v); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      target.addScaledVector(right, ((x0 + x1) / 2) * dist * h).addScaledVector(up, ((y0 + y1) / 2 + 0.03) * dist * v); dist = Math.max(4, dist * Math.max((x1 - x0) / 1.86, (y1 - y0) / 1.66));
     }
     controls.minDistance = Math.min(4, dist * 0.4); controls.maxDistance = dist * 1.8;
     return { target, pos: target.clone().addScaledVector(dir.clone().normalize(), dist) };
   };
   const frameAll = (instant: boolean) => {
     const near = focused && spots.get(focused)?.at.kind === "screen";
-    const p = place(near ? new THREE.Vector3(0, 0.42, 1) : lid.near ? new THREE.Vector3(0.12, 1.9, 1) : new THREE.Vector3(0, spots.size ? 0.95 : 1.12, 1));
+    const p = place(near ? new THREE.Vector3(0, 0.42, 1) : lid.near ? new THREE.Vector3(0.12, 1.9, 1) : spots.size ? new THREE.Vector3(0, 0.95, 1) : new THREE.Vector3(-0.2, 1.02, 1));
     goal.pos.copy(p.pos); goal.target.copy(p.target); goal.on = true;
     if (instant || reducedMotion()) { camera.position.copy(p.pos); controls.target.copy(p.target); goal.on = false; controls.update(); }
     request();
@@ -149,7 +152,7 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
   function draw(now: number) {
     frame = 0;
     if (!alive) return;
-    keepUp();
+    if (!shot) keepUp();
     const dt = Math.min(rest ? 0.4 : 0.05, last ? (now - last) / 1000 : 0.016); last = now;
     if (goal.on) {
       const k = 1 - Math.exp(-dt * 5.5);
@@ -160,16 +163,16 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
     const lifting = lid.t !== lid.to;
     if (lifting) {
       const s = Math.sign(lid.to - lid.t); lid.t = reducedMotion() ? lid.to : Math.max(0, Math.min(1, lid.t + (s * dt) / 0.75));
-      parts.chip?.lift(lid.t * lid.t * (3 - 2 * lid.t)); renderer.shadowMap.needsUpdate = true;
+      parts.chip?.lift(lid.t * lid.t * (3 - 2 * lid.t)); renderer.shadowMap.needsUpdate = true; shot?.changed();
     }
     if (lid.done && !goal.on && lid.t === lid.to) { lid.done(); lid.done = null; }
-    renderer.render(scene, camera);
-    if (goal.on || lifting) request(); else last = 0;
+    const better = shot ? shot.draw(controls.target) : (renderer.render(scene, camera), false);
+    if (goal.on || lifting) request(); else { last = 0; if (better) more(); }
   }
   const resize = () => {
     const w = el.clientWidth, h = el.clientHeight;
     if (!w || !h) return;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false); { const s = renderer.getDrawingBufferSize(new THREE.Vector2()); shot?.size(s.x, s.y); } camera.aspect = w / h; camera.updateProjectionMatrix();
     if (!touched) frameAll(true);
     request();
   };
@@ -179,7 +182,7 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
   const light = () => {
     const all = extent(), c = all.getCenter(new THREE.Vector3()), r = Math.max(all.max.x - all.min.x, all.max.z - all.min.z) / 2 + 2.5, cam = sun.shadow.camera;
     sun.target.position.set(c.x, 0, c.z); sun.position.set(c.x - 7, 15, c.z + 6);
-    cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.near = 1; cam.far = 40; cam.updateProjectionMatrix();
+    shot?.frame(new THREE.Vector3(c.x, 0, c.z), r); cam.left = cam.bottom = -r; cam.right = cam.top = r; cam.near = 1; cam.far = 40; cam.updateProjectionMatrix();
     moved();
   };
 
@@ -192,8 +195,8 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
     if (typeof v.buttons === "number") parts.buttons.forEach((set, i) => set(!!((v.buttons as number) >> i & 1)));
     if (typeof v.switches === "number") parts.switches.forEach((set, i) => set(!!((v.switches as number) >> i & 1)));
   };
-  const def = VIEWS.find((d) => d.id === view) ?? VIEWS[0], kit = makeKit(board, glowTex);
-  const ready = (p: Parts) => { parts = p; showBoard(lastViews); events().onStatus?.(null); light(); };
+  const def = VIEWS.find((d) => d.id === view) ?? VIEWS[0], kit = makeKit(board, glowTex); kits.set("", { kit, group: board });
+  const ready = (p: Parts) => { parts = p; const m = new THREE.Box3(); outline3.makeEmpty(); board.updateMatrixWorld(true); board.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.userData.halo && !((o as THREE.Mesh).material as THREE.Material).transparent) outline3.union(m.setFromObject(o)); }); outline3.min.y = Math.max(0, outline3.min.y); showBoard(lastViews); events().onStatus?.(null); light(); if (!touched) frameAll(true); };
   if (def.model) {
     events().onStatus?.(`Loading the ${def.name}…`);
     loadModel(kit, def.model, def).then((p) => { if (alive) { board.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !(m.material as THREE.Material).transparent) m.castShadow = m.receiveShadow = true; }); ready(p); } })
@@ -335,13 +338,13 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
   return {
     setParts(next) {
       const had = [...spots.keys()].join();
-      for (const [id, s] of spots) if (!next.some((p) => p.id === id && p.kind === s.at.kind)) { scene.remove(s.group); dispose(s.group); spots.delete(id); if (focused === id) focused = null; }
+      for (const [id, s] of spots) if (!next.some((p) => p.id === id && p.kind === s.at.kind)) { scene.remove(s.group); dispose(s.group); spots.delete(id); kits.delete(id); if (focused === id) focused = null; }
       for (const at of next) {
         if (!isModule(at.kind)) continue;
         const s = spots.get(at.id);
         if (s) { s.at = at; seat(s); continue; }
         const group = new THREE.Group(); group.userData.part = at.id;
-        const made3d = MODULES[at.kind](makeKit(group, glowTex));
+        const partKit = makeKit(group, glowTex), made3d = MODULES[at.kind](partKit); kits.set(at.id, { kit: partKit, group });
         for (const [pin, p] of Object.entries(made3d.pins)) { const hit = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.75, 0.4), hidden); hit.position.copy(p).setY(p.y - 0.15); hit.userData = { kind: "pin", pin }; group.add(hit); }
         const made = { at, group, module: made3d }; spots.set(at.id, made); seat(made); scene.add(group);
         if (at.id in lastViews) made3d.show(lastViews[at.id]);
@@ -375,7 +378,7 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
       alive = false; cancelAnimationFrame(frame); observer.disconnect(); controls.dispose();
       window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
       dom.removeEventListener("webglcontextlost", lost);
-      dispose(scene); scene.environment?.dispose(); glowTex.dispose(); hidden.dispose(); renderer.dispose(); dom.remove();
+      shot?.free(); dispose(scene); scene.environment?.dispose(); glowTex.dispose(); hidden.dispose(); renderer.dispose(); dom.remove();
     },
   };
 }

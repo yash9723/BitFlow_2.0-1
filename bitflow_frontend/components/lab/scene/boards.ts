@@ -4,6 +4,7 @@
  * lights, buttons and switches Board3D drives.
  */
 import * as THREE from "three";
+import { dress } from "@/lib/3d/boardlook";
 import type { ModelParts, VIEWS } from "@/lib/lab/boards3d";
 import { BTN_X, CHIP_X, CHIP_Z, DIGIT_X, DISPLAY_Z, FRONT, GREEN, LED_X, LED_Z, SEGS, SW_X, TANG_LED, TOP, WIDTH, chipLabel, noParts, silk, type Kit, type Parts } from "./kit";
 
@@ -74,12 +75,12 @@ export function buildLab(kit: Kit, colours: string): Parts {
   // The display: bright segments behind smoked glass
   add(rounded(4.95, 0.4, 1.85, 0.06), plastic("#0c0d0e", 0.35), 2.9, TOP + 0.2, DISPLAY_Z);
   const segH = new THREE.BoxGeometry(0.4, 0.02, 0.095), segV = new THREE.BoxGeometry(0.095, 0.02, 0.4), dot = new THREE.CylinderGeometry(0.055, 0.055, 0.02, 14), lean = 0.12, y = TOP + 0.405;
-  const pool = kit.spill("#ff3b2f", 2.9, TOP + 0.01, DISPLAY_Z + 0.55, 1); pool.scale.set(6.4, 2.6, 1);
+  const pool = kit.fake(kit.spill("#ff3b2f", 2.9, TOP + 0.01, DISPLAY_Z + 0.55, 1)); pool.scale.set(6.4, 2.6, 1);
   const lit = Array(4).fill(0);
   p.digits = Array.from({ length: 4 }, (_, d) => {
     const on = Array(8).fill(0);
     const light = (k: number) => {
-      const m = std("#1a0c0c", { emissive: new THREE.Color("#ff2a1c"), emissiveIntensity: 0, roughness: 0.4, toneMapped: false });
+      const m = kit.shines(std("#1a0c0c", { emissive: new THREE.Color("#ff2a1c"), emissiveIntensity: 0, roughness: 0.4, toneMapped: false }));
       return [m, (b: number) => { m.emissiveIntensity = b * 1.05; on[k] = b; lit[d] = on.reduce((s, v) => s + v, 0); pool.material.opacity = Math.min(0.42, lit.reduce((s, v) => s + v, 0) / 50); }] as const;
     };
     const segs = SEGS.map(([x, z, h], k) => { const [m, set] = light(k), s = add(h ? segH : segV, m, DIGIT_X(d) + x - z * lean, y, DISPLAY_Z + z); if (!h) s.rotation.y = -lean; s.castShadow = false; return set; });
@@ -87,7 +88,7 @@ export function buildLab(kit: Kit, colours: string): Parts {
     add(dot, dpm, DIGIT_X(d) + 0.4, y, DISPLAY_Z + 0.55).castShadow = false;
     return [...segs, dp];
   });
-  flatOnTop(4.86, 1.76, new THREE.MeshPhysicalMaterial({ color: "#1a0d0d", roughness: 0.08, transparent: true, opacity: 0.22, clearcoat: 1, clearcoatRoughness: 0.04 }), 2.9, y + 0.02, DISPLAY_Z);
+  flatOnTop(4.86, 1.76, new THREE.MeshPhysicalMaterial({ color: "#1a0d0d", roughness: 0.3, transparent: true, opacity: 0.22, clearcoat: 1, clearcoatRoughness: 0.35 }), 2.9, y + 0.02, DISPLAY_Z);
 
   p.buttons = Array.from({ length: 2 }, (_, i) => {
     const base = add(rounded(0.96, 0.24, 0.96, 0.04), plastic("#16181b", 0.5), BTN_X(i), TOP + 0.12, FRONT);
@@ -205,7 +206,7 @@ export function buildBasys3(kit: Kit): Parts {
   const segH = new THREE.BoxGeometry(0.42 * k, 0.3 * mm, 0.09 * k), segV = new THREE.BoxGeometry(0.09 * k, 0.3 * mm, 0.42 * k), dot = new THREE.CylinderGeometry(0.055 * k, 0.055 * k, 0.3 * mm, 12);
   p.digits = Array.from({ length: 4 }, (_, d) => {
     const cx = X(49 - d * 10), cz = Z(72), y = top + 6.15 * mm;
-    const lit = () => { const m = std("#2a1414", { emissive: new THREE.Color("#ff3b2f"), emissiveIntensity: 0 }); return [m, (b: number) => { m.emissiveIntensity = b * 2.6; }] as const; };
+    const lit = () => { const m = kit.shines(std("#2a1414", { emissive: new THREE.Color("#ff3b2f"), emissiveIntensity: 0 })); return [m, (b: number) => { m.emissiveIntensity = b * 2.6; }] as const; };
     const segs = SEGS.map(([x, z, h]) => { const [m, set] = lit(); add(h ? segH : segV, m, cx + x * k, y, cz + z * k); return set; });
     const [dpm, dp] = lit();
     add(dot, dpm, cx + 0.42 * k, y, cz + 0.55 * k);
@@ -236,7 +237,7 @@ export function buildBasys3(kit: Kit): Parts {
 
 // ── A board exported from KiCad (public/models) ──────────────────────
 export async function loadModel(kit: Kit, id: string, def: (typeof VIEWS)[number]): Promise<Parts> {
-  const { scene, std, add, flatOnTop, glow, smdLed, hitBox } = kit;
+  const { scene, std, add, glow, smdLed, hitBox, lamps, shines } = kit;
   const [{ GLTFLoader }, { MeshoptDecoder }, parts] = await Promise.all([
     import("three/examples/jsm/loaders/GLTFLoader.js"),
     import("three/examples/jsm/libs/meshopt_decoder.module.js"),
@@ -245,7 +246,7 @@ export async function loadModel(kit: Kit, id: string, def: (typeof VIEWS)[number
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   const gltf = await loader.loadAsync(`/models/${id}.glb`);
-  const model = gltf.scene;
+  const model = gltf.scene; dress(model, def.look ?? { mask: "#04211d" }, (m) => { const at = (gltf.parser.associations.get(m) ?? gltf.parser.associations.get(m.parent!)) as { meshes?: number } | undefined; return at?.meshes === undefined ? m.name : (gltf.parser.json.meshes[at.meshes].name ?? ""); });
   // Centre it and scale it to WIDTH; part positions (metres, board frame) get the same transform.
   // A board drawn upright (longer front to back, like the TinyFPGA BX) is turned to lie across.
   const box = new THREE.Box3().setFromObject(model);
@@ -268,9 +269,9 @@ export async function loadModel(kit: Kit, id: string, def: (typeof VIEWS)[number
   if (parts.rgb) {
     const [x, z] = pos(parts.rgb);
     const halo = glow("#ffffff", x, board + 2 * mm, z, 14 * mm);
-    const lens = std("#202020", { emissive: new THREE.Color(0, 0, 0), emissiveIntensity: 3 });
+    const lens = shines(std("#8f8b80", { emissive: new THREE.Color(0, 0, 0), emissiveIntensity: 3, roughness: 0.3 })), light = { at: new THREE.Vector3(x, board + 1.6 * mm, z), colour: new THREE.Color(1, 1, 1), level: 0, size: 2.2 * mm * mm }; lamps.push(light); halo.userData.halo = true;
     add(new THREE.BoxGeometry(1.1 * mm, 0.6 * mm, 1.1 * mm), lens, x, board + 0.35 * mm, z);
-    p.rgb = (r, g, b) => { lens.emissive.setRGB(r, g, b); halo.material.color.setRGB(r, g, b); halo.material.opacity = Math.max(r, g, b) * 0.9; };
+    p.rgb = (r, g, b) => { light.level = Math.max(r, g, b); if (light.level) light.colour.setRGB(r / light.level, g / light.level, b / light.level); lens.emissive.setRGB(r, g, b); halo.material.color.setRGB(r, g, b); halo.material.opacity = Math.max(r, g, b) * 0.9; };
   }
   p.buttons = parts.buttons.map((xz, i) => {
     const [x, z] = pos(xz);
