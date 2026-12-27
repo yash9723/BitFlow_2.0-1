@@ -29,6 +29,10 @@ function steady(b: Board, bit: number, every: number, seconds: number): Verdict 
 }
 const others = (b: Board, mask: number, value = 0) => b.shown!.find(([, v]) => (v & mask) !== value);
 
+/** A board to talk to: run it a bit, do something to it, see what comes back. */
+const start = (image: Image) => new Board(image, new PartsCore()), bytes = (s: string) => [...s].map((c) => c.charCodeAt(0)), quote = (s: string) => JSON.stringify(s.length > 60 ? `${s.slice(0, 60)}…` : s);
+const after = (b: Board, act: () => void, ticks: number) => { const had = b.text.length; act(); b.run(Math.round(ticks)); return b.text.slice(had); };
+
 const HOW: Record<string, (image: Image, roll: () => number) => Verdict> = {
   light(image) {
     const b = play(image, 1), bad = crashed(b); if (bad) return bad; if (b.leds === 8) return b.shown!.length === 1 || b.shown!.every(([t]) => t < 500) ? { ok: true, say: "LED 3 is on, and the others are off." } : no("It ends up right, but the LEDs changed on the way. Set them once.");
@@ -72,6 +76,61 @@ const HOW: Record<string, (image: Image, roll: () => number) => Verdict> = {
   two(image) {
     const b = play(image, 9), bad = crashed(b); if (bad) return bad; const o = others(b, 0xfc); if (o) return no(`After ${secs(o[0])} the LEDs showed ${bin(o[1])}. Only LEDs 0 and 1 should ever be on.`);
     return steady(b, 0, TICKS * 0.3, 9) ?? steady(b, 1, TICKS * 0.7, 9) ?? { ok: true, say: "Both keep their own time." };
+  },
+  hello(image) {
+    const b = play(image, 1), bad = crashed(b); if (bad) return bad; if (b.text === "Hello, board!\n") return { ok: true, say: "Every byte waited for its turn." }; if (b.lost) return no(`${b.lost} ${b.lost === 1 ? "byte was" : "bytes were"} written while the line was busy, and got lost. What arrived is ${quote(b.text)}.`);
+    return no(b.text ? `What arrived is ${quote(b.text)}. It should be ${quote("Hello, board!\n")}.` : "Nothing arrived.");
+  },
+  hex(image, roll) {
+    const b = start(image); b.run(9000); if (b.text) return no(`No button was pressed yet, and ${quote(b.text)} arrived.`); let was = 0;
+    for (let i = 0; i < 24; i++) { let v = was; while (v === was) v = Math.floor(roll() * 64); was = v; const got = after(b, () => b.happen({ button: v }), 3000 + roll() * 6000), want = `${v.toString(16).toUpperCase().padStart(2, "0")}\n`, bad = crashed(b); if (bad) return bad; if (got !== want) return no(`With ${bin(v)} on the buttons, ${got ? quote(got) : "nothing"} arrived. It should be ${quote(want)}.`); }
+    return { ok: true, say: "Right for 24 changes, and silent in between." };
+  },
+  reverse(image, roll) {
+    const b = start(image), word = (n: number) => Array.from({ length: n }, () => "abcdefghijklmnopqrstuvwxyz 0123456789"[Math.floor(roll() * 37)]).join("");
+    for (const line of ["board", word(2 + Math.floor(roll() * 9)), "", word(32), "a", word(12 + Math.floor(roll() * 12)), word(31)]) { const got = after(b, () => b.type(bytes(`${line}\n`)), 600 * (line.length + 1) + 4000), want = `${[...line].reverse().join("")}\n`, bad = crashed(b); if (bad) return bad; if (got !== want) return no(`For ${quote(`${line}\n`)}, ${got ? quote(got) : "nothing"} came back. It should be ${quote(want)}.${b.lost ? " Some bytes got lost: read each one before the next comes in." : ""}`); }
+    return { ok: true, say: "Seven lines, from none to 32 letters." };
+  },
+  orders(image, roll) {
+    const b = start(image), pick = <T,>(l: T[]) => l[Math.floor(roll() * l.length)], digit = () => Math.floor(roll() * 8), list = ["on 3", `on ${digit()}`, `off ${digit()}`, "on 9", "hello"];
+    for (let i = 0; i < 18; i++) list.push(pick([`on ${digit()}`, `on ${digit()}`, `off ${digit()}`, pick(["on 8", "off 9", "on", "off", "", "on 33", "of 3", "onn 3", "on x", "off 12", "on3", "no 3"])])); let leds = 0;
+    for (const o of list) { const m = /^(on|off) ([0-7])$/.exec(o); if (m) leds = m[1] === "on" ? leds | (1 << +m[2]) : leds & ~(1 << +m[2]); const got = after(b, () => b.type(bytes(`${o}\n`)), 600 * (o.length + 1) + 3000), want = m ? "ok\n" : "what?\n", bad = crashed(b); if (bad) return bad; if (got !== want) return no(`For ${quote(o)}, ${got ? quote(got) : "nothing"} came back. It should be ${quote(want)}.`); if (b.leds !== leds) return no(`After ${quote(o)} the LEDs show ${bin(b.leds)}. They should show ${bin(leds)}.`); }
+    return { ok: true, say: `${list.length} orders, and it did what they said and nothing more.` };
+  },
+  packet(image, roll) {
+    const b = start(image), byte = () => Math.floor(roll() * 256), noise = () => Array.from({ length: Math.floor(roll() * 5) }, byte).filter((v) => v !== 0x7e); let leds = 0;
+    for (let i = 0; i < 22; i++) {
+      const data = Array.from({ length: i === 3 ? 16 : i === 5 ? 1 : 1 + Math.floor(roll() * 16) }, byte); if (i % 4 === 2) data[data.length >> 1] = 0x7e; const sum = data.reduce((x, y) => x + y, 0) & 255, right = i < 2 || roll() < 0.65, end = right ? sum : (sum + 1 + Math.floor(roll() * 255)) & 255, all = [...noise(), 0x7e, data.length, ...data, end];
+      const got = after(b, () => b.type(all), 600 * all.length + 2500), bad = crashed(b); if (bad) return bad; const how = `A packet of ${data.length} ${data.length === 1 ? "byte" : "bytes"} with ${right ? "the right" : "a wrong"} checksum${data.includes(0x7e) ? ", and 0x7E among the data," : ""}`;
+      if (got !== (right ? "A" : "N")) return no(`${how} got ${got ? quote(got) : "no answer"}. It should be "${right ? "A" : "N"}".`); if (right) leds = data[0]; if (b.leds !== leds) return no(`${how} came in, and the LEDs show ${bin(b.leds)}. They should show ${bin(leds)}.`);
+    }
+    return { ok: true, say: "Twenty-two packets, with noise between them, and not one mistake." };
+  },
+  tick(image) {
+    const b = play(image, 5), bad = crashed(b); if (bad) return bad; const o = others(b, 0x7e); if (o) return no(`After ${secs(o[0])} the LEDs showed ${bin(o[1])}. Only LEDs 0 and 7 should change.`); const slow = flips(b, 7); if (slow.length < 9) return no(slow.length ? "LED 7 stopped changing." : "LED 7 never changes any more.");
+    for (let i = 1; i < slow.length; i++) { const gap = slow[i][0] - slow[i - 1][0]; if (gap < 23000 || gap > 24500) return no(`LED 7 took ${secs(gap)} to change. work() takes ${secs(23000)}, and it should stay as it is.`); }
+    return steady(b, 0, TICKS / 10, 5) ?? { ok: true, say: "LED 0 keeps time, and the work goes on." };
+  },
+  press(image, roll) {
+    const b = start(image); b.run(25_000); if (b.leds) return no(`Nothing was pressed yet, and the LEDs show ${bin(b.leds)}.`); let n = 0;
+    for (let i = 0; i < 26; i++) { const mine = i < 2 || roll() < 0.65, bit = mine ? 1 : 2 << Math.floor(roll() * 5); b.happen({ button: bit }); b.run(100); b.happen({ button: 0 }); if (mine) n++; b.run(Math.round(200 + roll() * 14_000)); if (i % 3 === 2 || i === 25) { b.run(25_000); const bad = crashed(b); if (bad) return bad; if (b.leds !== n) return no(b.leds < n ? `Button 0 was pressed ${n} times, and the LEDs show ${b.leds}.` : `Button 0 was pressed ${n} times, and the LEDs show ${b.leds}. Do other buttons count too?`); } }
+    return { ok: true, say: `All ${n} presses, and none of the other buttons.` };
+  },
+  queue(image, roll) {
+    const b = start(image); let sent = ""; b.run(3000);
+    for (let i = 0; i < 9; i++) { const len = i === 2 ? 40 : 3 + Math.floor(roll() * 38); let at = b.time + 50; for (let k = 0; k < len; k++) { const c = 97 + Math.floor(roll() * 26); sent += String.fromCharCode(c); b.happen({ receive: c }, Math.round(at)); at += 150 + roll() * 60; } b.run(Math.round(at - b.time + 14_000 + roll() * 9000)); const bad = crashed(b); if (bad) return bad; if (b.text !== sent) { const g = b.text; let k = 0; while (k < g.length && g[k] === sent[k]) k++; return no(b.lost ? `${b.lost} ${b.lost === 1 ? "letter" : "letters"} got lost: they weren't read before the next one came in.` : g.length < sent.length ? `${sent.length} letters came in, and ${g.length} went back. The first one that's missing or wrong is number ${k + 1}.` : `Letter number ${k + 1} is ${quote(g[k] ?? "")}. It should be ${quote(sent[k] ?? "")}.`); } }
+    return { ok: true, say: `${sent.length} letters in nine bursts, and all of them went back in order.` };
+  },
+  torn(image) {
+    const b = start(image); b.run(20 * TICKS); const bad = crashed(b); if (bad) return bad; const lines = b.text.split("\n").slice(0, -1); if (lines.length < 1000) return no(`Only ${lines.length} counts were sent in 20 seconds. It should go on sending them all the time.`); let was = -1, before = "";
+    for (const l of lines) { if (!/^\d+\.\d$/.test(l)) return no(`${quote(l)} isn't a count such as "5.3".`); const v = Number(l.replace(".", "")); if (v < was) return no(`After ${quote(before)} came ${quote(l)}. The count went back.`); was = v; before = l; }
+    const real = Math.floor(b.time / 97); return Math.abs(real - was) > 12 ? no(`After 20 seconds the count is ${before}. It should be about ${Math.floor(real / 10)}.${real % 10}, so tenths got lost.`) : { ok: true, say: `${lines.length.toLocaleString("en")} counts, and none went back.` };
+  },
+  talk(image) {
+    const b = start(image), line = "All is well on board. Nothing to report.\n"; b.shown = []; const at: number[] = []; let had = 0; while (b.time < 5 * TICKS + 6000) { b.run(20); if (b.sent.length !== had) { if (Math.floor((b.sent.length - 1) / line.length) >= at.length) at.push(b.time); had = b.sent.length; } } const bad = crashed(b); if (bad) return bad;
+    if (b.text !== line.repeat(11)) { const n = Math.floor(b.text.length / line.length); return no(b.text === line.repeat(n) ? `In five seconds the sentence came ${n} times. It should come 11 times: at once, and then every half second.` : b.lost ? `${b.lost} ${b.lost === 1 ? "byte was" : "bytes were"} written while the line was busy, and got lost.` : `What arrived isn't the sentence: ${quote(b.text.slice(0, 60))}.`); }
+    for (let i = 0; i < 11; i++) if (Math.abs(at[i] - i * (TICKS / 2)) > 1500) return no(`The sentence came after ${secs(at[i])}. It should start at ${secs(i * (TICKS / 2))}.`);
+    const f = flips(b, 0); if (f.length < 480) return no(`LED 0 changed ${f.length} times in five seconds. It should be about 500 times.`); for (let i = 1; i < f.length; i++) { const gap = f[i][0] - f[i - 1][0]; if (Math.abs(gap - 500) > 55) return no(`After ${secs(f[i - 1][0])} LED 0 didn't change for ${(gap / MS).toFixed(1)} milliseconds. It should be 10.`); } return { ok: true, say: "Eleven sentences, and the LED never waited for one." };
   },
 };
 /** `seed`: other moments every time, so a program can't be written for one test. */
