@@ -199,6 +199,20 @@ const chapter: Chapter = {
       trouble: [{ q: "Can I use my own addresses?", a: "Yes. Write one on each line: `R 0x1A2C` for a read, or `W 4096` for a write." }],
     },
     {
+      id: "shape-transistors", title: "Pull a real transistor into shape", page: "/analog", who: "visitor", words: "analog circuit current mirror amplifier oscillator size width length ngspice sky130 spice simulate silicon",
+      why: "In an analog circuit, the sizes of the transistors decide everything. Here you change them on the chip itself and see what the circuit does.",
+      steps: [
+        { say: "The left transistor gets exactly 10 µA, and the right one should copy it. The curve shows the copy. It has to stay inside the band, and at first it doesn't.", at: { role: "img", name: "copied current" } },
+        { say: "**L** is the length of the transistor. Pull at it, or choose it and hold the right arrow key, and the curve gets flatter.", at: { role: "slider", name: "Length of M1 and M2" }, do: { press: "PageUp" }, shot: true, wide: 1366, tall: 760 },
+        { say: "Press **Cut M2 open** to look inside. The current passes under the gate.", at: { role: "button", name: "Cut M2 open" }, do: "click", shot: "after", wide: 1366, tall: 760 },
+        { say: "Press **Start over** to go back to the first sizes.", at: { role: "button", name: "Start over", exact: true }, do: "click", see: { text: "0.6 µm² of transistors" } },
+      ],
+      trouble: [
+        { q: "The chip doesn't appear.", a: "Your browser or graphics card can't draw it. The curve, the drawing and the sliders under **All sizes** still work." },
+        { q: "Is this the same as the transistor lab in the Studio?", a: "No. The lab uses a simple textbook model for a single gate. This page uses the models of a real factory." },
+      ],
+    },
+    {
       id: "size-transistors", title: "See what a transistor's size does", page: "/studio/transistors", who: "visitor", words: "cmos inverter nmos pmos width delay voltage noise margin vtc sizing",
       why: "Every gate is a few transistors. Their widths decide how fast it switches and how much energy it takes.",
       steps: [

@@ -9,6 +9,21 @@ import type { AnnouncementPost } from "../lib/announcements";
 
 export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
+    id: "shape-your-own-transistors",
+    kind: "feature",
+    publishedAt: "2027-01-25T00:00:00Z",
+    title: "Shape your own transistors",
+    body: `There's a new page: bitflowvlsi.com/analog
+
+Analog circuits aren't written, they're sized. Here you do it by hand: pull at a transistor on a real piece of silicon, it grows, and the curve beside it moves at once.
+
+- **Three circuits:** copy a current exactly, make a clock out of five inverters, and build the amplifier that nearly every analog course starts with. 25 to 60 XP
+- **Look inside:** cut any transistor open, and see the current pass under its gate
+- **A real simulator:** ngspice runs in your browser, with SkyWater's own transistor models. Nothing to install, and no account needed to try
+
+Each circuit has goals such as gain, speed and power. Checking your answer needs an account.`,
+  },
+  {
     id: "twelve-more-scripts",
     kind: "feature",
     publishedAt: "2026-12-27T18:20:00Z",

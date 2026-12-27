@@ -10,6 +10,7 @@ import { ROWS, RUNS, down, edge } from "@/lib/bugs/draw";
 import { KNOWN, divide } from "@/lib/bugs/srt";
 import { CATCHES, latest } from "@/lib/catch/list";
 import { BARS } from "@/lib/scripts/example";
+import analogPicture from "@/lib/analog/share.json";   // the amplifier of /analog
 import boardPicture from "@/lib/firmware/share.json";   // a photograph of the board on /firmware
 import fabPicture from "@/lib/fab/share.json";      // a photograph of the finished chip on /fab (lib/fab/scene.ts)
 import { runTile } from "@/lib/chip/run";
@@ -200,6 +201,7 @@ export async function picture(what: readonly string[]): Promise<ReactElement | n
   }
   if (kind === "fab" && a === undefined) return beside("Your own fab", "Make a slice of a real chip, step by step from a bare wafer. Then find out why some copies don't work.", fabPicture.jpg);
   if (kind === "firmware" && a === undefined) return beside("C on the CPU you built", "Write C, and it runs on a small RISC-V computer in your browser: LEDs, buttons, a serial line and interrupts.", boardPicture.jpg);
+  if (kind === "analog" && a === undefined) return beside("Shape your own transistors", "Pull real transistors into shape and watch the circuit answer. Simulated in your browser, with SkyWater's own models.", analogPicture.jpg);
   if (kind === "scripts" && a === undefined) return beside("Python for chip engineers", "Write the scripts they write, on real reports of chips we built. This one shows how much of a chip is too slow.", slackSvg());
   if (kind === "catch" && a === undefined) return beside("Catch the AI", "It wrote this Verilog. It builds, it passes the obvious test, and it's wrong. Can you find the inputs that show it?", catchSvg());
   if (kind === "wave" && b === undefined) return wave(a === undefined ? today() : /^\d{1,5}$/.test(a) ? Number(a) : 0);

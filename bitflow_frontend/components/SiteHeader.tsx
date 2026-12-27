@@ -45,6 +45,7 @@ export const NAV_LINKS: { href: string; label: string; wide?: boolean | "extra" 
 const MORE_LINKS: { href: string; label: string }[] = [
   { href: "/guide", label: "User guide" },
   { href: "/announcements", label: "Announcements" },
+  { href: "/analog", label: "Shape your own transistors" },
   { href: "/scripts", label: "Python for chip engineers" },
   { href: "/firmware", label: "C on your own CPU" },
   { href: "/fab", label: "Your own fab" },

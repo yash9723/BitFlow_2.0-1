@@ -40,10 +40,9 @@ class Sheet {
    */
   fet(f: Placed, u: number, d: number, up: boolean, near = false) {
     const u0 = u - f.long / 2, d1 = d + f.wf, src = up ? d - GAP : d1 + GAP, drn = up ? d1 + GAP : d - GAP, back = up === near, bar = back ? d1 + EXT + BAR / 2 : d - EXT - BAR / 2, cols: number[][] = [[], []];
-    this.box(f.kind === "n" ? "n+" : "p+", u0, d, SURFACE - 0.2, u0 + f.long, d1, SURFACE);
-    for (let i = 0; i <= f.nf; i++) { const c = u0 + SD / 2 + i * (SD + f.l), s = i % 2 === 0; cols[s ? 0 : 1].push(c); const n = Math.max(1, Math.min(12, Math.floor((f.wf - 0.1) / 0.42))); for (let k = 0; k < n; k++) { const y = d + ((k + 0.5) / n) * f.wf; this.box("tungsten", c - 0.09, y - 0.09, SURFACE, c + 0.09, y + 0.09, Z.m1[0]); }
+    for (let i = 0; i <= f.nf; i++) { const c = u0 + SD / 2 + i * (SD + f.l), s = i % 2 === 0; cols[s ? 0 : 1].push(c); this.box(f.kind === "n" ? "n+" : "p+", c - SD / 2, d, SURFACE - 0.2, c + SD / 2, d1, SURFACE); const n = Math.max(1, Math.min(12, Math.floor((f.wf - 0.1) / 0.42))); for (let k = 0; k < n; k++) { const y = d + ((k + 0.5) / n) * f.wf; this.box("tungsten", c - 0.09, y - 0.09, SURFACE, c + 0.09, y + 0.09, Z.m1[0]); }
       this.wire([c, s ? src : drn], [c, s === up ? d1 - STRAP / 2 : d + STRAP / 2], STRAP); }
-    for (let i = 0; i < f.nf; i++) { const g = u0 + SD + i * (SD + f.l), a = back ? d - EXT : bar, b = back ? bar : d1 + EXT; this.box(f.kind === "n" ? "pwell" : "nwell", g, d, SURFACE - 0.2, g + f.l, d1, SURFACE + 0.001); this.box("gate", g, d, SURFACE + 0.001, g + f.l, d1, SURFACE + 0.014); this.box("poly", g, a, SURFACE + 0.014, g + f.l, b, Z.poly); }
+    for (let i = 0; i < f.nf; i++) { const g = u0 + SD + i * (SD + f.l), a = back ? d - EXT : bar, b = back ? bar : d1 + EXT; this.box(f.kind === "n" ? "pwell" : "nwell", g, d, SURFACE - 0.2, g + f.l, d1, SURFACE); this.box("gate", g, d, SURFACE, g + f.l, d1, SURFACE + 0.014); this.box("poly", g, a, SURFACE + 0.014, g + f.l, b, Z.poly); }
     this.box("poly", u0 + SD, bar - BAR / 2, SURFACE + 0.014, u0 + f.long - SD, bar + BAR / 2, Z.poly);
     for (const [c, y] of [[cols[0], src], [cols[1], drn]] as const) if (c.length > 1) this.wire([c[0], y], [c[c.length - 1], y]);
     this.spots.push({ id: f.id, kind: f.kind, fingers: f.nf, box: [u0, d, u0 + f.long, d1] });
