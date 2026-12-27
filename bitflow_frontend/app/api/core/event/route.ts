@@ -10,7 +10,7 @@ import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
-const NAMES = ["core-play", "core-own-part", "core-own-cpu", "live-play", "fab-made", "fab-wafer", "firmware-run", "firmware-own-cpu", "scripts-run"] as const;
+const NAMES = ["core-play", "core-own-part", "core-own-cpu", "live-play", "fab-made", "fab-wafer", "firmware-run", "firmware-own-cpu", "scripts-run", "analog-sized"] as const;
 
 export async function POST(request: Request) {
   const none = new Response(null, { status: 204 }), h = request.headers;

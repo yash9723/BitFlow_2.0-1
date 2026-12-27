@@ -76,6 +76,7 @@ const nextConfig = {
       { source: "/fpga/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       // openFPGALoader (scripts/vendor-openfpgaloader.mjs), same: versioned path
       { source: "/vendor/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      { source: "/analog/:file(spice|models).bin", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
       { source: "/pyodide/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       // Board Lab 3D models (scripts/board-models.mjs): a week, so a rebuilt model still arrives.
       { source: "/models/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
@@ -108,6 +109,7 @@ const nextConfig = {
   // bundle: load it from node_modules at runtime instead of re-bundling it.
   experimental: {
     serverComponentsExternalPackages: ["elkjs"],
+    outputFileTracingIncludes: { "/api/analog/check": ["./public/analog/*.bin"] },      // the simulator our server checks analog answers with
   },
 
   // Proxy rewrites removed — simulation requests now go through
