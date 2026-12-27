@@ -66,6 +66,7 @@ export interface Parts {
   chip?: { x: number; z: number; size: number; lift(t: number, die?: HTMLCanvasElement): void };
   pickable: THREE.Object3D[];
 }
+export const times = <T,>(n: number, f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i));
 export const noParts = (): Parts => ({ leds: [], rgb: null, digits: [], buttons: [], switches: [], pickable: [] });
 
 /** Draws a board's face, in board units: its colour, and where it is bare metal. */
@@ -173,7 +174,7 @@ export function makeKit(scene: THREE.Object3D, glowTex: THREE.Texture) {
     } };
   };
   /** A printed circuit board centred on the group, with drilled holes, copper and printing. */
-  const pcb = (w: number, d: number, mask: string, holes: [x: number, z: number, drill?: number, ring?: number][], draw: (ink: Ink) => void, { round = 0.22, thick = 0.16, copper = "rgba(150,255,205,.13)", gap = "", font = FONT, across = 2048 } = {}) => {
+  const pcb = (w: number, d: number, mask: string, holes: [x: number, z: number, drill?: number, ring?: number][], draw: (ink: Ink) => void, { round = 0.22, thick = 0.16, copper = "rgba(150,255,205,.13)", gap = "", font = FONT, across = 2048, ink = "232,240,236", nose = [0, 0] } = {}) => {
     const S = Math.min(across / w, across / 10.8), W = Math.round(w * S), H = Math.round(d * S);
     const colour = document.createElement("canvas"), surface = document.createElement("canvas");
     colour.width = surface.width = W; colour.height = surface.height = H;
@@ -183,9 +184,9 @@ export function makeKit(scene: THREE.Object3D, glowTex: THREE.Texture) {
     for (const g of [c, s]) { g.textAlign = "center"; g.textBaseline = "middle"; g.lineCap = g.lineJoin = "round"; }
     const gold = (path: (g: CanvasRenderingContext2D) => void) => { c.fillStyle = "#e3bd62"; s.fillStyle = "rgb(0,75,255)"; for (const g of [c, s]) { g.beginPath(); path(g); g.fill(); } };
     draw({
-      text(t, x, z, size = 0.15, turn = 0) { c.save(); c.translate(px(x), pz(z)); c.rotate((-turn * Math.PI) / 2); c.fillStyle = "rgba(232,240,236,.9)"; c.font = `600 ${size * S}px ${font}`; c.fillText(t, 0, 0); c.restore(); },
-      plate(t, x, z, size, pw) { c.fillStyle = "rgba(236,240,238,.94)"; c.beginPath(); c.roundRect(px(x - pw / 2), pz(z - size * 0.62), pw * S, size * 1.24 * S, size * 0.16 * S); c.fill(); c.fillStyle = mask; c.font = `800 ${size * S}px ${font}`; c.fillText(t, px(x), pz(z) + size * 0.04 * S, pw * S * 0.94); },
-      line(points, width = 0.02) { c.strokeStyle = "rgba(232,240,236,.8)"; c.lineWidth = width * S; c.beginPath(); points.forEach(([x, z], i) => (i ? c.lineTo(px(x), pz(z)) : c.moveTo(px(x), pz(z)))); c.stroke(); },
+      text(t, x, z, size = 0.15, turn = 0) { c.save(); c.translate(px(x), pz(z)); c.rotate((-turn * Math.PI) / 2); c.fillStyle = `rgba(${ink},.9)`; c.font = `600 ${size * S}px ${font}`; c.fillText(t, 0, 0); c.restore(); },
+      plate(t, x, z, size, pw) { c.fillStyle = `rgba(${ink},.94)`; c.beginPath(); c.roundRect(px(x - pw / 2), pz(z - size * 0.62), pw * S, size * 1.24 * S, size * 0.16 * S); c.fill(); c.fillStyle = mask; c.font = `800 ${size * S}px ${font}`; c.fillText(t, px(x), pz(z) + size * 0.04 * S, pw * S * 0.94); },
+      line(points, width = 0.02) { c.strokeStyle = `rgba(${ink},.8)`; c.lineWidth = width * S; c.beginPath(); points.forEach(([x, z], i) => (i ? c.lineTo(px(x), pz(z)) : c.moveTo(px(x), pz(z)))); c.stroke(); },
       trace(points, width = 0.035) {
         const line = (g: CanvasRenderingContext2D) => { g.beginPath(); points.forEach(([x, z], i) => (i ? g.lineTo(px(x), pz(z)) : g.moveTo(px(x), pz(z)))); g.lineWidth = width * S; g.stroke(); };
         if (gap) { const own = width; width += 0.045; c.strokeStyle = gap; line(c); width = own; }
@@ -193,7 +194,7 @@ export function makeKit(scene: THREE.Object3D, glowTex: THREE.Texture) {
       },
       pad(x, z, pw, pd = pw) { gold((g) => g.rect(px(x - pw / 2), pz(z - pd / 2), pw * S, pd * S)); },
       via(x, z, r = 0.045) { gold((g) => g.arc(px(x), pz(z), r * S, 0, 7)); c.fillStyle = "#050706"; c.beginPath(); c.arc(px(x), pz(z), r * S * 0.45, 0, 7); c.fill(); },
-      box(x, z, bw, bd) { c.strokeStyle = "rgba(232,240,236,.55)"; c.lineWidth = 0.018 * S; c.strokeRect(px(x - bw / 2), pz(z - bd / 2), bw * S, bd * S); },
+      box(x, z, bw, bd) { c.strokeStyle = `rgba(${ink},.55)`; c.lineWidth = 0.018 * S; c.strokeRect(px(x - bw / 2), pz(z - bd / 2), bw * S, bd * S); },
     });
     for (const [x, z, , ring = 0.27] of holes) gold((g) => g.arc(px(x), pz(z), ring * S, 0, 7));
     const texture = (canvas: HTMLCanvasElement, srgb: boolean) => {
@@ -204,8 +205,10 @@ export function makeKit(scene: THREE.Object3D, glowTex: THREE.Texture) {
       return t;
     };
     const r = round, shape = new THREE.Shape(), a = w / 2, b = d / 2;
-    shape.moveTo(-a + r, -b); shape.lineTo(a - r, -b); shape.absarc(a - r, -b + r, r, -Math.PI / 2, 0, false); shape.lineTo(a, b - r); shape.absarc(a - r, b - r, r, 0, Math.PI / 2, false);
-    shape.lineTo(-a + r, b); shape.absarc(-a + r, b - r, r, Math.PI / 2, Math.PI, false); shape.lineTo(-a, -b + r); shape.absarc(-a + r, -b + r, r, Math.PI, Math.PI * 1.5, false);
+    const [nx, nz] = nose;                                                      // corners cut off on the left, as on a USB stick
+    shape.moveTo(-a + (nx || r), -b); shape.lineTo(a - r, -b); shape.absarc(a - r, -b + r, r, -Math.PI / 2, 0, false); shape.lineTo(a, b - r); shape.absarc(a - r, b - r, r, 0, Math.PI / 2, false);
+    if (nx) { shape.lineTo(-a + nx, b); shape.lineTo(-a, b - nz); shape.lineTo(-a, -b + nz); shape.closePath(); }
+    else { shape.lineTo(-a + r, b); shape.absarc(-a + r, b - r, r, Math.PI / 2, Math.PI, false); shape.lineTo(-a, -b + r); shape.absarc(-a + r, -b + r, r, Math.PI, Math.PI * 1.5, false); }
     for (const [x, z, drill = 0.17] of holes) { const h = new THREE.Path(); h.absarc(x, -z, drill, 0, Math.PI * 2, true); shape.holes.push(h); }
     const surfaceMap = texture(surface, false);
     const face = new THREE.MeshPhysicalMaterial({ map: texture(colour, true), roughnessMap: surfaceMap, metalnessMap: surfaceMap, roughness: 1, metalness: 1, clearcoat: 0.25, clearcoatRoughness: 0.3 });

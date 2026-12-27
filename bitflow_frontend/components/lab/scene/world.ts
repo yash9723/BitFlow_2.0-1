@@ -11,7 +11,8 @@ import { studio } from "@/lib/3d/studio";
 import { reducedMotion, softwareGl } from "@/lib/3d/stage";
 import { VIEWS, type ViewId } from "@/lib/lab/boards3d";
 import { BOARD_HALF, REACH, SIZE, fits, isModule, type ModuleKind, type Placed } from "@/lib/lab/layout";
-import { SOCKETS, SOCKET_Y, buildBasys3, buildLab, buildTang, loadModel, socketAt } from "./boards";
+import { SOCKETS, SOCKET_Y, buildLab, loadModel, socketAt } from "./boards";
+import { REAL } from "./real";
 import { BTN_X, DIGIT_X, DISPLAY_Z, FRONT, LED_X, LED_Z, SW_X, TOP, canvasTexture, glowTexture, makeKit, noParts, type Kit, type Parts } from "./kit";
 import { MODULES, onMat, type Module } from "./modules";
 
@@ -111,6 +112,7 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
   };
   if (soft) { quality = 0; rest = 120; plain(); }      // no graphics card: people need to type and click more than it needs to be smooth
   const moved = () => { renderer.shadowMap.needsUpdate = true; shot?.changed(); request(); };
+  dom.addEventListener("webglcontextrestored", () => { events().onStatus?.(null); moved(); });      // the browser took the graphics away (a phone short of memory) and gave them back
 
   // ── Camera: frames what's on the bench ──
   const goal = { pos: new THREE.Vector3(), target: new THREE.Vector3(), on: false };
@@ -201,7 +203,7 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
     events().onStatus?.(`Loading the ${def.name}…`);
     loadModel(kit, def.model, def).then((p) => { if (alive) { board.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !(m.material as THREE.Material).transparent) m.castShadow = m.receiveShadow = true; }); ready(p); } })
       .catch(() => { if (alive) { ready(buildLab(kit, colours)); events().onStatus?.(`Couldn't load the ${def.name} model; showing the lab board.`); } });
-  } else ready(view === "tangnano9k" ? buildTang(kit, "9k") : view === "tangnano20k" ? buildTang(kit, "20k") : view === "basys3" ? buildBasys3(kit) : buildLab(kit, colours));
+  } else ready(REAL[view]?.(kit) ?? buildLab(kit, colours));
 
   // ── Parts, wires and probes ──
   const dispose = (root: THREE.Object3D) => root.traverse((o) => {
