@@ -105,8 +105,8 @@ const chapter: Chapter = {
       steps: [
         { say: "A program is already running. It switches eight LEDs so fast that some look dimmer than others. The row at the bottom shows which are on.", at: { role: "img", name: "LEDs on" }, shot: true, wide: 1150, tall: 640 },
         { say: "Press **Type to it** for another program. This one waits for letters.", at: { role: "button", name: "Type to it" }, do: "click", see: { text: "Type something and press Enter." } },
-        { say: "Type something here.", at: { role: "textbox", name: "Send to the board" }, do: { fill: "hello" } },
-        { say: "Press **Send**. Each letter interrupts the program, and comes back as a capital.", at: { role: "button", name: "Send", exact: true }, do: "click", see: { text: "HELLO" }, shot: "after" },
+        { say: "Type something here.", at: { role: "textbox", name: "Send to the board" }, do: { fill: "good morning" } },
+        { say: "Press **Send**. Each letter interrupts the program, and comes back as a capital.", at: { role: "button", name: "Send", exact: true }, do: "click", see: { text: "GOOD MORNING" }, shot: "after" },
         { say: "Press **Pause**. The board stops between two instructions.", at: { role: "button", name: "Pause", exact: true }, do: "click", see: { role: "button", name: "Go on", exact: true } },
         { say: "Press **Next line** to run a little further. The line it's at is marked in the C.", at: { role: "button", name: "Next line", exact: true }, do: "click", shot: true, wide: 1150, tall: 640 },
         { say: "Press **Go on** to let it run.", at: { role: "button", name: "Go on", exact: true }, do: "click", see: { role: "button", name: "Pause", exact: true } },
