@@ -105,7 +105,7 @@ export const TASKS: Task[] = [
     start: `for line in open("wave.vcd"):\n    print(line.strip())\n`,
   },
   {
-    id: "bugs", n: 18, part: "Regressions", title: "Forty failures, three bugs", xp: 45,
+    id: "bugs", n: 18, part: "Regressions", title: "Forty runs, how many bugs?", xp: 45,
     say: ["Overnight, the same test ran 40 times, each time with another random seed. Many failed, but surely not for forty reasons.", "Each run left a log, such as `logs/seed_17.log`. A good one says `PASSED`. In a bad one, only the **first** line with `ERROR` counts, since later ones may just follow from it, and its kind is the word before the colon: `ERROR data: …`. A log with neither stopped too early: its kind is `stopped`.", "Print `passed 11 of 40`. Then print each kind, how many runs it hit, and the lowest seed that shows it, so that somebody can repeat it. The most frequent comes first. Where it's equal, go by the alphabet."],
     hints: ["Seeds are numbers: as text, `108` comes before `17`.", "A dictionary from the kind to a list of seeds has all you need: `len(seeds)` and `min(seeds)`."],
     start: `import glob\n\nfor path in glob.glob("logs/*.log"):\n    print(path)\n    print(open(path).read())\n    break\n`,
