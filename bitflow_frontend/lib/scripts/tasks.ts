@@ -100,7 +100,7 @@ export const TASKS: Task[] = [
   },
   {
     id: "uart", n: 17, part: "Waveforms", title: "What did the wire say?", xp: 60,
-    say: ["A chip said something over a serial line. All you have is the wire: `tx` in `wave.vcd`. Print the text.", "The wire is 1 while nothing happens. Each letter starts with one bit that's 0. Then come the 8 bits of its code, the **lowest first**, and at least one bit that's 1. A bit takes 64 ns. The next letter can follow at once, or after any pause."],
+    say: ["A chip said something over a serial line. All you have is the wire: `tx` in `wave.vcd`. Print the text.", "The wire is 1 while nothing happens. Each letter starts with one bit that's 0. Then come the 8 bits of its code, the **lowest first**, and at least one bit that's 1. A bit takes 64 ns. The next letter can follow at once, or after any pause. The file counts in ps: `#4000` is 4 ns."],
     hints: ["First turn the file into a list of the times at which `tx` changes, and what it becomes. Then write a function that says what `tx` is at any time.", "A letter starts at the time t when `tx` falls. Look in the middle of each bit: the first one at t + 96 ns, the next at t + 160 ns. Then wait for the next fall after the eighth bit.", "`chr(code)` makes a letter out of a number."],
     start: `for line in open("wave.vcd"):\n    print(line.strip())\n`,
   },
