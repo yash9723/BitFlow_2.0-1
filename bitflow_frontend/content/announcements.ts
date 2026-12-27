@@ -11,7 +11,7 @@ export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
     id: "c-on-your-own-cpu",
     kind: "feature",
-    publishedAt: "2027-01-05T00:00:00Z",
+    publishedAt: "2026-12-27T13:12:00Z",
     title: "Write C for the CPU you built",
     body: `There's a new page: bitflowvlsi.com/firmware
 
