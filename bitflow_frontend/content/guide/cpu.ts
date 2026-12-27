@@ -108,7 +108,7 @@ const chapter: Chapter = {
         { say: "Type something here.", at: { role: "textbox", name: "Send to the board" }, do: { fill: "hello" } },
         { say: "Press **Send**. Each letter interrupts the program, and comes back as a capital.", at: { role: "button", name: "Send", exact: true }, do: "click", see: { text: "HELLO" }, shot: "after" },
         { say: "Press **Pause**. The board stops between two instructions.", at: { role: "button", name: "Pause", exact: true }, do: "click", see: { role: "button", name: "Go on", exact: true } },
-        { say: "Press **Next line** to run a little further. The line it's at is marked in the C.", at: { role: "button", name: "Next line", exact: true }, do: "click", shot: true, wide: 1366, tall: 760 },
+        { say: "Press **Next line** to run a little further. The line it's at is marked in the C.", at: { role: "button", name: "Next line", exact: true }, do: "click", shot: true, wide: 1150, tall: 640 },
         { say: "Press **Go on** to let it run.", at: { role: "button", name: "Go on", exact: true }, do: "click", see: { role: "button", name: "Pause", exact: true } },
       ],
       trouble: [
