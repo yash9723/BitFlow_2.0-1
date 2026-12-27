@@ -6,7 +6,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import CCode from "@/components/firmware/CCode";
+import CodeBox from "@/components/CodeBox";
 import type { BoardHandle } from "@/components/lab/Board3D";
 import { useMyCpu } from "@/hooks/useMyCpu";
 import type { Fault } from "@/lib/core/machine";
@@ -86,7 +86,7 @@ export default function FirmwareLab({ signedIn, examples, task }: Props) {
           {verdict && <div className={`rounded-xl border p-5 ${verdict.right ? "border-phosphor/40" : "border-warn/40"}`}><p className="text-lead font-semibold text-bright">{verdict.right ? "That's it" : "Not yet"}</p><p className="mt-1.5 text-pale">{verdict.say}</p>{verdict.xp > 0 && <p className="mt-2 text-small text-phosphor">+{verdict.xp} XP</p>}</div>}
           {task && solved && !verdict && <p className="text-small text-phosphor">You&apos;ve solved this one.</p>}
         </div>
-        <div className="h-[440px] lg:h-auto lg:min-h-[560px] lg:flex-1"><CCode code={code} onChange={change} readOnly={!signedIn} messages={messages} line={state === "paused" && !stale && built ? live.line : 0} onRun={run} /></div>
+        <div className="h-[440px] lg:h-auto lg:min-h-[560px] lg:flex-1"><CodeBox lang="c" label="Your C" code={code} onChange={change} readOnly={!signedIn} messages={messages} line={state === "paused" && !stale && built ? live.line : 0} onRun={run} /></div>
         {task && <div className="mt-3">{task.hints.slice(0, hints).map((h, i) => <p key={i} className="mt-2 max-w-[62ch] text-body text-pretty text-pale"><span className="text-ghost">Hint {i + 1}. </span><Rich text={h} /></p>)}{hints < task.hints.length && <button type="button" onClick={() => setHints(hints + 1)} className={`mt-3 text-small text-pale underline decoration-rim underline-offset-4 hover:text-bright ${FOCUS}`}>{hints ? "Another hint" : "Give me a hint"}</button>}</div>}
       </section>
 
