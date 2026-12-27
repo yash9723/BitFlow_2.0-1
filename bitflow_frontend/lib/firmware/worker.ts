@@ -12,21 +12,21 @@ import { imageOf, lineMap, movesStack, type Built } from "./image";
 export type ToWorker = { t: "load"; built: Built } | { t: "cpu"; net: BoardNetlist | null } | { t: "run"; on: boolean } | { t: "step" } | { t: "reset" } | { t: "buttons"; held: number } | { t: "type"; bytes: number[] };
 export type State = "running" | "paused" | "ended" | "crashed";
 export type FromWorker =
-  | { t: "frame"; leds: number[]; text: string; time: number; /** How much of real time it keeps up with. */ speed: number; interrupts: number; lost: number; state: State; line: number; why?: string }
+  | { t: "frame"; leds: number[]; /** Every change of the LEDs since the last frame, and every byte sent: when, and what. */ edges: [number, number][]; bytes: [number, number][]; text: string; time: number; /** How much of real time it keeps up with. */ speed: number; interrupts: number; lost: number; state: State; line: number; why?: string }
   | { t: "fault"; fault: Fault; line: number }
   | { t: "refused"; why: string };
 
 const post = (m: FromWorker) => self.postMessage(m), hex = (n: number) => `0x${(n >>> 0).toString(16).padStart(8, "0")}`;
-let built: Built | null = null, line: (pc: number) => number = () => 0, sim: Sim | null = null, board: Board | null = null, state: State = "paused", why: string | undefined, told = false, last = 0, speed = 1, held = 0, ownStacks = false;
+let built: Built | null = null, line: (pc: number) => number = () => 0, sim: Sim | null = null, board: Board | null = null, state: State = "paused", why: string | undefined, told = false, last = 0, speed = 1, held = 0, ownStacks = false, bytes: [number, number][] = [];
 
-function restart() { if (!built) return; board = new Board(imageOf(built), sim ? new NetlistCore(sim) : new PartsCore()); board.buttons = held; told = false; why = undefined; last = performance.now(); }
+function restart() { if (!built) return; board = new Board(imageOf(built), sim ? new NetlistCore(sim) : new PartsCore()); board.buttons = held; board.shown = []; bytes = []; told = false; why = undefined; last = performance.now(); }
 function crash(text: string) { state = "crashed"; why = text; }
 /** Up to `most` ticks, within `ms`. How many ran. */
 function go(most: number, ms: number): number {
   const b = board!, end = built!.size[0], t0 = performance.now(), from = b.time;
   while (b.time - from < most && state === "running") {
     for (let i = 0; i < 200 && b.time - from < most; i++) {
-      const pc = b.core.pc, n = b.interrupts; b.step();
+      const pc = b.core.pc, n = b.interrupts, had = b.sent.length; b.step(); if (b.sent.length > had) bytes.push([b.time, b.sent[had]]);
       if (b.stray) { const l = line(b.stray.pc); crash(`${l ? `Line ${l}` : "The program"} ${b.stray.store ? "wrote to" : "read from"} ${hex(b.stray.addr)}, where there's no memory. Usually that's a pointer that was never set, or an index that's too big.`); break; }
       if (b.core.pc >= end) { crash("The program ran off its own end. Usually that's a function pointer that was never set, or a stack that was overwritten."); break; }
       if (b.core.pc === pc && b.interrupts === n && b.idle) { state = "ended"; break; }
@@ -38,7 +38,7 @@ function go(most: number, ms: number): number {
 }
 function frame() {
   // Running, an LED is as bright as the share of the time it's lit; on a board that stands still it's on or off.
-  const b = board!, glow = b.glow(), leds = state === "running" ? glow : glow.map((_, i) => (b.leds >> i) & 1); post({ t: "frame", leds, text: String.fromCharCode(...b.sent.splice(0)), time: b.time, speed, interrupts: b.interrupts, lost: b.lost, state, line: line(b.core.pc), why });
+  const b = board!, glow = b.glow(), leds = state === "running" ? glow : glow.map((_, i) => (b.leds >> i) & 1); post({ t: "frame", leds, edges: b.shown?.splice(0) ?? [], bytes: bytes.splice(0), text: String.fromCharCode(...b.sent.splice(0)), time: b.time, speed, interrupts: b.interrupts, lost: b.lost, state, line: line(b.core.pc), why });
   const f = b.core.fault; if (f && !told) { told = true; post({ t: "fault", fault: f, line: line(f.pc) }); }
 }
 function tick() {

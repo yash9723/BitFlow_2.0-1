@@ -1,0 +1,64 @@
+/**
+ * tools/board/photo.ts — photographs the ULX3S (public/models/ulx3s.glb) for /firmware, in a browser that make.mjs starts. Every picture is the mean of hundreds, each with its own place in the
+ * pixel, the lens and the lamps, so shadows and focus are soft. Light adds up: so there's one picture of the board with all its LEDs off, and one for what each LED adds by itself. The page
+ * then lights each as brightly as the program does. The model says that everything is rough metal; here plastic is plastic, tin is tin and the copper shimmers through the lacquer.
+ */
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { studio } from "@/lib/3d/studio";
+import parts from "@/public/models/ulx3s.json";
+
+const W = 1600, H = 1000, POSE = { az: -13, el: 45, far: 21.6, x: 0.02, z: 0.14 };
+/** The materials of the model by their order in it. */
+const PLASTIC = [0, 7, 9, 11, 15], TIN = [1, 2, 3, 10, 14], GOLD = [4, 12, 18], NAMES = [0, 1, 2, 3, 4, 5, 7, 9, 10, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 24, 26, 28];
+/** D0 to D7, as on the real board: red, orange, green, blue, twice. */
+const LEDS = ["#ff2a1c", "#ff8a10", "#22e05c", "#2f78ff"], LEDCROP = [0, 60, 860, 720] as const, CAP = 92;
+const halton = (i: number, b: number) => { let f = 1, r = 0; for (; i; i = Math.floor(i / b)) { f /= b; r += f * (i % b); } return r; };
+const V = "varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }";
+
+async function photograph(n: number, each: number) {
+  const canvas = document.querySelector("canvas")!, r = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true }); r.setSize(W, H, false); r.shadowMap.enabled = true; r.toneMapping = THREE.NoToneMapping;
+  const scene = new THREE.Scene(), l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); const m = (await l.loadAsync("/models/ulx3s.glb")).scene, box = new THREE.Box3().setFromObject(m), s = 12 / (box.max.x - box.min.x), cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2, top = (0.0016 - box.min.y) * s, mm = s / 1000, X = (x: number) => (x - cx) * s, Z = (z: number) => (z - cz) * s;
+  m.scale.setScalar(s); m.position.set(-cx * s, -box.min.y * s, -cz * s); scene.add(m); m.updateMatrixWorld(true);
+  /** The corners of the buttons' round caps, to press them down with. All the buttons share one shape, so they go down together. */
+  const caps: { at: THREE.BufferAttribute; i: number; y: number; step: number }[] = [];
+  m.traverse((o) => {
+    const x = o as THREE.Mesh; if (!x.isMesh) return; x.castShadow = x.receiveShadow = true; const q = (x.material as THREE.MeshStandardMaterial).clone(), k = NAMES.indexOf(Number(/^mat_(\d+)/.exec(q.name)?.[1])); x.material = q;
+    if (PLASTIC.includes(k)) { q.metalness = 0; q.roughness = 0.44; q.color.set(k === 15 ? "#26282c" : "#131518"); }
+    else if (TIN.includes(k)) { q.metalness = 1; q.roughness = 0.3; q.color.set("#c9ccd0"); } else if (GOLD.includes(k)) { q.metalness = 1; q.roughness = 0.25; q.color.set("#eab65c"); }
+    else if (k === 19) { q.color.set("#e6ecee"); q.roughness = 0.7; q.depthWrite = false; x.renderOrder = 2; x.castShadow = false; }
+    else if (k === 20) { q.metalness = 0; q.roughness = 0.32; q.color.set("#04211d"); q.transparent = true; q.opacity = 0.84; q.depthWrite = true; x.renderOrder = 1; }
+    else if (k === 21) { q.metalness = 0; q.color.set("#31402a"); } else { q.metalness = k === 8 || k === 13 ? 1 : 0; q.roughness = 0.42; }
+    if (!PLASTIC.includes(k)) return; const g = x.geometry as THREE.BufferGeometry, a = g.getAttribute("position"), p = new THREE.Vector3(), mid = new THREE.Vector3(), copies = Array.from({ length: (x as THREE.InstancedMesh).count ?? 1 }, (_, i) => { const c = new THREE.Matrix4(); if ((x as THREE.InstancedMesh).isInstancedMesh) (x as THREE.InstancedMesh).getMatrixAt(i, c); return c.premultiply(x.matrixWorld); }); g.computeBoundingBox();
+    const all = copies.find((c) => { g.boundingBox!.getCenter(mid).applyMatrix4(c); return parts.buttons.some(([bx, bz]) => Math.hypot(mid.x - X(bx), mid.z - Z(bz)) < 1.5 * mm); }); if (!all) return;
+    const f = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { p.fromBufferAttribute(a, i); f.set([p.x, p.y, p.z], i * 3); } const own = new THREE.BufferAttribute(f, 3); g.setAttribute("position", own); const back = all.clone().invert(), step = new THREE.Vector3(0, -0.55 * mm, 0).applyMatrix4(back).sub(new THREE.Vector3().applyMatrix4(back)), high: number[] = []; for (let i = 0; i < a.count; i++) high.push(p.fromBufferAttribute(own, i).applyMatrix4(all).y); const most = Math.max(...high);
+    for (let i = 0; i < a.count; i++) { p.fromBufferAttribute(own, i).applyMatrix4(all); if (p.y > most - 0.12 * mm && Math.hypot(p.x - mid.x, p.z - mid.z) < 1.9 * mm) for (const [q, d] of step.toArray().entries()) if (Math.abs(d) > 1e-12) caps.push({ at: own, i: i * 3 + q, y: f[i * 3 + q], step: d }); }
+  });
+  const press = (down: boolean) => { for (const c of caps) { (c.at.array as Float32Array)[c.i] = c.y + (down ? c.step : 0); c.at.needsUpdate = true; } };
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: "#090c10", roughness: 0.5 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+  const a = (POSE.az * Math.PI) / 180, e = (POSE.el * Math.PI) / 180, at = new THREE.Vector3(POSE.x, 0.2, POSE.z), cam = new THREE.PerspectiveCamera(24, W / H, 1, 90), eye = at.clone().add(new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(POSE.far));
+  const key = new THREE.DirectionalLight("#fff3e2", 1), sky = new THREE.DirectionalLight("#bcd6ff", 1); for (const d of [key, sky]) { d.castShadow = true; d.shadow.mapSize.set(3072, 3072); const k = d.shadow.camera; k.left = k.bottom = -7.4; k.right = k.top = 7.4; k.near = 1; k.far = 40; d.shadow.bias = -0.0005; d.shadow.normalBias = 0.01; scene.add(d, d.target); }
+  const spark = new THREE.PointLight("#fff", 0, 0, 2); spark.castShadow = true; spark.shadow.mapSize.set(1024, 1024); spark.shadow.camera.near = 0.02; spark.shadow.camera.far = 14; spark.shadow.bias = -0.002; scene.add(spark);
+  const lens = parts.leds.map(([x, z], i) => { const o = new THREE.Mesh(new THREE.BoxGeometry(1.24 * mm, 0.75 * mm, 1.25 * mm), new THREE.MeshStandardMaterial({ color: "#e9e4d2", roughness: 0.35, emissive: LEDS[i % 4], emissiveIntensity: 0 })); o.position.set(X(x), top + 0.42 * mm, Z(z)); o.receiveShadow = true; scene.add(o); return o; });
+  const rt = () => new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), one = rt(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), flat = new THREE.Scene(), oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); flat.add(quad);
+  const mean = new THREE.ShaderMaterial({ uniforms: { t: { value: one.texture }, k: { value: 1 } }, vertexShader: V, fragmentShader: "varying vec2 v; uniform sampler2D t; uniform float k; void main(){ gl_FragColor=vec4(min(texture2D(t,v).rgb,vec3(30.)),k); }", transparent: true, depthTest: false, depthWrite: false });
+  const shoot = async (count: number, set: (i: number) => void) => { const into = rt(), right = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a)); for (let i = 0; i < count; i++) { set(i); cam.setViewOffset(W, H, halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5, W, H); const q = i * 2.39996, R = Math.sqrt(halton(i + 1, 5)) * POSE.far * 0.0036; cam.position.copy(eye).addScaledVector(right, Math.cos(q) * R).add(new THREE.Vector3(0, Math.sin(q) * R, 0)); cam.lookAt(at); cam.updateProjectionMatrix(); r.setRenderTarget(one); r.autoClear = true; r.render(scene, cam); mean.uniforms.k.value = 1 / (i + 1); quad.material = mean; r.setRenderTarget(into); r.autoClear = false; r.render(flat, oc); if (i % 16 === 15) await new Promise((x) => setTimeout(x)); } return into; };
+  /** Bloom, lens and film, for a dark board alone or for what an LED adds to it. */
+  const show = new THREE.ShaderMaterial({ uniforms: { b: { value: null }, l: { value: null }, on: { value: 0 }, px: { value: new THREE.Vector2(1 / W, 1 / H) } }, vertexShader: V, depthTest: false, fragmentShader: `varying vec2 v; uniform sampler2D b,l; uniform float on; uniform vec2 px; vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+    vec3 film(vec3 c){ float d=length((v-.5)*vec2(1.1,1.)); c*=1.-smoothstep(.35,.95,d)*.45; c=aces(c*1.06); return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)); }
+    vec3 halo(float reach, float low){ vec3 g=vec3(0); float w=0.; for(int i=0;i<160;i++){ float a=float(i)*2.39996, r=pow(float(i)/160.,1.5)*reach; vec3 q=max(texture2D(l,v+vec2(cos(a)*px.x/px.y,sin(a))*r).rgb-low,0.); float f=exp(-float(i)*.024); g+=min(q,vec3(12.))*f; w+=f; } return g/w; }
+    void main(){ vec3 c=texture2D(b,v).rgb, d=film(c); if(on>.5){ vec3 x=texture2D(l,v).rgb+halo(.035,.6)*1.5+halo(.12,.9)*1.5+halo(.34,1.2)*.9; d=max(film(c+x)-d,0.); d=max(d-.006,0.); vec2 p=vec2(v.x,1.-v.y)/px; d*=smoothstep(0.,130.,${LEDCROP[0] + LEDCROP[2]}.-p.x)*smoothstep(0.,60.,p.y-${LEDCROP[1]}.)*smoothstep(0.,130.,${LEDCROP[1] + LEDCROP[3]}.-p.y); } gl_FragColor=vec4(d,1.); }` });
+  const print = (base: THREE.WebGLRenderTarget, led: THREE.WebGLRenderTarget | null) => { show.uniforms.b.value = base.texture; show.uniforms.l.value = (led ?? base).texture; show.uniforms.on.value = led ? 1 : 0; quad.material = show; r.setRenderTarget(null); r.autoClear = true; r.render(flat, oc); const c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d")!.drawImage(canvas, 0, 0); return c; };
+  const where = (x: number, y: number, z: number) => { cam.clearViewOffset(); cam.position.copy(eye); cam.lookAt(at); cam.updateMatrixWorld(); const p = new THREE.Vector3(x, y, z).project(cam); return [(p.x + 1) / 2, (1 - p.y) / 2]; }, webp = (c: HTMLCanvasElement, q: number) => c.toDataURL("image/webp", q), sheet = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d")!] as const; };
+
+  scene.environment = studio(r, true); scene.environmentIntensity = 0.36; scene.background = new THREE.Color("#04070a"); scene.fog = new THREE.Fog("#04070a", POSE.far * 1.02, POSE.far * 1.75);
+  const day = (i: number) => { const u = halton(i + 1, 2) * 6.2832, w = Math.sqrt(halton(i + 1, 3)) * 0.2; key.position.set(-0.55 + Math.cos(u) * w, 1.05, -0.5 + Math.sin(u) * w).multiplyScalar(14); key.intensity = 2.3; const z = 0.06 + 0.92 * halton(i + 1, 2), sa = halton(i + 1, 3) * 6.2832, sr = Math.sqrt(1 - z * z); sky.position.set(Math.cos(sa) * sr, z, Math.sin(sa) * sr).multiplyScalar(14); sky.intensity = 2.3 * z; };
+  const base = await shoot(n, day), board = print(base, null);
+  const buttons = parts.buttons.map(([x, z]) => where(X(x), top + 3.6 * mm, Z(z))), [down, dg] = sheet(CAP * 6, CAP); { press(true); const c = print(await shoot(n, day), null); buttons.forEach(([x, y], b) => dg.drawImage(c, Math.round(x * W - CAP / 2), Math.round(y * H - CAP / 2), CAP, CAP, b * CAP, 0, CAP, CAP)); press(false); }
+  key.intensity = sky.intensity = 0; key.castShadow = sky.castShadow = false; scene.environmentIntensity = 0; scene.background = new THREE.Color("#000"); scene.fog = null; const [x0, y0, cw, ch] = LEDCROP, [glow, gg] = sheet(cw * 2, ch * 4), edge: number[] = [];
+  for (let i = 0; i < 8; i++) { const [x, z] = parts.leds[i], q = lens[i].material; spark.color.set(LEDS[i % 4]); spark.intensity = 5; q.emissiveIntensity = 9; const led = await shoot(each, (k) => { spark.position.set(X(x) + (halton(k + 1, 2) - 0.5) * 1.3 * mm, top + 1.4 * mm + halton(k + 1, 5) * mm, Z(z) + (halton(k + 1, 3) - 0.5) * 1.2 * mm); }); q.emissiveIntensity = 0; const c = print(base, led), g = c.getContext("2d")!; led.dispose();
+    const d = g.getImageData(0, 0, W, H).data; let out = 0; for (let y = 0; y < H; y += 2) for (let u = 0; u < W; u += 2) if (u < x0 || u >= x0 + cw || y < y0 || y >= y0 + ch) out = Math.max(out, d[(y * W + u) * 4], d[(y * W + u) * 4 + 1], d[(y * W + u) * 4 + 2]); edge.push(out); gg.drawImage(c, x0, y0, cw, ch, (i % 2) * cw, (i >> 1) * ch, cw, ch); }
+  return { files: { "board.webp": webp(board, 0.86), "glow.webp": webp(glow, 0.82), "pressed.webp": webp(down, 0.86) }, facts: { w: W, h: H, glow: LEDCROP, cap: CAP, leds: parts.leds.map(([x, z]) => where(X(x), top + 0.8 * mm, Z(z)).map((v) => Math.round(v * 1e4) / 1e4)), buttons: buttons.map((b) => b.map((v) => Math.round(v * 1e4) / 1e4)) }, caps: caps.length, brightestOutsideTheCrop: edge };
+}
+(window as unknown as { photograph: typeof photograph }).photograph = photograph;

@@ -110,6 +110,18 @@ const axes = (p: Pose, ratio: number) => { const a = (p.az * Math.PI) / 180, e =
 /** Where a point of the piece is on a canvas of this shape: 0 to 1 from the top left, and how far away. */
 export function project(p: Pose, ratio: number, at: V3): [x: number, y: number, far: number] { const c = axes(p, ratio), v = sub(at, c.eye), z = dot(v, c.f); return [0.5 + dot(v, c.r) / (2 * z * c.tan[0]), 0.5 - dot(v, c.u) / (2 * z * c.tan[1]), z]; }
 
+/** Which part of the canvas a piece may fill: from the left and the top, 0 to 1. */
+export type Region = [x0: number, y0: number, x1: number, y1: number];
+/** The camera that shows a whole piece, of this width, depth and height, in this part of the canvas. */
+export function fit([w, h, high]: [number, number, number], az: number, el: number, ratio: number, r: Region, cut = 0, /** Only this stretch along the front, for a close look. */ part: [number, number] = [0, w]): Pose {
+  const deep = Math.min(h - cut, part[0] || part[1] < w ? 3 : h), a = (az * Math.PI) / 180, e = (el * Math.PI) / 180, right: V3 = [Math.cos(a), Math.sin(a), 0], up: V3 = [-Math.sin(a) * Math.sin(e), Math.cos(a) * Math.sin(e), Math.cos(e)]; let at: V3 = [(part[0] + part[1]) / 2, deep / 2, 0.2], wide = 20;
+  for (let k = 0; k < 6; k++) {
+    let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const u of part) for (const d of [0, deep]) for (const z of [FLOOR, high]) { const [x, y] = project({ az, el, at, wide }, ratio, [u, d, z]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const mx = ((x0 + x1) / 2 - (r[0] + r[2]) / 2) * wide, my = (((y0 + y1) / 2 - (r[1] + r[3]) / 2) * wide) / ratio; at = [0, 1, 2].map((i) => at[i] + right[i] * mx - up[i] * my) as V3; wide *= Math.max((x1 - x0) / (r[2] - r[0]), (y1 - y0) / (r[3] - r[1]));
+  }
+  return { az, el, at, wide };
+}
+
 /** Null where WebGL 2 can't draw into textures of real numbers: the page then keeps its flat picture. */
 export function sceneOn(canvas: HTMLCanvasElement | OffscreenCanvas, /** Other colours for some materials. */ colours: Partial<Record<Kind0, string>> = {}): Scene | null {
   const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: "high-performance" }) as WebGL2RenderingContext | null; if (!gl || !gl.getExtension("EXT_color_buffer_float")) return null;

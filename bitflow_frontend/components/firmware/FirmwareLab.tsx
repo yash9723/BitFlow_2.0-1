@@ -3,11 +3,11 @@
  * components/firmware/FirmwareLab.tsx — C on one side, the board it runs on on the other. The program runs in lib/firmware/worker.ts, on a software CPU or on the one the learner built
  * (hooks/useMyCpu.ts). With a `task` its answer is checked on the server; without one the page opens on ready-made programs anybody can run. Building new C needs an account.
  */
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CodeBox from "@/components/CodeBox";
-import type { BoardHandle } from "@/components/lab/Board3D";
+import Board, { type BoardHandle } from "@/components/firmware/Board";
+import Pins, { type PinsHandle } from "@/components/firmware/Pins";
 import { useMyCpu } from "@/hooks/useMyCpu";
 import type { Fault } from "@/lib/core/machine";
 import { CODE_BYTES, RAM_BYTES, ROM_BYTES, TICKS } from "@/lib/firmware/board";
@@ -17,7 +17,6 @@ import type { Task } from "@/lib/firmware/tasks";
 import type { FromWorker, State, ToWorker } from "@/lib/firmware/worker";
 import type { BoardNetlist } from "@/lib/gate-sim";
 
-const Board3D = dynamic(() => import("@/components/lab/Board3D"), { ssr: false });
 const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor";
 const BUTTON = `rounded-md border border-rim px-3 py-1.5 text-small text-pale transition-colors hover:border-ghost hover:text-bright disabled:opacity-40 aria-pressed:border-phosphor aria-pressed:text-bright ${FOCUS}`, GO = `rounded-md bg-phosphor px-4 py-1.5 text-body font-semibold text-void transition-colors hover:bg-phosphor-glow disabled:opacity-50 ${FOCUS}`;
 const KEYS = ["F1", "F2", "↑", "↓", "←", "→"], NAMES = ["Button 0, F1", "Button 1, F2", "Button 2, up", "Button 3, down", "Button 4, left", "Button 5, right"], MOST_TEXT = 6000;
@@ -32,13 +31,13 @@ export default function FirmwareLab({ signedIn, examples, task }: Props) {
   const [code, setCode] = useState(start), [built, setBuilt] = useState<Built | null>(example?.built ?? null), [of, setOf] = useState(start), [busy, setBusy] = useState<"build" | "check" | null>(null), [error, setError] = useState<string | null>(null), [messages, setMessages] = useState<Message[]>([]);
   const [live, setLive] = useState<{ /** The lit LEDs, for people who can't see them. */ on: string; state: State; time: number; speed: number; interrupts: number; lost: number; line: number; why?: string }>({ on: "", state: "paused", time: 0, speed: 1, interrupts: 0, lost: 0, line: 0 }), [text, setText] = useState(""), [held, setHeld] = useState(0), [typed, setTyped] = useState("");
   const [own, setOwn] = useState(false), [fault, setFault] = useState<{ fault: Fault; line: number } | null>(null), [verdict, setVerdict] = useState<{ right: boolean; say: string; xp: number } | null>(null), [solved, setSolved] = useState(task?.done ?? false), [hints, setHints] = useState(0);
-  const worker = useRef<Worker | null>(null), board = useRef<BoardHandle | null>(null), dots = useRef<HTMLDivElement>(null), log = useRef<HTMLPreElement>(null), counted = useRef(false), cpu = useMyCpu(), send = useCallback((m: ToWorker) => worker.current?.postMessage(m), []);
+  const worker = useRef<Worker | null>(null), board = useRef<BoardHandle | null>(null), pins = useRef<PinsHandle | null>(null), dots = useRef<HTMLDivElement>(null), log = useRef<HTMLPreElement>(null), counted = useRef(false), cpu = useMyCpu(), send = useCallback((m: ToWorker) => worker.current?.postMessage(m), []);
 
   useEffect(() => {
     const w = new Worker(new URL("../../lib/firmware/worker.ts", import.meta.url), { type: "module" }); worker.current = w; let shown = 0;
     w.onmessage = ({ data: m }: MessageEvent<FromWorker>) => {
       if (m.t === "frame") {
-        const bright = m.leds.map((v) => v ** 0.7); board.current?.update({ leds: bright }); bright.forEach((v, i) => { const d = dots.current?.children[7 - i]?.firstElementChild as HTMLElement | null | undefined; if (d) d.style.opacity = (0.15 + 0.85 * v).toFixed(2); }); if (m.text) setText((t) => (t + m.text).slice(-MOST_TEXT));
+        const bright = m.leds.map((v) => v ** 0.7); board.current?.light(bright); pins.current?.add(m.edges, m.bytes, m.time, m.state === "running"); bright.forEach((v, i) => { const d = dots.current?.children[i]?.firstElementChild as HTMLElement | null | undefined; if (d) d.style.opacity = (0.15 + 0.85 * v).toFixed(2); }); if (m.text) setText((t) => (t + m.text).slice(-MOST_TEXT));
         const now = performance.now(); if (now - shown > 120 || m.state !== "running") { shown = now; setLive({ on: m.leds.map((v, i) => (v > 0.02 ? i : -1)).filter((i) => i >= 0).join(", "), state: m.state, time: m.time, speed: m.speed, interrupts: m.interrupts, lost: m.lost, line: m.line, why: m.why }); }
       } else if (m.t === "fault") setFault(m); else { setOwn(false); setError(`Your CPU can't run here. ${m.why}`); }
     };
@@ -62,7 +61,7 @@ export default function FirmwareLab({ signedIn, examples, task }: Props) {
   };
   const switchCpu = async (mine: boolean) => { let net: BoardNetlist | null = null; if (mine) { net = await cpu.build(); if (!net) return; count("firmware-own-cpu"); } setOwn(mine); setFault(null); setText(""); send({ t: "cpu", net }); };
   const press = useCallback((bit: number, down: boolean) => setHeld((h) => (down ? h | (1 << bit) : h & ~(1 << bit))), []);
-  useEffect(() => { send({ t: "buttons", held }); board.current?.update({ buttons: held }); }, [held, send]);
+  useEffect(() => { send({ t: "buttons", held }); }, [held, send]);
   const say = (e: React.FormEvent) => { e.preventDefault(); send({ t: "type", bytes: [...new TextEncoder().encode(`${typed}\n`)] }); setTyped(""); };
 
   const { state } = live, stale = !!built && code !== of, size = built?.size, firstError = messages.find((m) => m.severity === "error"), warnings = messages.filter((m) => m.severity === "warning");
@@ -91,13 +90,16 @@ export default function FirmwareLab({ signedIn, examples, task }: Props) {
       </section>
 
       <section aria-label="The board" className={`min-w-0 ${examples ? "max-lg:order-first" : ""}`}>
-        <div className="relative overflow-hidden rounded-2xl bg-[#0a0d0c]">
-          <div className="aspect-[4/3] w-full sm:aspect-[16/10]"><Board3D handle={board} view="ulx3s" send={noop} onButton={press} onSwitch={noop} /></div>
-          <p role="status" className="absolute left-4 top-3.5 flex items-center gap-2 text-small text-[#c0c6d8]"><span aria-hidden className={`h-2 w-2 rounded-full ${state === "running" && built ? "bg-[#00e87a]" : state === "crashed" ? "bg-[#ff5c5c]" : "bg-[#5b6478]"}`} />{status}</p>
-          <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3.5 pt-3 sm:absolute sm:inset-x-0 sm:bottom-0 sm:bg-gradient-to-t sm:from-[#0a0d0c] sm:to-transparent sm:pt-8">
-            {KEYS.map((k, i) => <button key={k} type="button" aria-label={NAMES[i]} aria-pressed={!!(held & (1 << i))} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); press(i, true); }} onPointerUp={() => press(i, false)} onPointerCancel={() => press(i, false)} onKeyDown={(e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); press(i, true); } }} onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") press(i, false); }} onBlur={() => press(i, false)} className="h-9 min-w-9 touch-none rounded-md border border-white/15 bg-black/40 px-2.5 text-small text-[#e8ebf5] transition-colors hover:border-white/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00e87a] aria-pressed:border-[#00e87a] aria-pressed:bg-[#00e87a]/20">{k}</button>)}
-            <div ref={dots} role="img" aria-label={live.on ? `LEDs on: ${live.on}` : "All LEDs off"} className="flex gap-1 rounded-md border border-white/15 bg-black/40 px-2 py-1 sm:ml-auto">{[7, 6, 5, 4, 3, 2, 1, 0].map((i) => <span key={i} className="flex w-4 flex-col items-center gap-0.5"><span data-led={i} className="mt-0.5 h-2.5 w-2.5 rounded-full bg-[#ffc24a] opacity-15" /><span className="font-mono text-[11px] leading-none text-[#c0c6d8]">{i}</span></span>)}</div>
+        <div className="overflow-hidden rounded-2xl bg-[#0b0f13]">
+          <div className="relative">
+            <Board handle={board} held={held} press={press} />
+            <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/4 bg-gradient-to-t from-[#0b0f13] to-transparent" />
+            <p role="status" className="absolute left-4 top-3.5 flex items-center gap-2 text-small text-[#c0c6d8]"><span aria-hidden className={`h-2 w-2 rounded-full ${state === "running" && built ? "bg-[#00e87a]" : state === "crashed" ? "bg-[#ff5c5c]" : "bg-[#5b6478]"}`} />{status}</p>
           </div>
+          <div className="relative flex flex-wrap items-center gap-1.5 px-4 pb-3 sm:-mt-6">
+            {KEYS.map((k, i) => <button key={k} type="button" aria-label={NAMES[i]} aria-pressed={!!(held & (1 << i))} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); press(i, true); }} onPointerUp={() => press(i, false)} onPointerCancel={() => press(i, false)} onKeyDown={(e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); press(i, true); } }} onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") press(i, false); }} onBlur={() => press(i, false)} className="h-9 min-w-9 touch-none rounded-md border border-white/15 bg-black/40 px-2.5 text-small text-[#e8ebf5] transition-colors hover:border-white/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00e87a] aria-pressed:border-[#00e87a] aria-pressed:bg-[#00e87a]/20">{k}</button>)}
+          </div>
+          <Pins handle={pins} dots={dots} lit={live.on} />
         </div>
         {live.why && state === "crashed" && !fault && <p role="alert" className="mt-4 text-body text-pretty text-danger">{live.why}</p>}
         {fault && <p role="alert" className="mt-4 text-body text-pretty text-warn">{faulty(fault.fault)}{fault.line ? ` That was on line ${fault.line} of your C.` : ""} {state === "crashed" ? "After that the program lost its way and stopped. Your C isn't to blame." : "The program goes on, but what it does from here can't be trusted."}</p>}
@@ -131,6 +133,5 @@ export default function FirmwareLab({ signedIn, examples, task }: Props) {
     </div>
   );
 }
-const noop = () => {};
 /** **bold** and `code`, nothing more. */
 export function Rich({ text }: { text: string }) { return <>{text.split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((x, i) => (x.startsWith("**") ? <strong key={i} className="font-semibold text-bright">{x.slice(2, -2)}</strong> : x.startsWith("`") ? <code key={i} className="rounded bg-pit px-1 py-0.5 font-mono text-[0.92em] text-bright">{x.slice(1, -1)}</code> : x))}</>; }

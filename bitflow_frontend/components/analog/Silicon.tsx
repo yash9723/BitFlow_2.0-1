@@ -8,8 +8,7 @@ import { useEffect, useRef } from "react";
 import { FOCUS } from "@/components/fab/canvas";
 import type { Circuit, Knob, Result, Sizes } from "@/lib/analog/circuits";
 import { gateIn, siliconOf, type Silicon as Piece, type Spot, type V3 } from "@/lib/analog/silicon";
-import { FLOOR } from "@/lib/fab/grow";
-import { mixPose, project, sceneOn, type Pose } from "@/lib/fab/scene";
+import { fit, mixPose, project, sceneOn, type Pose, type Region } from "@/lib/fab/scene";
 
 /** Calmer ground than in the fab, so that the transistors stand out, and gold for the supply. */
 const COLOURS = { field: "#16303b", tin: "#f0b35c", rail: "#5b6675", pwell: "#24344e", nwell: "#3a3057" } as const, GOOD = 160, HIGH = 1.62;
@@ -18,18 +17,7 @@ export const TURN = 3600;
 export const calm = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), clean = (k: Knob, v: number) => Math.round(clamp(v, k.lo, k.hi) * 100) / 100;
 export const holds = (k: Knob, id: string) => k.of.some((o) => o === id || (o.length === 1 && id.startsWith(o)));
-/** Which part of the stage the circuit may fill: from the left and the top, 0 to 1. */
-export type Region = [x0: number, y0: number, x1: number, y1: number];
-
-/** The camera that shows the whole piece in this part of the stage. */
-function fit(s: Piece, az: number, el: number, ratio: number, r: Region, cut: number, /** Only this stretch along the front, for a close look. */ part: [number, number] = [0, s.w]): Pose {
-  const deep = Math.min(s.h - cut, part[0] || part[1] < s.w ? 3 : s.h), a = (az * Math.PI) / 180, e = (el * Math.PI) / 180, right: V3 = [Math.cos(a), Math.sin(a), 0], up: V3 = [-Math.sin(a) * Math.sin(e), Math.cos(a) * Math.sin(e), Math.cos(e)]; let at: V3 = [(part[0] + part[1]) / 2, deep / 2, 0.2], wide = 20;
-  for (let k = 0; k < 6; k++) {
-    let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const u of part) for (const d of [0, deep]) for (const z of [FLOOR, HIGH]) { const [x, y] = project({ az, el, at, wide }, ratio, [u, d, z]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    const mx = ((x0 + x1) / 2 - (r[0] + r[2]) / 2) * wide, my = (((y0 + y1) / 2 - (r[1] + r[3]) / 2) * wide) / ratio; at = [0, 1, 2].map((i) => at[i] + right[i] * mx - up[i] * my) as V3; wide *= Math.max((x1 - x0) / (r[2] - r[0]), (y1 - y0) / (r[3] - r[1]));
-  }
-  return { az, el, at, wide };
-}
+export type { Region };
 
 interface Props {
   circuit: Circuit; sizes: Sizes; result: Result | null; /** The chosen transistor. */ picked: string; onPick: (id: string) => void; onSize: (key: string, v: number) => void;
@@ -86,7 +74,7 @@ export default function Silicon(props: Props) {
       for (const [k, to] of Object.entries(p.sizes)) { const d = Math.log(to / shown[k]); if (d === 0) continue; growing = true; shown[k] = quiet || Math.abs(d) < 0.0015 ? to : shown[k] * Math.exp(d * (1 - Math.exp(-dt * 14))); }
       if (growing || !piece) { piece = siliconOf(p.circuit.id, shown); s.load(piece.blocks, piece.w, piece.h); good = 0; } const q = piece;
       const main = q.spots.find((x) => x.id === p.picked), want = p.open && main ? main.box[1] + (main.box[3] - main.box[1]) * 0.5 : 0, was = cut; cut = quiet || Math.abs(want - cut) < 0.004 ? want : cut + (want - cut) * (1 - Math.exp(-dt * 8));
-      const ratio = W / H, to = fit(q, clamp((p.open ? -22 : -33) + turned.current.az, -85, 85), clamp((p.open ? 24 : 42) + turned.current.el, 6, 82), ratio, p.region(ratio), cut, p.open && main ? [Math.max(0, main.box[0] - 1.5), Math.min(q.w, main.box[2] + 1.5)] : undefined), next = pose && !quiet ? mixPose(pose, to, 1 - Math.exp(-dt * 9)) : to;
+      const ratio = W / H, to = fit([q.w, q.h, HIGH], clamp((p.open ? -22 : -33) + turned.current.az, -85, 85), clamp((p.open ? 24 : 42) + turned.current.el, 6, 82), ratio, p.region(ratio), cut, p.open && main ? [Math.max(0, main.box[0] - 1.5), Math.min(q.w, main.box[2] + 1.5)] : undefined), next = pose && !quiet ? mixPose(pose, to, 1 - Math.exp(-dt * 9)) : to;
       const near = Math.abs(next.az - to.az) + Math.abs(next.el - to.el) < 0.05 && Math.abs(next.wide / to.wide - 1) < 0.001 && Math.hypot(next.at[0] - to.at[0], next.at[1] - to.at[1], next.at[2] - to.at[2]) < 0.002 * to.wide; pose = near ? to : next; const moving = growing || !near || cut !== was; if (moving) good = 0;
       // a graphics card that can't keep up draws the moving pictures smaller, and the still one in full
       if (moving && gap < 400) { lazy = gap > 45 ? Math.min(2.4, lazy * 1.12) : gap < 24 ? Math.max(1, lazy * 0.97) : lazy; many = gap > 21 ? Math.max(1, many - 0.5) : lazy === 1 ? Math.min(4, many + 0.12) : many; }
