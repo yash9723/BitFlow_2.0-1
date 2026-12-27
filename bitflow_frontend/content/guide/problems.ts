@@ -3,7 +3,7 @@ import type { Chapter } from "@/lib/guide/types";
 const chapter: Chapter = {
   slug: "problems",
   title: "Problems, Arena and contests",
-  about: "Pick a problem, get it marked, and race other people.",
+  about: "Pick a problem, get it marked, race other people, and write scripts for real chip reports.",
   tasks: [
     {
       id: "find-a-problem", title: "Find a problem that fits you", page: "/problems", who: "learner", words: "filter level difficulty topic tag search save star bookmark solved list easy hard",
@@ -135,6 +135,35 @@ const chapter: Chapter = {
         { q: "Can I see them while it's running?", a: "Yes, on the same page. They update every 15 seconds." },
         { q: "I'm not in the standings.", a: "Only people who pressed **Submit** during the contest are." },
         { q: "Can I still try the problems?", a: "Yes. Open them from the contest's page. They count for your own progress, but the standings don't change." },
+      ],
+    },
+    {
+      id: "read-a-report", title: "Run Python on a chip's report", page: "/scripts", who: "visitor", words: "python script timing report slack setup sta librelane openroad log parse automation",
+      why: "Building a small chip leaves 700,000 lines of reports. Chip engineers read them with scripts like this one.",
+      steps: [
+        { say: "This is a timing report of a real chip, as the tools wrote it. Each path in it ends with its **slack**, the time left over.", at: { text: "report_checks -path_delay max (Setup)" } },
+        { say: "Press **Run**. The first time, Python itself has to arrive, which takes a few seconds.", at: { role: "button", name: "Run", exact: true }, do: "click", see: { text: "too slow" }, shot: "after", wide: 1366, tall: 760 },
+        { say: "The script is yours to change. Make `step` smaller, for example, and the picture gets finer.", at: { role: "textbox", name: "Your Python" }, do: { edit: ["step = 0.05", "step = 0.02"] } },
+        { say: "Press **Run** again.", at: { role: "button", name: "Run", exact: true }, do: "click", see: { text: "-0.38 ns" } },
+      ],
+      trouble: [
+        { q: "It says that a line is wrong.", a: "The message names the line, and it turns red in your script. It's Python's own message." },
+        { q: "My script never ends.", a: "Press **Stop**. A script that takes longer than 20 seconds is stopped for you." },
+        { q: "Can I use numpy or pandas?", a: "No. The page has Python and its standard library, which is enough for all the tasks." },
+      ],
+    },
+    {
+      id: "first-script", title: "Get your first script checked", page: "/scripts/failing", who: "learner", words: "python task paths failing worst slack check answer xp hidden files",
+      why: "You see the files of one chip. The check tries your script on five others, so it has to work and not just fit.",
+      steps: [
+        { say: "Read what the script has to print, and press **What it should print for these files** to see it.", at: { role: "button", name: "What it should print for these files" }, do: "click", see: { text: "paths 60" } },
+        { say: "Write your script here. It's kept in this browser.", at: { role: "textbox", name: "Your Python" }, do: "code" },
+        { say: "Press **Run**, until it says that it's right for these files.", at: { role: "button", name: "Run", exact: true }, do: "click", see: { text: "Right for these files." } },
+        { say: "Press **Check my answer**. If it's wrong on another chip, you see which line and what it should have been.", at: { role: "button", name: "Check my answer" }, do: "click", see: { text: "That's it" }, shot: "after", wide: 1366, tall: 760 },
+      ],
+      trouble: [
+        { q: "It's right for my files, but the check says no.", a: "Another chip has something yours doesn't: no failing paths at all, say, or a corner that is worse. The answer names the line that differs." },
+        { q: "Do spaces and the last decimal matter?", a: "Extra spaces don't, and neither do empty lines at the end. A number with decimals may be off by one in its last place." },
       ],
     },
   ],

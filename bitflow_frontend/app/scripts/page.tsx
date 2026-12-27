@@ -23,7 +23,7 @@ export default async function ScriptsPage() {
       <div className="mx-auto max-w-[1500px] px-4 pb-24 pt-8 sm:px-6 md:px-10">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-x-12 gap-y-3">
           <h1 className="font-pixel text-pixel-2 text-balance sm:text-pixel-3">Python for chip engineers</h1>
-          <p className="max-w-[62ch] text-body text-pretty text-pale">Building one small chip leaves 700,000 lines of reports, and nobody reads them. They write a script. This one draws how close a real chip comes to being too slow. Run it, and change it.</p>
+          <p className="max-w-[62ch] text-body text-pretty text-pale">Building one small chip leaves 700,000 lines of reports. Engineers don&apos;t read them, they write a script. This one draws how close a real chip comes to being too slow. Run it, and change it.</p>
         </div>
         <ScriptLab signedIn={!!user} files={EXAMPLE.files} source={EXAMPLE.source} />
 
@@ -35,7 +35,7 @@ export default async function ScriptsPage() {
           </section>
           <section aria-labelledby="real">
             <h2 id="real" className="font-pixel text-pixel-2 text-balance">Are they real?</h2>
-            <div className="mt-6 max-w-[62ch] space-y-4 text-body text-pretty text-pale">
+            <div className="mt-5 max-w-[62ch] space-y-4 text-body text-pretty text-pale">
               <p>Yes. We designed a few small blocks, such as a serial port, a timer and a queue, and built each one several times with <a href="https://github.com/librelane/librelane" className={LINK}>LibreLane</a>, the open-source flow, on <a href="https://github.com/google/skywater-pdk" className={LINK}>SkyWater&apos;s 130 nm process</a>. That&apos;s 73 programs in a row, and these are the files they left behind.</p>
               <p>Some of these chips are too slow on purpose. A long report is cut after so many paths, and nothing else is changed. None of them was sent to a factory.</p>
               <p>Python runs in your browser, with <a href="https://pyodide.org" className={LINK}>Pyodide</a>. Our server only compares what your script prints.</p>

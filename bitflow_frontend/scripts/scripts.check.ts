@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { BARS, EXAMPLE } from "@/lib/scripts/example";
 import { POOL, SETS, WANT, draw, filesOf, judge, metrics, ticketFor, ticketSays, wrongWith, type Files } from "@/lib/scripts/judge";
 import { TASKS } from "@/lib/scripts/tasks";
 import { dice } from "@/lib/live/grid";
@@ -30,6 +31,9 @@ for (const [s, k] of Object.entries(POOL.where)) { const f = filesOf(k.z), sum =
 for (const [s, k] of Object.entries(POOL.area)) { const t = filesOf(k.z)["stat.rpt"], cells = [...t.matchAll(/^\s*\d+\s+(\S+)\s+sky130_fd_sc_hd__\w+$/gm)].reduce((a, m) => a + Number(m[1]), 0), whole = Number(/Chip area for module.*: ([\d.]+)/.exec(t)![1]); near(cells / whole, 1, 0.002, `area ${s}`); const flops = Number(/sequential elements: [\d.]+ \(([\d.]+)%\)/.exec(t)![1]), dfx = Number(/^dfxtp \d+ (\d+)%$/m.exec(WANT.area(filesOf(k.z)))![1]); near(dfx, flops, 0.6, `flip-flops ${s}`); }
 const worst = new Map(Object.values(POOL.compare).flatMap((k) => { const f = filesOf(k.z); return [f["before.json"], f["after.json"]]; }).map((t) => { const m = metrics(t); return [`${m["design__instance__count"]}:${m["timing__setup__ws"].toFixed(3)}`, m] as const; })); let known = 0;
 for (const [s, k] of Object.entries(POOL.corners)) { const [a, b] = WANT.corners(filesOf(k.z)).split("\n").map((l) => l.split(" ")), m = [...worst.values()].find((x) => Math.abs(x["timing__setup__ws"] - Number(a[3])) < 0.0006 && Math.abs(x["timing__hold__ws"] - Number(b[3])) < 0.0006); if (m) { known++; near(m[`timing__setup__ws__corner:${a[1]}`], Number(a[3]), 0.0006, `corner ${s}`); near(m[`timing__hold__ws__corner:${b[1]}`], Number(b[3]), 0.0006, `corner ${s}`); } } assert.ok(known >= 6, `only ${known} runs could be compared with the tool's own worst slack`);
+
+// ── The share picture ──
+{ const n = new Map<number, number>(); for (const m of sample(EXAMPLE.files).files["setup.rpt"].matchAll(/^\s*(-?[\d.]+)\s+slack \(/gm)) { const i = Math.floor(Number(m[1]) / 0.05); n.set(i, (n.get(i) ?? 0) + 1); } assert.equal(Math.min(...n.keys()), -8); assert.deepEqual(BARS, BARS.map((_, i) => n.get(i - 8) ?? 0), "the share picture's bars"); }
 
 // ── The judge and its tickets ──
 for (const id of ids) { assert.equal(sample(id).prints, WANT[id](sample(id).files), `${id}: run scripts/make-scripts.ts`); for (let k = 1; k <= 40; k++) { const d = draw(id, dice(k)); assert.equal(new Set(d).size, SETS); for (const g of new Set(Object.values(POOL[id]).map((x) => x.tag))) assert.ok(d.some((s) => POOL[id][s].tag === g), `${id}: every kind of case is in every draw`); assert.ok(judge(id, d, d.map((s) => `${WANT[id](filesOf(POOL[id][s].z)).replace(/\n/g, " \r\n")}\n\n`)).right); } }
