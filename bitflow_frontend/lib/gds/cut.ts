@@ -39,7 +39,8 @@ export function polygonSpans(pts: number[], axis: "h" | "v", at: number): [numbe
   return out;
 }
 
-export function crossSection(g: Gds, cut: Cut): CutLayer[] {
+/** What each layer covers along the line, for the layers asked for. */
+export function spansAlong(g: Gds, cut: Cut, wants: (key: string) => boolean): Map<string, [number, number][]> {
   const found = new Map<string, [number, number][]>();
   const crosses = (b: Box) => cut.axis === "h"
     ? b[1] <= cut.at && b[3] >= cut.at && b[2] >= cut.from && b[0] <= cut.to
@@ -51,7 +52,7 @@ export function crossSection(g: Gds, cut: Cut): CutLayer[] {
     const wb = boxThrough(m, c.box);
     if (isEmpty(wb) || !crosses(wb)) return;
     for (const [key, s] of Object.entries(c.layers)) {
-      if (layerInfo(key).z === null) continue;
+      if (!wants(key)) continue;
       const pts: number[] = [];
       for (let p = 0; p < s.start.length; p++) {
         const a = s.start[p], b = p + 1 < s.start.length ? s.start[p + 1] : s.xy.length;
@@ -66,8 +67,12 @@ export function crossSection(g: Gds, cut: Cut): CutLayer[] {
     for (const r of c.refs) walk(r.cell, mul(m, r.m));
   };
   walk(g.top, IDENTITY);
+  for (const [key, spans] of found) found.set(key, mergeSpans(spans));
+  return found;
+}
 
-  return [...found.entries()]
-    .map(([key, spans]) => { const l = layerInfo(key); return { key, name: l.name, colour: l.colour, z: l.z!, t: l.t, spans: mergeSpans(spans) }; })
+export function crossSection(g: Gds, cut: Cut): CutLayer[] {
+  return [...spansAlong(g, cut, (key) => layerInfo(key).z !== null)]
+    .map(([key, spans]) => { const l = layerInfo(key); return { key, name: l.name, colour: l.colour, z: l.z!, t: l.t, spans }; })
     .sort((a, b) => a.z - b.z);
 }

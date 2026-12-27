@@ -1,7 +1,7 @@
 /**
  * lib/gds/sky130.ts — the sky130 layers the GDS viewer knows: GDS layer/datatype → name, group, colour, and where it sits
- * in the process stack (z and thickness in µm, from the open SkyWater PDK's public cross-section; z = 0 is the silicon
- * surface). Used by components/layout/GdsViewer.tsx (drawing order, toggles) and lib/gds/cut.ts (the side view).
+ * in the process stack (z and thickness in µm, from the SkyWater PDK's own layer drawing, metal_stack.svg; z = 0 is the bottom
+ * of the trenches between transistors, and the silicon's surface is at 0.3262). Used by components/layout/GdsViewer.tsx (drawing order, toggles) and lib/gds/cut.ts (the side view).
  * Pairs not listed (pins, labels, fill, markers) are shown under "other", off until switched on.
  */
 
@@ -19,15 +19,15 @@ const L = (key: string, name: string, group: LayerGroup, colour: string, z: numb
 
 /** Bottom to top: the order the viewer draws in. */
 export const SKY130_LAYERS: LayerInfo[] = [
-  L("64/18", "dnwell", "well", "#3d3550", -2.0, 1.0, "Deep n-well", false),
-  L("64/20", "nwell", "well", "#3b4a2c", -1.0, 1.0, "N-well: where the PMOS transistors sit"),
+  L("64/18", "dnwell", "well", "#3d3550", -1.7938, 1.0, "Deep n-well", false),
+  L("64/20", "nwell", "well", "#3b4a2c", -0.7938, 1.0, "N-well: where the PMOS transistors sit"),
   L("93/44", "nsdm", "well", "#2c3d4a", null, 0, "N+ implant", false),
   L("94/20", "psdm", "well", "#4a2c3d", null, 0, "P+ implant", false),
-  L("65/20", "diff", "device", "#2bd47e", -0.12, 0.12, "Diffusion: transistor source and drain"),
-  L("65/44", "tap", "device", "#1f8f58", -0.12, 0.12, "Well and substrate taps"),
-  L("66/20", "poly", "device", "#e5484d", 0.0, 0.18, "Polysilicon: transistor gates"),
+  L("65/20", "diff", "device", "#2bd47e", 0.2062, 0.12, "Diffusion: transistor source and drain"),
+  L("65/44", "tap", "device", "#1f8f58", 0.2062, 0.12, "Well and substrate taps"),
+  L("66/20", "poly", "device", "#e5484d", 0.3262, 0.18, "Polysilicon: transistor gates"),
   L("95/20", "npc", "device", "#5a3030", null, 0, "Nitride poly cut", false),
-  L("66/44", "licon", "via", "#f4a3a5", 0.0, 0.9361, "Contacts from diffusion and poly up to li1"),
+  L("66/44", "licon", "via", "#f4a3a5", 0.3262, 0.6099, "Contacts from diffusion and poly up to li1"),
   L("67/20", "li1", "local", "#a78bfa", 0.9361, 0.1, "Local interconnect: wiring inside the cells"),
   L("67/44", "mcon", "via", "#d4c8fd", 1.0361, 0.34, "li1 to metal 1"),
   L("68/20", "met1", "metal", "#4db8ff", 1.3761, 0.36, "Metal 1: power rails and short routes"),
