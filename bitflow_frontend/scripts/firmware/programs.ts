@@ -20,5 +20,7 @@ export const WRONG: Record<string, [code: string, says: RegExp][]> = {
   dim: [[loop("LEDS = 3;"), /on all the time/], [loop("LEDS = TIME % 400 < 200 ? 3 : 2;"), /It should be 25%/], [loop("LEDS = TIME % 4000 < 1000 ? 3 : 2;"), /flicker/], [loop("LEDS = TIME % 400 < 100 ? 3 : 0;"), /LED 1 should be on all the time/]],
   two: [[loop("LEDS ^= 1; wait(15000); LEDS ^= 2; wait(35000);"), /It should be/], [loop("LEDS ^= 1; wait(15000);"), /LED 1 never changed/], [loop("unsigned now = TIME; if (now % 15000 == 0) LEDS ^= 1; if (now % 35000 == 0) LEDS ^= 2;"), /LED [01]/]],
 };
+/** It says something and is over: the last byte still has to go out. */
+export const ENDS = `${H}int main(void) { print("Done.\\n"); return 0; }\n`;
 /** What stops a program: each must be told, and none may hang the judge. */
 export const BROKEN: [code: string, says: RegExp][] = [[loop("", "*(volatile int *)4 = 1;"), /no memory/], [loop("", "volatile int a[4]; a[100000] = 1;"), /no memory/], [`${H}int main(void) { return 0; }\n`, /All the LEDs are off/]];

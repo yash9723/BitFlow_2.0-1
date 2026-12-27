@@ -107,7 +107,7 @@ export class Board implements Bus {
   }
   /** Until the program ends (jumps to itself with no interrupt left to wait for), or `max` instructions. */
   run(max: number): "ended" | "running" { for (let n = 0; n < max; n++) { const pc = this.core.pc, was = this.inject; this.step(); if (this.core.pc === pc && !was && this.idle) return "ended"; } return "running"; }
-  /** Nothing can wake a program that stands still any more. */
-  get idle() { return !this.enable; }
+  /** Nothing can wake a program that stands still any more, and its last byte has gone out. */
+  get idle() { return !this.enable && !this.busy; }
   get text() { return String.fromCharCode(...this.sent); }
 }
