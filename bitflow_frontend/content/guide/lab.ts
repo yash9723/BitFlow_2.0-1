@@ -44,6 +44,20 @@ const chapter: Chapter = {
       ],
     },
     {
+      id: "choose-a-board", title: "Run your design on another board", page: "/lab", who: "visitor", words: "boards basys nexys arty de10 tang nano icebreaker icestick ulx3s orangecrab fomu tinyfpga gallery look closely",
+      why: "The lessons start on BitFlow's own board, but your design runs the same on any of the others. Pick the one you own, or the one you'd like to.",
+      steps: [
+        { say: "Under the lessons you'll find all the boards. Pick **Basys 3**.", at: { role: "link", name: "Basys 3" }, do: "click", see: { role: "radio", name: "Basys 3" } },
+        { say: "Drag the board to turn it, and scroll to look closer. Everything is where it is on the real one, down to the pin names printed beside the lights and switches.", at: { role: "img", name: "Basys 3 in 3D, with its lights, buttons and the parts beside it" }, shot: true },
+        { say: "Press **Run on the board**. Your design now drives this board's lights, and you can press its buttons.", at: { role: "button", name: "Run on the board" }, do: "click", see: { role: "button", name: "Reload the design" } },
+        { say: "Change boards with the strip of pictures above. Your code stays, and so does what's running.", at: { role: "radio", name: "iCEstick" }, do: "click", see: { role: "img", name: "iCEstick in 3D, with its lights, buttons and the parts beside it" } },
+      ],
+      trouble: [
+        { q: "Some of my lights are missing.", a: "Boards differ. The iCEstick has five LEDs and no buttons, and few boards have a display. A note on the picture says what's missing, and the **Lab board** has everything." },
+        { q: "Can I put it on the real one?", a: "On many of them, yes. **Build a lesson for a real board**, further down, shows how." },
+      ],
+    },
+    {
       id: "run-a-bench", title: "Run a ready-made bench", page: "/lab/bench", who: "visitor", words: "example screen vga knob picture monitor sound speaker demo",
       why: "The Bench is a table with a board, a box of parts and your own Verilog. Starting from one that works is the quickest way to see what it can do.",
       steps: [

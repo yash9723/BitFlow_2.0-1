@@ -218,4 +218,39 @@ export function buildArty(kit: Kit): Parts {
   return p;
 }
 
-export const REAL: Partial<Record<ViewId, (kit: Kit) => Parts>> = { tangnano9k: buildTang9k, tangnano20k: buildTang20k, basys3: buildBasys3, icestick: buildIcestick, "de10-lite": buildDe10Lite, "nexys-a7": buildNexys, "arty-a7": buildArty };
+/** 1BitSquared's iCEBreaker (50 × 37 mm, and the snap-off board with its LEDs and buttons), laid out after the legend its makers publish. */
+export function buildIcebreaker(kit: Kit): Parts {
+  const L = 73, D = 36.8, W1 = 49.9, X2 = 51.9, Y2 = 8.2, W2 = 21.1, D2 = 20.4, { mm, X, Z, q, p, led, press, way } = realBoard(kit, L, D), blue = "#0b3f8c", look = { thick: 1.6 * mm, copper: "rgba(130,190,255,.2)", gap: "rgba(2,14,44,.42)", font: SANS };
+  type Hole = [number, number, number, number]; const grid = (cols: number, rows: number, x: number, y: number): [number, number][] => times(cols * rows, (i) => [x + (i % cols) * 2.54, y + Math.floor(i / cols) * 2.54]);
+  /** One of the two boards: what's drawn on it is in the same mm as everything else. */
+  const piece = (x0: number, y0: number, w: number, d: number, bare: [number, number][], pads: [number, number][], squares: [number, number][], draw: Parameters<Kit["pcb"]>[4], round: number, across: number) => {
+    const U = (x: number) => (x - x0 - w / 2) * mm, V = (y: number) => (y - y0 - d / 2) * mm, m = kit.pcb(w * mm, d * mm, blue, [...bare.map(([x, y]): Hole => [U(x), V(y), 1.8 * mm, 0]), ...pads.map(([x, y]): Hole => [U(x), V(y), 0.5 * mm, 0.88 * mm])], (ink) => {
+      const s = { ...ink, text: (t: string, x: number, z: number, size?: number, turn?: number) => ink.text(t, U(x), V(z), size, turn), trace: (pts: [number, number][], width?: number) => ink.trace(pts.map(([x, z]) => [x - X(x0 + w / 2), z - Z(y0 + d / 2)]), width), via: (x: number, z: number, r?: number) => ink.via(U(x), V(z), r), box: (x: number, z: number, bw: number, bd: number) => ink.box(U(x), V(z), bw * mm, bd * mm) };
+      draw(s); for (const [x, y] of squares) ink.pad(U(x), V(y), 1.76 * mm);
+    }, { ...look, round: round * mm, across }); m.position.x = X(x0 + w / 2); m.position.z = Z(y0 + d / 2);
+  };
+  const a = grid(6, 2, 7.17, 1.9), b = grid(6, 2, 30.04, 1.9), c = grid(2, 6, 45.4, 12), rgb = grid(4, 2, 12.25, 32.3), flash = grid(7, 1, 25, 34.8);
+  piece(0, 0, W1, D, [[2.9, 2.9], [47, 2.9], [2.9, 34], [47, 34]], [...a, ...b, ...c, ...rgb, ...flash, ...grid(1, 2, 25, 1.9), ...grid(2, 1, 45.4, 29.8), ...grid(1, 2, 40.2, 27.2)], [[7.17, 4.44], [30.04, 4.44], [45.4, 12], [12.25, 34.8], [25, 34.8], [25, 4.44], [45.4, 29.8], [40.2, 27.2]], ({ text, trace, via, box }) => {
+    for (let k = 0; k < 6; k++) { trace(way(27 + k * 0.7, 14 - k * 0.6, 7.2 + k * 2.54, 5.6), 0.03); trace(way(33 + k * 0.7, 13.4 + k * 0.6, 30 + k * 2.54, 5.6), 0.03); trace(way(36.6, 16.6 + k * 0.6, 44.2, 12 + k * 2.54), 0.03); trace(way(27.4 + k * 0.7, 20 + k * 0.6, 25 + k * 2.54, 33.6), 0.03); trace(way(19, 15 + k * 1.1, 26.6, 16.6 + k * 0.5), 0.03); }
+    for (const [x, y] of [[21, 13], [24, 16], [23.4, 21.6], [20.6, 24.6], [38.6, 9.4], [40.4, 22.6], [18, 30.4], [6, 30.6], [42.4, 8.6], [36.6, 26]]) via(x, y, 0.34 * mm);
+    text("iCEBreaker", 22.1, 8.9, 2 * mm); text("V1.0b", 22.1, 11, 1.8 * mm); text("(C) 2018", 22.4, 12.7, 1.05 * mm); text("1BitSquared", 22.4, 14, 1.05 * mm);
+    for (const [t, x, y, s = 1.35, turn = 0] of [["PMOD1A", 11, 6.7], ["PMOD1B", 34.5, 6.7], ["+5V", 25, 6.7], ["PMOD2", 42.7, 15.8, 1.35, -1], ["PWR", 1.6, 8.2, 1.2, -1], ["UBUTTON", 4.4, 26.8, 1.2, -1], ["RGBLED", 10.3, 33.6, 1.2, -1], ["FLASH", 42.7, 34, 1.3, -1], ["CRESET", 38.2, 28.4, 1.2, -1], ["+5V", 43.2, 29.8, 1.2, -1], ["CDONE", 26.6, 27.6, 1], ["G", 8.8, 25.9, 1.3], ["R", 8.8, 27.5, 1.3], ["7", 5.6, 1.9], ["1", 5.6, 4.5], ["12", 22, 1.9], ["6", 21.6, 4.5], ["7", 28.4, 1.9], ["1", 28.4, 4.5], ["12", 44.6, 1.3], ["6", 44.4, 4.5], ["3v3", 21.8, 32.3, 1.1], ["5v0", 21.8, 34.8, 1.1], ["VPLL", 40.2, 13, 1.1, -0.5]] as [string, number, number, number?, number?][]) text(t, x, y, s * mm, turn);
+    ["CS", "SCK", "IO0", "IO1", "IO2", "IO3", "GND"].forEach((t, i) => text(t, 25 + i * 2.54, 32.9, 1.05 * mm));
+    for (const [x, y, w, d] of [[13.5, 3.2, 15.4, 5.2], [36.4, 3.2, 15.4, 5.2], [46.7, 18.3, 5.2, 15.4], [16, 33.6, 10.2, 5.2], [32.6, 34.8, 17.8, 2.6], [25, 3.2, 2.6, 5.2], [46.7, 29.8, 5.2, 2.6], [40.2, 28.5, 2.6, 5.2]]) box(x, y, w, d);
+  }, 2.6, 2400);
+  piece(X2, Y2, W2, D2, [[X2 + 10.1, Y2 + 2.7], [X2 + 10.1, Y2 + 17.8]], grid(2, 6, X2 + 2.3, Y2 + 3.8), [[X2 + 4.84, Y2 + 3.8]], ({ text, box, trace }) => {
+    for (let k = 0; k < 5; k++) trace(way(X2 + 5.8, Y2 + 4 + k * 2.54, X2 + 9.4, Y2 + 7 + k * 1.6), 0.03);
+    text("PMOD", X2 + 3.4, Y2 + 1.2, 1.2 * mm); box(X2 + 3.6, Y2 + 10.1, 5.2, 15.4);
+    for (let i = 0; i < 3; i++) text(`Button ${i + 1}`, X2 + 17, Y2 + [0.9, 7.6, 14.5][i], 1.15 * mm);
+    for (const [t, x, y] of [["L1", 10.4, 8.8], ["L2", 7.6, 12], ["L3", 13.6, 8.8], ["L4", 10.4, 5.8], ["L5", 12.4, 13.2]] as const) text(t, X2 + x, Y2 + y, 1 * mm);
+  }, 1.4, 1200);
+  for (const y of [12.6, 18.4, 24.2]) q.box(q.at((W1 + X2) / 2, y), kit.std("#0a3a80", { roughness: 0.6 }), 0, -1.6, 0, X2 - W1 + 0.4, 1.58, 1.5);
+  q.microUsb(1.9, 18.1); q.qfn(14.2, 18.2, 9, ["FTDI", "FT2232HQ"], 16); q.qfn(32.1, 18.3, 7, ["LATTICE", "ICE40UP5K", "SG48"], 12).rotation.y = Math.PI / 4; q.so(32.8, 29.6, 5.2, 5.2, 4, ["WINBOND", "25Q128JV"], 1); q.crystal(7, 10.3, 2.5, 2); q.so(12.6, 10.3, 2.9, 1.7, 2, [""], 0, 0.95); q.so(14.2, 27.9, 2.9, 1.7, 2, [""], 1, 0.95); q.so(22.5, 27.2, 2.9, 1.7, 2, [""], 1, 0.95); q.tab(1.8, 26.8, 3.4, 4.4, "#e8e0c8");
+  q.crumbs([...times(10, (i): Crumb => [7.1, 12.7 + i * 1.22, i % 3 ? "r" : "c"]), ...times(5, (i): Crumb => [20.4, 15.4 + i * 1.3, "c"]), ...times(4, (i): Crumb => [9.9 + i * 1.5, 8.2, i % 2 ? "c" : "r", true]), ...times(4, (i): Crumb => [16 + i * 1.3, 10.6, i % 2 ? "r" : "c", true, 1.2]), ...times(4, (i): Crumb => [11.4 + (i % 2) * 5.6, 26.6 + Math.floor(i / 2) * 1.8, "c", true, 1.1]), ...times(4, (i): Crumb => [19.8 + (i % 2) * 5.4, 26 + Math.floor(i / 2) * 1.8, "c", true, 1.1]), ...times(12, (i): Crumb => [32.1 + Math.cos(i * 0.5236 + 0.26) * 7.4, 18.3 + Math.sin(i * 0.5236 + 0.26) * 7.4, i % 3 ? "c" : "r", i % 2 === 0]), ...times(5, (i): Crumb => [29 + i * 1.7, 25.4, i % 2 ? "r" : "c", true]), ...[[7.6, 7.4], [13.4, 13], [13.4, 7.2]].flatMap(([x, y]) => times(3, (i): Crumb => [X2 + x + (i - 1) * 0.75, Y2 + y, "r", true, 0.9]))]);
+  led("#39ff9c", 1.5, 11.3, true)(0.6); led("#39ff9c", 26.7, 29.1, true)(0.5); led(GREEN, 6.9, 25.9, false, "#e9e3cf")(0); led("#ff3a30", 6.9, 27.4, false, "#e9e3cf")(0);
+  p.leds = [[10.4, 10.2], [7.4, 10.2], [13.4, 10.2], [10.4, 7.2], [10.4, 13.2]].map(([x, y], i) => led(i ? GREEN : "#ff3a30", X2 + x, Y2 + y, false, "#e9e3cf"));
+  const buttons = [3.4, 10.2, 17.2].map((y) => ({ y: Y2 + y, part: q.tab(X2 + 17.5, Y2 + y, 4.4, 3.4, "#e8e0c8") })); p.buttons = buttons.slice(0, 2).map(({ y, part }, i) => press(part, X2 + 17.5, y, i));
+  return p;
+}
+
+export const REAL: Partial<Record<ViewId, (kit: Kit) => Parts>> = { tangnano9k: buildTang9k, tangnano20k: buildTang20k, basys3: buildBasys3, icestick: buildIcestick, icebreaker: buildIcebreaker, "de10-lite": buildDe10Lite, "nexys-a7": buildNexys, "arty-a7": buildArty };

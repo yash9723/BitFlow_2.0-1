@@ -7,7 +7,7 @@
 import type { Look } from "../3d/boardlook";
 import type { BoardId } from "../synth/boards";
 
-export type ViewId = "lab" | "tangnano9k" | "tangnano20k" | "basys3" | "ulx3s" | "orangecrab" | "icezum" | "tinyfpga-bx" | "fomu" | "icestick" | "de10-lite" | "nexys-a7" | "arty-a7";
+export type ViewId = "lab" | "tangnano9k" | "tangnano20k" | "basys3" | "ulx3s" | "orangecrab" | "icezum" | "tinyfpga-bx" | "fomu" | "icestick" | "icebreaker" | "de10-lite" | "nexys-a7" | "arty-a7";
 
 export interface BoardModelView {
   id: ViewId;
@@ -49,6 +49,7 @@ export const VIEWS: BoardModelView[] = [
     credit: "OrangeCrab r0.2.1 by Greg Davill, from its KiCad design (CERN OHL v1.2)" },
   { id: "tinyfpga-bx", name: "TinyFPGA BX", about: "Lattice iCE40LP8K · one LED, fits a breadboard", flash: "tinyfpga-bx", model: "tinyfpga-bx", look: { mask: "#0b4a12" }, adds: [["button", 151.136, 129.723], ["crystal", 148.04, 109.365]],
     credit: "TinyFPGA BX by Luke Valenty, from its KiCad design (CERN OHL v1.2)" },
+  { id: "icebreaker", name: "iCEBreaker", about: "Lattice iCE40UP5K · 5 LEDs and 3 buttons on a snap-off board", flash: "icebreaker" },
   { id: "icestick", name: "iCEstick", about: "Lattice iCE40HX1K · 5 LEDs, plugs into USB", flash: "icestick" },
   { id: "basys3", name: "Basys 3", about: "AMD Artix-7 · 16 LEDs, 16 switches, display, VGA", flash: null, has: ["switches", "a 7-segment display", "enough buttons"],
     showcase: "The Basys 3 (Xilinx Artix-7) builds with Vivado: export a project from the Sandbox's Bitstream tab." },

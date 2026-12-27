@@ -9,6 +9,19 @@ import type { AnnouncementPost } from "../lib/announcements";
 
 export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
+    id: "fourteen-boards-to-run-it-on",
+    kind: "feature",
+    publishedAt: "2027-02-10T12:00:00Z",
+    title: "Fourteen boards, up close",
+    body: `The Board Lab has five new boards, and all of them now look like the real thing: bitflowvlsi.com/lab
+
+- **New:** iCEBreaker, iCEstick, Nexys A7, Arty A7 and DE10-Lite. Your design lights their LEDs and answers their buttons and switches
+- **Look closely:** every board has its own colour, its real chips and connectors, and copper you can see under the lacquer. Turn it round and zoom in
+- **Pick one from the pictures** on the Board Lab page, or change boards while your design is running
+
+One correction: on the Tang Nano 9K, BitFlow had the names of the two buttons the wrong way round. S1 is pin 4 and S2 is pin 3.`,
+  },
+  {
     id: "three-more-analog-circuits",
     kind: "feature",
     publishedAt: "2026-12-28T04:44:00Z",

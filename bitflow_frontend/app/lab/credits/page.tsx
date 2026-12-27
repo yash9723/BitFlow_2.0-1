@@ -12,7 +12,7 @@ export const metadata: Metadata = pageMeta("/lab/credits", "Board Lab credits", 
 
 /** Boards exported from their makers' files: the licence text is next to the model. */
 const FROM_FILES = VIEWS.flatMap((v) => v.model ?? []), DRAWN = VIEWS.filter((v) => !v.model && v.id !== "lab").map((v) => v.name);
-const MAKERS: [string, string][] = [["Sipeed", "https://wiki.sipeed.com/hardware/en/tang/index.html"], ["Digilent", "https://digilent.com/reference/programmable-logic/start"], ["Terasic", "https://www.terasic.com.tw/cgi-bin/page/archive.pl?Language=English&No=1021"], ["Lattice", "https://www.latticesemi.com/icestick"]];
+const MAKERS: [string, string][] = [["Sipeed", "https://wiki.sipeed.com/hardware/en/tang/index.html"], ["Digilent", "https://digilent.com/reference/programmable-logic/start"], ["Terasic", "https://www.terasic.com.tw/cgi-bin/page/archive.pl?Language=English&No=1021"], ["Lattice", "https://www.latticesemi.com/icestick"], ["1BitSquared", "https://1bitsquared.com/products/icebreaker"]];
 
 export default function LabCredits() {
   return (

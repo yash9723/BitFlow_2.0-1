@@ -124,7 +124,7 @@ test("a visitor picks a board from the lab's front page, and another from the st
   await quiet(page);
   await page.goto("/lab");
   const boards = page.getByRole("region", { name: /boards to run it on/ });
-  await expect(boards.getByRole("listitem")).toHaveCount(13);
+  await expect(boards.getByRole("listitem")).toHaveCount(14);
   await boards.getByRole("link", { name: /DE10-Lite/ }).click();
   await expect(page).toHaveURL(/board=de10-lite/);
   const strip = page.getByRole("radiogroup", { name: "Board to show" });
