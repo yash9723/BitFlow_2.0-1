@@ -23,6 +23,12 @@ test("firmware: a visitor runs the programs, types to one and steps through it",
   await expect(page.getByRole("textbox", { name: "Your C" })).toHaveAttribute("readonly", ""); await expect(page.getByRole("link", { name: "Sign in", exact: true }).last()).toHaveAttribute("href", /\/login\?next=%2Ffirmware/); expect(errors).toEqual([]);
 });
 
+test("firmware: the board's own button works in the picture, and the pins show what the program did", async ({ page }) => {
+  await quiet(page); await page.goto("/firmware"); await expect(leds(page)).toHaveAccessibleName(/LEDs on: \d/, { timeout: 30_000 }); for (const name of ["10 ms", "100 ms", "1 s"]) { await button(page, name).click(); await expect(button(page, name)).toHaveAttribute("aria-pressed", "true"); }
+  const ink = () => page.evaluate(() => { const c = [...document.querySelectorAll("canvas")].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).pop()!, d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; return n; }); await expect.poll(ink).toBeGreaterThan(400);
+  await button(page, "How fast are you?").click(); await expect(leds(page)).toHaveAccessibleName("LEDs on: 0, 1, 2, 3, 4, 5, 6, 7", { timeout: 30_000 }); const b = (await page.locator("button[aria-hidden]").nth(1).boundingBox())!; await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await expect(button(page, "Button 1, F2")).toHaveAttribute("aria-pressed", "true"); await expect(page.locator("button[aria-hidden]").nth(1)).toHaveCSS("background-image", /pressed\.webp/); await page.mouse.up(); await expect(log(page)).toContainText(/ms/);
+});
+
 test("firmware: a visitor can read a task but not compile, and no page says how it's judged", async ({ page, request }) => {
   await quiet(page); await page.goto("/firmware"); const seen: string[] = []; page.on("response", async (r) => { if (/_next|firmware/.test(r.url())) seen.push(await r.text().catch(() => "")); });
   await page.getByRole("link", { name: /Buttons bounce/ }).click(); await expect(page.getByRole("heading", { level: 1, name: "Buttons bounce" })).toBeVisible(); await expect(button(page, "Compile and run")).toBeDisabled(); await expect(button(page, "Check my answer")).toHaveCount(0);

@@ -9,6 +9,7 @@ import CodeBox, { type Mark } from "@/components/CodeBox";
 import { Rich } from "@/components/firmware/FirmwareLab";
 import { usePython } from "@/hooks/usePython";
 import ChipStage from "@/components/scripts/ChipStage";
+import { CHIPS } from "@/lib/scripts/chip3d";
 import type { Files, Ran } from "@/lib/scripts/py-worker";
 import type { Task } from "@/lib/scripts/tasks";
 
@@ -17,9 +18,6 @@ const BUTTON = `rounded-md border border-rim px-3 py-1.5 text-small text-pale tr
 const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage is off: the page still works */ } } };
 /** Lines of a file that are drawn at once: a real report can have ten thousand, and a browser would choke on them. */
 const LINES = 1500, count = (name: string) => navigator.sendBeacon?.(`/api/core/event?name=${name}`), n = (v: number) => v.toLocaleString("en");
-
-/** The tasks whose reports are about a chip we can show, and which one it is. scripts.check.ts makes sure that they belong together. */
-export const CHIPS: Record<string, "uart" | "fifo"> = { failing: "uart", blame: "uart", where: "fifo", corners: "fifo" };
 
 type Props = { signedIn: boolean; /** Whose sample files: a task's id. */ files: string } & ({ task: Task & { saved: string | null; done: boolean }; source?: undefined } | { task?: undefined; source: string });
 export default function ScriptLab({ signedIn, files: which, task, source }: Props) {
@@ -85,7 +83,7 @@ export default function ScriptLab({ signedIn, files: which, task, source }: Prop
               : <div role="group" aria-label="Files" className="flex flex-wrap gap-2">{names.map((x) => <button key={x} type="button" aria-pressed={x === open} onClick={() => { setOpen(x); setAll(false); }} className={`${BUTTON} font-mono`}>{x}</button>)}</div>}
             {files && <p className="ml-auto text-small tabular-nums text-ghost">{n(lines.length)} {lines.length === 1 ? "line" : "lines"}</p>}
           </div>
-          <pre ref={view} tabIndex={0} aria-label={open ? `The file ${open}` : "File"} className="m-0 h-[340px] overflow-auto px-4 py-3 font-mono text-[12px] leading-[1.55] text-pale focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-phosphor lg:h-auto lg:min-h-[340px] lg:max-h-[620px] lg:flex-1">{files ? (cut ? <>{show.slice(0, cut[0]).join("\n")}{cut[0] ? "\n" : ""}<mark className="block bg-phosphor/10 text-bright shadow-[inset_2px_0_0_rgb(var(--c-phosphor))]">{show.slice(cut[0], cut[1] + 1).join("\n")}</mark>{show.slice(cut[1] + 1).join("\n")}</> : show.join("\n")) : <span className="text-dim">Loading the files…</span>}</pre>
+          <pre ref={view} tabIndex={0} aria-label={open ? `The file ${open}` : "File"} className="m-0 h-[340px] overflow-auto px-4 py-3 font-mono text-[12px] leading-[1.55] text-pale focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-phosphor lg:h-auto lg:min-h-[340px] lg:max-h-[620px] lg:flex-1">{files ? (cut ? <>{show.slice(0, cut[0]).join("\n")}{cut[0] ? "\n" : ""}<mark className="block w-max min-w-full bg-phosphor/10 text-bright shadow-[inset_2px_0_0_rgb(var(--c-phosphor))]">{show.slice(cut[0], cut[1] + 1).join("\n")}</mark>{show.slice(cut[1] + 1).join("\n")}</> : show.join("\n")) : <span className="text-dim">Loading the files…</span>}</pre>
           {lines.length > show.length && <button type="button" onClick={() => setAll(true)} className={`border-t border-rim px-4 py-2 text-left text-small text-pale hover:text-bright ${FOCUS}`}>These are the first {n(LINES)} lines. Show all {n(lines.length)}</button>}
         </section>
       </div>

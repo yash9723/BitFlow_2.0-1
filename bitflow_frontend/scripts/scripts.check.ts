@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { BARS, EXAMPLE } from "@/lib/scripts/example";
 import { POOL, SETS, WANT, draw, filesOf, judge, metrics, ticketFor, ticketSays, wrongWith, type Files } from "@/lib/scripts/judge";
 import { TASKS } from "@/lib/scripts/tasks";
+import { CHIPS, blocksOf, pathsOf, waysOf, type Layout } from "@/lib/scripts/chip3d";
 import { dice } from "@/lib/live/grid";
 import { RIGHT, WRONG } from "./python/answers";
 
@@ -17,6 +18,13 @@ process.env.JWT_SECRET ??= "only-for-this-check-0123456789abcdef";
 const ids = TASKS.map((t) => t.id), sample = (id: string) => JSON.parse(readFileSync(join(__dirname, `../public/scripts/${id}.json`), "utf8")) as { files: Files; prints: string };
 assert.deepEqual(TASKS.map((t) => t.n), TASKS.map((_, i) => i + 1)); for (const l of [POOL, WANT, RIGHT, WRONG]) assert.deepEqual(Object.keys(l).sort(), [...ids].sort());
 for (const t of TASKS) { for (const x of [...t.say, ...t.hints]) assert.equal(x.split("**").length % 2 + x.split("`").length % 2, 2, `${t.id}: marks are closed`); assert.ok(Object.keys(POOL[t.id]).length >= 8, `${t.id} has files enough`); }
+
+// ── The chip on the page is the one its report is about: every cell of every path is in it, as the same kind of cell, and so is every wire between them ──
+const hops = new Set<string>(); for (const [id, chip] of Object.entries(CHIPS)) {
+  const c = JSON.parse(readFileSync(join(__dirname, `../public/scripts/chips/${chip}.json`), "utf8")) as Layout, kinds = new Map(c.cells.map((x) => [x[0], x[1]])), pins = new Set(c.pins.map((x) => x[0])); assert.ok(blocksOf(c).blocks.every(Number.isFinite));
+  for (const [name, text] of Object.entries(sample(id).files)) { if (!/(setup|path)\.rpt$/.test(name)) continue; const paths = pathsOf(text); assert.equal(paths.length, text.match(/^Startpoint/gm)!.length, `${id} ${name}: every path is read`);
+    for (const p of paths) { for (const s of p.stops) assert.ok(s.type === "in" || s.type === "out" ? pins.has(s.cell) : kinds.get(s.cell) === s.type, `${id}: ${s.cell} isn't in the ${chip}`); const last = p.stops[p.stops.length - 1].out, says = Number(/([-\d.]+)\s+data arrival time/.exec(text.split("\n").slice(p.lines[0], p.lines[1]).join("\n"))![1]); assert.ok(Math.abs(last - says) < 0.02, `${id}: the last step of ${p.from} to ${p.to} ends at ${last}, and the report says ${says}`); p.stops.slice(0, -1).forEach((a, i) => { const b = p.stops[i + 1], hop = `${chip} ${a.cell} ${b.cell}`; if (hops.has(hop)) return; hops.add(hop); const [w] = waysOf(c, { ...p, stops: [a, b] }); assert.ok(w && w.length > 1, `${id}: no wire from ${a.cell} to ${b.cell}`); }); } }
+} console.log(`scripts: ${hops.size} steps of the reports follow a wire of their chip`);
 
 // ── Everything through Python, at once ──
 const sets: Record<string, Files> = {}, jobs: [string, string][] = [], what: { id: string; kind: string; set: string }[] = [];
