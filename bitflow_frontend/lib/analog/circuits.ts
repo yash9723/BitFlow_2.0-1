@@ -5,7 +5,7 @@
 import type { Curve, Get, Spice } from "./engine";
 
 export type Sizes = Record<string, number>;
-export interface Knob { key: string; /** What's sized: transistors, by their names in the drawing. */ of: string[]; what: "w" | "l" | "i"; lo: number; hi: number; start: number }
+export interface Knob { key: string; /** What's sized: transistors and resistors, by their names in the drawing. */ of: string[]; what: "w" | "l" | "i" | "r"; lo: number; hi: number; start: number }
 export interface Goal { key: string; name: string; unit: string; how: "<" | ">" | "~"; at: number; /** How far off is fine, for "~". */ by?: number; /** The ends of its scale. */ lo: number; hi: number; log?: boolean; digits: number }
 /** What an engineer reads off a transistor at rest: its current, how far it's open, and how it answers. */
 export interface Fet { id: number; vgs: number; vds: number; vth: number; vdsat: number; gm: number; gds: number }
@@ -21,6 +21,14 @@ const cross = (x: ArrayLike<number>, y: ArrayLike<number>, v: number, up: boolea
 /** Where the copy has to be right, in volts. */
 export const REACH = [0.3, 1.6] as const; export const COPY = 10;
 const STAGES = 5;
+/** Where the converter's three inverters should tip, in volts. */
+export const STEPS = [0.7, 0.85, 1] as const;
+/** How far apart the comparator's inputs are, in volts, and when its clock tells it to decide (ns, halfway up the edge). */
+const APART = 0.005; export const TICK = 0.515;
+/** SkyWater's spread of the threshold voltage from one transistor to the next: mV for 1 µm², less for bigger ones. Two inputs are off by √2 as much. */
+const SPREAD = 3.356 * Math.SQRT2;
+/** A resistor of SkyWater's poly (res_high_po): ohms a square, how it changes with heat, and the width it's drawn with, in µm. */
+export const SHEET = 317.3885, STRIPE = 0.35; const POLY = ".model poly r tc1=0.514e-3 tc2=0.122e-5 tnom=30";
 
 export const CIRCUITS: Circuit[] = [
   {
@@ -63,6 +71,44 @@ export const CIRCUITS: Circuit[] = [
       for (let i = 0; i < x.length; i++) { const a = h[2 * i], b = h[2 * i + 1]; y[i] = 20 * Math.log10(Math.hypot(a, b)); let p = (Math.atan2(b, a) * 180) / Math.PI + turn; if (i) while (p - phase[i - 1] > 180) { p -= 360; turn -= 360; } if (i) while (p - phase[i - 1] < -180) { p += 360; turn += 360; } phase[i] = p; } const zero = phase[0] > 90 ? 180 : phase[0] < -90 ? -180 : 0; for (let i = 0; i < x.length; i++) phase[i] -= zero;
       const at = y[0] > 0 ? cross(x, y, 0, false) : NaN; let k = 1; while (k < x.length - 1 && x[k] < at) k++; const margin = Number.isNaN(at) ? 0 : 180 + phase[k - 1] + ((at - x[k - 1]) / (x[k] - x[k - 1])) * (phase[k] - phase[k - 1]);
       return { x, y, phase, values: { ...soFar.values, gain: y[0], mhz: Number.isNaN(at) ? 0 : 10 ** (at - 6), margin, area: 2 * w1 * l1 + 2 * w3 * l3 + 3 * w5 } };
+    },
+  },
+  {
+    id: "converter", n: 4, title: "Turn a voltage into a number", xp: 40,
+    say: ["A sensor gives a voltage, and a computer wants a number. This is the smallest converter there is: three inverters that listen to the same input. Each tips over at a voltage of its own, and counting those that have tipped gives a number from 0 to 3.", "Where an inverter tips depends on which of its two transistors is stronger. Make them tip at 0.70 V, 0.85 V and 1.00 V, each within 10 mV, and use less than 75 µW at the worst moment."],
+    hints: ["The upper transistor pulls up, the lower one down. Make the lower one wider, and the inverter tips at a lower voltage.", "Between two steps, both transistors of an inverter let current through. Narrow ones waste less: leave the weaker one of each pair as narrow as it gets."],
+    knobs: [1, 2, 3].flatMap((i): Knob[] => [{ key: `p${i}`, of: [`P${i}`], what: "w", lo: 0.42, hi: 20, start: 1 }, { key: `n${i}`, of: [`N${i}`], what: "w", lo: 0.42, hi: 20, start: 1 }]),
+    goals: [...STEPS.map((at, i): Goal => ({ key: `at${i + 1}`, name: `Step ${i + 1}`, unit: "V", how: "~", at, by: 0.01, lo: 0.5, hi: 1.2, digits: 3 })), { key: "power", name: "Power at worst", unit: "µW", how: "<", at: 75, lo: 10, hi: 1000, log: true, digits: 0 }],
+    net: (k) => ["vdd vdd 0 1.8", "vi i 0 0", ...[1, 2, 3].flatMap((i) => [fet(`n${i}`, `o${i}`, "i", "0", "0", "n", k[`n${i}`], 0.15), fet(`p${i}`, `o${i}`, "i", "vdd", "vdd", "p", k[`p${i}`], 0.15)])], runs: ["dc vi 0 1.8 0.005"],
+    read(get, _, k) {
+      const x = get("i"), o = [1, 2, 3].map((i) => get(`o${i}`)), y = x.map((_v, j) => o.reduce((a, v) => a + 1 - v[j] / SUPPLY, 0)), at = o.map((v) => cross(x, v, SUPPLY / 2, false)).map((v) => (Number.isNaN(v) ? 0 : v)); let power = 0; for (const i of get("vdd#branch")) power = Math.max(power, -i * SUPPLY * 1e6);
+      return { x, y, fets: {}, volts: {}, values: { at1: at[0], at2: at[1], at3: at[2], power, area: 0.15 * Object.values(k).reduce((a, v) => a + v, 0) } };
+    },
+  },
+  {
+    id: "comparator", n: 5, title: "Which one is higher?", xp: 60,
+    say: ["Every memory, every radio and every converter asks this question millions of times a second. The two inputs here are only 5 mV apart. When the clock rises, both sides start to fall. The one with the higher input falls a little faster, and from then on M3 to M6 make a small lead bigger and bigger, until one side is at the top and the other at the bottom.", "Let it decide within 210 ps, with less than 100 fJ. And no two transistors come out of the factory quite alike: make the inputs so big that chance adds less than 5 mV."],
+    hints: ["Chance shrinks with the area of M1 and M2. That's the only thing it cares about here.", "M3 and M4 make the lead bigger, but they also have to be charged. Wider isn't always faster: try both ways.", "M9 sets how much current there is for all of it. Every µm of width that gets charged and emptied costs energy at each decision."],
+    knobs: [{ key: "wi", of: ["M1", "M2"], what: "w", lo: 0.42, hi: 40, start: 1 }, { key: "wn", of: ["M3", "M4"], what: "w", lo: 0.42, hi: 20, start: 1 }, { key: "wp", of: ["M5", "M6"], what: "w", lo: 0.42, hi: 20, start: 1 }, { key: "wt", of: ["M9"], what: "w", lo: 0.42, hi: 40, start: 1 }],
+    goals: [{ key: "ps", name: "Decides in", unit: "ps", how: "<", at: 210, lo: 80, hi: 2000, log: true, digits: 0 }, { key: "fj", name: "Energy for a decision", unit: "fJ", how: "<", at: 100, lo: 20, hi: 1000, log: true, digits: 0 }, { key: "chance", name: "Chance adds", unit: "mV", how: "<", at: 5, lo: 1, hi: 30, log: true, digits: 1 }],
+    net: ({ wi, wn, wp, wt }) => ["vdd vdd 0 1.8", `vip ip 0 ${0.9 + APART / 2}`, `vin in 0 ${0.9 - APART / 2}`, "vck ck 0 pulse(0 1.8 0.5n 30p 30p 2n 5n)", fet("9", "t", "ck", "0", "0", "n", wt, 0.15), fet("1", "x", "ip", "t", "0", "n", wi, 0.15), fet("2", "y", "in", "t", "0", "n", wi, 0.15), fet("3", "on", "op", "x", "0", "n", wn, 0.15), fet("4", "op", "on", "y", "0", "n", wn, 0.15), fet("5", "on", "op", "vdd", "vdd", "p", wp, 0.15), fet("6", "op", "on", "vdd", "vdd", "p", wp, 0.15), fet("7", "on", "ck", "vdd", "vdd", "p", 0.84, 0.15), fet("8", "op", "ck", "vdd", "vdd", "p", 0.84, 0.15), "con on 0 5f", "cop op 0 5f"], runs: ["tran 4p 5.5n"],
+    read(get, _, { wi, wn, wp, wt }) {
+      const t = get("time"), a = get("op"), b = get("on"), i = get("vdd#branch"), x = t.map((s) => s * 1e9 - TICK), y = a.map((v, k) => v - b[k]); let k = 1, q = 0; while (k < t.length && !(x[k] > 0 && y[k] > 0.9)) k++; const ps = k < t.length && x[k] < 2 ? (x[k - 1] + ((0.9 - y[k - 1]) / (y[k] - y[k - 1])) * (x[k] - x[k - 1])) * 1e3 : 9999;
+      for (let j = 1; j < t.length; j++) if (t[j] > 0.4e-9 && t[j] < 5.4e-9) q -= ((i[j] + i[j - 1]) / 2) * (t[j] - t[j - 1]); return { x, y, fets: {}, volts: {}, values: { ps, fj: q * SUPPLY * 1e15, chance: SPREAD / Math.sqrt(wi * 0.15), area: 0.15 * (2 * wi + 2 * wn + 2 * wp + wt + 1.68) } };
+    },
+  },
+  {
+    id: "reference", n: 6, title: "A voltage that heat can't move", xp: 75,
+    say: ["A chip works in the snow and under a hood in summer. Transistors change with every degree, but somewhere on the chip there has to be one voltage that stays. The trick: the voltage across M6 falls when it gets warm, and the current that M1 and M2 make rises. Send that current through R2, add the two, and they cancel out.", "Find the sizes where they do. From −40 to 125 °C the output should move less than 1%, and less than 1.5% when the supply goes from 1.6 to 2.0 V. All that with less than 8 µW."],
+    hints: ["If the curve falls to the right, there's too little of what rises: make R2 bigger. If it climbs, make it smaller.", "R1 and the width of M2 set the current for everything. More ohms in R1 mean less current, and then R2 needs more ohms too.", "The supply leaks through short transistors. Make M3, M4 and M5 longer."],
+    knobs: [{ key: "w2", of: ["M2"], what: "w", lo: 5, hi: 60, start: 12 }, { key: "r1", of: ["R1"], what: "r", lo: 5, hi: 150, start: 20 }, { key: "r2", of: ["R2"], what: "r", lo: 5, hi: 600, start: 20 }, { key: "lp", of: ["M3", "M4", "M5"], what: "l", lo: 0.15, hi: 6, start: 0.15 }],
+    goals: [{ key: "drift", name: "Moves with heat", unit: "%", how: "<", at: 1, lo: 0.3, hi: 40, log: true, digits: 2 }, { key: "line", name: "Moves with the supply", unit: "%", how: "<", at: 1.5, lo: 0.3, hi: 60, log: true, digits: 2 }, { key: "power", name: "Power", unit: "µW", how: "<", at: 8, lo: 1, hi: 200, log: true, digits: 1 }],
+    // It has a second way to be at rest, with no current at all. A tiny leak keeps it out of there, as the start-up circuit does on a real chip.
+    net: ({ w2, r1, r2, lp }) => ["vdd vdd 0 1.8", POLY, fet("1", "a", "a", "0", "0", "n", 4, 1), fet("2", "b", "a", "e", "0", "n", w2, 1), `r1 0 e poly r=${r1}k`, fet("3", "a", "b", "vdd", "vdd", "p", 4, lp), fet("4", "b", "b", "vdd", "vdd", "p", 4, lp), fet("5", "o", "b", "vdd", "vdd", "p", 4, lp), `r2 f o poly r=${r2}k`, fet("6", "f", "f", "0", "0", "n", 4, 1), "rs vdd a 200meg", ".nodeset v(a)=0.5 v(b)=1.1 v(o)=0.8"], runs: ["op", "dc vdd 1.6 2 0.05", "dc temp -40 125 5"],
+    read(get, run, { w2, r1, r2, lp }, soFar): Partial<Result> {
+      if (run === 0) return { fets: rest(get, ["1", "2", "3", "4", "5", "6"]), volts: Object.fromEntries(["a", "b", "e", "f", "o"].map((n) => [n, get.one(n)])), values: { power: -get.one("vdd#branch") * SUPPLY * 1e6 } };
+      const v = get("o"), top = Math.max(...v), low = Math.min(...v); if (run === 1) return { values: { ...soFar.values, line: ((top - low) / v[4]) * 100 } };
+      const mid = v[13]; return { x: get("temp-sweep"), y: v.map((u) => ((u - (top + low) / 2) / mid) * 100), values: { ...soFar.values, drift: ((top - low) / mid) * 100, area: 4 + w2 + 4 + 12 * lp + ((r1 + r2) * 1e3 * STRIPE * STRIPE) / SHEET } };
     },
   },
 ];
