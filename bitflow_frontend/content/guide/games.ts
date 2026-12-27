@@ -223,7 +223,8 @@ const chapter: Chapter = {
       id: "fab-wafer", title: "Run a wafer and see why chips break", page: "/fab", who: "visitor", words: "yield dust defect wafer map test coverage escapes cost die size formula fab",
       why: "Not every chip on a wafer works. How many do depends on the dust, the size of the chip and how long you test it.",
       steps: [
-        { say: "Each square on the wafer is one chip. Green ones work, a cross is broken, and a ring is broken without the test noticing.", at: { role: "heading", name: "Now make hundreds of them" }, wide: 1200 },
+        { say: "Dust falls on the wafer while the wires are made. Move **Dust in the air** to choose how much.", at: { role: "slider", name: "Dust in the air" }, do: { press: "ArrowRight" } },
+        { say: "Each square on the wafer is one chip. Green ones work, a cross is broken, and a ring is broken without the test noticing.", at: { role: "img", name: "A wafer with" } },
         { say: "Press **Look at a broken chip**, or press one on the wafer.", at: { role: "button", name: "Look at a broken chip" }, do: "click", see: { role: "heading", name: "What happened to this one" }, shot: "after", wide: 1200 },
         { say: "You see the speck on the wires, what it did, and when the test noticed. Go to the next one.", at: { role: "button", name: "Next broken chip" }, do: "click" },
         { say: "Move **Size of one chip**. Bigger chips catch more dust, so fewer of them work.", at: { role: "slider", name: "Size of one chip" } },

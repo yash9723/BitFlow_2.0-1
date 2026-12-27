@@ -96,8 +96,8 @@ export function catchSvg(): string {
 }
 /** A finished slice of the fab's chip, 7.6 µm of it. */
 export function fabSvg(): string {
-  const p = piece as unknown as Piece, w = make(masksAlong(p, "v", 7.12), 0, p.h), k = 630 / 7.6, from = 1.6, X = (u: number) => (u - from) * k, Y = (z: number) => 600 - (z + 0.4) * k; let out = "";
-  w.cols.forEach((pile, i) => { const x0 = Math.max(0, X(w.x[i])), x1 = Math.min(630, X(w.x[i + 1])); if (x1 <= x0) return; for (const s of pile) { const y1 = Y(s.hi), y0 = Math.min(630, Y(s.lo)); if (y0 > y1) out += rect(x0, y1, x1 - x0 + 0.4, y0 - y1 + 0.4, MATTER[s.m].colour); } });
+  const p = piece as unknown as Piece, w = make(masksAlong(p, "v", 7.12), 0, p.h), k = 630 / 7.6, from = 1.6, X = (u: number) => Math.round((u - from) * k), Y = (z: number) => Math.round(600 - (z + 0.4) * k); let out = "";
+  w.cols.forEach((pile, i) => { const x0 = Math.max(0, X(w.x[i])), x1 = Math.min(630, X(w.x[i + 1])); if (x1 <= x0) return; for (const s of pile) { const y1 = Y(s.hi), y0 = Math.min(630, Y(s.lo)); if (y0 > y1) out += rect(x0, y1, x1 - x0, y0 - y1, MATTER[s.m].colour); } });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="630" height="630" viewBox="0 0 630 630">${out}</svg>`;
 }
 /** ponytail: a picture holds this many tiles, from the middle out; a drawing of thousands of cells takes a server seconds. */
