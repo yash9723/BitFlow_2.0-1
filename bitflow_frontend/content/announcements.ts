@@ -11,7 +11,7 @@ export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
     id: "your-own-fab",
     kind: "feature",
-    publishedAt: "2026-12-31T00:00:00Z",
+    publishedAt: "2026-12-27T11:33:00Z",
     title: "Your own fab: make a chip, then find out why some don't work",
     body: `There's a new page: bitflowvlsi.com/fab
 
