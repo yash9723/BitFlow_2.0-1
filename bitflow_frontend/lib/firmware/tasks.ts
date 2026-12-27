@@ -101,9 +101,9 @@ export const TASKS: Task[] = [
   },
   {
     id: "torn", n: 17, part: "Interrupts", title: "Torn in two", xp: 50,
-    say: ["This program counts in tenths and sends the count again and again: `4.8`, `5.1`, `5.3`. It looks right, but now and then the count jumps back, as in `5.9`, `5.0`, `6.2`.", "Find out why, and mend it. The count must never go back, and must not lose a tenth."],
-    hints: ["What if the interrupt comes after `whole` has been sent and before `tenths` is read?", "Even two reads right after each other can be split. While `IRQ_ENABLE` is 0, nothing comes between, and what happens meanwhile is only put off."],
-    start: `${HEAD}static volatile unsigned whole, tenths;\n\nvoid interrupt(void) {\n  IRQ_PENDING = IRQ_TIMER;\n  if (++tenths == 10) {\n    tenths = 0;\n    whole++;\n  }\n}\n\nint main(void) {\n  TIMER_PERIOD = 97;\n  IRQ_ENABLE = IRQ_TIMER;\n\n  while (1) {\n    print_int(whole);\n    print_char('.');\n    print_int(tenths);\n    print_char('\\n');\n  }\n}\n`,
+    say: ["A machine moves one step along x and one along y, both at the same moment, 50 times a second. So the two are always equal. `interrupt()` counts the steps, and `main` sends them again and again: `41 41`, `42 42`. But often it says `42 43`.", "Find out why, and mend it. The two numbers must always be equal, and no step may get lost."],
+    hints: ["What if the interrupt comes after `x` has been sent and before `y` is read?", "Even two reads right after each other can be split. While `IRQ_ENABLE` is 0 nothing comes between, and one interrupt that happens meanwhile is only put off."],
+    start: `${HEAD}static volatile unsigned x, y;\n\nvoid interrupt(void) {\n  IRQ_PENDING = IRQ_TIMER;\n  x++;\n  y++;\n}\n\nint main(void) {\n  TIMER_PERIOD = TICKS_PER_SECOND / 50;\n  IRQ_ENABLE = IRQ_TIMER;\n\n  while (1) {\n    print_int(x);\n    print_char(' ');\n    print_int(y);\n    print_char('\\n');\n  }\n}\n`,
   },
   {
     id: "talk", n: 18, part: "Interrupts", title: "Talk and work", xp: 45,
