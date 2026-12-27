@@ -11,7 +11,7 @@ export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
     id: "see-the-chip-behind-the-report",
     kind: "feature",
-    publishedAt: "2027-02-01T00:00:00Z",
+    publishedAt: "2026-12-27T20:39:00Z",
     title: "See the chip behind the report",
     body: `Two pages have a new look, and more to see.
 
