@@ -8,15 +8,16 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Drawing from "@/components/analog/Drawing";
 import Scope from "@/components/analog/Scope";
+import { unitOf } from "@/components/analog/unit";
 import { BUTTON, FOCUS } from "@/components/fab/canvas";
 import { useSpice } from "@/hooks/useSpice";
-import { circuitById, met, sizesOf, startOf, type Fet, type Knob, type Sizes } from "@/lib/analog/circuits";
+import { SHEET, STRIPE, circuitById, met, sizesOf, startOf, type Fet, type Knob, type Sizes } from "@/lib/analog/circuits";
 import { STAGE } from "@/lib/fab/draw";
 
 const Silicon = dynamic(() => import("@/components/analog/Silicon"), { ssr: false });
-const FIRST: Record<string, string> = { mirror: "M2", clock: "N3", amplifier: "M2" }, WIDE = (r: number) => (r > 1.5 ? [0.045, 0.09, 0.575, 0.9] : [0.1, 0.1, 0.9, 0.88]) as [number, number, number, number];
+const FIRST: Record<string, string> = { mirror: "M2", clock: "N3", amplifier: "M2", converter: "N1", comparator: "M1", reference: "R2" }, WIDE = (r: number) => (r > 1.5 ? [0.045, 0.09, 0.575, 0.9] : [0.1, 0.1, 0.9, 0.88]) as [number, number, number, number];
 const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* it just isn't kept */ } } };
-const NAME: Record<string, string> = { N: "the lower transistors", P: "the upper transistors" }, nameOf = (k: Knob) => `${k.what === "w" ? "Width" : k.what === "l" ? "Length" : "Bias current"}${k.what === "i" ? "" : ` of ${k.of.length === 2 && k.of[0].length === 1 ? "all ten" : k.of.map((o) => NAME[o] ?? o).join(" and ")}`}`;
+const NAME: Record<string, string> = { N: "the lower transistors", P: "the upper transistors" }, nameOf = (k: Knob) => `${k.what === "w" ? "Width" : k.what === "l" ? "Length" : k.what === "r" ? "Resistance" : "Bias current"}${k.what === "i" ? "" : ` of ${k.of.length === 2 && k.of[0].length === 1 ? "all ten" : k.of.map((o) => NAME[o] ?? o).join(", ").replace(/, (?=[^,]*$)/, " and ")}`}`;
 
 export default function Bench({ id, signedIn, done, xp }: { id: string; signedIn: boolean; done: boolean; xp: number }) {
   const circuit = circuitById(id)!, first = useMemo(() => startOf(circuit), [circuit]), [sizes, setSizes] = useState<Sizes>(first), [picked, setPicked] = useState(FIRST[id]), [open, setOpen] = useState(false), [flat, setFlat] = useState(false), [ready, setReady] = useState(false), [hints, setHints] = useState(0);
@@ -38,10 +39,10 @@ export default function Bench({ id, signedIn, done, xp }: { id: string; signedIn
 
       <div className="mt-5 flex flex-wrap items-center gap-2">
         {signedIn ? <button type="button" disabled={checking || !result} onClick={check} className={`rounded-md px-4 py-1.5 text-body font-semibold transition-colors disabled:opacity-50 ${all ? "bg-phosphor text-void hover:bg-phosphor-glow" : "bg-shaft text-bright ring-1 ring-rim hover:ring-ghost"} ${FOCUS}`}>{checking ? "Checking…" : "Check my answer"}</button> : <span className="mr-2 text-small text-pale">{all ? "Every goal is met. " : ""}<Link href={`/login?next=${encodeURIComponent(`/analog/${id}`)}`} className={`underline decoration-rim underline-offset-4 hover:text-bright hover:decoration-phosphor ${FOCUS}`}>Sign in</Link> to have your answer checked.</span>}
-        {!flat && <button type="button" className={BUTTON} aria-pressed={open} onClick={() => setOpen(!open)}>Cut {picked} open</button>}
+        {!flat && picked[0] !== "R" && <button type="button" className={BUTTON} aria-pressed={open} onClick={() => setOpen(!open)}>Cut {picked} open</button>}
         <button type="button" className={BUTTON} onClick={again}>Start over</button>
         {hints < circuit.hints.length && <button type="button" className={BUTTON} onClick={() => setHints(hints + 1)}>{hints ? "Another hint" : "A hint"}</button>}
-        <p className="ml-auto text-small tabular-nums text-ghost">{solvedOnce ? <span className="text-phosphor">Solved</span> : `${xp} XP`}{result && <span className="ml-4">{result.values.area.toFixed(1)} µm² of transistors</span>}</p>
+        <p className="ml-auto text-small tabular-nums text-ghost">{solvedOnce ? <span className="text-phosphor">Solved</span> : `${xp} XP`}{result && <span className="ml-4">{result.values.area.toFixed(1)} µm² of {id === "reference" ? "silicon" : "transistors"}</span>}</p>
       </div>
       {verdict && <div role="status" className={`mt-4 max-w-[72ch] rounded-xl border px-5 py-4 ${verdict.right ? "border-phosphor/50 bg-phosphor/5" : "border-rim bg-shaft"}`}><p className="text-body font-semibold text-bright">{verdict.right ? "That's it" : "Not yet"}</p><p className="mt-1 text-body text-pretty text-pale">{verdict.say}</p>{verdict.xp > 0 && <p className="mt-1.5 text-body font-semibold text-phosphor">+{verdict.xp} XP</p>}</div>}
       {hints > 0 && <ul className="mt-5 max-w-[72ch] space-y-2 text-body text-pretty text-pale">{circuit.hints.slice(0, hints).map((h) => <li key={h}>{h}</li>)}</ul>}
@@ -51,14 +52,16 @@ export default function Bench({ id, signedIn, done, xp }: { id: string; signedIn
         <div className="space-y-11">
           <section aria-labelledby="sizes"><h2 id="sizes" className="mb-5 text-lead font-semibold text-bright">All sizes</h2>
             <div className="space-y-4">{circuit.knobs.map((k) => { const at = Math.round((1000 * Math.log(sizes[k.key] / k.lo)) / Math.log(k.hi / k.lo)); return (
-              <label key={k.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4"><span className="text-body text-pale">{nameOf(k)}</span><span className="text-body font-semibold tabular-nums text-bright">{sizes[k.key].toFixed(2)} <span className="text-small font-normal text-ghost">{k.what === "i" ? "µA" : "µm"}</span></span><input type="range" min={0} max={1000} value={at} aria-valuetext={`${sizes[k.key]} ${k.what === "i" ? "µA" : "µm"}`} onChange={(e) => size(k.key, Math.round(k.lo * (k.hi / k.lo) ** (Number(e.target.value) / 1000) * 100) / 100)} className={`col-span-2 mt-1.5 w-full accent-phosphor ${FOCUS}`} /></label>); })}</div></section>
-          {circuit.id !== "clock" && <section aria-labelledby="fet"><h2 id="fet" className="mb-3 text-lead font-semibold text-bright">What {picked} is doing</h2>{fet ? <Doing f={fet} /> : <p className="text-body text-ghost">…</p>}</section>}
+              <label key={k.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4"><span className="text-body text-pale">{nameOf(k)}</span><span className="text-body font-semibold tabular-nums text-bright">{sizes[k.key].toFixed(2)} <span className="text-small font-normal text-ghost">{unitOf(k)}</span></span><input type="range" min={0} max={1000} value={at} aria-valuetext={`${sizes[k.key]} ${unitOf(k)}`} onChange={(e) => size(k.key, Math.round(k.lo * (k.hi / k.lo) ** (Number(e.target.value) / 1000) * 100) / 100)} className={`col-span-2 mt-1.5 w-full accent-phosphor ${FOCUS}`} /></label>); })}</div></section>
+          {!result?.swing && <section aria-labelledby="fet"><h2 id="fet" className="mb-3 text-lead font-semibold text-bright">What {picked} is doing</h2>{picked[0] === "R" ? <p className="max-w-[58ch] text-body text-pretty text-pale">{ofPoly(sizes[picked.toLowerCase()])}</p> : fet ? <Doing f={fet} /> : <p className="text-body text-ghost">…</p>}</section>}
         </div>
       </div>
     </div>
   );
 }
 
+/** What a resistor of so many kΩ is on a chip. */
+const ofPoly = (k: number) => `It's ${Math.round((k * 1e3 * STRIPE) / SHEET)} µm of poly, ${STRIPE} µm wide, folded so that it fits. Each square of it has ${Math.round(SHEET)} Ω. Heat raises that a little too, by about 5% for 100 °C, and the simulator counts that in.`;
 const amps = (a: number) => (a >= 1e-6 ? `${(a * 1e6).toFixed(2)} µA` : `${(a * 1e9).toFixed(1)} nA`), ohms = (o: number) => (o >= 1e6 ? `${(o / 1e6).toFixed(2)} MΩ` : `${(o / 1e3).toFixed(0)} kΩ`);
 /** A transistor's numbers, and the sentence an engineer would say about them. */
 function Doing({ f }: { f: Fet }) {

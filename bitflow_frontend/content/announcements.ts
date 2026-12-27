@@ -9,6 +9,19 @@ import type { AnnouncementPost } from "../lib/announcements";
 
 export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
+    id: "three-more-analog-circuits",
+    kind: "feature",
+    publishedAt: "2027-02-08T00:00:00Z",
+    title: "Three more circuits to shape",
+    body: `bitflowvlsi.com/analog now has six circuits. The new ones:
+
+- **Turn a voltage into a number:** the smallest converter there is, made of three inverters that tip over at different voltages. 40 XP
+- **Which one is higher?** The comparator inside every memory and every converter: two voltages, 5 mV apart, and 210 ps to decide. 60 XP
+- **A voltage that heat can't move:** one part falls when it gets warm, another rises. Find the sizes where they cancel out, from −40 to 125 °C. 75 XP
+
+You can try them all without an account. Having an answer checked needs one.`,
+  },
+  {
     id: "see-the-chip-behind-the-report",
     kind: "feature",
     publishedAt: "2026-12-27T20:39:00Z",

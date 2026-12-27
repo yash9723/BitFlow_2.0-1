@@ -9,7 +9,7 @@ import { SHEET, STRIPE } from "./circuits";
 
 type V2 = [number, number]; export type V3 = [number, number, number];
 export interface Fet { id: string; kind: "n" | "p"; w: number; l: number; /** How many of it side by side. */ m?: number }
-export interface Spot { id: string; /** A resistor is an "r". */ kind: "n" | "p" | "r"; fingers: number; /** Its active area, or all of a resistor: u from, d from, u to, d to. */ box: [number, number, number, number]; }
+export interface Spot { id: string; /** A resistor is an "r". */ kind: "n" | "p" | "r"; fingers: number; /** How long each gate is, in µm. */ l: number; /** Its active area, or all of a resistor: u from, d from, u to, d to. */ box: [number, number, number, number]; }
 /** The way of a current: of this transistor's, so many times; or, where there's none at rest, of what charges a net (up) or empties it. */
 export interface Way { key: string; pts: V3[]; of?: string; times?: number; net?: string; up?: boolean }
 /** Where a transistor's or resistor's end is, for the check that the drawing is wired as the circuit is. */
@@ -42,7 +42,7 @@ class Sheet {
   /** A resistor of poly, folded into an even number of rows, so that both ends come out on the left. Its body isn't a wire: only its two heads are. */
   coil(id: string, u: number, d: number, rows: number, run: number): { a: V2; b: V2; pts: V3[]; back: number } {
     const e = STRIPE / 2, head = 0.55, pts: V3[] = [], put = (kind: "poly" | "resist", u0: number, d0: number, u1: number, d1: number) => this.box(kind, u0, d0, SURFACE + 0.014, u1, d1, Z.poly), y = (i: number) => d + i * COIL; for (let i = 0; i < rows; i++) { const end = i === 0 || i === rows - 1; if (end) put("poly", u - e, y(i) - e, u + head, y(i) + e); put("resist", end ? u + head : u - e, y(i) - e, u + run + e, y(i) + e); if (i < rows - 1) { const v = i % 2 ? u : u + run; put("resist", v - e, y(i) + e, v + e, y(i + 1) - e); } pts.push(...([[i % 2 ? u + run : u, y(i), Z.poly + LIFT], [i % 2 ? u : u + run, y(i), Z.poly + LIFT]] as V3[])); }
-    const back = y(rows - 1); this.spots.push({ id, kind: "r", fingers: rows, box: [u - e, d - e, u + run + e, back + e] }); this.pins.push({ of: id, end: "a", at: [u + 0.1, d, Z.poly - 0.01] }, { of: id, end: "b", at: [u + 0.1, back, Z.poly - 0.01] }); return { a: [u + 0.12, d], b: [u + 0.12, back], pts, back };
+    const back = y(rows - 1); this.spots.push({ id, kind: "r", fingers: rows, l: 0, box: [u - e, d - e, u + run + e, back + e] }); this.pins.push({ of: id, end: "a", at: [u + 0.1, d, Z.poly - 0.01] }, { of: id, end: "b", at: [u + 0.1, back, Z.poly - 0.01] }); return { a: [u + 0.12, d], b: [u + 0.12, back], pts, back };
   }
   /** From a gate's bar up to the wire. */
   pick(u: number, d: number) { this.box("tungsten", u - 0.12, d - 0.12, Z.poly, u + 0.12, d + 0.12, Z.m1[0]); }
@@ -57,7 +57,7 @@ class Sheet {
     for (let i = 0; i < f.nf; i++) { const g = u0 + SD + i * (SD + f.l), a = back ? d - EXT : bar, b = back ? bar : d1 + EXT; this.box(f.kind === "n" ? "pwell" : "nwell", g, d, SURFACE - 0.2, g + f.l, d1, SURFACE); this.box("gate", g, d, SURFACE, g + f.l, d1, SURFACE + 0.014); this.box("poly", g, a, SURFACE + 0.014, g + f.l, b, Z.poly); }
     this.box("poly", u0 + SD, bar - BAR / 2, SURFACE + 0.014, u0 + f.long - SD, bar + BAR / 2, Z.poly);
     for (const [c, y] of [[cols[0], src], [cols[1], drn]] as const) if (c.length > 1) this.wire([c[0], y], [c[c.length - 1], y]);
-    this.spots.push({ id: f.id, kind: f.kind, fingers: f.nf, box: [u0, d, u0 + f.long, d1] }); cols.forEach((l, i) => l.forEach((c) => this.pins.push({ of: f.id, end: i ? "d" : "s", at: [c, d + f.wf / 2, SURFACE - 0.05] }))); this.pins.push({ of: f.id, end: "g", at: [u0 + SD + f.l / 2, bar, Z.poly - 0.01] });
+    this.spots.push({ id: f.id, kind: f.kind, fingers: f.nf, l: f.l, box: [u0, d, u0 + f.long, d1] }); cols.forEach((l, i) => l.forEach((c) => this.pins.push({ of: f.id, end: i ? "d" : "s", at: [c, d + f.wf / 2, SURFACE - 0.05] }))); this.pins.push({ of: f.id, end: "g", at: [u0 + SD + f.l / 2, bar, Z.poly - 0.01] });
     const mid = (l: number[]) => l[l.length >> 1], y = d + f.wf / 2, zc = SURFACE + 0.02, zm = M1; let cs = mid(cols[0]); const cd = cols[1].reduce((a, b) => (Math.abs(b - cs) < Math.abs(a - cs) ? b : a)); cs = cols[0].reduce((a, b) => (Math.abs(b - cd) < Math.abs(a - cd) ? b : a));
     /** From the wire of one end, through the channel, to the wire of the other. */
     const through = (from: "s" | "d"): V3[] => { const p: V3[] = [[cs, src, zm], [cs, y, zm], [cs, y, zc], [cd, y, zc], [cd, y, zm], [cd, drn, zm]]; return from === "s" ? p : p.reverse(); };
@@ -177,4 +177,4 @@ export function siliconOf(circuit: string, k: Record<string, number>): Silicon {
   return otaSilicon({ in1: n("M1", k.w1, k.l1), in2: n("M2", k.w1, k.l1), top1: p("M3", k.w3, k.l3), top2: p("M4", k.w3, k.l3), tail: n("M5", k.w5, 1, 2), bias: n("M6", k.w5, 1) });
 }
 /** Where a transistor's first gate lies on its active area, as shares of its length. */
-export const gateIn = (s: Spot, l: number): [number, number] => { const all = s.fingers * l + (s.fingers + 1) * SD; return [SD / all, (SD + l) / all]; };
+export const gateIn = (s: Spot): [number, number] => { const all = s.fingers * s.l + (s.fingers + 1) * SD; return [SD / all, (SD + s.l) / all]; };

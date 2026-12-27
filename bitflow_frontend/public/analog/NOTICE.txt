@@ -5,6 +5,7 @@ BitFlow, /analog: whose software and models this is
 2. Emscripten's runtime (https://emscripten.org), MIT licence, with musl (MIT licence). Copyright 2010-2014 Emscripten authors; copyright 2005-2020 Rich Felker, et al.
 3. The transistor models of the SkyWater SKY130 process (https://github.com/google/skywater-pdk), Copyright 2020 The SkyWater PDK Authors, Apache License 2.0
    (https://www.apache.org/licenses/LICENSE-2.0), in models.bin. Changed: only nfet_01v8 and pfet_01v8 at the typical corner, names shortened, formulas worked out into numbers.
+   From the same files, in the page's own program: how much a threshold voltage varies with size (nfet_01v8), and the resistance and temperature coefficients of res_high_po.
 
 This product includes software developed by the NetBSD Foundation, Inc. and its contributors, and by the University of California, Berkeley and its contributors.
 

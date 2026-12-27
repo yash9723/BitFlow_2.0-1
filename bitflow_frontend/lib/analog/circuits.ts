@@ -9,7 +9,7 @@ export interface Knob { key: string; /** What's sized: transistors and resistors
 export interface Goal { key: string; name: string; unit: string; how: "<" | ">" | "~"; at: number; /** How far off is fine, for "~". */ by?: number; /** The ends of its scale. */ lo: number; hi: number; log?: boolean; digits: number }
 /** What an engineer reads off a transistor at rest: its current, how far it's open, and how it answers. */
 export interface Fet { id: number; vgs: number; vds: number; vth: number; vdsat: number; gm: number; gds: number }
-export interface Result { values: Record<string, number>; x: Curve; y: Curve; /** The phase of an amplifier, in degrees. */ phase?: Curve; fets: Record<string, Fet>; /** Voltages at rest, or a ring's over one turn. */ volts: Record<string, number>; swing?: { t: Curve; v: Curve[]; from: number; period: number } }
+export interface Result { values: Record<string, number>; x: Curve; y: Curve; /** The phase of an amplifier, in degrees. */ phase?: Curve; fets: Record<string, Fet>; /** Voltages at rest. */ volts: Record<string, number>; /** For a circuit that's never at rest: its voltages over time, or over what comes in, and the stretch that the page plays over and over, in `turn` ms. */ swing?: { t: Curve; v: Record<string, Curve>; from: number; period: number; turn: number } }
 export interface Circuit { id: string; n: number; title: string; xp: number; say: string[]; hints: string[]; knobs: Knob[]; goals: Goal[]; net(k: Sizes): string[]; runs: string[]; read(get: Get, run: number, k: Sizes, soFar: Partial<Result>): Partial<Result> }
 
 const SUPPLY = 1.8;
@@ -54,7 +54,7 @@ export const CIRCUITS: Circuit[] = [
       const t = get("time"), v = Array.from({ length: STAGES }, (_, i) => get(`n${i}`)), i = get("vdd#branch"), a = v[0], ups: number[] = []; for (let k = 1; k < t.length; k++) if (a[k - 1] < SUPPLY / 2 && a[k] >= SUPPLY / 2) ups.push(t[k - 1] + ((SUPPLY / 2 - a[k - 1]) / (a[k] - a[k - 1])) * (t[k] - t[k - 1]));
       const x = t.map((s) => s * 1e9), area = STAGES * (wn + wp) * l; if (ups.length < 4) return { x, y: a, values: { mhz: 0, power: 0, high: 0, area }, fets: {}, volts: {} };
       const from = ups[1], to = ups[ups.length - 1], period = (to - from) / (ups.length - 2); let q = 0; for (let k = 1; k < t.length; k++) if (t[k - 1] >= from && t[k] <= to) q -= ((i[k] + i[k - 1]) / 2) * (t[k] - t[k - 1]);
-      const start = t.findIndex((s) => s >= from), fall = cross(t, a, SUPPLY / 2, false, Math.max(1, start)); return { x, y: a, values: { mhz: 1e-6 / period, power: ((SUPPLY * q) / (to - from)) * 1e6, high: (100 * (fall - from)) / period, area }, fets: {}, volts: {}, swing: { t, v, from, period } };
+      const start = t.findIndex((s) => s >= from), fall = cross(t, a, SUPPLY / 2, false, Math.max(1, start)); return { x, y: a, values: { mhz: 1e-6 / period, power: ((SUPPLY * q) / (to - from)) * 1e6, high: (100 * (fall - from)) / period, area }, fets: {}, volts: {}, swing: { t, v: Object.fromEntries(v.map((c, n) => [`n${n}`, c])), from, period, turn: 3600 } };
     },
   },
   {
@@ -82,7 +82,7 @@ export const CIRCUITS: Circuit[] = [
     net: (k) => ["vdd vdd 0 1.8", "vi i 0 0", ...[1, 2, 3].flatMap((i) => [fet(`n${i}`, `o${i}`, "i", "0", "0", "n", k[`n${i}`], 0.15), fet(`p${i}`, `o${i}`, "i", "vdd", "vdd", "p", k[`p${i}`], 0.15)])], runs: ["dc vi 0 1.8 0.005"],
     read(get, _, k) {
       const x = get("i"), o = [1, 2, 3].map((i) => get(`o${i}`)), y = x.map((_v, j) => o.reduce((a, v) => a + 1 - v[j] / SUPPLY, 0)), at = o.map((v) => cross(x, v, SUPPLY / 2, false)).map((v) => (Number.isNaN(v) ? 0 : v)); let power = 0; for (const i of get("vdd#branch")) power = Math.max(power, -i * SUPPLY * 1e6);
-      return { x, y, fets: {}, volts: {}, values: { at1: at[0], at2: at[1], at3: at[2], power, area: 0.15 * Object.values(k).reduce((a, v) => a + v, 0) } };
+      return { x, y, fets: {}, volts: {}, swing: { t: x, v: { i: x, o1: o[0], o2: o[1], o3: o[2] }, from: 0.45, period: 0.8, turn: 6400 }, values: { at1: at[0], at2: at[1], at3: at[2], power, area: 0.15 * Object.values(k).reduce((a, v) => a + v, 0) } };
     },
   },
   {
@@ -94,12 +94,12 @@ export const CIRCUITS: Circuit[] = [
     net: ({ wi, wn, wp, wt }) => ["vdd vdd 0 1.8", `vip ip 0 ${0.9 + APART / 2}`, `vin in 0 ${0.9 - APART / 2}`, "vck ck 0 pulse(0 1.8 0.5n 30p 30p 2n 5n)", fet("9", "t", "ck", "0", "0", "n", wt, 0.15), fet("1", "x", "ip", "t", "0", "n", wi, 0.15), fet("2", "y", "in", "t", "0", "n", wi, 0.15), fet("3", "on", "op", "x", "0", "n", wn, 0.15), fet("4", "op", "on", "y", "0", "n", wn, 0.15), fet("5", "on", "op", "vdd", "vdd", "p", wp, 0.15), fet("6", "op", "on", "vdd", "vdd", "p", wp, 0.15), fet("7", "on", "ck", "vdd", "vdd", "p", 0.84, 0.15), fet("8", "op", "ck", "vdd", "vdd", "p", 0.84, 0.15), "con on 0 5f", "cop op 0 5f"], runs: ["tran 4p 5.5n"],
     read(get, _, { wi, wn, wp, wt }) {
       const t = get("time"), a = get("op"), b = get("on"), i = get("vdd#branch"), x = t.map((s) => s * 1e9 - TICK), y = a.map((v, k) => v - b[k]); let k = 1, q = 0; while (k < t.length && !(x[k] > 0 && y[k] > 0.9)) k++; const ps = k < t.length && x[k] < 2 ? (x[k - 1] + ((0.9 - y[k - 1]) / (y[k] - y[k - 1])) * (x[k] - x[k - 1])) * 1e3 : 9999;
-      for (let j = 1; j < t.length; j++) if (t[j] > 0.4e-9 && t[j] < 5.4e-9) q -= ((i[j] + i[j - 1]) / 2) * (t[j] - t[j - 1]); return { x, y, fets: {}, volts: {}, values: { ps, fj: q * SUPPLY * 1e15, chance: SPREAD / Math.sqrt(wi * 0.15), area: 0.15 * (2 * wi + 2 * wn + 2 * wp + wt + 1.68) } };
+      for (let j = 1; j < t.length; j++) if (t[j] > 0.4e-9 && t[j] < 5.4e-9) q -= ((i[j] + i[j - 1]) / 2) * (t[j] - t[j - 1]); return { x, y, fets: {}, volts: {}, swing: { t, v: { on: b, op: a, ck: get("ck") }, from: 0.46e-9, period: Math.min(1.9, Math.max(0.6, (ps * 2.4) / 1e3)) * 1e-9, turn: 4200 }, values: { ps, fj: q * SUPPLY * 1e15, chance: SPREAD / Math.sqrt(wi * 0.15), area: 0.15 * (2 * wi + 2 * wn + 2 * wp + wt + 1.68) } };
     },
   },
   {
     id: "reference", n: 6, title: "A voltage that heat can't move", xp: 75,
-    say: ["A chip works in the snow and under a hood in summer. Transistors change with every degree, but somewhere on the chip there has to be one voltage that stays. The trick: the voltage across M6 falls when it gets warm, and the current that M1 and M2 make rises. Send that current through R2, add the two, and they cancel out.", "Find the sizes where they do. From −40 to 125 °C the output should move less than 1%, and less than 1.5% when the supply goes from 1.6 to 2.0 V. All that with less than 8 µW."],
+    say: ["A chip works in the snow, and next to a hot engine in summer. Transistors change with every degree, but somewhere on the chip there has to be one voltage that stays. The trick: the voltage across M6 falls when it gets warm, and the current that M1 and M2 make rises. Send that current through R2, add the two, and they cancel out.", "Find the sizes where they do. From −40 to 125 °C the output should move less than 1%, and less than 1.5% when the supply goes from 1.6 to 2.0 V. All that with less than 8 µW."],
     hints: ["If the curve falls to the right, there's too little of what rises: make R2 bigger. If it climbs, make it smaller.", "R1 and the width of M2 set the current for everything. More ohms in R1 mean less current, and then R2 needs more ohms too.", "The supply leaks through short transistors. Make M3, M4 and M5 longer."],
     knobs: [{ key: "w2", of: ["M2"], what: "w", lo: 5, hi: 60, start: 12 }, { key: "r1", of: ["R1"], what: "r", lo: 5, hi: 150, start: 20 }, { key: "r2", of: ["R2"], what: "r", lo: 5, hi: 600, start: 20 }, { key: "lp", of: ["M3", "M4", "M5"], what: "l", lo: 0.15, hi: 6, start: 0.15 }],
     goals: [{ key: "drift", name: "Moves with heat", unit: "%", how: "<", at: 1, lo: 0.3, hi: 40, log: true, digits: 2 }, { key: "line", name: "Moves with the supply", unit: "%", how: "<", at: 1.5, lo: 0.3, hi: 60, log: true, digits: 2 }, { key: "power", name: "Power", unit: "µW", how: "<", at: 8, lo: 1, hi: 200, log: true, digits: 1 }],

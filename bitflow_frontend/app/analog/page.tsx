@@ -27,7 +27,7 @@ export default async function AnalogPage() {
 
         <div className="mt-24 grid gap-x-16 gap-y-14 border-t border-rim/60 pt-14 lg:grid-cols-2">
           <section aria-labelledby="circuits">
-            <h2 id="circuits" className="font-pixel text-pixel-2 text-balance">Three circuits</h2>
+            <h2 id="circuits" className="font-pixel text-pixel-2 text-balance">Six circuits</h2>
             <p className="mb-7 mt-5 max-w-[62ch] text-body text-pretty text-pale">Each is in nearly every chip there is. Each starts out wrong, and only its sizes can put it right.{!user && " You can work on them all, and need an account to have your answer checked."}</p>
             <ul className="divide-y divide-rim/60 border-y border-rim/60">{CIRCUITS.map((x) => <li key={x.id}><Link href={`/analog/${x.id}`} className="group flex items-baseline gap-4 py-4 text-body text-pale transition-colors hover:text-bright focus-visible:outline focus-visible:outline-2 focus-visible:outline-phosphor"><span className="text-lead font-semibold text-bright group-hover:text-phosphor">{x.title}</span><span className="hidden min-w-0 flex-1 truncate text-small text-ghost sm:block">{x.goals.map((g) => g.name).join(", ")}</span><span className={`ml-auto shrink-0 text-small tabular-nums ${done.has(x.id) ? "text-phosphor" : "text-ghost"}`}>{done.has(x.id) ? "Solved" : `${x.xp} XP`}</span></Link></li>)}</ul>
           </section>
