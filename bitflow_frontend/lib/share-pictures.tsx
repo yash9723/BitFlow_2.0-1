@@ -9,10 +9,7 @@ import type { ReactElement } from "react";
 import { ROWS, RUNS, down, edge } from "@/lib/bugs/draw";
 import { KNOWN, divide } from "@/lib/bugs/srt";
 import { CATCHES, latest } from "@/lib/catch/list";
-import { MATTER } from "@/lib/fab/draw";
-import piece from "@/lib/fab/piece.json";
-import { masksAlong, type Piece } from "@/lib/fab/piece";
-import { make } from "@/lib/fab/recipe";
+import fabPicture from "@/lib/fab/share.json";      // a photograph of the finished chip on /fab (lib/fab/scene.ts)
 import { runTile } from "@/lib/chip/run";
 import { spot } from "@/lib/chip/rules";
 import { chip, unpack } from "@/lib/chip/server";
@@ -36,7 +33,7 @@ import { isOut, puzzle, today } from "@/lib/wave/puzzles";
 export const SIZE = { width: 1200, height: 630 };
 const INK = "#e8eaf6", SOFT = "#b0b3cc", DIM = "#80839d", GREEN = "#00e87a", BLUE = "#6cb8ff", BACK = "#07080a";
 const n = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 1 });
-const Art = ({ svg, w, h }: { svg: string; w: number; h: number }) => <img alt="" width={w} height={h} src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} />;   // eslint-disable-line @next/next/no-img-element
+const Art = ({ svg, w, h }: { svg: string; w: number; h: number }) => <img alt="" width={w} height={h} src={svg.startsWith("data:") ? svg : `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`} />;   // eslint-disable-line @next/next/no-img-element
 const rect = (x: number, y: number, w: number, h: number, fill: string, more = "") => `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" fill="${fill}"${more}/>`;
 
 /** Words on the left, a square drawing on the right. */
@@ -93,12 +90,6 @@ export function catchSvg(): string {
   const c = CATCHES[latest() - 1], ones = c.inputs.map((p, i) => [p, i] as const).filter(([[, w]]) => w === 1), wave = (v: number[], y: number, colour: string) => { let d = `M20 ${v[0] ? y : y + 60}`; v.forEach((b, t) => { if (t && b !== v[t - 1]) d += `V${b ? y : y + 60}`; d += `H${20 + (t + 1) * 76}`; }); return `<path d="${d}" fill="none" stroke="${colour}" stroke-width="5"/>`; };
   const bits = (ones.length ? ones.slice(0, 2).map(([, i]) => c.test.slice(0, 5).map((r) => r[i])) : [[0, 1, 1, 0, 1]]).map((v) => [...v, ...Array<number>(Math.max(0, 5 - v.length)).fill(0)]);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="630" height="630" viewBox="0 0 630 630">${bits.map((v, k) => wave(v, 110 + k * 120, BLUE)).join("")}${wave([0, 1, 1, 0, 0], 390, INK)}${rect(420, 90, 170, 390, "rgba(255,79,79,.16)", ' rx="10"')}<path d="M478 235c0-56 72-58 72-6 0 36-40 38-40 78" fill="none" stroke="#ff4f4f" stroke-width="14" stroke-linecap="round"/><circle cx="510" cy="352" r="10" fill="#ff4f4f"/></svg>`;
-}
-/** A finished slice of the fab's chip, 7.6 µm of it. */
-export function fabSvg(): string {
-  const p = piece as unknown as Piece, w = make(masksAlong(p, "v", 7.12), 0, p.h), k = 630 / 7.6, from = 1.6, X = (u: number) => Math.round((u - from) * k), Y = (z: number) => Math.round(600 - (z + 0.4) * k); let out = "";
-  w.cols.forEach((pile, i) => { const x0 = Math.max(0, X(w.x[i])), x1 = Math.min(630, X(w.x[i + 1])); if (x1 <= x0) return; for (const s of pile) { const y1 = Y(s.hi), y0 = Math.min(630, Y(s.lo)); if (y0 > y1) out += rect(x0, y1, x1 - x0, y0 - y1, MATTER[s.m].colour); } });
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="630" height="630" viewBox="0 0 630 630">${out}</svg>`;
 }
 /** ponytail: a picture holds this many tiles, from the middle out; a drawing of thousands of cells takes a server seconds. */
 const TILES = 36;
@@ -203,7 +194,7 @@ export async function picture(what: readonly string[]): Promise<ReactElement | n
     if (a === "pentium-division") return beside("The $475 million division", "Type two numbers, and watch a remainder fall through the gap in the Pentium's table.", tableSvg());
     if (a === "wire-telescope") return beside("The telescope that lost its cover", "Its reset was waiting for a clock that hadn't started. Switch it on and see.", wakeSvg());
   }
-  if (kind === "fab" && a === undefined) return beside("Your own fab", "Make a slice of a real chip, step by step from a bare wafer. Then find out why some copies don't work.", fabSvg());
+  if (kind === "fab" && a === undefined) return beside("Your own fab", "Make a slice of a real chip, step by step from a bare wafer. Then find out why some copies don't work.", fabPicture.jpg);
   if (kind === "catch" && a === undefined) return beside("Catch the AI", "It wrote this Verilog. It builds, it passes the obvious test, and it's wrong. Can you find the inputs that show it?", catchSvg());
   if (kind === "wave" && b === undefined) return wave(a === undefined ? today() : /^\d{1,5}$/.test(a) ? Number(a) : 0);
   return null;

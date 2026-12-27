@@ -18,7 +18,7 @@ test("a visitor makes the chip step by step, and it stays stopped", async ({ pag
   const n = Number(/\d+/.exec(was)![0]); await button(page, "One step on").click(); await expect(slice(n + 1)).toBeVisible(); await button(page, "One step back").click(); await expect(slice(n)).toBeVisible();
   const materials = page.getByRole("list", { name: "Materials in this slice" }); await expect(materials.getByText("Tungsten")).toHaveCount(0);
   await page.getByRole("slider", { name: /^Step/ }).focus(); await page.keyboard.press("End"); await expect(slice(58)).toBeVisible(); await expect(materials.getByText("Tungsten")).toBeVisible();
-  const line = page.getByRole("slider", { name: "Where the line is" }), above = page.getByRole("img", { name: /from above, with a line/ }), shot = () => slice(58).evaluate((c) => (c as HTMLCanvasElement).toDataURL()), before = await shot();
+  const line = page.getByRole("slider", { name: "Where the line is" }), above = page.getByRole("img", { name: /from above, with a line/ }), shot = () => slice(58).locator("canvas").last().evaluate((c) => (c as HTMLCanvasElement).toDataURL()), before = await shot();
   await above.scrollIntoViewIfNeeded(); const b = (await above.boundingBox())!; await above.click({ position: { x: b.width * 0.25, y: b.height * 0.4 } }); await expect(line).not.toHaveValue("7.12"); await expect.poll(shot).not.toBe(before);
   await button(page, "Across").click(); await expect(button(page, "Across")).toHaveAttribute("aria-pressed", "true"); expect(errors).toEqual([]);
 });

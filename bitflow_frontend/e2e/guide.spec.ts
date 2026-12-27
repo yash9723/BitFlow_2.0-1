@@ -73,7 +73,7 @@ const onScreen = async (page: Page, el: Locator) => {
 /** The control with a ring round it and the page about it, as WebP. Only written when it looks different. */
 async function photograph(page: Page, at: Locator, src: string, wide = 860) {
   await expect(page.locator("[role=status]:visible", { hasText: /Loading/ })).toHaveCount(0, { timeout: 60_000 }); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(400);
-  await at.scrollIntoViewIfNeeded();
+  await at.scrollIntoViewIfNeeded(); await page.waitForTimeout(100); await expect(page.locator("canvas[data-settling]")).toHaveCount(0, { timeout: 45_000 });      // the fab's 3D pictures get better while they stand still
   for (let was = "", i = 0; i < 20; i++) { const now = JSON.stringify(await at.boundingBox()); if (now === was) break; was = now; await page.waitForTimeout(250); }      // things slide in
   const r = (await at.boundingBox())!, v = page.viewportSize()!, w = Math.min(v.width, Math.max(wide, r.width + 120)), h = Math.min(v.height, Math.max(400, r.height + 160));
   const clip = { x: Math.max(0, Math.min(v.width - w, r.x + r.width / 2 - w / 2)), y: Math.max(0, Math.min(v.height - h, r.y + r.height / 2 - h / 2)), width: w, height: h };

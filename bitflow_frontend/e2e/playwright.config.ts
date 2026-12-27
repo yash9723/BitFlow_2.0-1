@@ -18,6 +18,8 @@ export default defineConfig({
     trace: "retain-on-failure",
     viewport: { width: 1366, height: 860 },
     serviceWorkers: "block",   // public/sw.js registers in production builds, which CI serves
+    // the guide's pictures are taken with this computer's graphics card, so that 3D looks as it does for readers
+    ...(process.env.GUIDE_SHOTS && process.platform === "win32" ? { channel: "chrome", launchOptions: { args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] } } : {}),
     ...(process.env.E2E_CHANNEL ? { channel: process.env.E2E_CHANNEL } : {}),
   },
 });

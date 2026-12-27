@@ -10,7 +10,7 @@ import { LARGE, SMALL, bake } from "./wafer";
 
 /** A chip as the page hands it over: its cells and what they're wired to. */
 export interface Design { name: string; cells: (string | number)[][]; ports: Mapped["ports"]; nets: number; clock: number | null }
-export interface Picture { name: string; w: number; h: number; cells: number; /** For each metal: net, x0, y0, x1, y1 of every strip. */ metal: number[][]; /** The share of specks that hurt it. */ share: number }
+export interface Picture { name: string; w: number; h: number; cells: number; /** For each metal: net, x0, y0, x1, y1 of every strip. */ metal: number[][]; /** Every contact between two metals: net, the lower metal (0 to 2), x, y. */ vias: number[]; /** The share of specks that hurt it. */ share: number }
 /** What one speck did. `cycle`: the first wrong answer, or -1 if the test saw nothing. */
 export interface Wound extends Speck { nets: number[]; cycle: number; why?: "clock" | "power" | "swings" }
 export interface Chip { x: number; y: number; specks: number; wounds: Wound[] }

@@ -37,6 +37,10 @@ export function floorOf(chip: LiveChip): Floor {
   for (const p of job.ports) if (ins.has(p.net)) add(p.net, [size * 2 + (p.y - (p.y & 1)) * job.w + p.x, size + p.y * job.w + p.x]);
   return { strips, bins, w: job.w * SITE, h: job.h * TRACK, chip, drives, contacts };
 }
+/** Where the wires go from one metal to the next: net, the lower metal, x, y. */
+export function viasOf(f: Floor): number[] {
+  const { job, raw } = f.chip, size = job.w * job.h, out: number[] = []; for (const [net, p] of raw) for (let i = 0; i < p.length; i += 2) { const a = Math.min(p[i], p[i + 1]); if (Math.abs(p[i + 1] - p[i]) >= size) out.push(net, Math.floor(a / size), ((a % size) % job.w + 0.5) * SITE, (Math.floor((a % size) / job.w) + 0.5) * TRACK); } return out;
+}
 export function near(f: Floor, s: Speck): Strip[] {
   const got = new Set<number>(), b = f.bins[s.layer], h = HALF[s.layer], [su, sv] = flat(s.layer) ? [s.x, s.y] : [s.y, s.x];
   for (let u = Math.floor((s.x - s.r) / BIN); u <= Math.floor((s.x + s.r) / BIN); u++) for (let v = Math.floor((s.y - s.r) / BIN); v <= Math.floor((s.y + s.r) / BIN); v++) for (const i of b.get(v * W + u) ?? []) got.add(i);

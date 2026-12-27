@@ -6,9 +6,9 @@ import { FLOOR, SURFACE, type Matter, type Slab } from "./grow";
 import type { Piece } from "./piece";
 
 export const MATTER: Record<Matter, { colour: string; name: string }> = {
-  si: { colour: "#3a4046", name: "Silicon" }, pwell: { colour: "#434b58", name: "P-well" }, nwell: { colour: "#4d5442", name: "N-well" }, ntip: { colour: "#3aa76d", name: "N-type tip" }, ptip: { colour: "#b8863a", name: "P-type tip" },
-  "n+": { colour: "#2bd47e", name: "N+ source or drain" }, "p+": { colour: "#f0a93b", name: "P+ source or drain" }, pad: { colour: "#a9bcc7", name: "Thin oxide" }, stop: { colour: "#87984f", name: "Nitride" }, field: { colour: "#27404d", name: "Oxide in a trench" }, gate: { colour: "#ffffff", name: "Gate oxide" },
-  poly: { colour: "#e5484d", name: "Polysilicon" }, spacer: { colour: "#94a65c", name: "Spacer" }, glass: { colour: "#15242d", name: "Glass" }, tin: { colour: "#a78bfa", name: "Titanium nitride" }, tungsten: { colour: "#ccd1d8", name: "Tungsten" }, metal: { colour: "#5fb4f5", name: "Aluminium" }, seal: { colour: "#748344", name: "Seal" }, resist: { colour: "#d97757", name: "Resist" },
+  si: { colour: "#454d57", name: "Silicon" }, pwell: { colour: "#384c6c", name: "P-well" }, nwell: { colour: "#4d4468", name: "N-well" }, ntip: { colour: "#1fae72", name: "N-type tip" }, ptip: { colour: "#c96f2c", name: "P-type tip" },
+  "n+": { colour: "#1fd687", name: "N+ source or drain" }, "p+": { colour: "#ff8f3f", name: "P+ source or drain" }, pad: { colour: "#bfe3f0", name: "Thin oxide" }, stop: { colour: "#7f9a8e", name: "Nitride" }, field: { colour: "#2a5a6c", name: "Oxide in a trench" }, gate: { colour: "#ffffff", name: "Gate oxide" },
+  poly: { colour: "#d22f3f", name: "Polysilicon" }, spacer: { colour: "#8fa5a3", name: "Spacer" }, glass: { colour: "#15303a", name: "Glass" }, tin: { colour: "#f4bd74", name: "Titanium nitride" }, tungsten: { colour: "#8b929b", name: "Tungsten" }, metal: { colour: "#d3dbe4", name: "Aluminium" }, seal: { colour: "#5d8f9a", name: "Seal" }, resist: { colour: "#a03f70", name: "Resist" },
 };
 export const STAGE = "#070b0e";
 export interface Frame { x: number[]; cols: Slab[][]; /** How high it stands, µm. */ top: number }

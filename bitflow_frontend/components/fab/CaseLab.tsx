@@ -4,6 +4,7 @@
  * from /api/fab/case. Tries, and what's been solved, stay in this browser.
  */
 import { useEffect, useMemo, useState } from "react";
+import WaferDisc, { lamps } from "@/components/fab/WaferDisc";
 import { SIDE, SPOTS, TRIES, type OpenCase, type Wafer } from "@/lib/fab/case";
 
 const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor";
@@ -14,8 +15,10 @@ const load = (id: string): Saved => { try { return JSON.parse(localStorage.getIt
 const machine = (s: string) => s.split(", ")[0];
 
 const WaferMap = ({ w }: { w: Wafer }) => {
+  const [shiny, setShiny] = useState(true), dies = useMemo(() => SPOTS.map((p, i) => ({ x: p.x, y: p.y, state: w.map[i] === "1" ? 1 : 0 }) as const), [w]);
   const bad = SPOTS.filter((_, i) => w.map[i] === "1"), s = SIDE - 1.6;
-  return <svg viewBox="-102 -102 204 204" role="img" aria-label={`${w.id}: ${bad.length} of ${SPOTS.length} chips are broken`} className="block w-full"><circle r={100} fill="#10181d" stroke="#33424a" strokeWidth={1.5} /><path d={SPOTS.map((p, i) => (w.map[i] === "1" ? "" : `M${p.x - s / 2} ${-p.y - s / 2}h${s}v${s}h${-s}z`)).join("")} fill="#1c6b47" /><path d={bad.map((p) => `M${p.x - s / 2} ${-p.y - s / 2}h${s}v${s}h${-s}z`).join("")} fill="#e5484d" /></svg>;
+  const flat = <svg viewBox="-102 -102 204 204" role="img" aria-label={`${w.id}: ${bad.length} of ${SPOTS.length} chips are broken`} className="block w-full"><circle r={100} fill="#10181d" stroke="#33424a" strokeWidth={1.5} /><path d={SPOTS.map((p, i) => (w.map[i] === "1" ? "" : `M${p.x - s / 2} ${-p.y - s / 2}h${s}v${s}h${-s}z`)).join("")} fill="#1c6b47" /><path d={bad.map((p) => `M${p.x - s / 2} ${-p.y - s / 2}h${s}v${s}h${-s}z`).join("")} fill="#e5484d" /></svg>;
+  return <div className="relative">{flat}{shiny && <WaferDisc dies={dies} side={SIDE} small onFail={() => setShiny(false)} className="absolute left-[-1%] top-[-1%] h-[102%] w-[102%]" />}</div>;
 };
 
 export default function CaseLab({ c }: { c: OpenCase }) {
@@ -29,7 +32,7 @@ export default function CaseLab({ c }: { c: OpenCase }) {
   return (
     <div className="grid gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
       <section aria-label="The wafers" className="min-w-0">
-        <ul className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 md:grid-cols-4">
+        <ul onPointerMove={(e) => { if (e.pointerType !== "mouse") return; const r = e.currentTarget.getBoundingClientRect(); lamps.at = [((e.clientX - r.left) / r.width - 0.5) * 3, (0.5 - (e.clientY - r.top) / r.height) * 3]; lamps.all.forEach((f) => f()); }} className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 md:grid-cols-4">
           {c.wafers.map((w) => { const on = met.has(w.id); return (
             <li key={w.id} className={`rounded-xl p-2 transition-colors ${on ? "bg-info/15 ring-2 ring-info" : ""}`}>
               <WaferMap w={w} />

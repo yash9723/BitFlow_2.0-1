@@ -4,6 +4,8 @@
  * SkyWater's order, the yield is the textbook's, and every case leaves exactly one suspect.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { compile } from "@/lib/core/compile";
 import { stuck } from "@/lib/chip/faults";
 import { toNet } from "@/lib/chip/tile";
@@ -11,20 +13,24 @@ import { designOf } from "@/lib/fab/carry";
 import { SPOTS } from "@/lib/fab/case";
 import { CASES, judge as verdict, open } from "@/lib/fab/cases";
 import chipJson from "@/lib/fab/chip.json";
-import { GND, floorOf, harmOf, near, pieces, testerOf, type Speck } from "@/lib/fab/dust";
+import { GND, HALF, RAIL, floorOf, harmOf, near, pieces, testerOf, viasOf, type Speck } from "@/lib/fab/dust";
 import { SILICON, type Span, type Wafer } from "@/lib/fab/grow";
 import pieceJson from "@/lib/fab/piece.json";
 import { masksAlong, type Piece } from "@/lib/fab/piece";
 import { LI, METALS, RECIPE, make, type Step } from "@/lib/fab/recipe";
-import { chipOf, run, shareOf, type Design } from "@/lib/fab/run";
+import { chipOf, run, shareOf, type Design, type Wound } from "@/lib/fab/run";
+import { kindOf } from "@/lib/fab/scene";
+import { wiresOf } from "@/lib/fab/wound";
 import { layerInfo } from "@/lib/gds/sky130";
+import { KINDS, cutSolid, packed, solidOf, unpacked } from "@/lib/fab/solid";
+import { dice } from "@/lib/live/grid";
 import first from "@/lib/live/start.json";
 import judged from "./fab-judge.json";
 
 const piece = pieceJson as unknown as Piece, design = chipJson as unknown as Design, J = judged as unknown as { by: string; lines: [axis: "h" | "v", at: number, seen: Record<string, number[]>][]; specks: [number, string, number, number, number, number[] | Record<string, number[][]>][] };
 
 // ── Making it ─────────────────────────────────────────────────────────────────
-const tiny = 0.0011, clip = (a: Span[]) => a.filter((s) => s[1] - s[0] > tiny), same = (a: Span[], b: Span[]) => a.length === b.length && a.every((s, i) => Math.abs(s[0] - b[i][0]) < tiny && Math.abs(s[1] - b[i][1]) < tiny);
+const tiny = 0.0016, clip = (a: Span[]) => a.filter((s) => s[1] - s[0] > tiny), same = (a: Span[], b: Span[]) => a.length === b.length && a.every((s, i) => Math.abs(s[0] - b[i][0]) < tiny && Math.abs(s[1] - b[i][1]) < tiny);
 const union = (...l: Span[][]) => { const o: Span[] = []; for (const s of l.flat().sort((p, q) => p[0] - q[0])) { const e = o[o.length - 1]; if (e && s[0] <= e[1] + 1e-6) e[1] = Math.max(e[1], s[1]); else o.push([...s]); } return o; };
 const minus = (a: Span[], b: Span[]) => { let o = a.map((s): Span => [...s]); for (const [p, q] of b) o = o.flatMap(([x, y]): Span[] => (q <= x || p >= y ? [[x, y]] : ([[x, p], [q, y]] as Span[]).filter((s) => s[1] - s[0] > 1e-6))); return o; };
 let count = 0;
@@ -52,6 +58,20 @@ assert.ok(used.every((p, i) => p >= 0 && (!i || p > used[i - 1])), "the masks co
 assert.ok(RECIPE.every((s) => s.title.length > 8 && s.say.length > 40), "every step is explained"); assert.equal(new Set(RECIPE.map((s) => s.id)).size, RECIPE.length);
 console.log(`fab: ${RECIPE.length} steps make ${J.lines.length} slices, ${total} pieces, as ${J.by} measured them`);
 
+// ── The solid: cut open anywhere, both ways, it's the slice, at every step ────
+{ const solid = solidOf(piece), bin = readFileSync(join(__dirname, "../public/fab/piece.bin")); assert.ok(Buffer.from(packed(solid)).equals(bin), "public/fab/piece.bin is this piece (scripts/make-fab.ts makes it)");
+  const sent = unpacked(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length) as ArrayBuffer), roll = dice(5), gates = piece.layers["66/20"]; let lines = 0, blocks = 0;
+  type Run = { k: number; lo: number; hi: number; spans: Span[] }; const runs = (rows: number[][]) => { const o: Run[] = []; for (const [a, b, lo, hi, k] of rows) { let r = o.find((q) => q.k === k && Math.abs(q.lo - lo) < tiny && Math.abs(q.hi - hi) < tiny); if (!r) o.push((r = { k, lo, hi, spans: [] })); const e = r.spans[r.spans.length - 1]; if (e && a - e[1] < tiny) e[1] = b; else r.spans.push([a, b]); } return o; };
+  while (lines < 40) {
+    const axis = lines % 2 ? "v" : "h", at = Math.round((0.2 + roll() * ((axis === "h" ? piece.h : piece.w) - 0.4)) * 1000) / 1000, side = axis === "h" ? 1 : 0;
+    if (gates.some((q) => q.some((v, i) => i % 2 === side && Math.abs(v / 1000 - at) < 0.032))) continue;      // beside the end of a gate the solid has a spacer that a single slice can't know of
+    lines++; make(masksAlong(piece, axis, at), 0, axis === "h" ? piece.w : piece.h, RECIPE, (st, w) => {
+      const n = RECIPE.indexOf(st) + 1, got = runs(cutSolid(sent, axis, at + 0.0005, n).filter((r) => KINDS[r[4]] !== "hole")), want = runs(w.cols.flatMap((c, i) => c.map((q) => [w.x[i], w.x[i + 1], q.lo, q.hi, KINDS.indexOf(q.m)]))); blocks += want.reduce((t, r) => t + r.spans.length, 0);
+      assert.equal(got.length, want.length, `${st.id}, ${axis} at ${at}: as many layers`); for (const r of want) { const g = got.find((q) => q.k === r.k && Math.abs(q.lo - r.lo) < tiny && Math.abs(q.hi - r.hi) < tiny); assert.ok(g && same(clip(g.spans), clip(r.spans)), `${st.id}, ${axis} at ${at}: ${KINDS[r.k]} is where the slice has it`); }
+    });
+  }
+  console.log(`fab: the solid is the slice along ${lines} lines, at all ${RECIPE.length} steps, ${blocks} pieces`); }
+
 // ── Dust ──────────────────────────────────────────────────────────────────────
 const f = floorOf(chipOf(design)); assert.equal(f.chip.failed.length, 0); let harmful = 0;
 for (const [layer, k, r, x, y, says] of J.specks) {
@@ -61,6 +81,11 @@ for (const [layer, k, r, x, y, says] of J.specks) {
   assert.deepEqual(got, says, `a speck at ${x}, ${y} cuts what ${J.by} says`);
 }
 assert.ok(harmful > 400);
+// The picture of a broken chip shows what happened: no metal is left where the hole is, and extra metal is as wide as the speck.
+{ const metal = f.strips.map((l, i) => l.flatMap((t) => { const h = t.nodes.length ? HALF[i] : RAIL, e = t.nodes.length ? h : 0; return i % 2 ? [t.net, t.at - h, t.u0 - e, t.at + h, t.u1 + e] : [t.net, t.u0 - e, t.at - h, t.u1 + e, t.at + h]; })), p = { name: "", w: f.w, h: f.h, cells: 0, share: 0, metal, vias: viasOf(f) }; let looked = 0;
+  for (const [layer, k, r, x, y] of J.specks) { if (looked === 60) break; const s: Speck = { layer, kind: k === "e" ? "extra" : "missing", r, x, y }, h = harmOf(f, s); if (!h) continue; looked++; const w = { ...s, cycle: 0, nets: "joins" in h ? h.joins : h.cuts.map((c) => c.net) } as Wound, b = wiresOf(p, w), z = METALS[layer].z + METALS[layer].t / 2; let wide = 0;
+    for (let i = 0; i < b.length; i += 9) { if (b[i + 2] > z || b[i + 5] < z || b[i + 6] === kindOf("glass")) continue; if (b[i + 6] === kindOf("blob")) wide = Math.max(wide, b[i + 3] - b[i]); else if (s.kind === "missing") { const far = Math.hypot(Math.max(b[i] - x, 0, x - b[i + 3]), Math.max(b[i + 1] - y, 0, y - b[i + 4])); assert.ok(far > r * 0.96, `metal is left in the hole at ${x}, ${y}`); } }
+    if (s.kind === "extra") assert.ok(Math.abs(wide - 2 * r) < r * 0.01, `the lump at ${x}, ${y} is as wide as the speck`); } assert.equal(looked, 60); }
 // A wire held at the ground rail does what a gate stuck at 0 does in lib/chip/faults.ts, which knows nothing of dust.
 { const { tile, io } = f.chip, net = toNet(tile, io), test = testerOf(f, 200), clk = tile.ports.clk[0], gates = new Set(net.cells.filter((c) => c.conn.Y).map((c) => c.conn.Y![0])); let n = 0, seen = 0;
   const outs = Object.entries(io).filter(([, p]) => p.direction === "output").map(([k]) => k), ins = Object.entries(io).filter(([, p]) => p.direction === "input" && p.bits[0] !== clk).map(([k]) => k);

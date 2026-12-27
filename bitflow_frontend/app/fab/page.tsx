@@ -25,7 +25,7 @@ export default function FabPage() {
       <div className="mx-auto max-w-[1500px] px-4 pb-24 pt-8 sm:px-6 md:px-10">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-x-12 gap-y-3">
           <h1 className="font-pixel text-pixel-2 text-balance sm:text-pixel-3">Your own fab</h1>
-          <p className="max-w-[60ch] text-body text-pretty text-pale">This is a slice through a real chip, a small processor laid out here. It&apos;s {Math.round(piece.h)} thousandths of a millimetre wide, and drawn to scale. Make it yourself, from a bare wafer.</p>
+          <p className="max-w-[60ch] text-body text-pretty text-pale">This is a piece of a real chip, a small processor laid out here. It&apos;s {Math.round(piece.h)} thousandths of a millimetre wide, and drawn to scale. Make it yourself, from a bare wafer. Drag it to turn it.</p>
         </div>
         <MakeIt piece={piece as unknown as Piece} />
 
@@ -47,6 +47,7 @@ export default function FabPage() {
               <p>The layout is a finished one from our own chip tools. The heights come from <a href="https://skywater-pdk.readthedocs.io/en/main/rules/assumptions.html" className={LINK}>SkyWater&apos;s documents</a>, and the masks come in the order of <a href="https://skywater-pdk.readthedocs.io/en/main/rules/masks.html" className={LINK}>their own list</a>.</p>
               <p>We sliced 17 chips in 1,000 places and compared every layer with KLayout, a professional layout tool: 572,404 pieces, no difference. We did the same for 19,394 specks of dust.</p>
               <p>What&apos;s simpler here: a real factory takes several hundred steps for this, and we show {RECIPE.length}. We leave out cleaning, measuring and baking, and the masks this chip doesn&apos;t need. Edges are straight here, and round in reality.</p>
+              <p>The colours are there to tell things apart. Titanium nitride really is golden, though, and wafers really do shimmer like that: their fine lines split light the way a CD does.</p>
               <p>Dust only hits the wires here, not the contacts or what&apos;s inside the cells. When two wires join, the lower value wins, which is the usual simple rule. How much dust a real factory has is a secret, so you choose it.</p>
               <p>Want your own chip in here? Lay one out in <Link href="/sandbox" className={LINK}>the Sandbox</Link> and press See it being made. Or take one along from <Link href="/live" className={LINK}>the live chip</Link>, for the wafers.</p>
             </div>
