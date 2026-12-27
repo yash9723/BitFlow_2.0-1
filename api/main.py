@@ -29,6 +29,7 @@ from fastapi.responses import RedirectResponse
 from api.config import settings
 from api.exceptions import VerilogSandboxError, sandbox_error_handler, unhandled_error_handler
 from api.routes.asic import router as asic_router
+from api.routes.firmware import router as firmware_router
 from api.routes.hdl import formal_router, vhdl_router
 from api.routes.health import router as health_router
 from api.routes.pair import router as pair_router, running as pair_running
@@ -140,6 +141,7 @@ def create_app() -> FastAPI:
     app.include_router(vhdl_router)  # POST /vhdl
     app.include_router(formal_router)  # POST /formal
     app.include_router(asic_router)  # POST /asic
+    app.include_router(firmware_router)  # POST /firmware/build
     app.include_router(pair_router)  # WS /pair/{room}, POST /pair/close
 
     # ── Root redirect ─────────────────────────────────────────────────────────

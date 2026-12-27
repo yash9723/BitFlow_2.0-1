@@ -18,6 +18,8 @@ export const VECTOR = 0x10, RETURN = 0xffc20067;
 export const IRQ = { timer: 1, rx: 2, tx: 4, button: 8 } as const;
 /** The devices' registers, in words from IO. */
 export const REG = { leds: 0, buttons: 1, uartData: 2, uartStatus: 3, time: 4, timerPeriod: 5, irqEnable: 6, irqPending: 7 } as const;
+/** The board's clock. Slow, so that a CPU made of gates keeps up in a browser. */
+export const TICKS = 50_000;
 /** Clock ticks one byte takes on the serial line. */
 export const BYTE_TICKS = 40;
 
@@ -37,7 +39,8 @@ export type Event = { at: number; button: number } | { at: number; receive: numb
 
 export class Board implements Bus {
   readonly ram = new Uint8Array(RAM_BYTES); private ram32 = new Uint32Array(this.ram.buffer); private rom = new Uint8Array(ROM_BYTES); private rom32 = new Uint32Array(this.rom.buffer); private code = new Uint32Array(CODE_BYTES / 4);
-  time = 0; leds = 0; buttons = 0; /** What came out of the serial line. */ sent: number[] = []; /** Every change of the LEDs: the tick, and what they show. */ shown: [number, number][] = [];
+  time = 0; leds = 0; buttons = 0; /** What came out of the serial line. */ sent: number[] = []; /** Every change of the LEDs, if anyone wants to know: the tick, and what they show. */ shown: [number, number][] | null = null;
+  private lit = new Float64Array(8); private litAt = 0; private litFrom = 0;
   /** Accesses to nowhere, and the first one. */ strays = 0; stray: { pc: number; addr: number; store: boolean } | null = null; /** Bytes lost because the line was still busy, or nobody fetched the last one. */ lost = 0;
   private period = 0; private left = 0; private enable = 0; private pending = 0; private open = true; private inject = false; private now = 0; private busy = 0; private sending = 0; private rx: number[] = []; private queue: Event[] = [];
   interrupts = 0;
@@ -77,13 +80,18 @@ export class Board implements Bus {
     }
   }
   private write(r: number, v: number) {
-    if (r === REG.leds) { v &= 0xff; if (v !== this.leds) this.shown.push([this.time, v]); this.leds = v; }
+    if (r === REG.leds) { v &= 0xff; if (v !== this.leds) { this.shown?.push([this.time, v]); this.light(); } this.leds = v; }
     else if (r === REG.uartData) { if (this.busy) this.lost++; else { this.busy = BYTE_TICKS; this.sending = v & 0xff; } }
     else if (r === REG.uartStatus) { if (v & 2) this.rx.shift(); }      // "I've got that byte"
     else if (r === REG.timerPeriod) { this.period = this.left = v; }
     else if (r === REG.irqEnable) this.enable = v & 15; else if (r === REG.irqPending) this.pending &= ~v;      // write 1 to clear, as most chips do
   }
 
+  private light() { for (let i = 0; i < 8; i++) if (this.leds & (1 << i)) this.lit[i] += this.time - this.litAt; this.litAt = this.time; }
+  /** How much of the time since the last call each LED was lit, 0 to 1: one that flickers fast enough looks dim. */
+  glow(): number[] { this.light(); const all = this.time - this.litFrom, g = Array.from(this.lit, (t, i) => (all ? t / all : (this.leds >> i) & 1)); this.lit.fill(0); this.litFrom = this.time; return g; }
+  /** Something from outside, now. */
+  happen(e: { button: number } | { receive: number }) { this.queue.push({ at: this.time, ...e } as Event); }
   /** One instruction, and one tick for the devices. */
   step() {
     this.inject = this.open && (this.pending & this.enable) !== 0; if (this.inject) { this.open = false; this.interrupts++; }
@@ -93,6 +101,8 @@ export class Board implements Bus {
     while (this.queue.length && this.queue[0].at <= this.time) { const e = this.queue.shift()!; if ("button" in e) { if (e.button & ~this.buttons) this.pending |= IRQ.button; this.buttons = e.button; } else { if (this.rx.length >= 1) this.lost++; else this.rx.push(e.receive & 0xff); this.pending |= IRQ.rx; } }
   }
   /** Until the program ends (jumps to itself with no interrupt left to wait for), or `max` instructions. */
-  run(max: number): "ended" | "running" { for (let n = 0; n < max; n++) { const pc = this.core.pc, was = this.inject; this.step(); if (this.core.pc === pc && !was && !this.enable) return "ended"; } return "running"; }
+  run(max: number): "ended" | "running" { for (let n = 0; n < max; n++) { const pc = this.core.pc, was = this.inject; this.step(); if (this.core.pc === pc && !was && this.idle) return "ended"; } return "running"; }
+  /** Nothing can wake a program that stands still any more. */
+  get idle() { return !this.enable; }
   get text() { return String.fromCharCode(...this.sent); }
 }

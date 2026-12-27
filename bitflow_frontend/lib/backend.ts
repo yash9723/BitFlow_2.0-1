@@ -250,6 +250,11 @@ export function styleOnBackend(action: "lint" | "format", body: unknown): Promis
   return postToBackend(`/style/${action}`, body);
 }
 
+/** POST /firmware/build: C to a program for the board of /firmware (api/routes/firmware.py). `bytes`: for a computer with a byte unit. */
+export function firmwareOnBackend(source: string, bytes = false): Promise<{ status: number; data: any }> {
+  return postToBackend("/firmware/build", { source, bytes });
+}
+
 async function postToBackend(path: string, body: unknown): Promise<{ status: number; data: any }> {
   const heavy = jobClass(path, body) === "heavy";
   const hedgeMs = Number(process.env.BACKEND_HEDGE_MS ?? 10_000);   // 0 turns hedging off

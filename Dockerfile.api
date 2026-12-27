@@ -1,3 +1,13 @@
+# GCC for RISC-V, only what C on a small rv32i computer needs (api/firmware): 70 MB instead of 290.
+FROM python:3.11-slim AS riscv
+RUN apt-get update && apt-get install -y --no-install-recommends gcc-riscv64-unknown-elf
+RUN set -e; G=$(dirname "$(riscv64-unknown-elf-gcc -print-prog-name=cc1)"); I=$(dirname "$(riscv64-unknown-elf-gcc -march=rv32i -mabi=ilp32 -print-libgcc-file-name)"); \
+    mkdir -p "/out$I" /out/usr/bin /out/usr/lib/riscv64-unknown-elf/bin /out/usr/lib/riscv-libs; \
+    cp "$G/cc1" "$G/collect2" "/out$G/"; cp -r "$G/include" "/out$G/"; cp "$I/libgcc.a" "/out$I/"; \
+    for x in gcc as ld ar objcopy objdump readelf; do cp -L "/usr/bin/riscv64-unknown-elf-$x" /out/usr/bin/; done; \
+    for x in as ld; do ln -s "/usr/bin/riscv64-unknown-elf-$x" "/out/usr/lib/riscv64-unknown-elf/bin/$x"; done; \
+    cp -L $(ldd "$G/cc1" /usr/bin/riscv64-unknown-elf-ld /usr/bin/riscv64-unknown-elf-objdump | grep -oE '/\S*lib(isl|mpc|mpfr|gmp|jansson|zstd|z|sframe)\.\S*' | sort -u) /out/usr/lib/riscv-libs/
+
 FROM python:3.11-slim
 
 # Prevent python from writing pyc files and buffering stdout/stderr
@@ -48,8 +58,15 @@ RUN sh /tmp/install_sky130.sh /opt/sky130 && rm /tmp/install_sky130.sh
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# GCC for RISC-V (the stage at the top). Its libraries come last in the search, so the system's own win where both have one.
+COPY --from=riscv /out/ /
+RUN echo /usr/lib/riscv-libs > /etc/ld.so.conf.d/zz-riscv.conf && ldconfig
+
 # Copy the API source code
 COPY api/ /app/api/
+
+# What every C program is linked with, and GCC's own library without byte loads (api/firmware/__init__.py)
+RUN cd /app && python -m api.firmware /opt/firmware
 
 # Verilator's runtime library is the same for every design: build it once here so each
 # verification run only compiles the student's model (api/verilator_sim.py prebuild_runtime).

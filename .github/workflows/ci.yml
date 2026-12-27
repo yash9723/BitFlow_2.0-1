@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends iverilog verilator yosys z3 ghdl nextpnr-ice40
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends iverilog verilator yosys z3 ghdl nextpnr-ice40 gcc-riscv64-unknown-elf
       - name: Verible (same pinned release as Dockerfile.api)
         run: |
           V=v0.0-4296-g0f262651
