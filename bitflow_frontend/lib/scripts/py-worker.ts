@@ -1,8 +1,8 @@
 /**
  * lib/scripts/py-worker.ts — Python in the learner's browser, for /scripts. One interpreter is kept; each run gets a folder with only its own files, and names of its own. The page stops a
- * script that goes on for ever by ending this worker. The same Pyodide as the place-and-route tools use (lib/synth/fpga-worker.ts), so a browser that has one has the other.
+ * script that goes on for ever by ending this worker. Pyodide comes from our own site (scripts/copy-vendor.mjs): from a CDN it now and then never arrived.
  */
-const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
+const PYODIDE = `${self.location.origin}/pyodide/0.27.7/`;
 export type Files = Record<string, string>;
 export type ToPython = { t: "ready" } | { t: "run"; id: number; source: string; /** Files, or a gzipped JSON of them in base64. */ files: Files | string };
 export type Ran = { out: string; /** What Python says went wrong, and the line of the script. */ error: string | null; line: number; ms: number };

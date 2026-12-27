@@ -9,6 +9,21 @@ import type { AnnouncementPost } from "../lib/announcements";
 
 export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
+    id: "python-for-chip-engineers",
+    kind: "feature",
+    publishedAt: "2027-01-10T00:00:00Z",
+    title: "Python for chip engineers, on real reports",
+    body: `There's a new page: bitflowvlsi.com/scripts
+
+Building one small chip leaves 700,000 lines of reports. Engineers don't read them, they write a script. Here you write those scripts, on the reports of chips we really built.
+
+- **Eight tasks.** Find the worst path over nine corners, see where a path loses its time, find the cell that gets the least voltage, compare two versions of a chip, read a waveform, and more. Each gives 15 to 45 XP
+- **Your script has to work, not just fit.** You see the files of one chip. When you press Check my answer, it's tried on five others
+- **Python runs in your browser.** You don't have to install anything, and you can run and change scripts without an account
+
+The chips were built with LibreLane on SkyWater's 130 nm process. The page says what they are, and shows one.`,
+  },
+  {
     id: "firmware-tasks",
     kind: "feature",
     publishedAt: "2026-12-27T13:52:00Z",

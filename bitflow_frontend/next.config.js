@@ -76,6 +76,7 @@ const nextConfig = {
       { source: "/fpga/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       // openFPGALoader (scripts/vendor-openfpgaloader.mjs), same: versioned path
       { source: "/vendor/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      { source: "/pyodide/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       // Board Lab 3D models (scripts/board-models.mjs): a week, so a rebuilt model still arrives.
       { source: "/models/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
       // Email frame pictures and the heading font, loaded by mail clients from other origins (fonts need CORS).

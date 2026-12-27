@@ -36,6 +36,7 @@ bitflow_frontend/private/
 
 # Monaco editor copied from node_modules at build time
 bitflow_frontend/public/monaco/
+bitflow_frontend/public/pyodide/
 
 # Playwright output (bitflow_frontend/e2e)
 bitflow_frontend/e2e/test-results/

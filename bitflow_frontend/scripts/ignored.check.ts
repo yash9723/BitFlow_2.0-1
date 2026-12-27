@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 
 const folders = ["app", "components", "content", "e2e", "hooks", "lib", "prisma", "public", "scripts", "../api", "../cli", "../tests"], root = join(__dirname, "..");
-// public/monaco is copied from node_modules when the packages are installed.
-const left = execFileSync("git", ["ls-files", "--others", "--ignored", "--exclude-standard", "--", ...folders], { cwd: root, encoding: "utf8", maxBuffer: 1e9 }).split("\n").filter((f) => /\.(tsx?|mjs|py|c|h|S|ld|css|json)$/.test(f) && !/(^|\/)(node_modules|__pycache__|test-results|playwright-report|\.pytest_cache|\.ruff_cache|monaco)\//.test(f));
+// public/monaco and public/pyodide are copied from node_modules before a build (scripts/copy-vendor.mjs).
+const left = execFileSync("git", ["ls-files", "--others", "--ignored", "--exclude-standard", "--", ...folders], { cwd: root, encoding: "utf8", maxBuffer: 1e9 }).split("\n").filter((f) => /\.(tsx?|mjs|py|c|h|S|ld|css|json)$/.test(f) && !/(^|\/)(node_modules|__pycache__|test-results|playwright-report|\.pytest_cache|\.ruff_cache|monaco|pyodide)\//.test(f));
 assert.deepEqual(left, [], "source files that git ignores, so nobody else has them: rename their folder");
 console.log("ignored: every source file is in the repository's sight");
