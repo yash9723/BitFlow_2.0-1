@@ -21,7 +21,9 @@ export interface BoardModelView {
   /** The colours its maker gave it. */
   look?: Look;
   /** Parts its design file names but has no 3D shape for: what, where (mm, as in the file), and how it's turned (quarter turns to the left). */
-  adds?: [kind: "usbC" | "microUsb" | "hdmi" | "jst" | "audio" | "card" | "button" | "crystal" | "oscillator" | "sdram" | "dip", x: number, y: number, turn?: number][];
+  adds?: [kind: "usbC" | "microUsb" | "hdmi" | "jst" | "audio" | "card" | "button" | "crystal" | "oscillator" | "sdram" | "dip" | "chip", x: number, y: number, turn?: number, w?: number, d?: number, label?: string][];
+  /** Its parts are on the side its file calls the back. */
+  flip?: boolean;
   /** Who made it and under what licence (shown under the board). */
   credit?: string;
   /** LED channels shown as one RGB LED (led[0..2] are its red, green, blue). */
@@ -59,7 +61,8 @@ export const VIEWS: BoardModelView[] = [
     showcase: "The Arty A7 (Xilinx Artix-7) builds with Vivado: export a project from the Sandbox's Bitstream tab." },
   { id: "de10-lite", name: "DE10-Lite", about: "Altera MAX 10 · 10 LEDs, 10 switches, 6 digits, VGA", flash: null, has: ["switches", "a 7-segment display", "enough buttons"],
     showcase: "The DE10-Lite (Intel MAX 10) builds with Quartus: export a project from the Sandbox's Bitstream tab." },
-  { id: "fomu", name: "Fomu", about: "Lattice iCE40UP5K · one RGB light, fits inside a USB port", flash: null, model: "fomu", ledsAsRgb: true, look: { mask: "#02508a", clear: 0.8 },
+  { id: "fomu", name: "Fomu", about: "Lattice iCE40UP5K · one RGB light, fits inside a USB port", flash: null, model: "fomu", ledsAsRgb: true, flip: true, look: { mask: "#02508a", clear: 0.8 },
+    adds: [["chip", 24.4, 21.9, 0, 2.6, 2.2, "iCE40UP5K"], ["chip", 22.925, 24.925, 0, 3, 2, "FLASH"], ["crystal", 22.05, 18.865, 0, 2.5, 2], ["chip", 19, 18.2, 0, 1, 1], ["chip", 19, 19.7, 0, 1, 1], ["chip", 18.9, 23.7, 0, 1, 1]],
     showcase: "Fomu fits inside a USB port: an iCE40UP5K with one RGB LED (led[0..2]) and touch pads, programmed with dfu-util.",
     credit: "Fomu by the Tomu project, from its KiCad design (CC BY-SA 4.0)" },
 ];

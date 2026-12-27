@@ -95,7 +95,7 @@ lessons().catch((e) => { console.error(e); process.exit(1); });
 {
   const { existsSync: has } = require("node:fs") as typeof import("node:fs");
   const ctx: Record<string, unknown> = new Proxy({} as Record<string, unknown>, { get: (t, k: string) => t[k] ?? (() => ({ width: 10, addColorStop() {} })) });
-  (globalThis as { document?: unknown }).document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
+  const page = globalThis as { document?: unknown }; page.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
   const THREE = require("three") as typeof import("three"), { REAL } = require("../components/lab/scene/real") as typeof import("../components/lab/scene/real"), { makeKit, WIDTH } = require("../components/lab/scene/kit") as typeof import("../components/lab/scene/kit");
   const { VIEWS } = require("../lib/lab/boards3d") as typeof import("../lib/lab/boards3d"), { BOARDS } = require("../lib/synth/boards") as typeof import("../lib/synth/boards");
   for (const v of VIEWS) {
@@ -107,5 +107,6 @@ lessons().catch((e) => { console.error(e); process.exit(1); });
     if (v.has?.includes("a 7-segment display")) assert.deepEqual(p.digits.map((d) => d.length), [8, 8, 8, 8], `${v.id}: four digits, each with seven segments and a point`);
     const size = new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3()); assert.ok(size.x >= WIDTH && size.x < WIDTH * 1.3 && size.y < 2.6, `${v.id}: nothing flies off (${size.toArray().map((n) => n.toFixed(1))})`);
   }
-  console.log("lab: drawn boards match the pins BitFlow builds for");
+  delete page.document;   // the lessons are still being checked, and Yosys mustn't think it is in a browser
+  console.log("lab: drawn boards have the lights, switches and buttons BitFlow builds for");
 }

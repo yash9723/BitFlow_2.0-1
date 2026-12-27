@@ -118,10 +118,10 @@ export function makeKit(scene: THREE.Object3D, glowTex: THREE.Texture) {
   /** A small SMD LED: a lens that lights and a halo; returns its brightness setter. */
   const smdLed = (color: string, x: number, y: number, z: number, w: number, d: number, body?: THREE.ColorRepresentation) => {
     const col = new THREE.Color(color);
-    const mat = shines(std(body ?? col.clone().lerp(new THREE.Color("#d9d3c0"), 0.55).multiplyScalar(0.6), { emissive: col, emissiveIntensity: 0, roughness: 0.3 })), light: Lamp = { at: new THREE.Vector3(x, y + w * 0.9, z), colour: col, level: 0, size: Math.min(w * d, 0.0075) }; lamps.push(light);
+    const off = body ? new THREE.Color(body) : col.clone().lerp(new THREE.Color("#d9d3c0"), 0.55).multiplyScalar(0.6), mat = shines(std(off, { emissive: col, emissiveIntensity: 0, roughness: 0.3 })), light: Lamp = { at: new THREE.Vector3(x, y + w * 0.9, z), colour: col, level: 0, size: Math.min(w * d, 0.0075) }; lamps.push(light);
     add(new THREE.BoxGeometry(w, w * 0.45, d), mat, x, y + w * 0.22, z);
     const halo = fake(glow(col, x, y + w, z, w * 7)), pool = fake(spill(col, x, y + 0.006, z, w * 9));
-    return (b: number) => { light.level = b; mat.emissiveIntensity = b * (body ? 1 : 1.8); halo.material.opacity = b * 0.6; pool.material.opacity = b * 0.5; };
+    return (b: number) => { light.level = b; mat.emissiveIntensity = b * 1.1; mat.color.copy(off).multiplyScalar(1 - 0.75 * b); halo.material.opacity = b * 0.6; pool.material.opacity = b * 0.5; };
   };
   /** A round LED standing on the board, `r` across; returns a setter for its colour's red, green and blue (0–1). */
   const lamp = (body: THREE.ColorRepresentation, x: number, z: number, r: number) => {

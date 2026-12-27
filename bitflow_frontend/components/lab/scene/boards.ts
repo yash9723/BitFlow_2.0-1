@@ -123,24 +123,26 @@ export async function loadModel(kit: Kit, id: string, def: (typeof VIEWS)[number
   const w = box.max.x - box.min.x, d = box.max.z - box.min.z, turn = d > w * 1.15;
   const s = WIDTH / Math.max(w, d), cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
   model.scale.setScalar(s);
-  model.position.set(-cx * s, -box.min.y * s, -cz * s);
+  // Fomu has all its parts, and its light, on what its file calls the back: turned over about its length, back becomes front.
+  const over = def.flip ? -1 : 1; if (def.flip) model.rotation.x = Math.PI;
+  model.position.set(-cx * s, (def.flip ? box.max.y : -box.min.y) * s, -cz * s * over);
   const holder = new THREE.Group();
   holder.add(model);
   if (turn) holder.rotation.y = Math.PI / 2;   // (x, z) → (z, -x)
   scene.add(holder);
   const pos = ([x, z]: [number, number]): [number, number] => {
-    const dx = (x - cx) * s, dz = (z - cz) * s;
+    const dx = (x - cx) * s, dz = (z - cz) * s * over;
     return turn ? [dz, -dx] : [dx, dz];
   };
-  const board = (0.0016 - box.min.y) * s;   // top of the 1.6 mm board (the model was lifted by -min.y: parts hang below it)
+  const board = (def.flip ? box.max.y : 0.0016 - box.min.y) * s;   // top of the 1.6 mm board (the model was lifted by -min.y: parts hang below it)
   const mm = s / 1000;
   const p = noParts();
   p.leds = parts.leds.map((xz, i) => { const [x, z] = pos(xz); return smdLed(def.ledColors?.[i] ?? GREEN, x, board, z, 2 * mm, 1.25 * mm); });
   if (parts.rgb) {
     const [x, z] = pos(parts.rgb);
     const halo = glow("#ffffff", x, board + 2 * mm, z, 14 * mm);
-    const lens = shines(std("#8f8b80", { emissive: new THREE.Color(0, 0, 0), emissiveIntensity: 1.5, roughness: 0.3 })), light = { at: new THREE.Vector3(x, board + 1.6 * mm, z), colour: new THREE.Color(1, 1, 1), level: 0, size: Math.min(2.2 * mm * mm, 0.03) }; lamps.push(light); halo.userData.halo = true;
-    add(new THREE.BoxGeometry(1.1 * mm, 0.6 * mm, 1.1 * mm), lens, x, board + 0.35 * mm, z);
+    const lens = shines(std("#8f8b80", { emissive: new THREE.Color(0, 0, 0), emissiveIntensity: 1.5, roughness: 0.3 })), light = { at: new THREE.Vector3(x, board + 1.6 * mm, z), colour: new THREE.Color(1, 1, 1), level: 0, size: Math.min(2.2 * mm * mm, 0.11) }; lamps.push(light); halo.userData.halo = true;
+    add(new THREE.BoxGeometry(1.1 * mm, 0.42 * mm, 1.1 * mm), lens, x, board + 0.24 * mm, z);
     p.rgb = (r, g, b) => { light.level = Math.max(r, g, b); if (light.level) light.colour.setRGB(r / light.level, g / light.level, b / light.level); lens.emissive.setRGB(r, g, b); halo.material.color.setRGB(r, g, b); halo.material.opacity = Math.max(r, g, b) * 0.9; };
   }
   p.buttons = parts.buttons.map((xz, i) => {
@@ -156,10 +158,10 @@ export async function loadModel(kit: Kit, id: string, def: (typeof VIEWS)[number
     return (on: boolean) => { lit.material.opacity = on ? 0.8 : 0; };
   });
   if (def.adds) {   // what the design file has no shape for, where the design file puts it
-    const q = partsOf({ ...kit, scene: holder }, mm, (x) => (x / 1000 - cx) * s, (y) => (y / 1000 - cz) * s, board);
-    for (const [kind, x, y, turn = 0] of def.adds) {
+    const q = partsOf({ ...kit, scene: holder }, mm, (x) => (x / 1000 - cx) * s, (y) => (y / 1000 - cz) * s * over, board);
+    for (const [kind, x, y, turn = 0, w = 3.2, d = 2.5, label = ""] of def.adds) {
       if (kind === "button") { const b = q.tab(x, y, ...(turn ? [3.2, 4.2] : [4.2, 3.2]) as [number, number], "#1b1c1f"), i = p.buttons.length ? 0 : -1; if (i === 0) p.buttons[0] = b.press; }
-      else if (kind === "crystal") q.crystal(x, y, 3.2, 2.5); else if (kind === "oscillator") q.crystal(x, y, 7, 5);
+      else if (kind === "crystal") q.crystal(x, y, w, d); else if (kind === "chip") q.qfn(x, y, w, [label], 2, d); else if (kind === "oscillator") q.crystal(x, y, 7, 5);
       else if (kind === "sdram") q.so(x, y, 22.2, 10.16, 27, ["ISSI", "IS42S16160G", "SDRAM"], turn, 0.8);
       else if (kind === "dip") p.switches = q.dip(x, y, 4); else q[kind](x, y, turn);
     }

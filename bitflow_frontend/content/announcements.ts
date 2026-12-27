@@ -19,7 +19,7 @@ export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
 - **Look closely:** every board has its own colour, its real chips and connectors, and copper you can see under the lacquer. Turn it round and zoom in
 - **Pick one from the pictures** on the Board Lab page, or change boards while your design is running
 
-One correction: on the Tang Nano 9K, BitFlow had the names of the two buttons the wrong way round. S1 is pin 4 and S2 is pin 3.`,
+One correction: on the Tang Nano 9K, BitFlow had the names of the two buttons the wrong way round. S1 is pin 4 and S2 is pin 3. On boards made before October 2022, the printing itself is the other way round.`,
   },
   {
     id: "three-more-analog-circuits",
