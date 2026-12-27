@@ -75,7 +75,9 @@ int main(void) {
   while (1) {
     // Somewhere between 1 and 4 seconds, different every time.
     luck = luck * 1103515245 + 12345 + TIME;
-    unsigned start = TIME, pause = TICKS_PER_SECOND + (luck >> 8) % (3 * TICKS_PER_SECOND);
+    unsigned pause = TICKS_PER_SECOND;
+    pause += (luck >> 8) % (3 * TICKS_PER_SECOND);
+    unsigned start = TIME;
     bool early = false;
 
     LEDS = 0;

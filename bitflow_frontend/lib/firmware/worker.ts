@@ -59,7 +59,5 @@ self.onmessage = ({ data: m }: MessageEvent<ToWorker>) => {
   }
   else if (m.t === "reset") { restart(); if (built) { state = "running"; speed = 1; frame(); } }
   else if (m.t === "buttons") { held = m.held; board?.happen({ button: held }); }
-  else if (m.t === "type") for (const b of m.bytes) typed.push(b);
+  else if (m.t === "type") board?.type(m.bytes);
 };
-// The line from outside brings one byte at a time, no faster than the board's own.
-const typed: number[] = []; setInterval(() => { if (state === "running" && board && typed.length) board.happen({ receive: typed.shift()! }); }, 12);

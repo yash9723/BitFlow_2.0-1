@@ -22,6 +22,8 @@ export const REG = { leds: 0, buttons: 1, uartData: 2, uartStatus: 3, time: 4, t
 export const TICKS = 50_000;
 /** Clock ticks one byte takes on the serial line. */
 export const BYTE_TICKS = 40;
+/** Between two typed bytes: 83 a second, faster than anyone types and slow enough for a program that answers each one. */
+export const TYPED_TICKS = 600;
 
 /** jal tp, to: what the board puts on the bus. */
 export function jumpFrom(pc: number, to = VECTOR): number { const d = to - pc; return ((((d >>> 20) & 1) << 31) | (((d >>> 1) & 0x3ff) << 21) | (((d >>> 11) & 1) << 20) | (((d >>> 12) & 0xff) << 12) | (4 << 7) | 0x6f) >>> 0; }
@@ -91,7 +93,10 @@ export class Board implements Bus {
   /** How much of the time since the last call each LED was lit, 0 to 1: one that flickers fast enough looks dim. */
   glow(): number[] { this.light(); const all = this.time - this.litFrom, g = Array.from(this.lit, (t, i) => (all ? t / all : (this.leds >> i) & 1)); this.lit.fill(0); this.litFrom = this.time; return g; }
   /** Something from outside, now. */
-  happen(e: { button: number } | { receive: number }) { this.queue.push({ at: this.time, ...e } as Event); }
+  happen(e: { button: number } | { receive: number }, at = this.time) { let i = this.queue.length; while (i && this.queue[i - 1].at > at) i--; this.queue.splice(i, 0, { at, ...e } as Event); }
+  /** Someone types: one byte at a time on the board's own clock, however fast or in what bursts it's being run. */
+  type(bytes: readonly number[]) { for (const receive of bytes) { this.typedTo = Math.max(this.time, this.typedTo + TYPED_TICKS); this.happen({ receive }, this.typedTo); } }
+  private typedTo = -TYPED_TICKS;
   /** One instruction, and one tick for the devices. */
   step() {
     this.inject = this.open && (this.pending & this.enable) !== 0; if (this.inject) { this.open = false; this.interrupts++; }

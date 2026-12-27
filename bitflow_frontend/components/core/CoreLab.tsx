@@ -11,6 +11,7 @@ import Link from "next/link";
 import Die from "@/components/core/Die";
 import Screen, { type ScreenHandle } from "@/components/core/Screen";
 import { BUTTON, CPU_SLUG, PARTS, type Fault } from "@/lib/core/machine";
+import { cached, keep } from "@/lib/core/netcache";
 import { PROGRAMS } from "@/lib/core/programs";
 import type { FromWorker, Hardware, Inside, ToWorker } from "@/lib/core/worker";
 import type { BoardNetlist } from "@/lib/gate-sim";
@@ -44,20 +45,6 @@ function count(name: "core-play" | "core-own-part" | "core-own-cpu") {
   if (counted.has(name)) return;
   counted.add(name);
   navigator.sendBeacon?.(`/api/core/event?name=${name}`);
-}
-
-/** Netlists kept by the code they came from, so a changed solution is synthesised again. */
-async function cacheKey(code: string): Promise<string | null> {
-  if (!("caches" in window) || !crypto.subtle) return null;
-  const sum = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
-  return `/core-netlist/${[...new Uint8Array(sum)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
-}
-const CACHE = "bitflow-core-1";
-async function cached(code: string): Promise<BoardNetlist | null> {
-  try { const key = await cacheKey(code); return key ? (await (await caches.open(CACHE)).match(key))?.json() ?? null : null; } catch { return null; }
-}
-async function keep(code: string, net: BoardNetlist) {
-  try { const key = await cacheKey(code); if (key) await (await caches.open(CACHE)).put(key, new Response(JSON.stringify(net))); } catch { /* full or off: build it again next time */ }
 }
 
 export default function CoreLab() {
