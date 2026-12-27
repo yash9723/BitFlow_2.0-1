@@ -230,6 +230,7 @@ export default function CoreLab() {
             {mine && nextStep && (
               <Link href={`/problems/${nextStep.slug}`} className={mine.signedIn && !parts.length ? go : btn}>{parts.length ? `Next: build the ${LABEL[nextStep.name]}` : `Build the ${LABEL[nextStep.name]}`}</Link>
             )}
+            {have.includes("cpu") && <Link href="/firmware" className={btn}>Run your own C on it</Link>}
             {(whole || have.includes("cpu")) && <Link href="/core/league" className={whole ? go : btn}>Enter it in the Core League</Link>}
             {mine?.signedIn && !nextStep && !have.includes("cpu") && <Link href={`/problems/${CPU_SLUG}`} className={btn}>Finish the CPU</Link>}
           </div>

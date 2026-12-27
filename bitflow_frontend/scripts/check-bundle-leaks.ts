@@ -24,6 +24,7 @@ const PATTERNS: [string, RegExp][] = [
   ["Board Lab reference solution", /lab-solution/],
   ["Verilog for a part of the RISC-V CPU (/core runs only the learner's own)", /\bmodule\s+rv_(alu|regfile|immgen|branch|cpu)\b/],
   ["BitFlow Bench's tasks or grader (server only, even encrypted)", new RegExp(`module bench_(tb|gold)|${benchFile.data.slice(0, 40).replace(/[+/]/g, "\\$&")}`)],
+  ["how a task of /firmware is judged", /Some bounces were counted|has to go on first\./],
   ["server-only Prisma client", /PrismaClient/],
   ["source map reference", /sourceMappingURL=/],
   ["private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],

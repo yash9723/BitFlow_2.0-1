@@ -7,7 +7,7 @@ const seen = async (request: APIRequestContext, path: string) => {
 };
 const PAGES: Record<string, RegExp> = {
   "/": /opengraph-image/, "/problems": /opengraph-image$/, "/studio": /opengraph-image$/, "/chip": /share\/chip$/, "/chip/how": /share\/chip$/, "/chip?tile=house-scanner": /share\/tile\/house-scanner$/, "/sumo": /share\/sumo\//,
-  "/sumo/watch/house-quicksilver/house-bulldozer": /share\/sumo\/house-quicksilver\/house-bulldozer$/, "/core": /share\/core$/, "/live": /share\/live$/, "/famous-bugs": /share\/famous-bugs$/, "/catch": /share\/catch$/, "/fab": /share\/fab$/, "/famous-bugs/pentium-division": /share\/famous-bugs\/pentium-division$/, "/famous-bugs/wire-telescope": /share\/famous-bugs\/wire-telescope$/, "/core/race/house-single/house-pipeline": /share\/race\/house-single\/house-pipeline$/, "/wave": /share\/wave$/, "/wave/1": /share\/wave\/1$/, "/lab/bench": /bench-share\.jpg$/,
+  "/sumo/watch/house-quicksilver/house-bulldozer": /share\/sumo\/house-quicksilver\/house-bulldozer$/, "/core": /share\/core$/, "/live": /share\/live$/, "/famous-bugs": /share\/famous-bugs$/, "/catch": /share\/catch$/, "/fab": /share\/fab$/, "/firmware": /share\/firmware$/, "/famous-bugs/pentium-division": /share\/famous-bugs\/pentium-division$/, "/famous-bugs/wire-telescope": /share\/famous-bugs\/wire-telescope$/, "/core/race/house-single/house-pipeline": /share\/race\/house-single\/house-pipeline$/, "/wave": /share\/wave$/, "/wave/1": /share\/wave\/1$/, "/lab/bench": /bench-share\.jpg$/,
 };
 
 test("every shared page has a picture of its own thing", async ({ request }) => {

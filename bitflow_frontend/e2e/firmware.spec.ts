@@ -1,0 +1,47 @@
+/**
+ * e2e/firmware.spec.ts — C on the CPU you built (/firmware). A visitor runs the ready-made programs, types to one, presses a button of another, stops it and goes on by a line, but can't
+ * compile. A learner's mistake is shown on its line, a wrong answer is told what the board did, the right one earns XP once; on their own CPU (wrong on purpose here) the first wrong
+ * step is named. No page holds how a task is judged. (No "networkidle": Playwright never counts a page with a running worker as idle.)
+ */
+import { execSync } from "node:child_process";
+import path from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+
+const remote = !!process.env.E2E_BASE_URL && !/127\.0\.0\.1|localhost/.test(process.env.E2E_BASE_URL), base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3100";
+const setup = () => (JSON.parse(execSync(`npx tsx e2e/firmware-setup.ts ${Date.now().toString(36)}`, { cwd: path.resolve(__dirname, ".."), env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL ?? "file:./e2e.db" } }).toString().trim().split("\n").pop()!) as { token: string }).token;
+const quiet = (page: Page) => page.addInitScript(() => { try { localStorage.setItem("bitflow_analytics_consent", "denied"); } catch { /* none */ } });
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true }), log = (page: Page) => page.getByRole("log", { name: "What the board sends" }), leds = (page: Page) => page.getByRole("img", { name: /^(LEDs on: |All LEDs off)/ });
+
+test("firmware: a visitor runs the programs, types to one and steps through it", async ({ page }) => {
+  await quiet(page); const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/firmware"); await expect(log(page)).toContainText("Look at the LEDs.", { timeout: 30_000 }); await expect(leds(page)).toHaveAccessibleName(/LEDs on: \d/);
+  await button(page, "Type to it").click(); await expect(log(page)).toContainText("Type something and press Enter."); await page.getByRole("textbox", { name: "Send to the board" }).fill("hello, board"); await button(page, "Send").click(); await expect(log(page)).toContainText("HELLO, BOARD");
+  await button(page, "Pause").click(); await expect(page.getByText(/^Paused/)).toBeVisible(); const where = page.getByText(/^Paused at line \d+$/); await button(page, "Next line").click(); await expect(where).toBeVisible(); const was = await where.innerText(); await button(page, "Next line").click(); await expect(where).not.toHaveText(was);
+  await button(page, "Go on").click(); await expect(page.getByText(/^Running/)).toBeVisible();
+  await button(page, "How fast are you?").click(); await expect(leds(page)).toHaveAccessibleName("LEDs on: 0, 1, 2, 3, 4, 5, 6, 7", { timeout: 30_000 }); await button(page, "Button 1, F2").focus(); await page.keyboard.down("Space"); await expect(log(page)).toContainText(/\d+ ms\. Best: \d+ ms\./); await page.keyboard.up("Space");
+  await expect(page.getByRole("textbox", { name: "Your C" })).toHaveAttribute("readonly", ""); await expect(page.getByRole("link", { name: "Sign in", exact: true }).last()).toHaveAttribute("href", /\/login\?next=%2Ffirmware/); expect(errors).toEqual([]);
+});
+
+test("firmware: a visitor can read a task but not compile, and no page says how it's judged", async ({ page, request }) => {
+  await quiet(page); await page.goto("/firmware"); const seen: string[] = []; page.on("response", async (r) => { if (/_next|firmware/.test(r.url())) seen.push(await r.text().catch(() => "")); });
+  await page.getByRole("link", { name: /Buttons bounce/ }).click(); await expect(page.getByRole("heading", { level: 1, name: "Buttons bounce" })).toBeVisible(); await expect(button(page, "Compile and run")).toBeDisabled(); await expect(button(page, "Check my answer")).toHaveCount(0);
+  await button(page, "Give me a hint").click(); await expect(page.getByText(/Counting every change from 0 to 1/)).toBeVisible(); expect(seen.length).toBeGreaterThan(0); for (const s of [...seen, await page.content()]) expect(s.includes("Some bounces were counted")).toBe(false);
+  for (const [path, data] of [["build", { source: "int main(void){}" }], ["check", { id: "blink", source: "int main(void){}" }]] as const) expect((await request.post(`${base}/api/firmware/${path}`, { data })).status()).toBe(401);
+});
+
+test("firmware: a learner's mistake, wrong answer and right answer, and their own CPU", async ({ page, context }) => {
+  test.skip(remote, "needs the e2e database to give a learner a CPU"); test.setTimeout(240_000); await quiet(page);
+  await context.addCookies([{ name: "bitflow_session", value: setup(), url: base }]); await page.goto("/firmware/light"); const code = page.getByRole("textbox", { name: "Your C" }), c = (line: string) => code.fill(`#include "board.h"\n\nint main(void) {\n  ${line}\n  while (1) {}\n}\n`);
+  await expect(code).toHaveValue(/LED 3 on, all the others off/); await expect(code).not.toHaveAttribute("readonly", "");
+  await c("LEDS = 8"); await button(page, "Compile and run").click(); await expect(page.getByRole("alert").filter({ hasText: /Line 4|expected/ })).toBeVisible({ timeout: 30_000 });
+  await c("LEDS = 3;"); await code.press("Control+Enter"); await expect(leds(page)).toHaveAccessibleName("LEDs on: 0, 1", { timeout: 30_000 }); await button(page, "Check my answer").click(); await expect(page.getByText("Not yet")).toBeVisible({ timeout: 30_000 }); await expect(page.getByText(/The LEDs show 0b00000011/)).toBeVisible();
+  await c("LEDS = 1 << 3;"); await button(page, "Check my answer").click(); await expect(page.getByText("That's it")).toBeVisible({ timeout: 30_000 }); await expect(page.getByText("+15 XP")).toBeVisible();
+  await button(page, "Check my answer").click(); await expect(page.getByText("That's it")).toBeVisible({ timeout: 30_000 }); await expect(page.getByText("+15 XP")).toHaveCount(0);
+  await page.goto("/firmware"); await expect(page.getByRole("link", { name: /Light one LED/ })).toContainText("Solved");
+  await button(page, "The one you built").click(); await expect(page.getByText(/Every instruction goes through the \d+ gates of your CPU/)).toBeVisible({ timeout: 150_000 }); await expect(page.getByRole("alert").filter({ hasText: /^Your CPU got .+ wrong: / })).toBeVisible();
+  await button(page, "Ours, in software").click(); await expect(log(page)).toContainText("Look at the LEDs."); await expect(page.getByText(/^Your CPU got/)).toHaveCount(0);
+});
+
+test("firmware: a phone shows it all without scrolling sideways", async ({ page }) => {
+  await quiet(page); await page.setViewportSize({ width: 390, height: 844 }); for (const p of ["/firmware", "/firmware/light", "/firmware/bounce"]) { await page.goto(p); await expect(button(page, "Reset the board")).toBeVisible(); expect(await page.evaluate(() => document.documentElement.scrollWidth), p).toBeLessThanOrEqual(390); }
+});

@@ -170,7 +170,11 @@ jobs:
       - run: npm run check-leaks
 
   e2e:
-    name: End-to-end smoke tests (Playwright)
+    name: End-to-end smoke tests (Playwright, ${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [guide, pages]      # the user guide's tasks take as long as everything else together
     runs-on: ubuntu-latest
     timeout-minutes: 60      # about 35 when all is well; a run that hung on 2026-12-25 would have gone on for six hours
     defaults:
@@ -213,13 +217,14 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
+          if [ "${{ matrix.part }}" = pages ]; then npx playwright test $(ls *.spec.ts | grep -v '^guide'); exit; fi
           # The user guide: only the chapters this change could affect. All of them are run by hand before a release.
           if git rev-parse -q --verify HEAD^2 > /dev/null; then export GUIDE_CHAPTERS="$(git diff --name-only HEAD^1 HEAD | (cd .. && npx tsx e2e/guide-chapters.ts))"; fi
           echo "guide chapters: ${GUIDE_CHAPTERS:-all}"
-          npx playwright test
+          npx playwright test guide.spec.ts
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: bitflow_frontend/e2e/playwright-report
           retention-days: 7

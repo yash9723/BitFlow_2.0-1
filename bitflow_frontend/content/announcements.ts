@@ -9,6 +9,21 @@ import type { AnnouncementPost } from "../lib/announcements";
 
 export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
+    id: "c-on-your-own-cpu",
+    kind: "feature",
+    publishedAt: "2027-01-05T00:00:00Z",
+    title: "Write C for the CPU you built",
+    body: `There's a new page: bitflowvlsi.com/firmware
+
+It's a small computer with eight LEDs, six buttons and a serial line. Write C, press Compile and run, and watch the board do it. You can stop it and go on line by line.
+
+- **Try it first.** Three programs are ready to run without an account
+- **Eight tasks**, from lighting one LED to ignoring a button that bounces. Your program is judged by what the board does. Each gives 15 to 40 XP
+- **Use your own CPU.** If you've finished the RISC-V steps, the same program runs on the gates you designed, and every answer is checked. If your CPU gets one wrong, the page says which
+
+The compiler is GCC. That CPU can't load single bytes and has never heard of interrupts, and C needs both. The page explains the two old tricks that make it work.`,
+  },
+  {
     id: "your-own-fab",
     kind: "feature",
     publishedAt: "2026-12-27T11:33:00Z",

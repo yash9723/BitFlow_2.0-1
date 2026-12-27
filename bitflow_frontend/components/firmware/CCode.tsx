@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import type { Message } from "@/lib/firmware/image";
 
 const WORDS = /(\/\/.*|\/\*.*?\*\/)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|^(\s*#\s*\w+.*)|\b(int|unsigned|signed|char|short|long|float|double|void|bool|const|volatile|static|struct|union|enum|typedef|return|if|else|while|for|do|switch|case|default|break|continue|sizeof|true|false|u?int(?:8|16|32|64)_t|size_t)\b|\b([A-Z][A-Z0-9_]{2,})\b|(\b0[xb][0-9a-fA-F]+[uU]?|\b\d+(?:\.\d+)?[uUfL]*\b)/g;
-const LOOK = ["", "text-ghost", "text-[#e6b673]", "text-[#c792ea]", "text-info", "text-phosphor", "text-warn"];
+const LOOK = ["", "text-ghost", "text-warn", "text-info", "text-info", "text-phosphor", "text-warn"];
 function colour(line: string) { const out: React.ReactNode[] = []; let at = 0; for (const m of line.matchAll(WORDS)) { if (m.index! > at) out.push(line.slice(at, m.index)); out.push(<span key={m.index} className={LOOK[m.slice(1).findIndex((x) => x !== undefined) + 1]}>{m[0]}</span>); at = m.index! + m[0].length; } out.push(line.slice(at)); return out; }
 
 export default function CCode({ code, onChange, readOnly, messages, line, onRun }: { code: string; onChange: (code: string) => void; readOnly: boolean; messages: readonly Message[]; /** Where the CPU is, from 1; 0 for nowhere. */ line: number; onRun: () => void }) {

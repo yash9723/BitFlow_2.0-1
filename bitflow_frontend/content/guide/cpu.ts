@@ -99,6 +99,37 @@ const chapter: Chapter = {
         { q: "My place changed, and nobody entered anything.", a: "A season has eight programs, and one more of them counts each week. Your processor was already timed on all eight, so the boards move by themselves every Monday." },
       ],
     },
+    {
+      id: "run-c", title: "Run C on a small computer", page: "/firmware", who: "visitor", words: "firmware embedded c program led button serial uart interrupt microcontroller arduino board",
+      why: "Firmware is the software closest to a chip: it switches pins and listens to buttons. This board shows what each line of it does.",
+      steps: [
+        { say: "A program is already running. It switches eight LEDs so fast that some look dimmer than others. The row at the bottom shows which are on.", at: { role: "img", name: "LEDs on" }, shot: true, wide: 1150, tall: 640 },
+        { say: "Press **Type to it** for another program. This one waits for letters.", at: { role: "button", name: "Type to it" }, do: "click", see: { text: "Type something and press Enter." } },
+        { say: "Type something here.", at: { role: "textbox", name: "Send to the board" }, do: { fill: "hello" } },
+        { say: "Press **Send**. Each letter interrupts the program, and comes back as a capital.", at: { role: "button", name: "Send", exact: true }, do: "click", see: { text: "HELLO" }, shot: "after" },
+        { say: "Press **Pause**. The board stops between two instructions.", at: { role: "button", name: "Pause", exact: true }, do: "click", see: { role: "button", name: "Go on", exact: true } },
+        { say: "Press **Next line** to run a little further. The line it's at is marked in the C.", at: { role: "button", name: "Next line", exact: true }, do: "click", see: { text: "Paused at line" }, shot: "after", wide: 1150, tall: 640 },
+        { say: "Press **Go on** to let it run.", at: { role: "button", name: "Go on", exact: true }, do: "click", see: { role: "button", name: "Pause", exact: true } },
+      ],
+      trouble: [
+        { q: "I can't change the program.", a: "You need an account for that, because our server does the compiling. The three programs on the page run without one." },
+        { q: "It says it runs at less than its full speed.", a: "Your device can't keep up, most likely because the program runs on your own CPU's gates. It still does the same things, only slower." },
+      ],
+    },
+    {
+      id: "first-firmware", title: "Write your first firmware", page: "/firmware/light", who: "learner", server: true, words: "c task led register bit shift compile error gcc check answer xp embedded",
+      why: "The first task is one line long. The other seven go on from there.",
+      steps: [
+        { say: "Write your C here. Task 1 asks for one LED, and `LEDS` is the word that switches them. Each of its lowest eight bits is one LED.", at: { role: "textbox", name: "Your C" }, do: "code" },
+        { say: "Press **Compile and run**. The compiler is GCC. If something's wrong, its message appears below and the line turns red.", at: { role: "button", name: "Compile and run" }, do: "click", see: { role: "button", name: "Run it again" } },
+        { say: "Look at the row of LEDs: is the right one on?", at: { role: "img", name: "LEDs on" }, shot: true, wide: 1150, tall: 640 },
+        { say: "Press **Check my answer**. Your program runs again on our server, and only what the board does counts.", at: { role: "button", name: "Check my answer" }, do: "click", see: { text: "That's it" }, shot: "after" },
+      ],
+      trouble: [
+        { q: "It works on the page, but the check says no.", a: "The check presses buttons at other moments and watches for longer than you did. It tells you what it saw." },
+        { q: "How do I run this on my own CPU?", a: "Finish step 6 of the RISC-V track. Then **The one you built** appears under the board. Your program runs on your gates, and the page names the first thing your CPU gets wrong." },
+      ],
+    },
   ],
 };
 export default chapter;

@@ -38,7 +38,7 @@ export default function FirmwareLab({ signedIn, examples, task }: Props) {
     const w = new Worker(new URL("../../lib/firmware/worker.ts", import.meta.url), { type: "module" }); worker.current = w; let shown = 0;
     w.onmessage = ({ data: m }: MessageEvent<FromWorker>) => {
       if (m.t === "frame") {
-        const bright = m.leds.map((v) => v ** 0.7); board.current?.update({ leds: bright }); bright.forEach((v, i) => { const d = dots.current?.children[7 - i]?.firstElementChild as HTMLElement | null | undefined; if (d) d.style.opacity = v.toFixed(2); }); if (m.text) setText((t) => (t + m.text).slice(-MOST_TEXT));
+        const bright = m.leds.map((v) => v ** 0.7); board.current?.update({ leds: bright }); bright.forEach((v, i) => { const d = dots.current?.children[7 - i]?.firstElementChild as HTMLElement | null | undefined; if (d) d.style.opacity = (0.15 + 0.85 * v).toFixed(2); }); if (m.text) setText((t) => (t + m.text).slice(-MOST_TEXT));
         const now = performance.now(); if (now - shown > 120 || m.state !== "running") { shown = now; setLive({ on: m.leds.map((v, i) => (v > 0.02 ? i : -1)).filter((i) => i >= 0).join(", "), state: m.state, time: m.time, speed: m.speed, interrupts: m.interrupts, lost: m.lost, line: m.line, why: m.why }); }
       } else if (m.t === "fault") setFault(m); else { setOwn(false); setError(`Your CPU can't run here. ${m.why}`); }
     };
@@ -69,9 +69,11 @@ export default function FirmwareLab({ signedIn, examples, task }: Props) {
   const status = !built ? "Nothing on the board yet" : state === "ended" ? "The program has ended" : state === "crashed" ? "Stopped" : state === "paused" ? (live.line ? `Paused at line ${live.line}` : "Paused, outside your code") : live.speed < 0.93 ? `Running at ${Math.round(live.speed * 100)}% of its speed` : "Running";
   return (
     <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
+      {examples && <div className="-mb-2 flex flex-wrap items-center gap-x-6 gap-y-3 max-lg:order-first lg:col-span-2">
+        <div role="group" aria-label="Programs" className="flex flex-wrap gap-2">{examples.map((e, i) => <button key={e.id} type="button" aria-pressed={i === pick} className={BUTTON} onClick={() => setPick(i)}>{e.name}</button>)}</div>
+        <p className="min-w-[min(100%,30ch)] max-w-[90ch] flex-1 text-body text-pretty text-pale">{example!.about}</p>
+      </div>}
       <section aria-label="The program" className="flex min-w-0 flex-col">
-        {examples && <div role="group" aria-label="Programs" className="mb-3 flex flex-wrap gap-2">{examples.map((e, i) => <button key={e.id} type="button" aria-pressed={i === pick} className={BUTTON} onClick={() => setPick(i)}>{e.name}</button>)}</div>}
-        {example && <p className="mb-4 max-w-[62ch] text-body text-pretty text-pale">{example.about}</p>}
         <div className="h-[440px] lg:h-auto lg:min-h-[560px] lg:flex-1"><CCode code={code} onChange={change} readOnly={!signedIn} messages={messages} line={state === "paused" && !stale && built ? live.line : 0} onRun={run} /></div>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <button type="button" className={GO} disabled={!!busy || (!built && !signedIn)} onClick={run}>{busy === "build" ? "Compiling…" : built && !stale ? "Run it again" : "Compile and run"}</button>
@@ -88,13 +90,13 @@ export default function FirmwareLab({ signedIn, examples, task }: Props) {
         {task && <div className="mt-2">{task.hints.slice(0, hints).map((h, i) => <p key={i} className="mt-2 max-w-[62ch] text-body text-pretty text-pale"><span className="text-ghost">Hint {i + 1}. </span><Rich text={h} /></p>)}{hints < task.hints.length && <button type="button" onClick={() => setHints(hints + 1)} className={`mt-3 text-small text-pale underline decoration-rim underline-offset-4 hover:text-bright ${FOCUS}`}>{hints ? "Another hint" : "Give me a hint"}</button>}</div>}
       </section>
 
-      <section aria-label="The board" className="min-w-0">
+      <section aria-label="The board" className={`min-w-0 ${examples ? "max-lg:order-first" : ""}`}>
         <div className="relative overflow-hidden rounded-2xl bg-[#0a0d0c]">
           <div className="aspect-[4/3] w-full sm:aspect-[16/10]"><Board3D handle={board} view="ulx3s" send={noop} onButton={press} onSwitch={noop} /></div>
           <p role="status" className="absolute left-4 top-3.5 flex items-center gap-2 text-small text-[#c0c6d8]"><span aria-hidden className={`h-2 w-2 rounded-full ${state === "running" && built ? "bg-[#00e87a]" : state === "crashed" ? "bg-[#ff5c5c]" : "bg-[#5b6478]"}`} />{status}</p>
-          <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center gap-1.5 bg-gradient-to-t from-[#0a0d0c] to-transparent px-4 pb-3.5 pt-8">
+          <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3.5 pt-3 sm:absolute sm:inset-x-0 sm:bottom-0 sm:bg-gradient-to-t sm:from-[#0a0d0c] sm:to-transparent sm:pt-8">
             {KEYS.map((k, i) => <button key={k} type="button" aria-label={NAMES[i]} aria-pressed={!!(held & (1 << i))} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); press(i, true); }} onPointerUp={() => press(i, false)} onPointerCancel={() => press(i, false)} onKeyDown={(e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); press(i, true); } }} onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") press(i, false); }} onBlur={() => press(i, false)} className="h-9 min-w-9 touch-none rounded-md border border-white/15 bg-black/40 px-2.5 text-small text-[#e8ebf5] transition-colors hover:border-white/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#00e87a] aria-pressed:border-[#00e87a] aria-pressed:bg-[#00e87a]/20">{k}</button>)}
-            <div ref={dots} role="img" aria-label={live.on ? `LEDs on: ${live.on}` : "All LEDs off"} className="ml-auto flex gap-1.5">{[7, 6, 5, 4, 3, 2, 1, 0].map((i) => <span key={i} className="relative grid h-9 w-6 place-items-center overflow-hidden rounded-md border border-white/15 bg-black/40 font-mono text-[13px] text-[#c0c6d8]"><span className="absolute inset-0 bg-[#ffc24a] opacity-0" /><span className="relative mix-blend-difference">{i}</span></span>)}</div>
+            <div ref={dots} role="img" aria-label={live.on ? `LEDs on: ${live.on}` : "All LEDs off"} className="flex gap-1 rounded-md border border-white/15 bg-black/40 px-2 py-1 sm:ml-auto">{[7, 6, 5, 4, 3, 2, 1, 0].map((i) => <span key={i} className="flex w-4 flex-col items-center gap-0.5"><span className="mt-0.5 h-2.5 w-2.5 rounded-full bg-[#ffc24a] opacity-15" /><span className="font-mono text-[11px] leading-none text-[#c0c6d8]">{i}</span></span>)}</div>
           </div>
         </div>
         {live.why && state === "crashed" && <p role="alert" className="mt-4 text-body text-pretty text-danger">{live.why}</p>}

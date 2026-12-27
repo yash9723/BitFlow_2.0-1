@@ -1,4 +1,4 @@
-/** An entry for the Core League with the right ports that does nothing, to see how one is refused (see e2e/guide.spec.ts). */
+/** An entry for the Core League with the right ports that does nothing, to see how one is refused, and the answer to the first task of /firmware (see e2e/guide.spec.ts). */
 export default { "enter-the-league.3": ["", `module rv_cpu (
   input         clk, rst,
   output [31:0] imem_addr,  input [31:0] imem_data,
@@ -7,4 +7,10 @@ export default { "enter-the-league.3": ["", `module rv_cpu (
 );
   assign imem_addr = 0, dmem_addr = 0, dmem_wdata = 0, dmem_we = 0;
   assign wb_en = 0, wb_rd = 0, wb_data = 0;
-endmodule`] } as Record<string, [string, string]>;
+endmodule`], "first-firmware.0": ["", `#include "board.h"
+
+int main(void) {
+  LEDS = 1 << 3;
+  while (1) {}
+}
+`] } as Record<string, [string, string]>;
