@@ -5,15 +5,16 @@
  */
 import { useEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { TICKS } from "@/lib/firmware/board";
+import type { State } from "@/lib/firmware/worker";
 
-export interface PinsHandle { /** What happened since the last time: changes of the LEDs, bytes sent, and the board's clock. */ add(edges: [number, number][], bytes: [number, number][], time: number, running: boolean): void }
+export interface PinsHandle { /** What happened since the last time: changes of the LEDs, bytes sent, and the board's clock. */ add(edges: [number, number][], bytes: [number, number][], time: number, state: State): void }
 const COLOURS = ["255,92,78", "255,172,62", "64,226,126", "92,152,255"], SPANS = [["1 s", 1], ["100 ms", 0.1], ["10 ms", 0.01]] as const, ROW = 17, GAP = 4, WIRE = 26, HIGH = 8 * (ROW + GAP) + WIRE;
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export default function Pins({ handle, dots, lit }: { handle: MutableRefObject<PinsHandle | null>; dots: RefObject<HTMLDivElement>; /** The lit LEDs, in words. */ lit: string }) {
   const canvas = useRef<HTMLCanvasElement>(null), [span, setSpan] = useState(0), chosen = useRef(0), redraw = useRef(() => {}); chosen.current = span;
   useEffect(() => {
-    const c = canvas.current!, g = c.getContext("2d")!; let edges: [number, number][] = [[0, 0]], bytes: [number, number][] = [], now = 0, running = false, before = 0, seen = true;
+    const c = canvas.current!, g = c.getContext("2d")!; let edges: [number, number][] = [[0, 0]], bytes: [number, number][] = [], now = 0, clock = 0, running = false, before = 0, seen = true;
     const draw = () => {
       const w = c.clientWidth, dpr = Math.min(window.devicePixelRatio || 1, 2); if (!w || !seen) return; if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = HIGH * dpr; } g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, HIGH);
       const long = SPANS[chosen.current][1] * TICKS, close = chosen.current > 0; let t0 = now - long;
@@ -29,8 +30,9 @@ export default function Pins({ handle, dots, lit }: { handle: MutableRefObject<P
       }
       const y = 8 * (ROW + GAP) + 3; g.fillStyle = "rgba(160,190,210,.07)"; g.fillRect(0, y, w, WIRE - 6); g.font = "500 11px ui-monospace, monospace"; g.textBaseline = "middle"; let free = -9; for (const [t, v] of bytes) { const u = x(t); if (u < 0 || u > w) continue; g.fillStyle = "rgba(200,214,232,.85)"; g.fillRect(u, y, 1.4, WIRE - 6); if (u >= free) { g.fillText(v > 32 && v < 127 ? String.fromCharCode(v) : v === 10 ? "\u21b5" : "\u00b7", u + 4, y + (WIRE - 6) / 2 + 0.5); free = u + 14; } }
     };
-    redraw.current = draw; handle.current = { add(e, b, time, on) {
-      if (time < now) { edges = [[0, 0]]; bytes = []; } if (e.length) edges = edges.concat(e); if (b.length) bytes = bytes.concat(b); now = time; running = on; const old = now - TICKS * 1.2; let k = 0; while (k + 1 < edges.length && edges[k + 1][0] < old) k++; if (k > 400) edges = edges.slice(k); if (bytes.length > 2000) bytes = bytes.slice(-1200);
+    redraw.current = draw; handle.current = { add(e, b, time, state) {
+      const on = state === "running"; if (time < clock) { edges = [[0, 0]]; bytes = []; } if (e.length) edges = edges.concat(e); if (b.length) bytes = bytes.concat(b); clock = time; now = state === "ended" ? time + TICKS : time; running = on;      // a program that has ended leaves its LEDs as they are: a second later they still look the same
+      const old = now - TICKS * 1.2; let k = 0; while (k + 1 < edges.length && edges[k + 1][0] < old) k++; if (k > 400) edges = edges.slice(k); if (bytes.length > 2000) bytes = bytes.slice(-1200);
       const t = performance.now(); if (!on || t - before > (calm() ? 700 : chosen.current ? 450 : 0)) { before = t; draw(); }
     } };
     const io = new IntersectionObserver(([x]) => { seen = x.isIntersecting; if (seen) draw(); }), ro = new ResizeObserver(draw); io.observe(c); ro.observe(c); return () => { handle.current = null; redraw.current = () => {}; io.disconnect(); ro.disconnect(); };

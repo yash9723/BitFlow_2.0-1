@@ -141,7 +141,7 @@ const chapter: Chapter = {
       id: "read-a-report", title: "Run Python on a chip's report", page: "/scripts", who: "visitor", words: "python script timing report slack setup sta librelane openroad log parse automation",
       why: "Building a small chip leaves 700,000 lines of reports. Chip engineers read them with scripts like this one.",
       steps: [
-        { say: "This is a chip we built. The light follows a signal through it, along the real wires, and waits as long in each cell as the report says. Drag across the bars, or press the **End** key, to follow another path.", at: { role: "slider", name: "Which path" }, do: { press: "End" }, see: { text: "Path 60 of 60" }, shot: "after", wide: 1366, tall: 820 },
+        { say: "This is a chip we built. The light follows a signal through it, along the real wires, and waits as long in each cell as the report says. Drag across the bars, or press the **End** key, to follow another path.", at: { role: "slider", name: "Which path" }, do: { press: "End" }, see: { text: "Path 60 of 60" }, shot: "after", wide: 1366, tall: 740 },
         { say: "**Show it in the report** takes you to the lines that this path comes from.", at: { role: "button", name: "Show it in the report" }, do: "click" },
         { say: "This is a timing report of a real chip, as the tools wrote it. Each path in it ends with its **slack**, the time left over.", at: { text: "report_checks -path_delay max (Setup)" } },
         { say: "Press **Run**. The first time, Python itself has to arrive, which takes a few seconds.", at: { role: "button", name: "Run", exact: true }, do: "click", see: { text: "-0.40 ns" }, shot: "after", wide: 1366, tall: 760 },

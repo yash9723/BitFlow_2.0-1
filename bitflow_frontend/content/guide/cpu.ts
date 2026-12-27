@@ -103,7 +103,7 @@ const chapter: Chapter = {
       id: "run-c", title: "Run C on a small computer", page: "/firmware", who: "visitor", words: "firmware embedded c program led button serial uart interrupt microcontroller arduino board",
       why: "Firmware is the software closest to a chip: it switches pins and listens to buttons. This board shows what each line of it does.",
       steps: [
-        { say: "A program is already running. It switches eight LEDs so fast that some look dimmer than others. Under the board you see what each pin does: the more often it's on, the brighter its LED.", at: { role: "img", name: "LEDs on" }, shot: true, wide: 1366, tall: 900 },
+        { say: "A program is already running. It switches eight LEDs so fast that some look dimmer than others. Under the board you see what each pin does: the more often it's on, the brighter its LED.", at: { role: "img", name: "LEDs on" }, shot: true, wide: 1150, tall: 660 },
         { say: "Press **10 ms** to look closer. Each pin is only ever on or off.", at: { role: "button", name: "10 ms", exact: true }, do: "click" },
         { say: "Press **Type to it** for another program. This one waits for letters.", at: { role: "button", name: "Type to it" }, do: "click", see: { text: "Type something and press Enter." } },
         { say: "Type something here.", at: { role: "textbox", name: "Send to the board" }, do: { fill: "good morning" } },
@@ -121,9 +121,9 @@ const chapter: Chapter = {
       id: "first-firmware", title: "Write your first firmware", page: "/firmware/light", who: "learner", server: true, words: "c task led register bit shift compile error gcc check answer xp embedded",
       why: "The first task is one line long. The other 23 go on from there, up to a program that switches between two others.",
       steps: [
-        { say: "Write your C here. Task 1 asks for one LED, and `LEDS` is the word that switches them. Each of its lowest eight bits is one LED.", at: { role: "textbox", name: "Your C" }, do: "code" },
+        { say: "Write your C here. Task 1 asks for one LED, and `LEDS` is the word that switches them. Each of its lowest eight bits is one LED.", at: { role: "textbox", name: "Your C" }, do: "code", shot: true, wide: 1366, tall: 820 },
         { say: "Press **Compile and run**. The compiler is GCC. If something's wrong, its message appears below and the line turns red.", at: { role: "button", name: "Compile and run" }, do: "click", see: { role: "button", name: "Run it again" } },
-        { say: "Look at the row of LEDs: is the right one on?", at: { role: "img", name: "LEDs on" }, shot: true, wide: 1366, tall: 760 },
+        { say: "Look at the board, and at the pins below it: is the right LED on?", at: { role: "img", name: "LEDs on" } },
         { say: "Press **Check my answer**. Your program runs again on our server, and only what the board does counts.", at: { role: "button", name: "Check my answer" }, do: "click", see: { text: "That's it" }, shot: "after" },
       ],
       trouble: [

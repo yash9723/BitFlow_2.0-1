@@ -37,7 +37,7 @@ export default function FirmwareLab({ signedIn, examples, task }: Props) {
     const w = new Worker(new URL("../../lib/firmware/worker.ts", import.meta.url), { type: "module" }); worker.current = w; let shown = 0;
     w.onmessage = ({ data: m }: MessageEvent<FromWorker>) => {
       if (m.t === "frame") {
-        const bright = m.leds.map((v) => v ** 0.7); board.current?.light(bright); pins.current?.add(m.edges, m.bytes, m.time, m.state === "running"); bright.forEach((v, i) => { const d = dots.current?.children[i]?.firstElementChild as HTMLElement | null | undefined; if (d) d.style.opacity = (0.15 + 0.85 * v).toFixed(2); }); if (m.text) setText((t) => (t + m.text).slice(-MOST_TEXT));
+        const bright = m.leds.map((v) => v ** 0.7); board.current?.light(bright); pins.current?.add(m.edges, m.bytes, m.time, m.state); bright.forEach((v, i) => { const d = dots.current?.children[i]?.firstElementChild as HTMLElement | null | undefined; if (d) d.style.opacity = (0.15 + 0.85 * v).toFixed(2); }); if (m.text) setText((t) => (t + m.text).slice(-MOST_TEXT));
         const now = performance.now(); if (now - shown > 120 || m.state !== "running") { shown = now; setLive({ on: m.leds.map((v, i) => (v > 0.02 ? i : -1)).filter((i) => i >= 0).join(", "), state: m.state, time: m.time, speed: m.speed, interrupts: m.interrupts, lost: m.lost, line: m.line, why: m.why }); }
       } else if (m.t === "fault") setFault(m); else { setOwn(false); setError(`Your CPU can't run here. ${m.why}`); }
     };

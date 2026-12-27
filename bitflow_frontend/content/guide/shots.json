@@ -139,9 +139,9 @@
   860,
   400
  ],
- "/guide/cpu/first-firmware-3.webp": [
+ "/guide/cpu/first-firmware-1.webp": [
   1366,
-  760
+  860
  ],
  "/guide/cpu/first-firmware-4.webp": [
   860,
@@ -157,13 +157,13 @@
  ],
  "/guide/cpu/run-c-1.webp": [
   1150,
-  640
+  660
  ],
- "/guide/cpu/run-c-4.webp": [
+ "/guide/cpu/run-c-5.webp": [
   860,
   400
  ],
- "/guide/cpu/run-c-6.webp": [
+ "/guide/cpu/run-c-7.webp": [
   1150,
   640
  ],
@@ -667,7 +667,11 @@
   1096,
   400
  ],
- "/guide/problems/read-a-report-2.webp": [
+ "/guide/problems/read-a-report-1.webp": [
+  1366,
+  740
+ ],
+ "/guide/problems/read-a-report-4.webp": [
   1366,
   760
  ],
