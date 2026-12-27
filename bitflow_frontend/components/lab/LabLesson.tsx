@@ -29,6 +29,7 @@ import { useChip } from "@/hooks/useChip";
 import type { ChipDesign } from "@/lib/lab/chip";
 import type { ChipHandle } from "./ChipView";
 import PartControls from "./PartControls";
+import { BoardPicker } from "./BoardPicker";
 import { VIEWS, viewFor, type ViewId } from "@/lib/lab/boards3d";
 import { rich } from "./rich";
 import { useAuth } from "@/hooks/useAuth";
@@ -105,6 +106,8 @@ export default function LabLesson({ slug }: { slug: string }) {
     const draft = loadDraft(slug);
     if (draft) setCode(draft);
     setDone(doneLessons().includes(slug));
+    const wanted = VIEWS.find((v) => v.id === new URLSearchParams(window.location.search).get("board"));   // from the boards on /lab
+    if (wanted) { setView(wanted.id); if (wanted.flash) setBoard(wanted.flash); }
     // Finished on another device: the account's progress arrives a moment later.
     const refresh = () => setDone(doneLessons().includes(slug));
     window.addEventListener(LESSONS_SYNCED, refresh);
@@ -310,15 +313,8 @@ export default function LabLesson({ slug }: { slug: string }) {
               {ready ? <>{hasClock ? `clock ${hzText(hz)}${speed < 1 ? `, running at ${Math.round(speed * 100)}%` : ""} · ` : ""}<span ref={timeRef}>0.0 s</span></> : "drag to turn · scroll to zoom"}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-1 px-3 py-1.5 border-b border-rim" role="radiogroup" aria-label="Board to show">
-            {VIEWS.map((v) => (
-              <button key={v.id} role="radio" aria-checked={view === v.id} onClick={() => pickView(v.id)}
-                      className={`px-2 py-1 rounded font-mono text-[10px] ${view === v.id ? "bg-phosphor/10 text-phosphor border border-phosphor/40" : "text-dim hover:text-ghost border border-transparent"}`}>
-                {v.name}
-              </button>
-            ))}
-          </div>
-          <div className={`relative ${inside ? "h-[480px] sm:h-[540px] lg:h-[600px]" : "h-[300px] sm:h-[360px] lg:h-[400px]"}`}>
+          <BoardPicker view={view} onPick={pickView} />
+          <div data-theme="dark" className={`relative ${inside ? "h-[480px] sm:h-[540px] lg:h-[600px]" : "h-[300px] sm:h-[360px] lg:h-[400px]"}`}>
             <ChipStage state={chip.state} handle={chipRef} clockHz={hz} other={view === "lab" || view === "icezum" ? undefined : shown.name} onClose={() => chip.close(true)}>
             <Board3D handle={boardRef} onButton={onButton} onSwitch={onSwitch} view={view} onStatus={setBoardStatus} parts={parts} wires={wires} ports={header} send={lab.send}
                      ledColors={view === "lab" ? lesson.ledColors : undefined} />

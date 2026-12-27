@@ -215,7 +215,7 @@ export default function LabBench({ shared }: { shared?: string }) {
             {stale && status.kind !== "building" && <span className="font-mono text-[10px] text-info">Changed since it was loaded</span>}
             <span className="ml-auto font-mono text-[10px] text-dim">{live ? <>{speed < 1 ? <span className="text-warn">running at {Math.round(speed * 100)}% speed · </span> : ""}<span ref={clock}>0.0 s</span></> : "drag to turn · scroll to zoom"}</span>
           </div>
-          <div className={`relative ${chip.state.kind === "open" ? "h-[480px] sm:h-[560px] lg:h-[640px]" : "h-[340px] sm:h-[440px] lg:h-[520px]"}`} onDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
+          <div data-theme="dark" className={`relative ${chip.state.kind === "open" ? "h-[480px] sm:h-[560px] lg:h-[640px]" : "h-[340px] sm:h-[440px] lg:h-[520px]"}`} onDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
                onDrop={(e) => { const kind = e.dataTransfer.getData(DRAG) as ModuleKind; if (!MODULE_KINDS.includes(kind)) return; e.preventDefault(); add(kind, board.current?.at(e.clientX, e.clientY) ?? undefined); }}>
             <ChipStage state={chip.state} handle={chipRef} clockHz={hz.current} onClose={() => chip.close(true)}>
             <Board3D handle={board} parts={bench.parts} wires={wires} ports={header} probes={clips} selected={selected} send={lab.send} onButton={onButton} onSwitch={onSwitch} onStatus={setBoardStatus}

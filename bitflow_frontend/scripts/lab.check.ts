@@ -90,3 +90,22 @@ lessons().catch((e) => { console.error(e); process.exit(1); });
   for (const v of VIEWS.filter((x) => x.model)) assert.ok(credits.some((c: { id: string }) => c.id === v.model), `${v.id} is credited`);
   console.log("lab: board models checked");
 }
+
+// ── Boards drawn in code: every light, switch and button is one BitFlow builds for ──
+{
+  const { existsSync: has } = require("node:fs") as typeof import("node:fs");
+  const ctx: Record<string, unknown> = new Proxy({} as Record<string, unknown>, { get: (t, k: string) => t[k] ?? (() => ({ width: 10, addColorStop() {} })) });
+  (globalThis as { document?: unknown }).document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
+  const THREE = require("three") as typeof import("three"), { REAL } = require("../components/lab/scene/real") as typeof import("../components/lab/scene/real"), { makeKit, WIDTH } = require("../components/lab/scene/kit") as typeof import("../components/lab/scene/kit");
+  const { VIEWS } = require("../lib/lab/boards3d") as typeof import("../lib/lab/boards3d"), { BOARDS } = require("../lib/synth/boards") as typeof import("../lib/synth/boards");
+  for (const v of VIEWS) {
+    assert.ok(has(join(__dirname, "..", "public", "lab", "boards", `${v.id}.webp`)), `${v.id} has a picture (tools/board/thumbs.mjs)`);
+    assert.ok(v.id === "lab" || !!v.model !== !!REAL[v.id], `${v.id} is either exported or drawn`);
+    if (!REAL[v.id]) continue;
+    const group = new THREE.Group(), p = REAL[v.id]!(makeKit(group, new THREE.Texture())), b = Object.entries(BOARDS).find(([id]) => id.startsWith(v.id))![1], pressed = b.buttons.filter((x) => !/reset/i.test(x.label)).length;
+    assert.equal(p.leds.length, b.leds.length, `${v.id}: LEDs`); assert.equal(p.switches.length, b.switches?.length ?? 0, `${v.id}: switches`); assert.equal(p.buttons.length, Math.min(2, pressed), `${v.id}: buttons`);
+    if (v.has?.includes("a 7-segment display")) assert.deepEqual(p.digits.map((d) => d.length), [8, 8, 8, 8], `${v.id}: four digits, each with seven segments and a point`);
+    const size = new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3()); assert.ok(size.x >= WIDTH && size.x < WIDTH * 1.3 && size.y < 2.6, `${v.id}: nothing flies off (${size.toArray().map((n) => n.toFixed(1))})`);
+  }
+  console.log("lab: drawn boards match the pins BitFlow builds for");
+}

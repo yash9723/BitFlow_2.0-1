@@ -5,11 +5,14 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import credits from "@/public/models/CREDITS.json";
+import { VIEWS } from "@/lib/lab/boards3d";
 import { pageMeta } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta("/lab/credits", "Board Lab credits", "The 3D models in the BitFlow Board Lab, who made them and their licences.");
 
-const LICENCE_FILES: Record<string, string> = { ulx3s: "/models/ulx3s.LICENSE.txt", orangecrab: "/models/orangecrab.LICENSE.txt" };
+/** Boards exported from their makers' files: the licence text is next to the model. */
+const FROM_FILES = VIEWS.flatMap((v) => v.model ?? []), DRAWN = VIEWS.filter((v) => !v.model && v.id !== "lab").map((v) => v.name);
+const MAKERS: [string, string][] = [["Sipeed", "https://wiki.sipeed.com/hardware/en/tang/index.html"], ["Digilent", "https://digilent.com/reference/programmable-logic/start"], ["Terasic", "https://www.terasic.com.tw/cgi-bin/page/archive.pl?Language=English&No=1021"], ["Lattice", "https://www.latticesemi.com/icestick"]];
 
 export default function LabCredits() {
   return (
@@ -17,14 +20,19 @@ export default function LabCredits() {
       <nav className="font-mono text-[11px] text-dim"><Link href="/lab" className="hover:text-bright">Board Lab</Link> <span aria-hidden>/</span> Credits</nav>
       <h1 className="font-serif text-[26px] text-bright">3D model credits</h1>
       <p className="text-[13px] text-ghost leading-relaxed">
-        The real boards in the Board Lab are drawn from their makers&apos; own open-hardware KiCad designs, exported to 3D. The lab board and the
-        Tang Nano 9K are built by BitFlow in code. The microcontrollers are from Sketchfab, used under their Creative Commons Attribution licences.
+        {FROM_FILES.length} of the boards in the Board Lab are their makers&apos; own open-hardware KiCad designs, exported to 3D. BitFlow gave them their real colours and
+        added the sockets and buttons the files have no 3D shape for. The microcontrollers are from Sketchfab, used under their Creative Commons Attribution licences.
+      </p>
+      <p className="text-[13px] text-ghost leading-relaxed">
+        BitFlow drew the lab board, and also the {DRAWN.slice(0, -1).join(", ")} and {DRAWN.at(-1)}, in code after the pictures and manuals of{" "}
+        {MAKERS.map(([name, url], i) => <span key={name}>{i ? (i === MAKERS.length - 1 ? " and " : ", ") : ""}<a href={url} className="text-info hover:underline">{name}</a></span>)}.
+        They show where things are, not every last part. Board and company names belong to their owners, who have no part in BitFlow.
       </p>
       <ul className="space-y-3">
         {credits.map((c) => (
           <li key={c.id} className="rounded-lg border border-rim bg-pit/40 p-3 text-[13px] text-pale leading-relaxed">
             {c.credit}
-            {LICENCE_FILES[c.id] && <> <a href={LICENCE_FILES[c.id]} className="text-info hover:underline">Licence text</a></>}
+            {FROM_FILES.includes(c.id) && <> <a href={`/models/${c.id}.LICENSE.txt`} className="text-info hover:underline">Licence text</a></>}
           </li>
         ))}
       </ul>

@@ -119,3 +119,19 @@ test("a saved bench is shared, runs for a guest, and can be kept", async ({ page
   await expect(guest.getByLabel("Name of this bench")).toHaveValue("Winking face");
   await expect(guest.locator("#pin-matrix-row")).toHaveValue("mat_row");
 });
+
+test("a visitor picks a board from the lab's front page, and another from the strip", async ({ page }) => {
+  await quiet(page);
+  await page.goto("/lab");
+  const boards = page.getByRole("region", { name: /boards to run it on/ });
+  await expect(boards.getByRole("listitem")).toHaveCount(13);
+  await boards.getByRole("link", { name: /DE10-Lite/ }).click();
+  await expect(page).toHaveURL(/board=de10-lite/);
+  const strip = page.getByRole("radiogroup", { name: "Board to show" });
+  await expect(strip.getByRole("radio", { name: "DE10-Lite" })).toBeChecked();
+  await expect(page.getByRole("img", { name: /^DE10-Lite in 3D/ })).toBeVisible();
+  await strip.getByRole("radio", { name: "iCEstick" }).click();
+  await expect(page.getByRole("img", { name: /^iCEstick in 3D/ })).toBeVisible();
+  // The board on screen is also the one it builds for.
+  await expect(page.getByRole("combobox", { name: "Board" })).toHaveValue("icestick");
+});

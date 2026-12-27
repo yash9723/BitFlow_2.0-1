@@ -139,7 +139,7 @@ export async function loadModel(kit: Kit, id: string, def: (typeof VIEWS)[number
   if (parts.rgb) {
     const [x, z] = pos(parts.rgb);
     const halo = glow("#ffffff", x, board + 2 * mm, z, 14 * mm);
-    const lens = shines(std("#8f8b80", { emissive: new THREE.Color(0, 0, 0), emissiveIntensity: 1.5, roughness: 0.3 })), light = { at: new THREE.Vector3(x, board + 1.6 * mm, z), colour: new THREE.Color(1, 1, 1), level: 0, size: Math.min(2.2 * mm * mm, 0.014) }; lamps.push(light); halo.userData.halo = true;
+    const lens = shines(std("#8f8b80", { emissive: new THREE.Color(0, 0, 0), emissiveIntensity: 1.5, roughness: 0.3 })), light = { at: new THREE.Vector3(x, board + 1.6 * mm, z), colour: new THREE.Color(1, 1, 1), level: 0, size: Math.min(2.2 * mm * mm, 0.03) }; lamps.push(light); halo.userData.halo = true;
     add(new THREE.BoxGeometry(1.1 * mm, 0.6 * mm, 1.1 * mm), lens, x, board + 0.35 * mm, z);
     p.rgb = (r, g, b) => { light.level = Math.max(r, g, b); if (light.level) light.colour.setRGB(r / light.level, g / light.level, b / light.level); lens.emissive.setRGB(r, g, b); halo.material.color.setRGB(r, g, b); halo.material.opacity = Math.max(r, g, b) * 0.9; };
   }

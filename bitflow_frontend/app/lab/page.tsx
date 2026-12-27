@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { LESSONS, STAGES, lessonIndex } from "@/lib/lab/lessons";
 import { SITE_URL, jsonLd, pageMeta } from "@/lib/site";
+import { VIEWS } from "@/lib/lab/boards3d";
 import { LabCount, LabDone, StageCount } from "@/components/lab/LabProgress";
 
 const TITLE = "Board Lab: learn FPGAs on a 3D board";
@@ -77,6 +78,26 @@ export default function LabIndex() {
           </section>
         ))}
       </div>
+
+      <section aria-labelledby="boards" className="space-y-3">
+        <div className="space-y-1 max-w-2xl">
+          <h2 id="boards" className="text-[16px] font-semibold text-bright">{VIEWS.length} boards to run it on</h2>
+          <p className="text-[12px] text-ghost leading-relaxed">
+            Pick one, turn it round and look closely: your design drives its LEDs and answers its buttons. BitFlow drew some of them after their makers&apos; pictures, and {VIEWS.filter((v) => v.model).length} come straight from the makers&apos; own design files. <Link href="/lab/credits" className="text-info hover:underline">Who made them</Link>
+          </p>
+        </div>
+        <ul className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+          {VIEWS.map((v) => (
+            <li key={v.id}>
+              <Link href={`/lab/${LESSONS[0].slug}?board=${v.id}`} className="group block h-full overflow-hidden rounded-lg border border-rim bg-pit/40 hover:border-phosphor/50 transition-colors">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/lab/boards/${v.id}.webp`} width={360} height={225} alt="" loading="lazy" decoding="async" className="block w-full aspect-[8/5] object-cover bg-void" />
+                <div className="p-2.5 space-y-0.5"><h3 className="text-[13px] font-semibold text-bright group-hover:text-phosphor transition-colors">{v.name}</h3><p className="text-[11px] text-ghost leading-snug">{v.about}</p></div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section className="rounded-lg border border-rim bg-pit/30 p-4 sm:p-5 grid gap-4 sm:grid-cols-3 text-[12px] text-ghost leading-relaxed">
         <div><h2 className="font-mono text-[10px] text-dim uppercase tracking-widest mb-1">Runs for real</h2>Your Verilog is synthesized to gates in your browser and simulated cycle by cycle. Nothing is faked or pre-recorded.</div>
