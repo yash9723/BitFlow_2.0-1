@@ -132,6 +132,53 @@ const HOW: Record<string, (image: Image, roll: () => number) => Verdict> = {
     for (let i = 0; i < 11; i++) if (Math.abs(at[i] - i * (TICKS / 2)) > 1500) return no(`The sentence came after ${secs(at[i])}. It should start at ${secs(i * (TICKS / 2))}.`);
     const f = flips(b, 0); if (f.length < 480) return no(`LED 0 changed ${f.length} times in five seconds. It should be about 500 times.`); for (let i = 1; i < f.length; i++) { const gap = f[i][0] - f[i - 1][0]; if (Math.abs(gap - 500) > 55) return no(`After ${secs(f[i - 1][0])} it took ${(gap / MS).toFixed(1)} milliseconds until LED 0 changed again. It should take 10.`); } return { ok: true, say: "Eleven sentences, and the LED never waited for one." };
   },
+  crossing(image, roll) {
+    const S = TICKS; let presses: number[] = [], want: [number, number][] = [], end = 0;
+    do {      // until no press comes so close to a change that it could count either way
+    presses = []; let t = 0.4 * S; for (let i = 0; i < 9; i++) { presses.push(Math.round(t)); t += (i === 0 ? 2.9 : i === 1 ? 14 : i === 2 ? 9.5 : 0.3 + roll() * 7) * S; }      // the third is served at once, and then it's quiet: a button that's still held isn't another press
+    end = t + 14 * S; want = [[0, 4]]; let green = 0, k = 0;      // what a crossing does that follows the rules
+    while (k < presses.length) { const go = Math.max(presses[k], green + 2 * S); while (k < presses.length && presses[k] <= go) k++; want.push([go, 2], [go + S, 9], [go + 4 * S, 1], [go + 5 * S, 4]); green = go + 5 * S; if (k < presses.length && presses[k] < green) { const first = k; while (k < presses.length && presses[k] < green) k++; k = Math.max(first, k - 1); } }
+    } while (presses.some((p) => want.some(([w, v]) => w && (p !== w || v !== 2) && Math.abs(p - w) < 0.15 * S) || want.some(([w, v]) => v === 4 && Math.abs(p - w - 2 * S) < 0.15 * S)));
+    const events: Event[] = presses.flatMap((p) => [{ at: p, button: 1 }, { at: Math.round(p + 0.1 * S), button: 0 }]);
+    const b = play(image, end / S, events), bad = crashed(b); if (bad) return bad; const name = (v: number) => ({ 1: "red", 2: "amber", 4: "green", 9: "red and walk", 0: "nothing" })[v] ?? bin(v), got = b.shown!;
+    for (let i = 0; i < want.length; i++) { const g = got[i], [at0, v] = want[i], when = i ? `At ${secs(at0)}` : "At the start"; if (!g) return no(`${when} it should change to ${name(v)}. It stayed ${name(b.leds)}.`); if (g[1] !== v) return no(`After ${secs(g[0])} it showed ${name(g[1])}. ${when} it should be ${name(v)}${i ? "" : ", and nothing before that"}.`); if (Math.abs(g[0] - at0) > 1000) return no(`It changed to ${name(v)} after ${secs(g[0])}. It should be after ${secs(at0)}.`); }
+    return got.length > want.length ? no(`After ${secs(got[want.length][0])} it changed to ${name(got[want.length][1])}, and nobody had pressed.`) : { ok: true, say: `${presses.length} presses, and everybody got across.` };
+  },
+  dimmer(image, roll) {
+    const b = start(image); b.shown = []; b.run(3000); if (b.leds) return no("It should start off."); const list = [5, 9, 0, 1, ...Array.from({ length: 6 }, () => Math.floor(roll() * 10))]; let on = 0;
+    for (const [i, d] of list.entries()) {
+      const other = i % 3 === 2; b.type(bytes(String(d))); b.run(1500); if (other) b.type(bytes("x\n")); const from = b.time, before = b.shown.length; let was = b.leds & 1, since = from, lit = 0, longest = 0, up = -1; b.run(12_000); const bad = crashed(b); if (bad) return bad;
+      for (const [t, v] of b.shown.slice(before)) { if (v & 0xfe) return no(`Only LED 0 should ever be on. After ${secs(t)} the LEDs showed ${bin(v)}.`); if (was) lit += t - since; else if (v & 1) { if (up >= 0) longest = Math.max(longest, t - up); up = t; } was = v & 1; since = t; } if (was) lit += b.time - since; on = lit / (b.time - from);
+      if (Math.abs(on - d / 10) > 0.03) return no(`After "${d}"${other ? ', "x" and a new line' : ""} LED 0 is lit ${Math.round(on * 100)}% of the time. It should be ${d * 10}%.`); if (longest > 540) return no(`At "${d}" one cycle took ${(longest / MS).toFixed(1)} milliseconds. Ten is the most.`);
+    }
+    return { ok: true, say: `${list.length} digits, each as bright as it should be.` };
+  },
+  seconds(image) {
+    const b = start(image), at: number[] = []; let had = 0; while (b.time < 72.5 * TICKS) { b.run(25); if (b.sent.length !== had) { for (let i = had; i < b.sent.length; i++) if (!i || b.sent[i - 1] === 10) at.push(b.time); had = b.sent.length; } } const bad = crashed(b); if (bad) return bad; const lines = b.text.split("\n").slice(0, -1); if (!lines.length) return no("Nothing arrived.");
+    for (const [i, l] of lines.entries()) { const s = i + 1, want = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`, late = at[i] - 40 - s * TICKS; if (l !== want) return no(`Line ${s} is ${quote(l)}. It should be ${quote(want)}.`); if (Math.abs(late) > 250) return no(`${quote(want)} left ${(Math.abs(late) / MS).toFixed(1)} milliseconds too ${late > 0 ? "late" : "early"}. Two is the most.`); }
+    return lines.length === 72 ? { ok: true, say: "Seventy-two seconds, and still on time." } : no(`${lines.length} lines in 72 seconds.`);
+  },
+  wires(image, roll) {
+    const b = start(image); b.shown = []; b.run(2000); if (b.shown.some(([, v]) => v)) return no("All three should start off.");
+    for (const byte of [0xa5, 0x01, 0x80, 0xff, 0, ...Array.from({ length: 12 }, () => Math.floor(roll() * 256))]) {
+      const before = b.shown.length, prev = b.leds; b.type([byte]); b.run(4000); const bad = crashed(b); if (bad) return bad; const name = `0x${byte.toString(16).toUpperCase().padStart(2, "0")}`; let was = prev, got = 0, n = 0, chosen = false;
+      for (const [, v] of b.shown.slice(before)) {
+        if (v & 0xf8) return no(`Only LEDs 0 to 2 should be used. They showed ${bin(v)}.`); const rise = v & 1 && !(was & 1); if (v & 1 && was & 1 && (v ^ was) & 2) return no(`For ${name} the data changed while the clock was on.`); if (rise && (v ^ was) & 2) return no(`For ${name} the data and the clock changed at the same moment. The data has to be there first.`);
+        if ((v ^ was) & 4 && (v | was) & 1) return no("LED 2 changed while the clock was on."); if (rise && !(v & 4)) return no("The clock went on while LED 2 was off."); if (v & 4) chosen = true; if (rise) { got = (got << 1) | ((v >> 1) & 1); n++; } was = v;
+      }
+      if (!chosen) return no(`${name} came in, and LED 2 never went on.`); if (n !== 8) return no(`For ${name} the clock went on ${n} times. It should be 8.`); if (got !== byte) return no(`${name} came in, and 0x${got.toString(16).toUpperCase().padStart(2, "0")} went out.${got === parseInt([...byte.toString(2).padStart(8, "0")].reverse().join(""), 2) ? " That's the lowest bit first." : ""}`); if (b.leds & 5) return no("At the end the clock and LED 2 should be off.");
+    }
+    return { ok: true, say: "Seventeen bytes, and whoever listens got every one." };
+  },
+  pause(image) {
+    const b = play(image, 9), bad = crashed(b); if (bad) return bad; const o = others(b, 0xfc); if (o) return no(`After ${secs(o[0])} the LEDs showed ${bin(o[1])}. Only LEDs 0 and 1 should ever be on.`);
+    return steady(b, 0, TICKS * 0.3, 9) ?? steady(b, 1, TICKS * 0.7, 9) ?? { ok: true, say: "Two programs, and neither knows about the other." };
+  },
+  turns(image) {
+    const b = play(image, 8), bad = crashed(b); if (bad) return bad; const wrong = b.shown!.find(([, v]) => v & 0x80); if (wrong) return no(`After ${secs(wrong[0])} LED 7 came on: a program found that its numbers had changed.`); const o = others(b, 0x7c); if (o) return no(`After ${secs(o[0])} the LEDs showed ${bin(o[1])}. Only LEDs 0 and 1 should change.`);
+    const one = flips(b, 0), two = flips(b, 1); if (one.length < 12 || two.length < 12) return no(`In 8 seconds LED 0 changed ${one.length} times, and LED 1 ${two.length} times. Both programs should get on.`); if (Math.max(one.length, two.length) > 1.25 * Math.min(one.length, two.length)) return no(`LED 0 changed ${one.length} times, and LED 1 ${two.length} times. Both should get the same share.`);
+    for (const [bit, f] of [[0, one], [1, two]] as const) for (let i = 1; i < f.length; i++) if (f[i][0] - f[i - 1][0] > 1.2 * TICKS) return no(`LED ${bit} stood still for ${secs(f[i][0] - f[i - 1][0])}. Take turns more often.`); if (b.interrupts < 8 * 20) return no(`The CPU changed hands ${b.interrupts} times in 8 seconds. It should be about every 20 milliseconds.`); return { ok: true, say: `${b.interrupts} times the CPU was taken away from a program, and none of them noticed.` };
+  },
 };
 /** `seed`: other moments every time, so a program can't be written for one test. */
 export function judge(id: string, image: Image, seed: number): Verdict { if (!taskById(id)) throw new Error(`no task ${id}`); return HOW[id](image, dice(seed)); }

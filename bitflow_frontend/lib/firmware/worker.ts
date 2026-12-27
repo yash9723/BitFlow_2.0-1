@@ -7,7 +7,7 @@ import { compile, type Sim } from "@/lib/core/compile";
 import { CPU_ORDER, CPU_PORTS, NetlistCore, PartsCore, type Fault } from "@/lib/core/machine";
 import type { BoardNetlist } from "@/lib/gate-sim";
 import { Board, RAM, TICKS } from "./board";
-import { imageOf, lineMap, type Built } from "./image";
+import { imageOf, lineMap, movesStack, type Built } from "./image";
 
 export type ToWorker = { t: "load"; built: Built } | { t: "cpu"; net: BoardNetlist | null } | { t: "run"; on: boolean } | { t: "step" } | { t: "reset" } | { t: "buttons"; held: number } | { t: "type"; bytes: number[] };
 export type State = "running" | "paused" | "ended" | "crashed";
@@ -17,7 +17,7 @@ export type FromWorker =
   | { t: "refused"; why: string };
 
 const post = (m: FromWorker) => self.postMessage(m), hex = (n: number) => `0x${(n >>> 0).toString(16).padStart(8, "0")}`;
-let built: Built | null = null, line: (pc: number) => number = () => 0, sim: Sim | null = null, board: Board | null = null, state: State = "paused", why: string | undefined, told = false, last = 0, speed = 1, held = 0;
+let built: Built | null = null, line: (pc: number) => number = () => 0, sim: Sim | null = null, board: Board | null = null, state: State = "paused", why: string | undefined, told = false, last = 0, speed = 1, held = 0, ownStacks = false;
 
 function restart() { if (!built) return; board = new Board(imageOf(built), sim ? new NetlistCore(sim) : new PartsCore()); board.buttons = held; told = false; why = undefined; last = performance.now(); }
 function crash(text: string) { state = "crashed"; why = text; }
@@ -31,7 +31,7 @@ function go(most: number, ms: number): number {
       if (b.core.pc >= end) { crash("The program ran off its own end. Usually that's a function pointer that was never set, or a stack that was overwritten."); break; }
       if (b.core.pc === pc && b.interrupts === n && b.idle) { state = "ended"; break; }
     }
-    if (state === "running" && b.core.reg(2) && (b.core.reg(2) >>> 0) < RAM + built!.size[2]) crash("The stack grew into your variables. It has what's left of the 8,192 bytes of memory: look for a function that calls itself without end, or a big array inside a function.");
+    if (state === "running" && !ownStacks && b.core.reg(2) && (b.core.reg(2) >>> 0) < RAM + built!.size[2]) crash("The stack grew into your variables. It has what's left of the 8,192 bytes of memory: look for a function that calls itself without end, or a big array inside a function.");
     if (performance.now() - t0 > ms) break;
   }
   return b.time - from;
@@ -48,7 +48,7 @@ function tick() {
 tick();
 
 self.onmessage = ({ data: m }: MessageEvent<ToWorker>) => {
-  if (m.t === "load") { built = m.built; line = lineMap(built); restart(); state = "running"; speed = 1; }
+  if (m.t === "load") { built = m.built; line = lineMap(built); ownStacks = movesStack(imageOf(built).code); restart(); state = "running"; speed = 1; }
   else if (m.t === "cpu") {
     try { if (m.net) { const missing = CPU_PORTS.filter((p) => !(p in m.net!.ports)); if (missing.length) throw new Error(`It has no port called ${missing.join(" or ")}.`); sim = compile(m.net, CPU_ORDER); } else sim = null; }
     catch (e) { sim = null; post({ t: "refused", why: e instanceof Error ? e.message : String(e) }); }

@@ -8,7 +8,7 @@ import { PartsCore } from "@/lib/core/machine";
 import { Board, IRQ, RETURN, TICKS, VECTOR, jumpFrom, softLsu, type Event } from "@/lib/firmware/board";
 import { EXAMPLES } from "@/lib/firmware/examples";
 import examples from "@/lib/firmware/examples.json";
-import { imageOf, lineMap, type Built } from "@/lib/firmware/image";
+import { imageOf, lineMap, movesStack, type Built } from "@/lib/firmware/image";
 import { JUDGED, judge } from "@/lib/firmware/judge";
 import { TASKS } from "@/lib/firmware/tasks";
 import { immOf } from "@/lib/riscv/iss";
@@ -40,6 +40,8 @@ assert.deepEqual(TASKS.map((t) => t.id).sort(), [...JUDGED].sort()); assert.deep
 for (const t of TASKS) {
   for (const x of [...t.say, ...t.hints]) assert.equal(x.split("**").length % 2 + x.split("`").length % 2, 2, `${t.id}: marks are closed`);
   assert.equal(made.built[t.id].of, sourceHash(RIGHT[t.id])); for (let seed = 1; seed <= 25; seed++) { const v = judge(t.id, imageOf(made.built[t.id]), seed); assert.ok(v.ok, `${t.id}, seed ${seed}: ${v.say}`); }
+  assert.equal(made.built[`start/${t.id}`].of, sourceHash(t.start)); assert.equal(judge(t.id, imageOf(made.built[`start/${t.id}`]), 7).ok, false, `${t.id}: what it starts with is no answer`);
+  assert.equal(movesStack(imageOf(made.built[t.id]).code), t.id === "pause" || t.id === "turns", `${t.id}: whether it has stacks of its own`);
   assert.ok(WRONG[t.id].length >= 3); WRONG[t.id].forEach(([src, says], i) => { const b = made.built[`${t.id}/${i}`]; assert.equal(b.of, sourceHash(src)); for (let seed = 1; seed <= 6; seed++) { const v = judge(t.id, imageOf(b), seed); assert.ok(!v.ok && says.test(v.say), `${t.id}, wrong answer ${i}: ${v.ok ? "accepted" : v.say}`); } refused++; });
 }
 BROKEN.forEach(([, says], i) => { for (const t of TASKS) { const v = judge(t.id, imageOf(made.built[`broken/${i}`]), 3); assert.ok(!v.ok, `${t.id} refuses a broken program`); if (t.id === "light") assert.match(v.say, says); } });
