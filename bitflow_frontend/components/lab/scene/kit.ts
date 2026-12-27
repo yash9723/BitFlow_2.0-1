@@ -175,7 +175,7 @@ export function makeKit(scene: THREE.Object3D, glowTex: THREE.Texture) {
   };
   /** A printed circuit board centred on the group, with drilled holes, copper and printing. */
   const pcb = (w: number, d: number, mask: string, holes: [x: number, z: number, drill?: number, ring?: number][], draw: (ink: Ink) => void, { round = 0.22, thick = 0.16, copper = "rgba(150,255,205,.13)", gap = "", font = FONT, across = 2048, ink = "232,240,236", nose = [0, 0] } = {}) => {
-    const S = Math.min(across / w, across / 10.8), W = Math.round(w * S), H = Math.round(d * S);
+    const most = globalThis.matchMedia?.("(pointer: coarse)").matches ? Math.min(across, 2048) : across, S = Math.min(most / w, most / 10.8), W = Math.round(w * S), H = Math.round(d * S);
     const colour = document.createElement("canvas"), surface = document.createElement("canvas");
     colour.width = surface.width = W; colour.height = surface.height = H;
     const c = colour.getContext("2d")!, s = surface.getContext("2d")!;     // surface: green is roughness, blue is metalness

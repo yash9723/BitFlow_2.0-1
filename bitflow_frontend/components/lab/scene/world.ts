@@ -380,7 +380,7 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
       alive = false; cancelAnimationFrame(frame); observer.disconnect(); controls.dispose();
       window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);
       dom.removeEventListener("webglcontextlost", lost);
-      shot?.free(); dispose(scene); scene.environment?.dispose(); glowTex.dispose(); hidden.dispose(); renderer.dispose(); dom.remove();
+      shot?.free(); dispose(scene); scene.environment?.dispose(); glowTex.dispose(); hidden.dispose(); renderer.dispose(); renderer.forceContextLoss(); dom.remove();   // now, not when the browser gets round to it: the next board needs the memory
     },
   };
 }
