@@ -49,6 +49,14 @@ def test_words_replaces_every_kind_of_byte_access():
     assert "\tlw a3,4(sp)\n\tcall lbu\n" in out
 
 
+@pytest.mark.parametrize("line", ["lb a0," + " " * 300_000, "lb a0,0(a)" + " " * 300_000 + "x", "lb a0," + "(a" * 150_000, " " * 300_000 + "lb a0"])
+def test_no_line_can_stall_the_server(line):
+    start = time.monotonic()
+    words(line)
+    parse_messages("main.c:1:2: error: " + " [-W" * 75_000)
+    assert time.monotonic() - start < 1
+
+
 def test_messages_and_link_errors_are_read():
     out = "main.c: In function 'main':\nmain.c:4:3: error: 'x' undeclared (first use in this function)\nmain.c:4:3: note: each undeclared\nmain.c:9:1: warning: unused variable 'y' [-Wunused-variable]\n"
     assert parse_messages(out) == [{"line": 4, "col": 3, "severity": "error", "message": "'x' undeclared (first use in this function)"},

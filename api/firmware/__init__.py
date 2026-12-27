@@ -22,7 +22,8 @@ FLAGS = [*ARCH, "-Os", "-g", "-std=gnu17", "-ffreestanding", "-ffunction-section
          "-Wall", "-Wextra", "-fdiagnostics-color=never", "-fno-diagnostics-show-caret", "-ftabstop=1", "-iquote", HERE, "-I", HERE]
 LINK = [*ARCH, "-nostdlib", "-nostartfiles", "-fno-use-linker-plugin", "-Wl,--gc-sections", "-Wl,--no-relax-gp", f"-T{HERE}/board.ld"]
 
-_MEM = re.compile(r"^\s*(lb|lbu|lh|lhu|sb|sh)\s+(\w+)\s*,\s*(.*)\((\w+)\)\s*(#.*)?$")
+# One way to match, however long the line: `,\s*(.*)` would try every split of a run of spaces, and people can write assembly.
+_MEM = re.compile(r"^\s*(lb|lbu|lh|lhu|sb|sh)\s+(\w+)\s*,(.*)\((\w+)\)\s*(#.*)?$")
 
 
 def words(asm: str) -> str:
@@ -35,7 +36,7 @@ def words(asm: str) -> str:
             continue
         op, reg, off, base, _ = m.groups()
         byte = op[1] == "b"
-        out += [f"\taddi gp,{base},{off or 0}", f"\tslli gp,gp,{2 if byte else 1}",
+        out += [f"\taddi gp,{base},{off.strip() or 0}", f"\tslli gp,gp,{2 if byte else 1}",
                 f"\t{'sw' if op[0] == 's' else 'lw'} {reg},0(gp)"]
         if op in ("lb", "lh"):                # the signed ones
             n = 24 if byte else 16

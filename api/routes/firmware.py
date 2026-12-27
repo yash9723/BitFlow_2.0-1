@@ -32,6 +32,8 @@ router = APIRouter(prefix="/firmware", tags=["Firmware"])
 TIMEOUT_SECONDS = 10
 MAX_SOURCE_BYTES = 64 * 1024
 MAX_MESSAGES = 40
+MAX_LINE = 600                         # of a message; the rest of a longer one is cut off
+MAX_ASSEMBLY_BYTES = 4 * 1024 * 1024   # macros can make a short program endless
 CODE_BYTES = ROM_BYTES = 16 * 1024
 RAM_BYTES = 8 * 1024
 
@@ -53,7 +55,7 @@ def parse_messages(output: str) -> list[dict]:
     """GCC's lines about main.c. The "each undeclared identifier..." note and the like are left out."""
     out: list[dict] = []
     for line in output.splitlines():
-        m = _MESSAGE.match(line)
+        m = _MESSAGE.match(line[:MAX_LINE])
         if m:
             out.append({"line": int(m[1]), "col": int(m[2] or 1), "severity": "warning" if m[3] == "warning" else "error",
                         "message": m[4].replace("\u2018", "'").replace("\u2019", "'")})
@@ -99,6 +101,8 @@ def build_sync(source: str, with_bytes: bool) -> dict:
         if rc != 0:
             first = next((m for m in messages if m["severity"] == "error"), None)
             return {"ok": False, "error": f"Line {first['line']}: {first['message']}" if first else out.strip()[-800:] or "The compiler stopped.", "messages": messages}
+        if os.path.getsize(os.path.join(tmpdir, "main.s")) > MAX_ASSEMBLY_BYTES:
+            return {"ok": False, "error": "This program is far too big for the board.", "messages": messages}
         if not with_bytes:
             with open(os.path.join(tmpdir, "main.s"), encoding="utf-8", errors="replace") as f:
                 asm = words(f.read())
