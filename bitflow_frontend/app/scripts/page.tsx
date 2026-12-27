@@ -23,7 +23,7 @@ export default async function ScriptsPage() {
       <div className="mx-auto max-w-[1500px] px-4 pb-24 pt-8 sm:px-6 md:px-10">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-x-12 gap-y-3">
           <h1 className="font-pixel text-pixel-2 text-balance sm:text-pixel-3">Python for chip engineers</h1>
-          <p className="max-w-[62ch] text-body text-pretty text-pale">Building one small chip leaves 700,000 lines of reports. Engineers don&apos;t read them, they write a script. Here's a chip we built, and its timing report. Follow a signal through it, and then let a few lines of Python read them all.</p>
+          <p className="max-w-[62ch] text-body text-pretty text-pale">Building one small chip leaves 700,000 lines of reports. Engineers don&apos;t read them, they write a script. Here&apos;s a chip we built, and its timing report. Follow a signal through it, and then let a few lines of Python read them all.</p>
         </div>
         <ScriptLab signedIn={!!user} files={EXAMPLE.files} source={EXAMPLE.source} />
 
