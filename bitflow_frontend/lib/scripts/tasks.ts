@@ -34,8 +34,8 @@ export const TASKS: Task[] = [
   },
   {
     id: "router", n: 6, part: "The whole run", title: "Is the router winning?", xp: 20,
-    say: ["The router draws the wires in rounds. The first is quick and full of mistakes, such as wires that are too close. Each further round repairs some, and sometimes makes new ones.", "`routing.log` is what it wrote meanwhile. A round ends with the line `Number of violations = …`. Print one line for each round: its number, starting at 0, and the violations. If there are more than after the round before, add the word `worse`."],
-    hints: ["The lines with `Completing 100%` are not the end of a round.", "`line.split(\"=\")[1]` is what comes after the equals sign. Remember the number of the round before."],
+    say: ["The router draws the wires in rounds. The first is quick and full of mistakes, such as wires that are too close. Each further round repairs some, and sometimes makes new ones.", "`routing.log` is what it wrote meanwhile. A round ends with a line such as `Number of violations = 211.` Print one line for each round: its number, starting at 0, and the violations. If there are more than after the round before, add the word `worse`."],
+    hints: ["The lines with `Completing 100%` are not the end of a round.", "`line.split(\"=\")[1]` is what comes after the equals sign, and `.strip(\" .\\n\")` takes the full stop away. Remember the number of the round before."],
     start: `for line in open("routing.log"):\n    if "violations" in line:\n        print(line.strip())\n`,
   },
   {
