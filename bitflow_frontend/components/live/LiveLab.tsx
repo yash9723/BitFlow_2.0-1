@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import LiveChip from "@/components/live/LiveChip";
 import LiveCode from "@/components/live/LiveCode";
 import { useLiveChip } from "@/hooks/useLiveChip";
+import { FROM_LIVE, designOf } from "@/lib/fab/carry";
 import { CODE_KEY, EXAMPLES, FREE_CELLS, FREE_MS, FROM_KEY, MOST_CELLS, START, TO_SANDBOX, fromHash, toHash } from "@/lib/live/code";
 import { liveFilm } from "@/lib/live/film";
 import first from "@/lib/live/start.json";
@@ -102,6 +103,7 @@ export default function LiveLab({ member }: { member: boolean }) {
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" className={BUTTON} onClick={share}>{copied === "" ? "Link copied" : "Copy a link to this"}</button>
           {live.chip && <Video chip={live.chip} code={code} ready={!live.busy && !live.problem} />}
+          {live.chip && <Link href="/fab#wafer" className={BUTTON} onClick={() => { try { sessionStorage.setItem(FROM_LIVE, JSON.stringify(designOf(live.chip!))); } catch { /* the fab shows its own chip */ } }}>Make a wafer of it</Link>}
           {copied && <input aria-label="The link" readOnly value={copied} onFocus={(e) => e.target.select()} className="min-w-0 flex-1 rounded-md border border-rim bg-pit px-2 py-1.5 font-mono text-small text-pale" />}
         </div>
       </section>

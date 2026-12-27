@@ -45,6 +45,7 @@ export const NAV_LINKS: { href: string; label: string; wide?: boolean | "extra" 
 const MORE_LINKS: { href: string; label: string }[] = [
   { href: "/guide", label: "User guide" },
   { href: "/announcements", label: "Announcements" },
+  { href: "/fab", label: "Your own fab" },
   { href: "/catch", label: "Catch the AI" },
   { href: "/famous-bugs", label: "Famous bugs" },
   { href: "/heist", label: "Silicon Heist" },

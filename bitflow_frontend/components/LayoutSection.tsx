@@ -49,6 +49,12 @@ const VIEWS: [string, string][] = [
 ];
 
 const GDS_FILE = "6_final.gds";
+/** Takes pieces of the finished chip to /fab, in a new tab: this one holds the layout. */
+function ToFab({ url, name }: { url: string; name: string }) {
+  const [state, setState] = useState<"" | "busy" | "failed">("");
+  const go = async () => { const tab = window.open("", "_blank"); setState("busy"); try { const { keepPieces } = await import("@/lib/fab/carry"); await keepPieces(url, name); setState(""); if (tab) tab.location.href = "/fab#mine"; else window.location.href = "/fab#mine"; } catch { tab?.close(); setState("failed"); } };
+  return <p className="text-small text-pale"><button type="button" disabled={state === "busy"} onClick={go} className="rounded-md border border-rim px-3 py-1.5 text-small text-pale transition-colors hover:border-ghost hover:text-bright disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor">{state === "busy" ? "Cutting out a piece…" : "See it being made"}</button> <span className="ml-2 text-ghost">{state === "failed" ? "That didn't work. Try again in a moment." : "A slice of this chip, step by step from a bare wafer."}</span></p>;
+}
 const ChipReveal = dynamic(() => import("@/components/layout/ChipReveal"), { ssr: false });
 const GdsViewer = dynamic(() => import("@/components/layout/GdsViewer"), { ssr: false });
 
@@ -246,6 +252,7 @@ export default function LayoutSection({ designCode, top, clock, periodNs, langua
           {pictures}
           {kept[GDS_FILE] && <ChipReveal key={job.id} url={kept[GDS_FILE]} name={made.current.top} code={made.current.designCode} wave={made.current.designCode === designCode ? wave : null}
                                          facts={{ area: r.logic_area_um2 ?? r.area_um2, slack, periodNs: job.clock ? job.periodNs ?? periodNs : null }} />}
+          {kept[GDS_FILE] && <ToFab url={kept[GDS_FILE]} name={made.current.top} />}
           {job.files?.includes("6_final.gds") && (
             <p className="font-mono text-[11px] text-ghost">
               {kept[GDS_FILE] ? <a href={kept[GDS_FILE]} download={`${top}.gds`} className="text-bright hover:underline">Download the GDS</a> : kept[GDS_FILE] === "" ? "The GDS couldn't be loaded" : "The GDS is loading"}{" "}

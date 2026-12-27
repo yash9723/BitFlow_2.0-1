@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { CATCHES } from "@/lib/catch/list";
+import { CASES } from "@/lib/fab/cases";
 import { CHALLENGES, referenceAnswer } from "@/lib/heist/challenges";
 import benchFile from "@/lib/bench/tasks.enc.json";
 import { BENCHES } from "@/lib/lab/benches";
@@ -78,6 +79,7 @@ for (const file of files(ROOT)) {
   for (const [robot, line] of SUMO) if (text.includes(line)) problems.push(`${file}: a sumo robot's Verilog (${robot})`);
   // Wave of the Day: sixteen cycles of an output, as the list stores them. Its answers are too short to look for (`a & b` is everywhere).
   for (const c of CATCHES) if ([c.why, c.right.slice(0, 200)].some((t) => text.includes(t) || text.includes(JSON.stringify(t).slice(1, -1)))) problems.push(`${file}: Catch the AI's answer (${c.id})`);
+  for (const c of CASES) if (text.includes(c.why.slice(0, 60)) || text.includes(JSON.stringify(c.why.slice(0, 60)).slice(1, -1))) problems.push(`${file}: who did it in a case of the fab (${c.id})`);
   PUZZLES.forEach((p, i) => { if (text.includes(p[4])) problems.push(`${file}: wave ${i + 1}'s output`); });
 }
 
@@ -89,4 +91,4 @@ if (problems.length) {
   console.error(problems.join("\n"));
   process.exit(1);
 }
-console.log(`check-leaks: ${scanned} client files clean (${SECRETS.length} secret values, ${HEIST.length} Heist answer lines and ${LAB.length} Board Lab solution ${SUMO.length} sumo robot lines and ${PUZZLES.length} waves and ${CATCHES.length} of the AI's mistakes checked)`);
+console.log(`check-leaks: ${scanned} client files clean (${SECRETS.length} secret values, ${HEIST.length} Heist answer lines and ${LAB.length} Board Lab solution ${SUMO.length} sumo robot lines and ${PUZZLES.length} waves and ${CASES.length} cases of the fab and ${CATCHES.length} of the AI's mistakes checked)`);
