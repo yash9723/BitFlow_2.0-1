@@ -11,7 +11,7 @@ export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
     id: "python-for-chip-engineers",
     kind: "feature",
-    publishedAt: "2027-01-10T00:00:00Z",
+    publishedAt: "2026-12-27T17:15:00Z",
     title: "Python for chip engineers, on real reports",
     body: `There's a new page: bitflowvlsi.com/scripts
 
