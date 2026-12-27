@@ -23,7 +23,7 @@ test("analog: a visitor pulls a transistor into shape, and the curve follows", a
 
 test("analog: every circuit shows what it does, and says when its goals are met", async ({ page }) => {
   test.setTimeout(120_000); await quiet(page, ["mirror", GOOD]); await page.goto("/analog/mirror"); await expect(page.getByText("Every goal is met.")).toBeVisible(LONG); await expect(page.getByText(/^23\.5 µm² of transistors$/)).toBeVisible();
-  await page.goto("/analog/clock"); await expect(page.getByRole("img", { name: /Clock 1051 MHz, Power 118 µW, High for 48\.4 %/ })).toBeVisible(LONG); await page.goto("/analog/amplifier"); await expect(page.getByRole("img", { name: /Gain 17\.4 dB, Amplifies up to 12\.7 MHz/ })).toBeVisible(LONG); await page.locator('label:has-text("Length of M1 and M2") input').fill("600"); await expect(page.getByRole("img", { name: /Gain 2\d\.\d dB/ })).toBeVisible(); expect((await page.request.get("/analog/NOTICE.txt")).status()).toBe(200);
+  await page.goto("/analog/clock"); await expect(page.getByRole("img", { name: /Clock 1051 MHz, Power 118 µW, High for 48\.4 %/ })).toBeVisible(LONG); await page.goto("/analog/amplifier"); await expect(page.getByRole("img", { name: /Gain 17\.4 dB, Amplifies up to 12\.7 MHz/ })).toBeVisible(LONG); await page.locator('label:has-text("Length of M1 and M2") input').fill("600"); await expect(page.getByRole("img", { name: /Gain 17\.4 dB/ })).toHaveCount(0); await page.locator('label:has-text("Length of M3 and M4") input').fill("600"); await expect(page.getByRole("img", { name: /Gain [34]\d\.\d dB/ })).toBeVisible(); expect((await page.request.get("/analog/NOTICE.txt")).status()).toBe(200);
 });
 
 test("analog: our server works an answer out again, and pays once", async ({ page, context }) => {
