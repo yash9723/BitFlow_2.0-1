@@ -17,13 +17,13 @@ const EXTRA = ["wire", "ghost", "rail", "hot", "warm", "blob"] as const, NAMES =
 export const kindOf = (name: (typeof NAMES)[number]) => (NAMES as readonly string[]).indexOf(name);
 
 /** How much of the light each lets by, where it isn't none. */
-const THIN: Record<string, number> = { seal: 0.8, ghost: 0.93, hole: 0.86, resist: 0.22, pad: 0.3 };
+const THIN: Record<string, number> = { seal: 0.8, ghost: 0.93, hole: 0.86 };
 /** How each looks beyond its colour: metal, roughness, grain, glow. */
 const FINISH: Record<string, [metal: number, rough: number, grain: number, glow: number]> = {
   si: [0.55, 0.32, 0.05, 0], pwell: [0.45, 0.34, 0.05, 0], nwell: [0.45, 0.34, 0.05, 0], ntip: [0.1, 0.4, 0, 0.12], ptip: [0.1, 0.4, 0, 0.12], "n+": [0.1, 0.35, 0.03, 0.16], "p+": [0.1, 0.35, 0.03, 0.16], pad: [0, 0.15, 0, 0.05], stop: [0, 0.25, 0, 0], field: [0, 0.16, 0.02, 0], gate: [0, 0.2, 0, 0.35],
   poly: [0.45, 0.3, 0.4, 0.04], spacer: [0, 0.3, 0, 0], glass: [0, 0.1, 0, 0], tin: [1, 0.3, 0.14, 0], tungsten: [1, 0.36, 0.3, 0], metal: [1, 0.19, 0.2, 0], seal: [0.05, 0.12, 0, 0], resist: [0, 0.14, 0, 0.06], hole: [0, 0.1, 0, 1.5], wire: [1, 0.26, 0.14, 0], ghost: [0.6, 0.3, 0, 0.1], rail: [1, 0.36, 0.14, 0], hot: [0.35, 0.3, 0.06, 0.75], warm: [0.35, 0.3, 0.06, 0.6], blob: [0.5, 0.5, 0.45, 0.1], floor: [0, 0.55, 0, 0],
 };
-const COLOUR: Record<string, string> = { wire: "#c6d2e0", ghost: "#9fc4e0", rail: "#6f7c8c", hot: "#ff4a43", warm: "#ffb224", blob: "#c78d52", hole: "#8fe9ff", floor: "#10171d" };
+const COLOUR: Record<string, string> = { gate: "#a9c3cd", wire: "#c6d2e0", ghost: "#9fc4e0", rail: "#6f7c8c", hot: "#ff4a43", warm: "#ffb224", blob: "#c78d52", hole: "#8fe9ff", floor: "#10171d" };
 const linear = (hex: string): V3 => [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }) as V3;
 
 const BLOCK = `
@@ -61,8 +61,8 @@ void main(){ vec4 a=uA[vK], b=uB[vK]; if(a.w>0.&&sieve(gl_FragCoord.xy)<a.w) dis
   { vec3 l=uL0, h=normalize(l+v); float nl=max(dot(n,l),0.), nh=max(dot(n,h),0.), r2=rough*rough, a2=r2*r2, dd=nh*nh*(a2-1.)+1., D=a2/(3.1416*dd*dd), k=r2*.5, G=1./((nl*(1.-k)+k)*(nv*(1.-k)+k)); vec3 fr=f0+(1.-f0)*pow(1.-max(dot(h,v),0.),5.); c+=(dif/3.1416+fr*min(D*G*.25,6.))*nl*s0*vec3(5.2,5.,4.7); }
   { vec3 l=uL1; float nl=max(dot(n,l),0.); c+=dif*2.*nl*s1*(studio(l)*.8+.05); vec3 h=normalize(l+v); float r2=max(rough*rough,.12), a2=r2*r2, nh=max(dot(n,h),0.), dd=nh*nh*(a2-1.)+1.; c+=f0*min(a2/(3.1416*dd*dd),4.)*nl*s1*studio(l)*1.6; }
   vec3 r=reflect(-v,n); r=normalize((vP-uMid)/11.+r); vec3 e=studio(r);      // the lamps stand close by, so their reflections slide along a flat wire e=mix(e,vec3(.16,.2,.25)*(r.z*.5+.7),smoothstep(.2,.95,rough)); vec3 fe=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.); c+=e*fe*(.22+.78*s1);
-  c+=dif*vec3(.012,.018,.024); c+=alb*b.w*(cutFace?.9:.55);
-  if(uSweep.y>0.){ float w=abs(vP.x-uSweep.x); c+=(vec3(.05,1.,.5)*exp(-w*w*900.)*1.6+vec3(.02,.35,.2)*exp(-w*7.)*.5)*uSweep.y; }
+  c+=dif*vec3(.012,.018,.024); c+=alb*b.w*(cutFace?.9:.3);
+  if(uSweep.y>0.){ float w=abs(vP.x-uSweep.x); c+=(vec3(.05,1.,.5)*exp(-w*w*900.)*.75+vec3(.02,.35,.2)*exp(-w*7.)*.32)*uSweep.y; }
   if(vK==${NAMES.length - 1}){ float d=length(vP.xy-vec2(uFog*.5,uFog*.3))/uFog; c=mix(c,back(gl_FragCoord.xy*uPx),smoothstep(.55,1.55,d)); }
   o=vec4(c,length(uEye-vP)); }`],
   shadow: [`${HEAD}${BLOCK} flat out int vK; void main(){ vec3 p,n; vK=int(aKind+.5); if(!block(p,n)){ gl_Position=vec4(2,2,2,1); return; } gl_Position=uVP*vec4(p,1); }`, `${HEAD}flat in int vK; uniform float uA[${NAMES.length}]; uniform float uN; ${SIEVE} void main(){ if(uA[vK]>0.&&sieve(gl_FragCoord.xy)<uA[vK]) discard; }`],
@@ -79,7 +79,7 @@ void main(){ vec2 uv=gl_FragCoord.xy*uPx; vec4 t=texture(uT,uv); float far=t.a>0
   show: [`${HEAD}void main(){ gl_Position=vec4(vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.,0,1); }`,
     `${HEAD}uniform sampler2D uT; uniform vec2 uPx; out vec4 o; float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
-void main(){ vec2 uv=gl_FragCoord.xy*uPx; vec3 c=texture(uT,uv).rgb; vec3 b=vec3(0); float w=0.; for(int k=0;k<16;k++){ float a=float(k)*2.39996, r=sqrt(float(k)+.5)*uPx.y*5.5; vec3 s=texture(uT,uv+vec2(cos(a)*uPx.x/uPx.y,sin(a))*r).rgb; b+=max(s-1.1,0.); w+=1.; } c+=b/w*.45;
+void main(){ vec2 uv=gl_FragCoord.xy*uPx; vec3 c=texture(uT,uv).rgb; vec3 b=vec3(0); float w=0.; for(int k=0;k<32;k++){ float a=float(k)*2.39996, r=sqrt(float(k)+.5)*uPx.y*3.4, g=exp(-float(k)*.09); vec3 s=min(texture(uT,uv+vec2(cos(a)*uPx.x/uPx.y,sin(a))*r).rgb,vec3(5.)); b+=max(s-1.25,0.)*g; w+=g; } c+=b/w*.34;
   c=aces(c*.86); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,.94); c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)); o=vec4(c+(h(gl_FragCoord.xy)-.5)/255.,1.); }`],
 } as const;
 
