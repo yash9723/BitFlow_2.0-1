@@ -159,6 +159,7 @@ const chapter: Chapter = {
       ],
       trouble: [
         { q: "My board isn't in the list.", a: "It has the boards whose files can be made in a browser. The others can't be built from a lesson." },
+        { q: "There's no button to open the flasher.", a: "The UPduino, pico-ice, Cynthion, iCE40HX8K-EVB and TinyFPGA BX are programmed with their makers' own tools. Download the file, then run the command shown under the button." },
         { q: "My board doesn't have a part that the lesson uses.", a: "A line under the button says so. Those ports go to the board's header pins, where you can wire the part yourself." },
       ],
     },
