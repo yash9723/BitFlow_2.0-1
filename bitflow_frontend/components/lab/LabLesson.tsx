@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toNumber, type BoardNetlist } from "@/lib/gate-sim";
 import { synthesizeDesign, synthToolsLoaded, bitstreamToolsLoaded, buildBitstreamInBrowser } from "@/lib/synth/client";
-import { BOARDS, buildsInBrowser, type BoardId } from "@/lib/synth/boards";
+import { BOARDS, buildsInBrowser, labClockMhz, type BoardId } from "@/lib/synth/boards";
 import { FLASH } from "@/lib/flash";
 import { downloadBlob } from "@/lib/api";
 import { putBitstream } from "@/lib/bitstream-handoff";
@@ -244,7 +244,9 @@ export default function LabLesson({ slug }: { slug: string }) {
     try { design = boardDesign(code, lesson.ports, board); } catch (e) { return setFlash({ kind: "error", text: (e as Error).message }); }
     const r = await buildBitstreamInBrowser(board, design);
     if (!r.ok) return setFlash({ kind: "error", text: r.error });
-    setFlash({ kind: "ready", name: `${slug}-${board}${r.file.slice(r.file.lastIndexOf("."))}`, bytes: r.bin, notes: r.notes.filter((n) => !/active low/.test(n)) });   // boardDesign already flipped them
+    setFlash({ kind: "ready", name: `${slug}-${board}${r.file.slice(r.file.lastIndexOf("."))}`, bytes: r.bin, notes: [
+      ...(r.fmaxMhz !== null && r.fmaxMhz < labClockMhz(BOARDS[board]) ? [`This design can only keep up with ${r.fmaxMhz} MHz, and here it gets ${labClockMhz(BOARDS[board])} MHz, so it may go wrong on the board. Do less between one clock edge and the next.`] : []),
+      ...r.notes.filter((n) => !/active low/.test(n))] });   // boardDesign already flipped them
   };
   const openFlasher = async () => {
     if (flash.kind !== "ready") return;
@@ -447,7 +449,7 @@ export default function LabLesson({ slug }: { slug: string }) {
             <ul className="font-mono text-[10px] text-dim space-y-0.5">
               {missing.length > 0 && <li>The {BOARDS[board].name} doesn&apos;t have {missing.join(" or ")}: those ports go to header pins, where you can wire them.</li>}
               {"vga_hs" in lesson.ports && <li>The picture is timed for this bench. A real VGA monitor wants 640 × 480 timing at about 25 MHz.</li>}
-              <li>The clock is set to the board&apos;s {BOARDS[board].clockMhz} MHz{flipped ? ", and its active-low buttons and LEDs are flipped for you" : ""}.</li>
+              <li>The clock is set to {BOARDS[board].labDivide ? `${labClockMhz(BOARDS[board])} MHz, half the board's ${BOARDS[board].clockMhz} MHz` : `the board's ${BOARDS[board].clockMhz} MHz`}{flipped ? ", and its active-low buttons and LEDs are flipped for you" : ""}.</li>
               {flash.kind === "ready" && flash.notes.map((n, k) => <li key={k}>{n}</li>)}
               {flash.kind === "ready" && BOARDS[board].program && <li>{BOARDS[board].program!.first} <span className="text-pale">{BOARDS[board].program!.run(flash.name)}</span></li>}
             </ul>

@@ -39,6 +39,8 @@ export interface Board {
   /** Compressed download the first time (tools + chip database), shown to the user. */
   downloadMb: number;
   clockMhz: number;
+  /** The Board Lab runs its lessons on the clock divided by this, where the oscillator is faster than an ordinary lesson's logic. */
+  labDivide?: 2;
   /** Default I/O standard of the board's pins. */
   io: string;
   clock: Pin;
@@ -223,6 +225,7 @@ export const BOARDS: Record<BoardId, Board> = {
     grid: { width: 34, height: 34 },
     downloadMb: 14,
     clockMhz: 100,
+    labDivide: 2,
     clock: { pin: "J3", label: "100 MHz oscillator" },
     leds: list(["M12", "R16"], (i) => `LED${i + 1}`),
     buttons: list(["K11", "P13"], (i) => `BUT${i + 1} button (active low)`).map((p) => ({ ...p, activeLow: true })),
@@ -409,6 +412,9 @@ export const BOARDS: Record<BoardId, Board> = {
            "AB10", "AA10", "AA9", "Y8", "AA8", "Y7", "AA7", "Y6", "AA6", "Y5", "AA5", "Y4", "AB3", "Y3", "AB2", "AA2"].map((p, i) => ({ pin: p, label: `GPIO header JP1 GPIO_${i}` })),
   },
 };
+
+/** The clock a Board Lab lesson runs on. */
+export const labClockMhz = (b: Board) => b.clockMhz / (b.labDivide ?? 1);
 
 /** Whether a board's bitstream is built here, or exported as a project for the vendor's tools. */
 export const buildsInBrowser = (b: Board) => b.family === "ice40" || b.family === "ecp5" || b.family === "gowin";

@@ -169,6 +169,9 @@ export async function loadModel(kit: Kit, id: string, def: (typeof VIEWS)[number
       if (kind === "button") press(q.tab(x, y, ...(turn ? [3.2, 4.2] : [4.2, 3.2]) as [number, number], "#1b1c1f"));
       else if (kind === "tact") press(q.tact(x, y, w, label, d, turn));
       else if (kind === "mark") q.mark(x, y, w, d, label.split("|"), turn);
+      else if (kind === "side") press(q.side(x, y, turn));
+      else if (kind === "mezz") { const [h, n] = label.split("|").map(Number); q.mezz(x, y, turn, w, d, h, n); }
+      else if (kind === "usbA") q.usbA(x, y, turn).scale.x *= w;
       else if (kind === "rj45") q.rj45(x, y, turn, label);
       else if (kind === "lcd") q.lcd(x, y, w, d);
       else if (kind === "carrier") q.carrier(x, y, w, d, label.split("|"));

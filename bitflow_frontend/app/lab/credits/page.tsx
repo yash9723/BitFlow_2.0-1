@@ -20,8 +20,9 @@ export default function LabCredits() {
       <nav className="font-mono text-[11px] text-dim"><Link href="/lab" className="hover:text-bright">Board Lab</Link> <span aria-hidden>/</span> Credits</nav>
       <h1 className="font-serif text-[26px] text-bright">3D model credits</h1>
       <p className="text-[13px] text-ghost leading-relaxed">
-        {FROM_FILES.length} of the boards in the Board Lab are their makers&apos; own open-hardware KiCad designs, exported to 3D. BitFlow gave them their real colours and
-        added the sockets and buttons the files have no 3D shape for. The microcontrollers are from Sketchfab, used under their Creative Commons Attribution licences.
+        {FROM_FILES.length} of the boards in the Board Lab are their makers&apos; own open-hardware KiCad designs, exported to 3D. BitFlow gave them their real colours, wrote the
+        names on their chips, and drew what the files have no 3D shape for: some sockets, buttons and screens, and the small board that holds the chip on the Tiny Tapeout one. Where Glasgow&apos;s file
+        leaves its manufacturer open, it now says who made that version. The microcontrollers are from Sketchfab, used under their Creative Commons Attribution licences.
       </p>
       <p className="text-[13px] text-ghost leading-relaxed">
         BitFlow drew the lab board, and also the {DRAWN.slice(0, -1).join(", ")} and {DRAWN.at(-1)}, in code after the pictures and manuals of{" "}
@@ -37,7 +38,8 @@ export default function LabCredits() {
         ))}
       </ul>
       <p className="text-[12px] text-dim">
-        3D parts not drawn by the board makers come from the KiCad 3D model library (gitlab.com/kicad/libraries/kicad-packages3D, CC-BY-SA 4.0 with the KiCad libraries exception).
+        Most of the parts on these boards come from the KiCad 3D model library (gitlab.com/kicad/libraries/kicad-packages3D, CC-BY-SA 4.0 with the KiCad libraries exception).
+        A few connectors and buttons come with the boards&apos; own design files.
       </p>
     </div>
   );

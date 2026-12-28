@@ -25,6 +25,9 @@ const LIB3D = join(work, "3d");
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 28 }).toString();
 const GLTF = ["-y", "@gltf-transform/cli@4.1.1"];
 
+/** The USB-C socket most of these boards have, as the KiCad library's nearest. */
+const HRO_USB_C = [/^USB_C_Receptacle_HRO/, "Connector_USB.3dshapes/USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal"];
+
 /** Boards: repo, board file, licence file, and which footprint is which lab part (led[i], btn[i]). */
 const BOARDS = [
   {
@@ -101,19 +104,20 @@ const BOARDS = [
   {
     id: "cynthion", repo: "https://github.com/greatscottgadgets/cynthion-hardware", pcb: "cynthion.kicad_pcb", licence: "LICENSE",
     credit: "Cynthion by Great Scott Gadgets (github.com/greatscottgadgets/cynthion-hardware), CERN-OHL-P-2.0.",
-    leds: ["D7", "D6", "D5", "D4", "D3", "D2"], buttons: ["SW3"], needs: ["libraries/cynthion.3dshapes"], fixPaths: [["$(KIPRJMOD)", "${REPO}"]], bare: [[/^SWD_CONNECTOR/, null]],
+    leds: ["D7", "D6", "D5", "D4", "D3", "D2"], buttons: ["SW3"], needs: ["libraries/cynthion.3dshapes"], fixPaths: [["$(KIPRJMOD)", "${REPO}"]], 
+    bare: [[/^SWD_CONNECTOR|^USB_A_Kycon|^SW_Tactile|^Amphenol/, null], HRO_USB_C],   // the shapes in its files are the part makers' own: drawn in the lab instead
   },
   {
     id: "glasgow", repo: "https://github.com/GlasgowEmbedded/glasgow", pcb: "hardware/boards/glasgow/revC3/glasgow.kicad_pcb", licence: "LICENSE-0BSD.txt",
     credit: "Glasgow Interface Explorer revC3 by the Glasgow contributors (github.com/GlasgowEmbedded/glasgow), 0BSD.",
     leds: ["D6", "D7", "D8", "D9", "D10"], buttons: [], needs: ["hardware/packages3D"], // The file says NULL where the board's maker goes; revC3 was made by 1BitSquared.
-    drop: /^null_logo/i, fixPaths: [['(gr_text "NULL" (at 73.6 86.8)', '(gr_text "1BitSquared" (at 73.6 86.8)'], ["$(KIPRJMOD)/../../packages3D", "${REPO}/hardware/packages3D"], ['"../../packages3D', '"${REPO}/hardware/packages3D']],
+    drop: /^null_logo/i, bare: [HRO_USB_C, [/^SOT-143/, "Package_TO_SOT_SMD.3dshapes/SOT-143"]], fixPaths: [['(gr_text "NULL" (at 73.6 86.8)', '(gr_text "1BitSquared" (at 73.6 86.8)'], ["$(KIPRJMOD)/../../packages3D", "${REPO}/hardware/packages3D"], ['"../../packages3D', '"${REPO}/hardware/packages3D']],
   },
   {
     id: "butterstick", repo: "https://github.com/butterstick-fpga/butterstick-hardware", pcb: "hardware/ButterStick_r1.0/ButterStick.kicad_pcb", licence: "LICENSE",
     credit: "ButterStick r1.0 by Greg Davill (github.com/butterstick-fpga), hardware licensed under CERN OHL v1.2.",
     leds: ["D1", "D2", "D3", "D4", "D5", "D6", "D7"], buttons: ["SW1", "SW2"], sharedParts: [["/home/greg/Projects/ButterStick/lib/gkl", "orangecrab/lib/gkl"]],
-    bare: [[/^SYZYGY_Trans/, "work:orangecrab/lib/gkl/packages3d/gkl_conn.3dshapes/QSE-020-01-F-D-A"], [/^USB_C_Receptacle/, "Connector_USB.3dshapes/USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal"], [/^MAGJACK/, null]],
+    bare: [[/^SYZYGY|^MAGJACK/, null], HRO_USB_C],
   },
   {
     id: "supercon-badge", repo: "https://github.com/Spritetm/hadbadge2019_pcb", pcb: "hadbadge2019.kicad_pcb", licence: "LICENSE",
@@ -125,7 +129,7 @@ const BOARDS = [
     id: "tinytapeout", repo: "https://github.com/TinyTapeout/tt-demo-pcb", commit: "d830790", pcb: "tinytapeout-demo.kicad_pcb", licence: "LICENSE",
     credit: "Tiny Tapeout demo board v3.2 by Psychogenic Technologies and Tiny Tapeout (github.com/TinyTapeout/tt-demo-pcb), Apache-2.0.",
     fixPaths: [[":KICAD9_3DMODEL_DIR:", "${KICAD9_3DMODEL_DIR}/"]], leds: ["U2"], buttons: [],   // its lights are the parts of its digit
-    switches: [{ ref: "SW1", count: 8, dy: 2.54 }], bare: [[/^WL_S7DS|^PinHeader|^PinSocket_2x05/, null]],
+    switches: [{ ref: "SW1", count: 8, dy: 2.54 }], bare: [[/^WL_S7DS|^PinHeader|^PinSocket_2x05|^TT_HRS_CARRIER/, null], [/^L_2016/, "Inductor_SMD.3dshapes/L_0805_2012Metric"]],
   },
 ];
 
@@ -208,7 +212,7 @@ function fillBare(text, bare) {
     }
     const body = text.slice(f.start, f.end).replace(MODEL, "(model none.step");
     if (!to[1]) { text = text.slice(0, f.start) + body + text.slice(f.end); continue; }   // not fitted on the board you buy, or drawn in the lab
-    text = `${text.slice(0, f.start)}${body} (model "${to[1].startsWith("work:") ? join(work, to[1].slice(5)) : `\${KISYS3DMOD}/${to[1]}`}.step" (offset (xyz ${at[0]} ${at[1]} 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 ${-turn})))${text.slice(f.end)}`;
+    text = `${text.slice(0, f.start)}${body} (model "\${KISYS3DMOD}/${to[1]}.step" (offset (xyz ${at[0]} ${at[1]} 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 ${-turn})))${text.slice(f.end)}`;
   }
   return text;
 }

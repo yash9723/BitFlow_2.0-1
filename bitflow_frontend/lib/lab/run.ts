@@ -5,7 +5,7 @@
  */
 import type { BoardNetlist } from "../gate-sim";
 import { UartReceiver, UartTransmitter } from "../uart";
-import { BOARDS, type BoardId } from "../synth/boards";
+import { BOARDS, labClockMhz, type BoardId } from "../synth/boards";
 import { BoardSim, LabEngine } from "./engine";
 import { autoWire } from "./parts";
 import { UART_CYCLES } from "./parts/basic";
@@ -134,6 +134,7 @@ export function topModule(code: string): string | null {
 /**
  * The design wrapped for a real board: its clock parameter set to the board's oscillator,
  * buttons and LEDs inverted where the board's are active low (lessons are written active high).
+ * A board whose oscillator is too fast for ordinary lessons (labDivide) runs them on half its clock.
  */
 export function boardDesign(code: string, ports: LabPorts, boardId: BoardId): string {
   const board = BOARDS[boardId];
@@ -147,11 +148,13 @@ export function boardDesign(code: string, ports: LabPorts, boardId: BoardId): st
       decl.push(`input ${range(w)}${name}_n`); conn.push(`.${name}(~${name}_n)`);
     } else if (dir === "output" && name.startsWith("led") && board.ledsActiveLow) {
       decl.push(`output ${range(w)}${name}`); body.push(`wire ${range(w)}${name}_on;`, `assign ${name} = ~${name}_on;`); conn.push(`.${name}(${name}_on)`);
+    } else if (name === "clk" && board.labDivide) {
+      decl.push("input clk"); body.push("reg half_clk = 0;", "always @(posedge clk) half_clk <= ~half_clk;"); conn.push(".clk(half_clk)");
     } else {
       decl.push(`${dir} ${range(w)}${name}`); conn.push(`.${name}(${name})`);
     }
   }
-  const clocked = withParams(code, { CLK_HZ: Math.round(board.clockMhz * 1e6) });
+  const clocked = withParams(code, { CLK_HZ: Math.round(labClockMhz(board) * 1e6) });
   return `${clocked}\n\n// BitFlow Board Lab: ${board.name} wiring\nmodule board_top(${decl.join(", ")});\n  ${body.join("\n  ")}\n  ${top} design(${conn.join(", ")});\nendmodule\n`;
 }
 

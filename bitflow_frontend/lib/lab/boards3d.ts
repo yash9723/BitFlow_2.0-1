@@ -23,9 +23,9 @@ export interface BoardModelView {
   look?: Look;
   /**
    * Parts its design file names but has no 3D shape for: what, where (mm, as in the file), and how it's turned (quarter turns to the left).
-   * "mark" is the name on a chip that is there: how wide, how high above the board, and its lines, split by |. A "tact" has its cap's colour and height.
+   * "mark" is the name on a chip that is there: how wide, how high above the board, and its lines, split by |. A "tact" has its cap's colour and height, a "mezz" its height and contacts in a row, and a "usbA" how long it is against the usual one.
    */
-  adds?: [kind: "usbC" | "microUsb" | "hdmi" | "jst" | "audio" | "card" | "button" | "crystal" | "oscillator" | "sdram" | "dip" | "chip" | "mark" | "tact" | "lcd" | "carrier" | "piano" | "digit" | "rj45" | "jack",
+  adds?: [kind: "usbC" | "microUsb" | "hdmi" | "jst" | "audio" | "card" | "button" | "crystal" | "oscillator" | "sdram" | "dip" | "chip" | "mark" | "tact" | "lcd" | "carrier" | "piano" | "digit" | "rj45" | "jack" | "side" | "mezz" | "usbA",
           x: number, y: number, turn?: number, w?: number, d?: number, label?: string][];
   /** How it lies, in quarter turns to the left; unless given, a board that is longer front to back is laid across. */
   turn?: 0 | 1 | -1;
@@ -84,15 +84,15 @@ export const VIEWS: BoardModelView[] = [
   { id: "ice40hx8k-evb", name: "iCE40HX8K-EVB", about: "Lattice iCE40HX8K · 2 LEDs, 2 buttons, fast memory", flash: "ice40hx8k-evb", model: "ice40hx8k-evb", ledColors: ["#ff3030", "#ff3030"], look: { mask: "#a01218", tinned: true },
     adds: [["button", 136.525, 117.475], ["button", 148.717, 117.475], ["button", 127, 74.295], ["jack", 117.3, 108.6], ["mark", 142.5, 96, 0, 11, 1.3, "LATTICE|iCE40HX8K|CT256"], ["mark", 142.5, 77.5, 0, 9.4, 1.49, "SAMSUNG|K6R4016V1D|SRAM"], ["mark", 127.79, 93.83, 0, 4.6, 2.06, "EON|25Q16B"]],
     credit: "iCE40HX8K-EVB Rev B1 by Olimex, from its KiCad design (Apache-2.0)" },
-  { id: "cynthion", name: "Cynthion", about: "Lattice ECP5 · 6 LEDs, a button, made for testing USB", flash: "cynthion", model: "cynthion", ledColors: ["#a855f7", "#3d7bff", "#2bff6a", "#ffe34a", "#ff9a1f", "#ff3030"], look: { mask: "#06563a", paint: [[/^tc-1109/, "#17181b"], [/^KUSBX/, "#c3c7cd", 1, 0.3]] },
-    adds: [["mark", 132, 92, 0, 11.4, 1.35, "LATTICE|LFE5U-12F|8BG256C"], ["mark", 146, 98.5, 0, 5.4, 0.96, "HyperRAM"], ["mark", 129, 76, 0, 3.4, 0.72, "ATSAM|D11"], ["mark", 140, 75.5, 0, 4.6, 2.11, "WINBOND|25Q32"], ["mark", 145.5, 83, 0, 3.4, 0.72, "USB|3343"], ["mark", 118, 88, 0, 3.4, 0.72, "USB|3343"], ["mark", 117, 99, 0, 3.4, 0.72, "USB|3343"]],
+  { id: "cynthion", name: "Cynthion", about: "Lattice ECP5 · 6 LEDs, a button, made for testing USB", flash: "cynthion", model: "cynthion", ledColors: ["#a855f7", "#3d7bff", "#2bff6a", "#ffe34a", "#ff9a1f", "#ff3030"], look: { mask: "#06563a" },
+    adds: [["side", 106.05, 96.5], ["side", 106.05, 72], ["side", 157.95, 72, 2], ["usbA", 155, 84, 2, 0.8], ["mezz", 127.3, 105.7, 0, 10.5, 3.9, "3|15"], ["mark", 132, 92, 0, 11.4, 1.35, "LATTICE|LFE5U-12F|8BG256C"], ["mark", 146, 98.5, 0, 5.4, 0.96, "HyperRAM"], ["mark", 129, 76, 0, 3.4, 0.72, "ATSAM|D11"], ["mark", 140, 75.5, 0, 4.6, 2.11, "WINBOND|25Q32"], ["mark", 145.5, 83, 0, 3.4, 0.72, "USB|3343"], ["mark", 118, 88, 0, 3.4, 0.72, "USB|3343"], ["mark", 117, 99, 0, 3.4, 0.72, "USB|3343"]],
     credit: "Cynthion by Great Scott Gadgets, from its KiCad design (CERN-OHL-P-2.0)" },
   { id: "glasgow", name: "Glasgow", about: "Lattice iCE40HX8K · 5 LEDs, talks to other chips", flash: null, model: "glasgow", ledColors: ["#3d7bff", "#ff6fb5", "#f4f6ff", "#ff6fb5", "#3d7bff"], look: { mask: "#e9e9e6", print: "#15171a", paint: [[/^IDC-Header/, "#1d3f9c"], [/^tc-1109/, "#17181b"]] },
     adds: [["mark", 83.7, 95.5, 0, 7.4, 1.09, "LATTICE|iCE40HX8K|BG121"], ["mark", 69.85, 95.5, 0, 6.6, 1, "CYPRESS|CY7C68013A"], ["mark", 112.7, 92.2, 0, 3.8, 1.09, "PCA6408A"], ["mark", 112.7, 98.8, 0, 3.8, 1.09, "PCA6408A"]],
     showcase: "Glasgow talks to other chips for you: its own software loads the FPGA each time you run it, so BitFlow doesn't build files for it.",
     credit: "Glasgow Interface Explorer revC3 by the Glasgow contributors, from its KiCad design (0BSD)" },
   { id: "butterstick", name: "ButterStick", about: "Lattice ECP5 · 7 RGB lights, 2 buttons, fast Ethernet", flash: null, model: "butterstick", ledColors: RAINBOW, ledSize: [1, 1], look: { mask: "#0a2f63" },
-    adds: [["rj45", 178.3, 113, 2, 0, 0, "PulseJack"], ["mark", 135.1, 104.1, 0, 13.4, 1.32, "LATTICE|LFE5UM5G-85F|8BG381I"], ["mark", 151.8, 100.1, 0, 8, 1.19, "MICRON|MT41K64M16"], ["mark", 151.8, 111.5, 0, 8, 1.19, "MICRON|MT41K64M16"], ["mark", 166.3, 100.2, 0, 5.8, 0.77, "KSZ9031"], ["mark", 174, 91.5, 0, 3.4, 0.77, "USB|3343"], ["mark", 123.1, 110.9, 1, 4.6, 2.15, "WINBOND|25Q128"]],
+    adds: [["mezz", 112.5, 105.7, 1, 21.4, 6.4, "5|20"], ["mezz", 143, 86.2, 0, 21.4, 6.4, "5|20"], ["mezz", 144.5, 125.2, 0, 21.4, 6.4, "5|20"], ["rj45", 178.3, 113, 2, 0, 0, "PulseJack"], ["mark", 135.1, 104.1, 0, 13.4, 1.32, "LATTICE|LFE5UM5G-85F|8BG381I"], ["mark", 151.8, 100.1, 0, 8, 1.19, "MICRON|MT41K64M16"], ["mark", 151.8, 111.5, 0, 8, 1.19, "MICRON|MT41K64M16"], ["mark", 166.3, 100.2, 0, 5.8, 0.77, "KSZ9031"], ["mark", 174, 91.5, 0, 3.4, 0.77, "USB|3343"], ["mark", 123.1, 110.9, 1, 4.6, 2.15, "WINBOND|25Q128"]],
     showcase: "ButterStick's seven RGB lights take turns on shared wires, so a design has to scan them. BitFlow shows the board but doesn't build files for it yet.",
     credit: "ButterStick r1.0 by Greg Davill, from its KiCad design (CERN OHL v1.2)" },
   { id: "supercon-badge", name: "Supercon badge", about: "Lattice ECP5 · 11 lights, 8 buttons, a screen", flash: null, model: "supercon-badge", turn: 0, ledColors: RAINBOW, ledSize: [1, 1], look: { mask: INK, clear: 0.95 }, has: ["enough buttons"],
