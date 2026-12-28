@@ -50,6 +50,29 @@ const SYNTH: Record<Family, string> = {
   xilinx: "proc; write_json top.json", intel: "proc; write_json top.json",   // export only: just the ports
 };
 
+/** Yosys's netlist of a module, as far as driveLights needs it. */
+interface Mod { ports: Record<string, { direction: string; bits: (number | string)[] }>; cells: Record<string, any>; netnames?: Record<string, { bits: (number | string)[] }> }
+/**
+ * On an iCE40UP5K whose RGB LED has no resistors, put the chip's light driver (SB_RGBA_DRV, 4 mA) between the design and pins 39-41.
+ * The pins stay active low, as the design sees them: it writes 0 and the driver pulls current. Changes `mod`; designs with a driver of their own are left alone.
+ */
+export function driveLights(mod: Mod, assignments: Pick<Assignment, "port" | "pin">[]) {
+  if (Object.values(mod.cells).some((c) => c.type === "SB_RGBA_DRV")) return;
+  const wires = [...Object.values(mod.ports), ...Object.values(mod.netnames ?? {})].flatMap((n) => n.bits).concat(Object.values(mod.cells).flatMap((c) => Object.values<(number | string)[]>(c.connections).flat()));
+  let next = 1 + wires.reduce<number>((top, w) => (typeof w === "number" && w > top ? w : top), 1);
+  const on: Record<string, (number | string)[]> = { CURREN: ["1"], RGBLEDEN: ["1"], RGB0PWM: ["0"], RGB1PWM: ["0"], RGB2PWM: ["0"] }; let used = false;
+  for (const { port, pin } of assignments) {
+    const n = ["39", "40", "41"].indexOf(pin), [, name, bit = "0"] = /^([^[]+)(?:\[(\d+)\])?$/.exec(port) ?? [], p = mod.ports[name];
+    if (n < 0 || p?.direction !== "output") continue;
+    const lit = next++, pad = next++; used = true;
+    mod.cells[`bitflow_light${n}`] = { hide_name: 0, type: "SB_LUT4", parameters: { LUT_INIT: "0101010101010101" }, attributes: {}, port_directions: { I0: "input", I1: "input", I2: "input", I3: "input", O: "output" },
+      connections: { I0: [p.bits[+bit]], I1: ["0"], I2: ["0"], I3: ["0"], O: [lit] } };
+    p.bits = p.bits.map((b, i) => (i === +bit ? pad : b)); on[`RGB${n}PWM`] = [lit]; on[`RGB${n}`] = [pad];
+  }
+  if (used) mod.cells.bitflow_light_driver = { hide_name: 0, type: "SB_RGBA_DRV", attributes: {}, connections: on, port_directions: Object.fromEntries(Object.keys(on).map((k) => [k, /^RGB\d$/.test(k) ? "output" : "input"])),
+    parameters: { CURRENT_MODE: "0b0", RGB0_CURRENT: "0b000001", RGB1_CURRENT: "0b000001", RGB2_CURRENT: "0b000001" } };
+}
+
 /**
  * Synthesize and assign pins: the top module, its netlist and the board's constraints, either
  * from port names or `custom` (hand-edited, checked against the design's ports first).
@@ -66,6 +89,7 @@ async function synthAndPins(runYosys: RunYosys, boardId: BoardId, design: string
     Object.entries<any>(mod.ports ?? {}).map(([n, p]) => [n, { direction: p.direction, width: p.bits.length }]));
   const pins = custom === undefined ? pinout(boardId, ports) : customPins(boardId, ports, custom);
   if (pins.error) return { ok: false as const, error: pins.error, assignments: pins.assignments, ports };
+  if (BOARDS[boardId].bareRgbLed) { driveLights(mod, pins.assignments); return { ok: true as const, top, json: JSON.stringify(netlist), pins, ports }; }
   return { ok: true as const, top, json, pins, ports };
 }
 

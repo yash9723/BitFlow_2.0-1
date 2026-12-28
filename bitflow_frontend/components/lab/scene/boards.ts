@@ -8,6 +8,7 @@ import { dress } from "@/lib/3d/boardlook";
 import type { ModelParts, VIEWS } from "@/lib/lab/boards3d";
 import { BTN_X, CHIP_X, CHIP_Z, DIGIT_X, DISPLAY_Z, FRONT, GREEN, LED_X, LED_Z, SEGS, SW_X, TOP, WIDTH, noParts, times, type Kit, type Parts } from "./kit";
 import { partsOf, type Crumb } from "./parts";
+import { display } from "./real";
 
 // ── The lab board ─────────────────────────────────────────────────────
 /** The header along the lab board's back edge, where wires to other parts plug in. */
@@ -116,11 +117,14 @@ export async function loadModel(kit: Kit, id: string, def: (typeof VIEWS)[number
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
   const gltf = await loader.loadAsync(`/models/${id}.glb`);
-  const model = gltf.scene; dress(model, def.look ?? { mask: "#04211d" }, (m) => { const at = (gltf.parser.associations.get(m) ?? gltf.parser.associations.get(m.parent!)) as { meshes?: number } | undefined; return at?.meshes === undefined ? m.name : (gltf.parser.json.meshes[at.meshes].name ?? ""); });
+  const model = gltf.scene, nameOf = (m: THREE.Object3D): string => { const at = (gltf.parser.associations.get(m) ?? gltf.parser.associations.get(m.parent!)) as { meshes?: number } | undefined; return at?.meshes === undefined ? m.name : (gltf.parser.json.meshes[at.meshes].name ?? ""); };
+  dress(model, def.look ?? { mask: "#04211d" }, nameOf);
   // Centre it and scale it to WIDTH; part positions (metres, board frame) get the same transform.
-  // A board drawn upright (longer front to back, like the TinyFPGA BX) is turned to lie across.
-  const box = new THREE.Box3().setFromObject(model);
-  const w = box.max.x - box.min.x, d = box.max.z - box.min.z, turn = d > w * 1.15;
+  // A board drawn upright (longer front to back, like the TinyFPGA BX) is turned to lie across, unless its view says how it lies.
+  // Parts at an angle count as bigger than they are, so nothing reaches further than a socket does (12 mm) beyond the board itself.
+  const box = new THREE.Box3().setFromObject(model), own = new THREE.Box3(); model.traverse((o) => { if ((o as THREE.Mesh).isMesh && /_PCB$/.test(nameOf(o))) own.expandByObject(o); });
+  if (!own.isEmpty()) box.intersect(own.expandByVector(new THREE.Vector3(0.012, 1, 0.012)));
+  const w = box.max.x - box.min.x, d = box.max.z - box.min.z, turn = def.turn ?? (d > w * 1.15 ? 1 : 0);
   const s = WIDTH / Math.max(w, d), cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2;
   model.scale.setScalar(s);
   // Fomu has all its parts, and its light, on what its file calls the back: turned over about its length, back becomes front.
@@ -128,16 +132,17 @@ export async function loadModel(kit: Kit, id: string, def: (typeof VIEWS)[number
   model.position.set(-cx * s, (def.flip ? box.max.y : -box.min.y) * s, -cz * s * over);
   const holder = new THREE.Group();
   holder.add(model);
-  if (turn) holder.rotation.y = Math.PI / 2;   // (x, z) → (z, -x)
+  holder.rotation.y = (turn * Math.PI) / 2;   // 1: (x, z) → (z, -x); -1: (x, z) → (-z, x)
   scene.add(holder);
   const pos = ([x, z]: [number, number]): [number, number] => {
     const dx = (x - cx) * s, dz = (z - cz) * s * over;
-    return turn ? [dz, -dx] : [dx, dz];
+    return turn === 1 ? [dz, -dx] : turn === -1 ? [-dz, dx] : [dx, dz];
   };
   const board = (def.flip ? box.max.y : 0.0016 - box.min.y) * s;   // top of the 1.6 mm board (the model was lifted by -min.y: parts hang below it)
   const mm = s / 1000;
-  const p = noParts();
-  p.leds = parts.leds.map((xz, i) => { const [x, z] = pos(xz); return smdLed(def.ledColors?.[i] ?? GREEN, x, board, z, 2 * mm, 1.25 * mm); });
+  const p = noParts(); p.half = turn ? [(d * s) / 2, (w * s) / 2] : [(w * s) / 2, (d * s) / 2];
+  const [ledW, ledD] = def.ledSize ?? [2, 1.25];
+  if (!def.adds?.some(([kind]) => kind === "digit")) p.leds = parts.leds.map((xz, i) => { const [x, z] = pos(xz); return smdLed(def.ledColors?.[i] ?? GREEN, x, board, z, ledW * mm, ledD * mm); });
   if (parts.rgb) {
     const [x, z] = pos(parts.rgb);
     const halo = glow("#ffffff", x, board + 2 * mm, z, 14 * mm);
@@ -159,9 +164,20 @@ export async function loadModel(kit: Kit, id: string, def: (typeof VIEWS)[number
   });
   if (def.adds) {   // what the design file has no shape for, where the design file puts it
     const q = partsOf({ ...kit, scene: holder }, mm, (x) => (x / 1000 - cx) * s, (y) => (y / 1000 - cz) * s * over, board);
+    let pressed = 0; const press = (b: { press: (down: boolean) => void }) => { if (pressed < p.buttons.length) p.buttons[pressed++] = b.press; };   // the first ones are the lab's
     for (const [kind, x, y, turn = 0, w = 3.2, d = 2.5, label = ""] of def.adds) {
-      if (kind === "button") { const b = q.tab(x, y, ...(turn ? [3.2, 4.2] : [4.2, 3.2]) as [number, number], "#1b1c1f"), i = p.buttons.length ? 0 : -1; if (i === 0) p.buttons[0] = b.press; }
-      else if (kind === "crystal") q.crystal(x, y, w, d); else if (kind === "chip") q.qfn(x, y, w, [label], 2, d); else if (kind === "oscillator") q.crystal(x, y, 7, 5);
+      if (kind === "button") press(q.tab(x, y, ...(turn ? [3.2, 4.2] : [4.2, 3.2]) as [number, number], "#1b1c1f"));
+      else if (kind === "tact") press(q.tact(x, y, w, label, d, turn));
+      else if (kind === "mark") q.mark(x, y, w, d, label.split("|"), turn);
+      else if (kind === "rj45") q.rj45(x, y, turn, label);
+      else if (kind === "lcd") q.lcd(x, y, w, d);
+      else if (kind === "carrier") q.carrier(x, y, w, d, label.split("|"));
+      else if (kind === "piano") p.switches = q.piano(x, y, parts.switches.map(([, z]) => z * 1000 - y));
+      else if (kind === "digit") {   // eight wires, eight lights: the design's LEDs are the digit's parts, unless it drives a digit of its own
+        const at = (v: number) => (v / 1000 - cx) * s, down = (v: number) => (v / 1000 - cz) * s * over, segs = display({ ...kit, add: (g, m, px, py, pz) => { const o = kit.add(g, m, px, py, pz); holder.add(o); return o; } }, q, at, down, { x, y, w, d, h: 6, size: 7.2, at: [x], box: "#e6e4dc", face: "#4b4e52", off: "#c9c6bd" }, board)[0], led = Array(8).fill(0), hex = Array(8).fill(0);
+        p.leds = segs.map((set, i) => (b: number) => { led[i] = b; set(Math.max(led[i], hex[i])); }); p.digits = [segs.map((set, i) => (b: number) => { hex[i] = b; set(Math.max(led[i], hex[i])); })];
+      }
+      else if (kind === "crystal") q.crystal(x, y, w, d); else if (kind === "chip") q.qfn(x, y, w, label.split("|"), w > 6 ? 18 : 2, d); else if (kind === "oscillator") q.crystal(x, y, 7, 5);
       else if (kind === "sdram") q.so(x, y, 22.2, 10.16, 27, ["ISSI", "IS42S16160G", "SDRAM"], turn, 0.8);
       else if (kind === "dip") p.switches = q.dip(x, y, 4); else q[kind](x, y, turn);
     }

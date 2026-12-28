@@ -20,11 +20,11 @@ function realBoard(kit: Kit, L: number, D: number) {
   return { mm, X, Z, q, p, led, press, way };
 }
 /** 7-segment digits in one or more boxes: `at` is where each digit is, the rightmost first. Gives back the first four. */
-function display(kit: Kit, q: BoardParts, X: (x: number) => number, Z: (y: number) => number, { x, y, w, d, h, size, at, gaps = 1, box = "#ece9e0", face = "#141517", off = "#3b3836" }: { x: number; y: number; w: number; d: number; h: number; size: number; at: number[]; gaps?: number; box?: string; face?: string; off?: string }) {
+export function display(kit: Kit, q: BoardParts, X: (x: number) => number, Z: (y: number) => number, { x, y, w, d, h, size, at, gaps = 1, box = "#ece9e0", face = "#141517", off = "#3b3836" }: { x: number; y: number; w: number; d: number; h: number; size: number; at: number[]; gaps?: number; box?: string; face?: string; off?: string }, floor = TOP) {
   const mm = X(1) - X(0), k = size * mm, body = kit.plastic(box, 0.5), front = kit.plastic(face, 0.34), each = w / gaps;
   for (let i = 0; i < gaps; i++) { const g = q.at(x + (i - (gaps - 1) / 2) * each, y); q.box(g, body, 0, 0, 0, each - 0.3, h - 0.4, d, 0.25); q.box(g, front, 0, h - 0.55, 0, each - 0.5, 0.5, d - 0.2, 0.1); }
-  const top = TOP + (h + 0.02) * mm, flat = new THREE.BoxGeometry(0.43 * k, 0.1 * mm, 0.1 * k), up = new THREE.BoxGeometry(0.1 * k, 0.1 * mm, 0.43 * k), dot = new THREE.CylinderGeometry(0.065 * k, 0.065 * k, 0.1 * mm, 16), lean = 0.12, dark = kit.std(off, { roughness: 0.5 });
-  const pool = kit.fake(kit.spill("#ff3b2f", (X(at[0]) + X(at[3])) / 2, TOP + 0.01, Z(y + d * 0.56), 1)), lit = Array(4).fill(0); pool.scale.set(4.6, 2, 1);
+  const top = floor + (h + 0.02) * mm, flat = new THREE.BoxGeometry(0.43 * k, 0.1 * mm, 0.1 * k), up = new THREE.BoxGeometry(0.1 * k, 0.1 * mm, 0.43 * k), dot = new THREE.CylinderGeometry(0.065 * k, 0.065 * k, 0.1 * mm, 16), lean = 0.12, dark = kit.std(off, { roughness: 0.5 });
+  const pool = kit.fake(kit.spill("#ff3b2f", (X(at[0]) + X(at[3] ?? at[0])) / 2, floor + 0.01, Z(y + d * 0.56), 1)), lit = Array(4).fill(0); pool.scale.set(4.6, 2, 1);
   return at.map((cx, n) => {
     const on = Array(8).fill(0), light = (i: number) => { if (n > 3) return [dark, () => {}] as const; const m = kit.shines(kit.std(off, { emissive: new THREE.Color("#ff2a1c"), emissiveIntensity: 0, roughness: 0.45, toneMapped: false })); return [m, (b: number) => { m.color.set(b > 0.05 ? "#5a0d08" : off); m.emissiveIntensity = b * 1.15; on[i] = b; lit[n] = on.reduce((s, v) => s + v, 0); pool.material.opacity = Math.min(0.3, lit.reduce((s, v) => s + v, 0) / 70); }] as const; };
     const segs = SEGS.map(([sx, sz, lies], i) => { const [m, set] = light(i), s = kit.add(lies ? flat : up, m, X(cx) + (sx - sz * lean) * k, top, Z(y) + sz * k); if (!lies) s.rotation.y = -lean; s.castShadow = false; return set; }), [m, set] = light(7);

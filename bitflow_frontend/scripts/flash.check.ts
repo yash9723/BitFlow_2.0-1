@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { BOARDS, type BoardId, type Family } from "@/lib/synth/boards";
-import { FLASH, USB_SETUP_URL, ZADIG_PRESET, detectOs, flashArgs, needsWinUsbOnWindows, parseProgress } from "@/lib/flash";
+import { FLASH, LOADER, USB_SETUP_URL, ZADIG_PRESET, detectOs, flashArgs, needsWinUsbOnWindows, parseProgress } from "@/lib/flash";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -24,12 +24,12 @@ assert.deepEqual(parseProgress("Erasing: [>     ] 3%"), { label: "Erasing", perc
 assert.equal(parseProgress("Jtag frequency : requested 6.00MHz   -> real 6.00MHz"), null);
 assert.equal(parseProgress("done"), null);
 
-// openFPGALoader 1.2.0 --list-boards (YoWASP build), for the names used here.
-const KNOWN = new Set(["ice40_generic", "ulx3s", "orangeCrab", "tangnano9k", "tangnano20k", "basys3", "arty_a7_35t", "nexys_a7_100", "de10lite"]);
+// The names of the boards inside the programmer the site ships.
+const PROGRAMMER = readFileSync(join(__dirname, "..", "public", LOADER.replace(/\.mjs$/, ".wasm")));
 const BUILT: Record<Family, string> = { ice40: ".bin", ecp5: ".bit", gowin: ".fs", xilinx: ".bit", intel: ".sof" };
 for (const [id, target] of Object.entries(FLASH) as [BoardId, NonNullable<(typeof FLASH)[BoardId]>][]) {
   const b = BOARDS[id];
-  assert.ok(KNOWN.has(b.loader), `${id}: openFPGALoader knows -b ${b.loader}`);
+  assert.ok(PROGRAMMER.includes(`${b.loader}\0`), `${id}: openFPGALoader knows -b ${b.loader}`);
   assert.ok(target.files.includes(BUILT[b.family]), `${id}: takes the ${BUILT[b.family]} its family builds`);
   assert.ok(target.usb.length > 0 && target.modes.length > 0, `${id}: USB filter and a mode`);
 }

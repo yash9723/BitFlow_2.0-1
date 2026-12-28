@@ -12,7 +12,7 @@ import { SITE_NAME, pageMeta } from "@/lib/site";
 import SiteHeader from "@/components/SiteHeader";
 
 export const metadata = pageMeta("/flash", "Flash an FPGA board",
-  "Program an iCEstick, iCEBreaker, ULX3S, OrangeCrab, Tang Nano or Digilent board straight from your browser over USB, with openFPGALoader. Nothing to install.");
+  "Program an iCEstick, iCEBreaker, ULX3S, Icepi Zero, OrangeCrab, Tang Nano or Digilent board straight from your browser over USB, with openFPGALoader. Nothing to install.");
 
 export default function FlashPage() {
   return (

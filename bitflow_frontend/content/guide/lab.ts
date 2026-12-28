@@ -44,7 +44,7 @@ const chapter: Chapter = {
       ],
     },
     {
-      id: "choose-a-board", title: "Run your design on another board", page: "/lab", who: "visitor", words: "boards basys nexys arty de10 tang nano icebreaker icestick ulx3s orangecrab fomu tinyfpga gallery look closely",
+      id: "choose-a-board", title: "Run your design on another board", page: "/lab", who: "visitor", words: "boards basys nexys arty de10 tang nano icebreaker icestick ulx3s orangecrab fomu tinyfpga upduino pico-ice icepi zero cynthion glasgow butterstick olimex tiny tapeout supercon badge gallery look closely",
       why: "The lessons start on BitFlow's own board, but your design runs the same on any of the others. Pick the one you own, or the one you'd like to.",
       steps: [
         { say: "Under the lessons you'll find all the boards. Pick **Basys 3**.", at: { role: "link", name: "Basys 3" }, do: "click", see: { role: "radio", name: "Basys 3" } },

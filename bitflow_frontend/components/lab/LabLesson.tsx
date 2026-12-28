@@ -449,7 +449,7 @@ export default function LabLesson({ slug }: { slug: string }) {
               {"vga_hs" in lesson.ports && <li>The picture is timed for this bench. A real VGA monitor wants 640 × 480 timing at about 25 MHz.</li>}
               <li>The clock is set to the board&apos;s {BOARDS[board].clockMhz} MHz{flipped ? ", and its active-low buttons and LEDs are flipped for you" : ""}.</li>
               {flash.kind === "ready" && flash.notes.map((n, k) => <li key={k}>{n}</li>)}
-              {board === "tinyfpga-bx" && <li>The TinyFPGA BX is programmed by its own USB bootloader: download the file and run tinyprog -p {flash.kind === "ready" ? flash.name : "the file"}.</li>}
+              {flash.kind === "ready" && BOARDS[board].program && <li>{BOARDS[board].program!.first} <span className="text-pale">{BOARDS[board].program!.run(flash.name)}</span></li>}
             </ul>
           </div>
           <BoardCheck slug={slug} code={code} board={board} ports={Object.keys(lesson.ports)} signedIn={!!userId} />

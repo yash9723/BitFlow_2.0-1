@@ -11,7 +11,7 @@
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import { BOARDS, pinout, type BoardId, type PortInfo } from "@/lib/synth/boards";
-import { buildBitstream, type FpgaTools } from "@/lib/synth/fpga";
+import { buildBitstream, driveLights, type FpgaTools } from "@/lib/synth/fpga";
 import { projectFiles } from "@/lib/synth/export-project";
 import type { RunYosys } from "@/lib/synth/run";
 
@@ -23,8 +23,7 @@ for (const [id, b] of Object.entries(BOARDS)) {
   const all = [b.clock, b.uartRx, b.uartTx, ...b.leds, ...b.buttons, ...(b.switches ?? []), ...b.gpio].filter(Boolean).map((p) => p!.pin);
   const dup = all.filter((p, i) => all.indexOf(p) !== i);
   assert.deepEqual(dup, [], `${id}: pins listed twice`);
-  // The TinyFPGA BX has its own USB bootloader (tinyprog), not an openFPGALoader board.
-  assert.ok((b.loader || id === "tinyfpga-bx") && b.clockMhz > 0, `${id}: loader and clock`);
+  assert.ok(!!b.loader !== !!b.program && b.clockMhz > 0, `${id}: either openFPGALoader or its maker's own command programs it, and it has a clock`);
 }
 assert.ok(!BOARDS["orangecrab-25f"].gpio.some((p) => p.pin === "V17"), "OrangeCrab V17 reboots into the bootloader");
 
@@ -83,6 +82,28 @@ r = pinout("de10-lite", { clk: port("input"), key_n: port("input"), led: port("o
 assert.deepEqual(pins(r), { clk: "P11", key_n: "B8", led: "A8", rx: "V10" });
 assert.ok(r.constraints.includes('set_global_assignment -name FAMILY "MAX 10"'));
 assert.ok(r.constraints.includes('set_location_assignment PIN_P11 -to "clk"\nset_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to "clk"'));
+
+// UPduino: its RGB LED has no resistors, so led[0..2] go through the UP5K's light driver, upside down (a 0 lights it); other pins and other designs are left alone.
+r = pinout("upduino", { clk: port("input"), led: port("output", 4) });
+assert.deepEqual(pins(r), { clk: "20", "led[0]": "41", "led[1]": "39", "led[2]": "40", "led[3]": "28" });
+assert.ok(r.notes.some((n) => n.includes("OSC")));
+{
+  const mod = { ports: { clk: { direction: "input", bits: [2] }, led: { direction: "output", bits: [3, 4, "1", 5] } }, cells: { ff: { type: "SB_DFF", connections: { Q: [3], D: [9], C: [2] } } } as Record<string, any> };
+  driveLights(mod, r.assignments);
+  const drv = mod.cells.bitflow_light_driver.connections, led = mod.ports.led.bits;
+  assert.equal(led[3], 5, "led[3] is on a header pin");
+  for (const [bit, rgb, was] of [[0, 2, 3], [1, 0, 4], [2, 1, "1"]] as const) {
+    assert.deepEqual(drv[`RGB${rgb}`], [led[bit]], `led[${bit}] is what the driver's RGB${rgb} pulls down`);
+    const not = Object.values(mod.cells).find((c) => c.type === "SB_LUT4" && c.connections.O[0] === drv[`RGB${rgb}PWM`][0])!;
+    assert.deepEqual([not.connections.I0[0], not.parameters.LUT_INIT[15], not.parameters.LUT_INIT[14]], [was, "1", "0"], `led[${bit}] = 0 turns it on`);
+  }
+  assert.equal(new Set([2, 3, 4, 5, 9, ...led.slice(0, 3), ...[0, 1, 2].map((n) => drv[`RGB${n}PWM`][0])]).size, 11, "every new wire is its own");
+  const count = Object.keys(mod.cells).length; driveLights(mod, r.assignments); assert.equal(Object.keys(mod.cells).length, count, "a design with its own driver is left alone");
+}
+r = pinout("pico-ice", { clk: port("input"), btn_n: port("input"), led: port("output", 3), tx: port("output"), rx: port("input") });
+assert.deepEqual(pins(r), { clk: "35", btn_n: "10", "led[0]": "41", "led[1]": "39", "led[2]": "40", tx: "25", rx: "27" });
+r = pinout("icepi-zero", { clk: port("input"), rst_n: port("input"), led: port("output", 5) });
+assert.deepEqual(pins(r), { clk: "M1", rst_n: "C4", "led[0]": "E13", "led[1]": "D14", "led[2]": "E12", "led[3]": "C13", "led[4]": "D13" });
 console.log("pinout + constraints: ok");
 
 // Exported projects.
@@ -127,7 +148,7 @@ async function builds() {
   if (process.env.YOWASP_NEXTPNR) {
     const n = await load("YOWASP_NEXTPNR");
     const tools = { runYosys, runNextpnr: n.runNextpnrIce40, runPack: n.runIcepack };
-    await family("iCE40", ["icestick", "icebreaker", "icezum", "tinyfpga-bx"], tools,
+    await family("iCE40", ["icestick", "icebreaker", "icezum", "tinyfpga-bx", "upduino", "pico-ice", "ice40hx8k-evb"], tools,
       (bin) => assert.equal(Buffer.from(bin.slice(0, 8)).toString("hex"), "ff0000ff7eaa997e", "iCE40 preamble"));
     const bad = await buildBitstream(tools, "icestick", "module broken(input a; endmodule");
     assert.ok(!bad.ok && /syntax error/.test(bad.error), "a syntax error is reported");
@@ -135,7 +156,7 @@ async function builds() {
   }
   if (process.env.YOWASP_ECP5) {
     const n = await load("YOWASP_ECP5");
-    await family("ECP5", ["ulx3s-85f", "orangecrab-25f"], { runYosys, runNextpnr: n.runNextpnrEcp5, runPack: n.runEcppack },
+    await family("ECP5", ["ulx3s-85f", "orangecrab-25f", "icepi-zero", "cynthion"], { runYosys, runNextpnr: n.runNextpnrEcp5, runPack: n.runEcppack },
       (bin) => assert.ok(Buffer.from(bin).includes(Buffer.from("ffffbdb3", "hex")), "ECP5 preamble"));
   }
   if (process.env.YOWASP_GOWIN && process.env.YOWASP_PYODIDE) {

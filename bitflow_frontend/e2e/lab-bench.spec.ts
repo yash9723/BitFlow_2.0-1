@@ -124,7 +124,7 @@ test("a visitor picks a board from the lab's front page, and another from the st
   await quiet(page);
   await page.goto("/lab");
   const boards = page.getByRole("region", { name: /boards to run it on/ });
-  await expect(boards.getByRole("listitem")).toHaveCount(14);
+  await expect(boards.getByRole("listitem")).toHaveCount(23);
   await boards.getByRole("link", { name: /DE10-Lite/ }).click();
   await expect(page).toHaveURL(/board=de10-lite/);
   const strip = page.getByRole("radiogroup", { name: "Board to show" });
@@ -134,4 +134,10 @@ test("a visitor picks a board from the lab's front page, and another from the st
   await expect(page.getByRole("img", { name: /^iCEstick in 3D/ })).toBeVisible();
   // The board on screen is also the one it builds for.
   await expect(page.getByRole("combobox", { name: "Board" })).toHaveValue("icestick");
+  await strip.getByRole("radio", { name: "Icepi Zero" }).click();
+  await expect(page.getByRole("combobox", { name: "Board" })).toHaveValue("icepi-zero");
+  // One that BitFlow doesn't build for says so, and leaves the choice alone.
+  await strip.getByRole("radio", { name: "Tiny Tapeout" }).click();
+  await expect(page.getByText(/^No FPGA here/)).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Board" })).toHaveValue("icepi-zero");
 });

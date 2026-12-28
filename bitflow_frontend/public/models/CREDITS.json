@@ -20,6 +20,42 @@
   "credit": "Fomu (PVT) by the Tomu project (github.com/im-tomu/fomu-hardware), CC BY-SA 4.0."
  },
  {
+  "id": "upduino",
+  "credit": "UPduino v3.01 by tinyVision.ai (github.com/tinyvision-ai-inc/UPduino-v3.0), MIT."
+ },
+ {
+  "id": "pico-ice",
+  "credit": "pico-ice Rev 3 by tinyVision.ai (github.com/tinyvision-ai-inc/pico-ice), MIT."
+ },
+ {
+  "id": "icepi-zero",
+  "credit": "Icepi Zero v1.2 by Chengyin Yao (github.com/cheyao/icepi-zero), Solderpad Hardware License v2.1."
+ },
+ {
+  "id": "ice40hx8k-evb",
+  "credit": "iCE40HX8K-EVB Rev B1 by Olimex (github.com/OLIMEX/iCE40HX8K-EVB), Apache-2.0."
+ },
+ {
+  "id": "cynthion",
+  "credit": "Cynthion by Great Scott Gadgets (github.com/greatscottgadgets/cynthion-hardware), CERN-OHL-P-2.0."
+ },
+ {
+  "id": "glasgow",
+  "credit": "Glasgow Interface Explorer revC3 by the Glasgow contributors (github.com/GlasgowEmbedded/glasgow), 0BSD."
+ },
+ {
+  "id": "butterstick",
+  "credit": "ButterStick r1.0 by Greg Davill (github.com/butterstick-fpga), hardware licensed under CERN OHL v1.2."
+ },
+ {
+  "id": "supercon-badge",
+  "credit": "2019 Hackaday Superconference badge by Jeroen Domburg (github.com/Spritetm/hadbadge2019_pcb), CC BY-SA 3.0; this 3D model of it is under CC BY-SA 3.0 too."
+ },
+ {
+  "id": "tinytapeout",
+  "credit": "Tiny Tapeout demo board v3.2 by Psychogenic Technologies and Tiny Tapeout (github.com/TinyTapeout/tt-demo-pcb), Apache-2.0."
+ },
+ {
   "id": "mcu-arduino-uno",
   "credit": "\"Arduino Uno\" by kakaeka, sketchfab.com/3d-models/arduino-uno-775a2bf901a74fd190f175f5f0dcf2d0, CC Attribution 4.0"
  },

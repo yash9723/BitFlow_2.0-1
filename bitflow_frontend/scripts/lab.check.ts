@@ -73,7 +73,7 @@ async function lessons() {
   assert.equal(failed, 0, `${failed} lesson(s) failed`);
   console.log(`lab lessons: all ${LESSONS.length} passed`);
 }
-lessons().catch((e) => { console.error(e); process.exit(1); });
+lessons().then(names).catch((e) => { console.error(e); process.exit(1); });   // one after the other: the names need a global that would make Yosys think it is in a browser
 
 // ── Real-board models: each view's model and part positions exist ───────────
 {
@@ -86,9 +86,35 @@ lessons().catch((e) => { console.error(e); process.exit(1); });
     assert.ok(v.ledsAsRgb ? parts.rgb : parts.leds.length >= 1, `${v.id}: has a light the lessons can drive`);
     for (const [x, z] of [...parts.leds, ...parts.buttons, ...parts.switches, ...(parts.rgb ? [parts.rgb] : [])]) assert.ok(x > 0 && x < 1 && z > 0 && z < 1, `${v.id}: part positions are in metres`);
   }
+  const { BOARDS } = require("../lib/synth/boards") as typeof import("../lib/synth/boards");
+  for (const v of VIEWS.filter((x) => x.model && x.flash)) {   // the lights and buttons you see are the ones BitFlow builds for
+    const parts = JSON.parse(readFileSync(join(__dirname, "..", "public", "models", `${v.model}.json`), "utf8")), b = BOARDS[v.flash!], under = b.buttons.filter((x) => /under the board/.test(x.label)).length;
+    assert.equal(v.ledsAsRgb ? 3 : parts.leds.length, b.leds.length, `${v.id}: LEDs`);
+    assert.ok(parts.buttons.length <= b.buttons.length - under, `${v.id}: every button shown is one the FPGA can read`);
+    assert.ok(!v.ledColors || v.ledColors.length === parts.leds.length, `${v.id}: a colour for every LED`);
+  }
   const credits = JSON.parse(readFileSync(join(__dirname, "..", "public", "models", "CREDITS.json"), "utf8"));
   for (const v of VIEWS.filter((x) => x.model)) assert.ok(credits.some((c: { id: string }) => c.id === v.model), `${v.id} is credited`);
   console.log("lab: board models checked");
+}
+
+// ── The names on the chips lie on their chips: a hair too low and they vanish from above, too high and they float ──
+async function names() {
+  const { readFileSync } = await import("node:fs"), THREE = await import("three"), { VIEWS } = await import("../lib/lab/boards3d");
+  const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js"), { MeshoptDecoder } = await import("three/examples/jsm/libs/meshopt_decoder.module.js");
+  (globalThis as { self?: unknown }).self ??= globalThis;
+  let n = 0;
+  for (const v of VIEWS.filter((x) => x.model)) {
+    const file = readFileSync(join(__dirname, "..", "public", "models", `${v.model}.glb`)), json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString()), loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
+    const g = await new Promise<import("three/examples/jsm/loaders/GLTFLoader.js").GLTF>((ok, no) => loader.parse(file.buffer.slice(file.byteOffset, file.byteOffset + file.length) as ArrayBuffer, "", ok, no)), parts: import("three").Mesh[] = [];
+    g.scene.updateMatrixWorld(true);
+    g.scene.traverse((o) => { const at = (g.parser.associations.get(o) ?? (o.parent && g.parser.associations.get(o.parent))) as { meshes?: number } | undefined, m = o as import("three").Mesh; if (m.isMesh && !/_(copper|silkscreen|soldermask|PCB)$/.test(json.meshes[at?.meshes ?? -1]?.name ?? "")) { (m.material as import("three").Material).side = THREE.DoubleSide; parts.push(m); } });
+    for (const [kind, x, y, , , h = 0, label] of v.adds ?? []) if (kind === "mark") {
+      const hit = new THREE.Raycaster(new THREE.Vector3(x / 1000, 0.05, y / 1000), new THREE.Vector3(0, -1, 0)).intersectObjects(parts, true)[0], top = hit ? hit.point.y * 1000 - 1.6 : NaN; n++;
+      assert.ok(Math.abs(h - top) < 0.025, `${v.id}: "${label}" is ${h} mm up, and its chip ${top.toFixed(2)}`);
+    }
+  }
+  console.log(`lab: ${n} chip names lie on their chips`);
 }
 
 // ── Boards drawn in code: every light, switch and button is one BitFlow builds for ──

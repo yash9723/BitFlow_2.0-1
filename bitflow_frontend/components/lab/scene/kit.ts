@@ -65,6 +65,8 @@ export interface Parts {
   /** The chip, when its lid comes off. */
   chip?: { x: number; z: number; size: number; lift(t: number, die?: HTMLCanvasElement): void };
   pickable: THREE.Object3D[];
+  /** How far a board from a design file reaches from its middle, to the sides and to the front: its parts at an angle look bigger than they are. */
+  half?: [number, number];
 }
 export const times = <T,>(n: number, f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i));
 export const noParts = (): Parts => ({ leds: [], rgb: null, digits: [], buttons: [], switches: [], pickable: [] });

@@ -9,15 +9,16 @@
  * Xilinx and Intel boards get a vendor project to build locally (lib/synth/export-project.ts).
  * Pins come from each vendor's reference constraints: icestorm icestick.pcf, 1BitSquared
  * icebreaker.pcf, emard/ulx3s ulx3s_v20.lpf, orangecrab-examples orangecrab_r0.2.pcf,
- * apicula tangnano9k/20k.cst + litex-boards, Digilent digilent-xdc, litex-boards terasic_de10lite.
+ * apicula tangnano9k/20k.cst + litex-boards, Digilent digilent-xdc, litex-boards terasic_de10lite;
+ * for UPduino, pico-ice, iCE40HX8K-EVB, Icepi Zero and Cynthion the maker's own pin file, checked against the copper in the board's design file.
  * Self-check: scripts/bitstream.check.ts.
  */
 import { emitConstraints, type ConstraintEntry, type ConstraintFormat } from "./constraints";
 
 export type Family = "ice40" | "ecp5" | "gowin" | "xilinx" | "intel";
 export type BoardId =
-  | "icestick" | "icebreaker" | "icezum" | "tinyfpga-bx"
-  | "ulx3s-12f" | "ulx3s-25f" | "ulx3s-45f" | "ulx3s-85f" | "orangecrab-25f"
+  | "icestick" | "icebreaker" | "icezum" | "tinyfpga-bx" | "upduino" | "pico-ice" | "ice40hx8k-evb"
+  | "ulx3s-12f" | "ulx3s-25f" | "ulx3s-45f" | "ulx3s-85f" | "orangecrab-25f" | "icepi-zero" | "cynthion"
   | "tangnano9k" | "tangnano20k"
   | "basys3" | "arty-a7-35t" | "nexys-a7-100t" | "de10-lite";
 
@@ -45,14 +46,18 @@ export interface Board {
   uartTx?: Pin;              // out of the FPGA
   leds: Pin[];
   ledsActiveLow?: boolean;
+  /** Its RGB LED has no resistors: pins 39-41 have to go through the chip's own light driver, which limits the current (lib/synth/fpga.ts, driveLights). */
+  bareRgbLed?: boolean;
   /** An active-low button goes to a port named like rst_n, an active-high one to rst / btn0. */
   buttons: (Pin & { activeLow: boolean })[];
   switches?: Pin[];
   gpio: Pin[];
   /** Extra lines for the constraints file (e.g. Xilinx configuration voltage, Quartus device). */
   extraConstraints?: string[];
-  /** openFPGALoader's name for the board (-b), for programming it. */
+  /** openFPGALoader's name for the board (-b), for programming it; empty when `program` says how. */
   loader: string;
+  /** A board that isn't programmed with openFPGALoader: what to do first, the maker's command, and what it leaves behind. */
+  program?: { first: string; run: (file: string) => string; after: string };
   notes?: string;
 }
 
@@ -62,6 +67,7 @@ const list = (pins: (number | string)[], label: (i: number) => string, extra: Pa
   pins.map((pin, i) => ({ pin: String(pin), label: label(i), ...extra }));
 
 const ICE40 = { family: "ice40" as const, io: "LVCMOS33", switches: [] };
+const STAYS = "The design is written to its flash, so it stays after power-off.";
 
 const ulx3s = (size: "12" | "25" | "45" | "85"): Board => ({
   loader: "ulx3s",
@@ -154,6 +160,7 @@ export const BOARDS: Record<BoardId, Board> = {
   // Pins from tinyfpga/TinyFPGA-BX icestorm_template/pins.pcf. Programmed over USB by its bootloader (tinyprog).
   "tinyfpga-bx": {
     loader: "",
+    program: { first: "The TinyFPGA BX is programmed by its own USB bootloader. Install tinyprog (pip install tinyprog), plug the board in and run:", run: (f) => `tinyprog -p ${f}`, after: STAYS },
     ...ICE40,
     name: "TinyFPGA BX (iCE40-LP8K)",
     nextpnr: ["--lp8k", "--package", "cm81"],
@@ -167,7 +174,60 @@ export const BOARDS: Record<BoardId, Board> = {
     // USBPU (A3) must stay low or unassigned for the bootloader; it is never assigned.
     gpio: ["A2", "A1", "B1", "C2", "C1", "D2", "D1", "E2", "E1", "G2", "H1", "J1", "H2", "H9", "D9", "D8", "C9", "A9", "B8", "A8", "B7", "A7", "B6", "A6",
            "G1", "J3", "J4", "G9", "J9", "E8", "J2"].map((p, i) => ({ pin: p, label: `PIN_${i + 1}` })),
-    notes: "The TinyFPGA BX is programmed by its USB bootloader: download the .bin and run tinyprog -p top.bin.",
+  },
+  // Its serial pins are shared with the flash chip, so they are never assigned.
+  upduino: {
+    loader: "",
+    program: { first: "Install iceprog (part of the OSS CAD Suite), plug the UPduino in over USB and run:", run: (f) => `iceprog -d i:0x0403:0x6014 ${f}`, after: STAYS },
+    ...ICE40,
+    name: "UPduino 3 (iCE40-UP5K)",
+    nextpnr: ["--up5k", "--package", "sg48"],
+    chip: "chipdb-5k.bin",
+    grid: { width: 26, height: 32 },
+    downloadMb: 20,
+    clockMhz: 12,
+    clock:  { pin: "20", label: "12 MHz oscillator (through the OSC pads)" },
+    leds: list([41, 39, 40], (i) => `RGB LED ${["red", "green", "blue"][i]}`),
+    ledsActiveLow: true,
+    bareRgbLed: true,
+    buttons: [],
+    gpio: [28, 38, 42, 36, 43, 34, 37, 31, 35, 32, 27, 26, 25, 23, 2, 46, 47, 45, 48, 3, 4, 44, 6, 9, 11, 18, 19, 13, 21, 12, 10].map((p) => ({ pin: String(p), label: `header pin ${p}` })),
+    notes: "The UPduino's 12 MHz clock reaches the FPGA only once you bridge the two pads marked OSC on the board with a drop of solder.",
+  },
+  // Its serial port and its clock both come from the RP2040, as the firmware it ships with sets them up.
+  "pico-ice": {
+    loader: "",
+    program: { first: "Install dfu-util (part of the OSS CAD Suite), plug the pico-ice in over USB and run:", run: (f) => `dfu-util --alt 0 --download ${f} --reset`, after: STAYS },
+    ...ICE40,
+    name: "tinyVision.ai pico-ice (iCE40-UP5K)",
+    nextpnr: ["--up5k", "--package", "sg48"],
+    chip: "chipdb-5k.bin",
+    grid: { width: 26, height: 32 },
+    downloadMb: 20,
+    clockMhz: 12,
+    clock:  { pin: "35", label: "12 MHz clock from the RP2040" },
+    uartRx: { pin: "27", label: "USB serial RX (through the RP2040)" },
+    uartTx: { pin: "25", label: "USB serial TX (through the RP2040)" },
+    leds: list([41, 39, 40], (i) => `RGB LED ${["red", "green", "blue"][i]}`),
+    ledsActiveLow: true,
+    buttons: [{ pin: "10", label: "SW2 button (active low)", activeLow: true }],
+    gpio: [...pmod("ICE PMOD 0", [4, 2, 47, 45, 3, 48, 46, 44]), ...pmod("ICE PMOD 1", [43, 38, 34, 31, 42, 36, 32, 28])],
+  },
+  "ice40hx8k-evb": {
+    loader: "",
+    program: { first: "This board has no USB. A 3.3 V programmer, such as Olimex's OLIMEXINO-32U4, plugs into its PGM1 connector; olimex.com/wiki/ICE40HX1K-EVB shows how to set one up. Then run:", run: (f) => `iceprogduino ${f}`, after: STAYS },
+    ...ICE40,
+    name: "Olimex iCE40HX8K-EVB (iCE40-HX8K)",
+    nextpnr: ["--hx8k", "--package", "ct256"],
+    chip: "chipdb-8k.bin",
+    grid: { width: 34, height: 34 },
+    downloadMb: 14,
+    clockMhz: 100,
+    clock: { pin: "J3", label: "100 MHz oscillator" },
+    leds: list(["M12", "R16"], (i) => `LED${i + 1}`),
+    buttons: list(["K11", "P13"], (i) => `BUT${i + 1} button (active low)`).map((p) => ({ ...p, activeLow: true })),
+    gpio: Object.entries({ 5: "E4", 7: "B2", 9: "F5", 10: "J2", 11: "B1", 12: "H1", 13: "C1", 14: "G1", 15: "C2", 16: "J5", 17: "F4", 18: "H2", 19: "D2", 20: "J4", 21: "G5", 22: "G2", 23: "D1", 24: "H4",
+                           25: "G4", 26: "F1", 27: "E3", 28: "H6", 29: "H5", 30: "F2", 31: "E2", 32: "H3", 33: "G3", 34: "F3" }).map(([n, pin]) => ({ pin, label: `GPIO1 pin ${n}` })),
   },
   "ulx3s-12f": ulx3s("12"),
   "ulx3s-25f": ulx3s("25"),
@@ -190,6 +250,43 @@ export const BOARDS: Record<BoardId, Board> = {
     // Feather header; V17 (rst_n, reboots into the bootloader) is never assigned.
     gpio: ["N17", "M18", "C10", "C9", "B10", "B9", "C8", "B8", "A8", "H2", "J2", "N15", "R17", "N16", "L4", "N3", "N4", "H4", "G4", "T17"]
       .map((p) => ({ pin: p, label: `Feather pin ${p}` })),
+  },
+  // v1.3 and v1.4. The v1.2 pin file puts the clock on M2, but on every version of the board it is wired to M1.
+  "icepi-zero": {
+    loader: "icepi-zero",
+    name: "Icepi Zero (ECP5 LFE5U-25F)",
+    family: "ecp5",
+    nextpnr: ["--25k", "--package", "CABGA256"],
+    chip: "chipdb-25k.bin",
+    trellis: "LFE5U-25F",
+    downloadMb: 14,
+    clockMhz: 50,
+    io: "LVCMOS33",
+    clock:  { pin: "M1", label: "50 MHz oscillator" },
+    uartRx: { pin: "K16", label: "USB serial RX", pull: "UP" },
+    uartTx: { pin: "K15", label: "USB serial TX", pull: "UP" },
+    leds: list(["E13", "D14", "E12", "C13", "D13"], (i) => `LED ${i}`),
+    buttons: list(["C4", "C5"], (i) => `button ${i} (active low, under the board)`, { pull: "UP" }).map((p) => ({ ...p, activeLow: true })),
+    gpio: ["G3", "K3", "T2", "R2", "R1", "E1", "F3", "G1", "H2", "J1", "L2", "G2", "J3", "E3", "P1", "N1", "H3", "R3", "N4", "E4", "F1", "F2", "P2", "M2", "L1", "J2", "D4", "P3"].map((p, i) => ({ pin: p, label: `header GPIO${i}` })),
+  },
+  cynthion: {
+    loader: "",
+    program: { first: "Cynthion is programmed through its CONTROL port with its maker's tool, Apollo. Install it (pip install apollo-fpga), plug the board in and run:", run: (f) => `apollo configure ${f}`, after: "That loads the design until power-off." },
+    name: "Great Scott Gadgets Cynthion (ECP5 LFE5U-12F)",
+    family: "ecp5",
+    nextpnr: ["--12k", "--package", "CABGA256"],
+    chip: "chipdb-25k.bin",
+    trellis: "LFE5U-12F",
+    downloadMb: 14,
+    clockMhz: 60,
+    io: "LVCMOS33",
+    clock:  { pin: "A8", label: "60 MHz oscillator" },
+    uartRx: { pin: "R14", label: "serial RX (through the debug controller)" },
+    uartTx: { pin: "T14", label: "serial TX (through the debug controller)", pull: "UP" },
+    leds: list(["E13", "C13", "B14", "A15", "D12", "C11"], (i) => `FPGA LED ${i}`),
+    ledsActiveLow: true,
+    buttons: [{ pin: "M14", label: "USER button (active low)", activeLow: true }],
+    gpio: [...pmod("PMOD A", ["C9", "B9", "D11", "C12", "C8", "D8", "D9", "C10"]), ...pmod("PMOD B", ["B4", "B5", "B6", "B7", "C5", "A5", "A6", "A7"])],
   },
   tangnano9k: {
     loader: "tangnano9k",
@@ -378,7 +475,7 @@ export function pinout(boardId: BoardId, ports: Record<string, PortInfo>) {
       place(width === 1 ? port : `${port}[${i}]`, pin, kind);
     }
   }
-  if (board.notes && assignments.some((a) => a.where.startsWith("snap-off"))) notes.add(board.notes);
+  if (board.notes && assignments.some((a) => /^snap-off|OSC pads/.test(a.where))) notes.add(board.notes);
   if (board.ledsActiveLow && assignments.some((a) => a.kind === "led")) notes.add("This board's LEDs are active low: an LED lights when its output is 0.");
 
   return {

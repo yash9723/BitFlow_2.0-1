@@ -4,9 +4,9 @@
  * the boards' own open KiCad files, and the microcontroller models from Sketchfab downloads.
  * Dev-time only, on Linux/WSL with git, curl, unzip, kicad-cli (KiCad 9) and npx:
  *
- *   node scripts/board-models.mjs <work dir> [sketchfab zip dir]
+ *   node scripts/board-models.mjs <work dir> [--only=id,id] [sketchfab zip dir]
  *
- * For each board: clone it, point its 3D model paths at a local folder, fetch the KiCad
+ * For each board: clone it (only its board file, 3D parts and licence), point its 3D model paths at a local folder, fetch the KiCad
  * library parts it uses (STEP, from gitlab.com/kicad/libraries/kicad-packages3D), export a GLB
  * with kicad-cli, compress it with gltf-transform, and write <board>.json: the board's outline
  * and where its LEDs and buttons are (from the footprints), so the lab lights the real ones.
@@ -18,8 +18,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const OUT = resolve(dirname(fileURLToPath(import.meta.url)), "../public/models");
-const [work, sketchfab] = process.argv.slice(2).map((p) => p && resolve(p));
-if (!work) { console.error("usage: node scripts/board-models.mjs <work dir> [sketchfab zip dir]"); process.exit(1); }
+const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7).split(",");
+const [work, sketchfab] = process.argv.slice(2).filter((a) => !a.startsWith("--")).map((p) => resolve(p));
+if (!work) { console.error("usage: node scripts/board-models.mjs <work dir> [--only=id,id] [sketchfab zip dir]"); process.exit(1); }
 const LIB3D = join(work, "3d");
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 28 }).toString();
 const GLTF = ["-y", "@gltf-transform/cli@4.1.1"];
@@ -65,6 +66,67 @@ const BOARDS = [
     credit: "Fomu (PVT) by the Tomu project (github.com/im-tomu/fomu-hardware), CC BY-SA 4.0.",
     rgb: "U10", buttons: [],
   },
+  // Lights and buttons below are in the order of the maker's own pin file, checked against the copper of the design.
+  {
+    id: "upduino", repo: "https://github.com/tinyvision-ai-inc/UPduino-v3.0", pcb: "Board/v3.01/UPduino_v3.01.kicad_pcb", licence: "LICENSE",
+    credit: "UPduino v3.01 by tinyVision.ai (github.com/tinyvision-ai-inc/UPduino-v3.0), MIT.",
+    rgb: "D3", buttons: [], bare: [[/^USB_Micro_AB_Female/, "Connector_USB.3dshapes/USB_Micro-B_Molex_47346-0001"], [/^PinHeader/, null]],   // its pins come loose in the bag
+  },
+  {
+    id: "pico-ice", repo: "https://github.com/tinyvision-ai-inc/pico-ice", pcb: "Board/Rev3/pico-ice.kicad_pcb", licence: "LICENSE",
+    credit: "pico-ice Rev 3 by tinyVision.ai (github.com/tinyvision-ai-inc/pico-ice), MIT.",
+    substitute: [[/E:\/KICAD_LIB\/3D STEP\/PTS820J25KSMTRLFS\.stp/g, "lib:Button_Switch_SMD.3dshapes/SW_SPST_PTS810"]],
+    rgb: "D2", buttons: ["SW2"], bare: [[/^PinHeader/, null]],   // SW1 is the RP2040's
+  },
+  {
+    id: "icepi-zero", repo: "https://github.com/cheyao/icepi-zero", pcb: "hardware/v1.2/icepi-zero.kicad_pcb", licence: "LICENSE",
+    credit: "Icepi Zero v1.2 by Chengyin Yao (github.com/cheyao/icepi-zero), Solderpad Hardware License v2.1.",
+    leds: ["D1", "D4", "D2", "D3", "D5"], buttons: [], bare: [[/^PinHeader/, null]],   // its two buttons are underneath
+  },
+  {
+    id: "ice40hx8k-evb", repo: "https://github.com/OLIMEX/iCE40HX8K-EVB", pcb: "HARDWARE/REV-B1/iCE40HX8K-EVB_Rev_B1.kicad_pcb", licence: "LICENSE",
+    credit: "iCE40HX8K-EVB Rev B1 by Olimex (github.com/OLIMEX/iCE40HX8K-EVB), Apache-2.0.",
+    leds: ["LED1", "LED2"], buttons: ["BUT1", "BUT2"],
+    bare: [
+      [/^C_0402/, "Capacitor_SMD.3dshapes/C_0402_1005Metric"], [/^C_0603/, "Capacitor_SMD.3dshapes/C_0603_1608Metric"], [/^C_0805/, "Capacitor_SMD.3dshapes/C_0805_2012Metric"],
+      [/^R_0402/, "Resistor_SMD.3dshapes/R_0402_1005Metric"], [/^R_0603/, "Resistor_SMD.3dshapes/R_0603_1608Metric"], [/^LED_0603/, "LED_SMD.3dshapes/LED_0603_1608Metric"],
+      [/^SOD-123/, "Diode_SMD.3dshapes/D_SOD-123"], [/^DO214AA/, "Diode_SMD.3dshapes/D_SMB"], [/^SOT-?23-5/, "Package_TO_SOT_SMD.3dshapes/SOT-23-5"], [/^CD32/, "Inductor_SMD.3dshapes/L_Vishay_IHLP-1212"],
+      [/^256-Ball/, "Package_BGA.3dshapes/BGA-256_14.0x14.0mm_Layout16x16_P0.8mm_Ball0.45mm_Pad0.32mm_NSMD"], [/^SO-8_208mil/, "Package_SO.3dshapes/SOIC-8_5.3x5.3mm_P1.27mm"],
+      [/^TSOP-44/, "Package_SO.3dshapes/TSOP-II-44_10.16x18.41mm_P0.8mm", 90], [/^Oscillator_7/, "Oscillator.3dshapes/Oscillator_SMD_Abracon_ASV-4Pin_7.0x5.1mm"],
+      [/^GPH127SMT/, "Connector_PinHeader_1.27mm.3dshapes/PinHeader_2x20_P1.27mm_Vertical_SMD", 90],
+      [/^HN1x/, null],
+      [/^UEXT_ML10/, "Connector_IDC.3dshapes/IDC-Header_2x05_P2.54mm_Vertical", "pin1"], [/^BH34R/, "Connector_IDC.3dshapes/IDC-Header_2x17_P2.54mm_Horizontal", "pin1"],
+    ],
+  },
+  {
+    id: "cynthion", repo: "https://github.com/greatscottgadgets/cynthion-hardware", pcb: "cynthion.kicad_pcb", licence: "LICENSE",
+    credit: "Cynthion by Great Scott Gadgets (github.com/greatscottgadgets/cynthion-hardware), CERN-OHL-P-2.0.",
+    leds: ["D7", "D6", "D5", "D4", "D3", "D2"], buttons: ["SW3"], needs: ["libraries/cynthion.3dshapes"], fixPaths: [["$(KIPRJMOD)", "${REPO}"]], bare: [[/^SWD_CONNECTOR/, null]],
+  },
+  {
+    id: "glasgow", repo: "https://github.com/GlasgowEmbedded/glasgow", pcb: "hardware/boards/glasgow/revC3/glasgow.kicad_pcb", licence: "LICENSE-0BSD.txt",
+    credit: "Glasgow Interface Explorer revC3 by the Glasgow contributors (github.com/GlasgowEmbedded/glasgow), 0BSD.",
+    leds: ["D6", "D7", "D8", "D9", "D10"], buttons: [], needs: ["hardware/packages3D"], // The file says NULL where the board's maker goes; revC3 was made by 1BitSquared.
+    drop: /^null_logo/i, fixPaths: [['(gr_text "NULL" (at 73.6 86.8)', '(gr_text "1BitSquared" (at 73.6 86.8)'], ["$(KIPRJMOD)/../../packages3D", "${REPO}/hardware/packages3D"], ['"../../packages3D', '"${REPO}/hardware/packages3D']],
+  },
+  {
+    id: "butterstick", repo: "https://github.com/butterstick-fpga/butterstick-hardware", pcb: "hardware/ButterStick_r1.0/ButterStick.kicad_pcb", licence: "LICENSE",
+    credit: "ButterStick r1.0 by Greg Davill (github.com/butterstick-fpga), hardware licensed under CERN OHL v1.2.",
+    leds: ["D1", "D2", "D3", "D4", "D5", "D6", "D7"], buttons: ["SW1", "SW2"], sharedParts: [["/home/greg/Projects/ButterStick/lib/gkl", "orangecrab/lib/gkl"]],
+    bare: [[/^SYZYGY_Trans/, "work:orangecrab/lib/gkl/packages3d/gkl_conn.3dshapes/QSE-020-01-F-D-A"], [/^USB_C_Receptacle/, "Connector_USB.3dshapes/USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal"], [/^MAGJACK/, null]],
+  },
+  {
+    id: "supercon-badge", repo: "https://github.com/Spritetm/hadbadge2019_pcb", pcb: "hadbadge2019.kicad_pcb", licence: "LICENSE",
+    credit: "2019 Hackaday Superconference badge by Jeroen Domburg (github.com/Spritetm/hadbadge2019_pcb), CC BY-SA 3.0; this 3D model of it is under CC BY-SA 3.0 too.",
+    leds: ["D11", "D12", "D13", "D14", "D15", "D5", "D6", "D7", "D8", "D9", "D10"], buttons: ["SW5", "SW6"],
+    bare: [[/^Lattice_caBGA/, "Package_BGA.3dshapes/BGA-256_17.0x17.0mm_Layout16x16_P1.0mm_Ball0.5mm_Pad0.4mm_NSMD"], [/^USB_Micro-B/, "Connector_USB.3dshapes/USB_Micro-B_Molex_47346-0001"], [/^SW_Push|^PinSocket_2x06|^PinSocket_1x02/, null]],
+  },
+  {
+    id: "tinytapeout", repo: "https://github.com/TinyTapeout/tt-demo-pcb", commit: "d830790", pcb: "tinytapeout-demo.kicad_pcb", licence: "LICENSE",
+    credit: "Tiny Tapeout demo board v3.2 by Psychogenic Technologies and Tiny Tapeout (github.com/TinyTapeout/tt-demo-pcb), Apache-2.0.",
+    fixPaths: [[":KICAD9_3DMODEL_DIR:", "${KICAD9_3DMODEL_DIR}/"]], leds: ["U2"], buttons: [],   // its lights are the parts of its digit
+    switches: [{ ref: "SW1", count: 8, dy: 2.54 }], bare: [[/^WL_S7DS|^PinHeader|^PinSocket_2x05/, null]],
+  },
 ];
 
 /**
@@ -72,6 +134,13 @@ const BOARDS = [
  * model of the same package, by file name. kicad-cli's GLB export only reads STEP.
  */
 const EQUIVALENTS = {
+  // The same body with another pad underneath, or its name in today's library.
+  "QFN-48-1EP_7x7mm_P0.5mm_EP5.6x5.6mm": "Package_DFN_QFN.3dshapes/QFN-48-1EP_7x7mm_P0.5mm_EP5.15x5.15mm", "QFN-48-1EP_7x7mm_P0.5mm_EP5.45x5.45mm": "Package_DFN_QFN.3dshapes/QFN-48-1EP_7x7mm_P0.5mm_EP5.15x5.15mm",
+  "VQFN-24-1EP_4x4mm_P0.5mm_EP2.45x2.45mm": "Package_DFN_QFN.3dshapes/QFN-24-1EP_4x4mm_P0.5mm_EP2.6x2.6mm", "QFN-16-1EP_3x3mm_P0.5mm_EP1.45x1.45mm": "Package_DFN_QFN.3dshapes/QFN-16-1EP_3x3mm_P0.5mm_EP1.7x1.7mm",
+  "WQFN-14-1EP_2.5x2.5mm_P0.5mm_EP1.45x1.45mm": "Package_DFN_QFN.3dshapes/QFN-16-1EP_3x3mm_P0.5mm_EP1.7x1.7mm", "QFN-56-1EP_8x8mm_P0.5mm_EP6.22x6.22mm_ThermalVias": "Package_DFN_QFN.3dshapes/QFN-56-1EP_8x8mm_P0.5mm_EP4.5x5.2mm",
+  "SOIC-8_5.23x5.23mm_P1.27mm": "Package_SO.3dshapes/SOIC-8_5.3x5.3mm_P1.27mm", "SOIJ-8_5.3x5.3mm_P1.27mm": "Package_SO.3dshapes/SOIC-8_5.3x5.3mm_P1.27mm", "SSOP-8_5.25x5.24mm_P1.27mm": "Package_SO.3dshapes/SOIC-8_5.3x5.3mm_P1.27mm",
+  "VSSOP-10_3x3mm_P0.5mm": "Package_SO.3dshapes/MSOP-10_3x3mm_P0.5mm", "Oscillator_SMD_Abracon_ASDMB-4Pin_2.5x2.0mm": "Oscillator.3dshapes/Oscillator_SMD_SeikoEpson_SG210-4Pin_2.5x2.0mm",
+  "USB_C_Receptacle_HRO_TYPE-C-31-M-12": "Connector_USB.3dshapes/USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal",
   C_0201_0603Metric: "Capacitor_SMD.3dshapes/C_0201_0603Metric", R_0201_0603Metric: "Resistor_SMD.3dshapes/R_0201_0603Metric",
   L_0201_0603Metric: "Inductor_SMD.3dshapes/L_0201_0603Metric", C_0402_1005Metric: "Capacitor_SMD.3dshapes/C_0402_1005Metric",
   C_0402: "Capacitor_SMD.3dshapes/C_0402_1005Metric", R_0402: "Resistor_SMD.3dshapes/R_0402_1005Metric",
@@ -103,17 +172,45 @@ const EQUIVALENTS = {
   "1x10-socket-header-2.54mm": "Connector_PinSocket_2.54mm.3dshapes/PinSocket_1x10_P2.54mm_Vertical",
 };
 
-/** Footprints of a .kicad_pcb (KiCad 5 or later): reference, position (mm), side. */
+/** A .kicad_pcb's footprints, whatever KiCad wrote it: reference, footprint name, position (mm), side, its 3D models, and where its text starts and ends. */
 function footprints(text) {
-  const out = [];
-  for (const m of text.matchAll(/\((?:footprint|module) "?([^"\s]+)"?([\s\S]*?)\n  \)/g)) {
-    const body = m[2];
-    const at = /\(at ([\d.-]+) ([\d.-]+)(?: ([\d.-]+))?\)/.exec(body);
-    const ref = /\(property "Reference" "([^"]+)"/.exec(body) ?? /\(fp_text reference "?([^"\s]+)"?/.exec(body);
-    const layer = /\(layer "?([^")]+)"?\)/.exec(body);
-    if (at && ref) out.push({ ref: ref[1], lib: m[1], x: +at[1], y: +at[2], back: layer?.[1] === "B.Cu" });
+  const out = [], open = /\((?:footprint|module)\s+(?:"([^"]+)"|([^\s"]+))/g;
+  for (let m; (m = open.exec(text)); ) {
+    let depth = 0, i = m.index, quoted = false;
+    for (; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) { if (c === "\\") i++; else if (c === '"') quoted = false; } else if (c === '"') quoted = true; else if (c === "(") depth++; else if (c === ")" && --depth === 0) break;
+    }
+    const body = text.slice(m.index, i); open.lastIndex = i;
+    const at = /\(at ([\d.-]+) ([\d.-]+)(?: ([\d.-]+))?\)/.exec(body), layer = /\(layer "?([^")\s]+)"?\)/.exec(body);
+    const ref = /\(property "Reference" "([^"]+)"/.exec(body) ?? /\(fp_text reference (?:"([^"]+)"|([^\s"]+))/.exec(body);
+    if (at && ref) out.push({ ref: ref[1] ?? ref[2], lib: (m[1] ?? m[2]).split(":").pop(), x: +at[1], y: +at[2], back: layer?.[1] === "B.Cu", models: [...body.matchAll(MODEL)].map((x) => x[1] ?? x[2]), start: m.index, end: i });
   }
   return out;
+}
+
+/** (model "path with spaces" …) or (model path …) */
+const MODEL = /\(model\s+(?:"([^"]+)"|([^\s"()]+))/g;
+
+/**
+ * Give footprints a 3D part from KiCad's library by their name, for boards that name none (or an old one). KiCad's connectors are
+ * drawn from pin 1 with the row going down; "pin1" moves and turns the part to where this footprint has its pin 1 and its row; a number just turns it.
+ */
+function fillBare(text, bare) {
+  for (const f of footprints(text).reverse()) {
+    const to = bare.find(([re]) => re.test(f.lib));
+    if (!to) continue;
+    let at = [0, 0], turn = typeof to[2] === "number" ? to[2] : 0;
+    if (to[1] && to[2] === "pin1") {
+      const pad = (n) => new RegExp(`\\(pad "?${n}"?[^(]*\\(at ([\\d.-]+) ([\\d.-]+)(?: ([\\d.-]+))?`).exec(text.slice(f.start, f.end)).slice(1, 3).map(Number);
+      const [a, b] = [pad(1), pad(/2x\d\d/.test(to[1]) ? 3 : 2)];
+      at = [a[0], -a[1]]; turn = Math.round((Math.atan2(b[0] - a[0], b[1] - a[1]) * 180) / Math.PI);
+    }
+    const body = text.slice(f.start, f.end).replace(MODEL, "(model none.step");
+    if (!to[1]) { text = text.slice(0, f.start) + body + text.slice(f.end); continue; }   // not fitted on the board you buy, or drawn in the lab
+    text = `${text.slice(0, f.start)}${body} (model "${to[1].startsWith("work:") ? join(work, to[1].slice(5)) : `\${KISYS3DMOD}/${to[1]}`}.step" (offset (xyz ${at[0]} ${at[1]} 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 ${-turn})))${text.slice(f.end)}`;
+  }
+  return text;
 }
 
 function fetchLibraryModels(text) {
@@ -121,7 +218,7 @@ function fetchLibraryModels(text) {
   let got = 0;
   for (const m of wanted) {
     const file = join(LIB3D, `${m}.step`);
-    if (existsSync(file)) continue;
+    if (existsSync(file) && statSync(file).size) continue;
     mkdirSync(dirname(file), { recursive: true });
     try { run("curl", ["-sfL", `https://gitlab.com/kicad/libraries/kicad-packages3D/-/raw/master/${m}.step`, "-o", file]); got++; }
     catch { console.warn(`  no library model for ${m}`); }
@@ -152,30 +249,39 @@ async function colourBoard(file) {
 
 mkdirSync(OUT, { recursive: true });
 mkdirSync(LIB3D, { recursive: true });
-const credits = [];
 
-for (const b of BOARDS) {
+for (const b of BOARDS.filter((x) => !only || only.includes(x.id))) {
   console.log(`== ${b.id}`);
-  const repo = join(work, b.id);
-  if (!existsSync(repo)) run("git", ["clone", "-q", "--depth", "1", b.repo, repo]);
+  const repo = join(work, b.id), git = (...args) => run("git", ["-C", repo, ...args]);
+  if (!existsSync(repo) && b.submodules) run("git", ["clone", "-q", "--depth", "1", b.repo, repo]);
+  else if (!existsSync(repo)) {
+    run("git", ["clone", "-q", "--filter=blob:none", "--no-checkout", ...(b.commit ? [] : ["--depth", "1"]), b.repo, repo]);
+    git("checkout", "-q", b.commit ?? "HEAD", "--", b.pcb, b.licence, ...(b.needs ?? []));
+  }
   for (const s of b.submodules ?? []) run("git", ["-C", repo, "submodule", "update", "--init", "--depth", "1", s]);
   const src = join(repo, b.pcb);
   let text = readFileSync(src, "utf8");
+  if (b.drop) for (const f of footprints(text).reverse()) if (b.drop.test(f.lib)) text = text.slice(0, f.start) + text.slice(f.end + 1);
+  text = fillBare(text, b.bare ?? []);
   text = text.replace(/\(model "?([^\s")]+)"?/g, (all, path) => {
-    const lib = EQUIVALENTS[path.split(/[/\\]/).pop().replace(/\.(wrl|step|stp)$/i, "")];
+    const lib = !/KIPRJMOD|packages3D|packages3d/.test(path) && EQUIVALENTS[path.split(/[/\\]/).pop().replace(/\.(wrl|step|stp)$/i, "")];
     return lib ? `(model \${KISYS3DMOD}/${lib}.step` : all;
   });
   for (const [re, to] of b.substitute ?? []) {
     text = text.replace(re, to.startsWith("lib:") ? `\${KISYS3DMOD}/${to.slice(4)}.step` : join(repo, to.slice(5)));
   }
+  for (const [from, to] of b.fixPaths ?? []) text = text.split(from).join(to.replace("${REPO}", repo));
+  for (const [from, to] of b.sharedParts ?? []) text = text.split(from).join(join(work, to));   // the same designer's parts, from the board above
   fetchLibraryModels(text);
   // kicad-cli doesn't expand these in older board files, so write the paths out in full.
   // Only the STEP versions of library parts were fetched; kicad-cli's --subst-models doesn't find them here.
   text = text.replace(/(\$\{(?:KISYS3DMOD|KICAD\d*_3DMODEL_DIR)\}\/[^\s")]+?)\.wrl(?=[\s")])/g, "$1.step");
   text = text.replace(/\$\{(?:KISYS3DMOD|KICAD\d*_3DMODEL_DIR)\}/g, LIB3D);
-  for (const [from, to] of b.fixPaths ?? []) text = text.split(from).join(to.replace("${REPO}", repo));
   const pcb = src.replace(/\.kicad_pcb$/, ".bitflow.kicad_pcb");   // next to the original, so ${KIPRJMOD} still works
   writeFileSync(pcb, text);
+  // kicad-cli leaves out a part whose 3D file is missing without a word, so say it here.
+  const gone = footprints(text).filter((f) => f.models.length ? !f.models.some((m) => m === "none.step" || m.startsWith("kicad-embed:") || existsSync(m.replace("${KIPRJMOD}", dirname(pcb)))) : !/TestPoint|Fiducial|Jumper|MountingHole|Stitch|Logo|NetTie|TEST_PAD/i.test(f.lib));
+  if (gone.length) console.log(`  no 3D part: ${gone.map((f) => `${f.ref} ${f.lib}${f.models[0] ? ` (${f.models[0].split("/").pop()})` : ""} ${f.back ? "back" : "front"} ${f.x},${f.y}`).join("\n    ")}`);
 
   const raw = join(work, `${b.id}.raw.glb`), glb = join(OUT, `${b.id}.glb`);
   run("kicad-cli", ["pcb", "export", "glb", "-f", "--subst-models", "--include-tracks", "--include-pads", "--include-silkscreen", "--include-soldermask", "-o", raw, pcb]);
@@ -192,13 +298,12 @@ for (const b of BOARDS) {
   };
   writeFileSync(join(OUT, `${b.id}.json`), JSON.stringify({
     leds: (b.leds ?? []).map(at), rgb: b.rgb ? at(b.rgb) : null, buttons: b.buttons.map(at),
-    switches: (b.switches ?? []).flatMap(({ ref, count, dx }) => {
-      const [x, z] = at(ref);
-      return Array.from({ length: count }, (_, i) => [x + ((i - (count - 1) / 2) * dx) / 1000, z]);
+    switches: (b.switches ?? []).flatMap(({ ref, count, dx = 0, dy = 0 }) => {
+      const [x, z] = at(ref), k = (i) => (i - (count - 1) / 2) / 1000;
+      return Array.from({ length: count }, (_, i) => [x + k(i) * dx, z + k(i) * dy]);
     }),
   }));
   if (b.licence) copyFileSync(join(repo, b.licence), join(OUT, `${b.id}.LICENSE.txt`));
-  credits.push({ id: b.id, credit: b.credit });
 }
 
 // Sketchfab downloads (glTF zips), credited per their CC Attribution licence.
@@ -218,9 +323,8 @@ if (sketchfab) {
     const glb = join(OUT, `${m.id}.glb`);
     compress(gltf, glb);
     console.log(`  → ${kb(glb)}`);
-    credits.push({ id: m.id, credit: m.credit });
   }
 }
 
-writeFileSync(join(OUT, "CREDITS.json"), JSON.stringify(credits, null, 1));
+writeFileSync(join(OUT, "CREDITS.json"), JSON.stringify([...BOARDS, ...MCUS].map(({ id, credit }) => ({ id, credit })), null, 1));
 console.log(`wrote ${OUT}`);

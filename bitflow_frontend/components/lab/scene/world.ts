@@ -198,7 +198,7 @@ export function makeWorld(el: HTMLElement, view: ViewId, colours: string, events
     if (typeof v.switches === "number") parts.switches.forEach((set, i) => set(!!((v.switches as number) >> i & 1)));
   };
   const def = VIEWS.find((d) => d.id === view) ?? VIEWS[0], kit = makeKit(board, glowTex); kits.set("", { kit, group: board });
-  const ready = (p: Parts) => { parts = p; const m = new THREE.Box3(); outline3.makeEmpty(); board.updateMatrixWorld(true); board.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.userData.halo && !((o as THREE.Mesh).material as THREE.Material).transparent) outline3.union(m.setFromObject(o)); }); outline3.min.y = Math.max(0, outline3.min.y); showBoard(lastViews); events().onStatus?.(null); light(); if (!touched) frameAll(true); };
+  const ready = (p: Parts) => { parts = p; const m = new THREE.Box3(); outline3.makeEmpty(); board.updateMatrixWorld(true); board.traverse((o) => { if ((o as THREE.Mesh).isMesh && !o.userData.halo && !((o as THREE.Mesh).material as THREE.Material).transparent) outline3.union(m.setFromObject(o)); }); outline3.min.y = Math.max(0, outline3.min.y); if (p.half) outline3.intersect(m.set(new THREE.Vector3(-p.half[0], 0, -p.half[1]), new THREE.Vector3(p.half[0], 9, p.half[1]))); showBoard(lastViews); events().onStatus?.(null); light(); if (!touched) frameAll(true); };
   if (def.model) {
     events().onStatus?.(`Loading the ${def.name}…`);
     loadModel(kit, def.model, def).then((p) => { if (alive) { board.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !(m.material as THREE.Material).transparent) m.castShadow = m.receiveShadow = true; }); ready(p); } })

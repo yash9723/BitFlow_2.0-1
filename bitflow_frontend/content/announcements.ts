@@ -9,14 +9,16 @@ import type { AnnouncementPost } from "../lib/announcements";
 
 export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
-    id: "fourteen-boards-to-run-it-on",
+    id: "twenty-three-boards-to-run-it-on",
     kind: "feature",
     publishedAt: "2027-02-10T12:00:00Z",
-    title: "Fourteen boards, up close",
-    body: `The Board Lab has five new boards, and all of them now look like the real thing: bitflowvlsi.com/lab
+    title: "Twenty-three boards, up close",
+    body: `The Board Lab has fourteen new boards, and all of them now look like the real thing: bitflowvlsi.com/lab
 
-- **New:** iCEBreaker, iCEstick, Nexys A7, Arty A7 and DE10-Lite. Your design lights their LEDs and answers their buttons and switches
-- **Look closely:** every board has its own colour, its real chips and connectors, and copper you can see under the lacquer. Turn it round and zoom in
+- **From their makers' own design files:** Icepi Zero, UPduino, pico-ice, Cynthion, Olimex iCE40HX8K-EVB, Glasgow, ButterStick, the Tiny Tapeout board and the 2019 Supercon badge
+- **Drawn by us:** iCEBreaker, iCEstick, Nexys A7, Arty A7 and DE10-Lite
+- **Got one at home?** BitFlow now builds the file for five more real boards: UPduino, pico-ice, Icepi Zero, Cynthion and iCE40HX8K-EVB
+- **Look closely:** every board has its own colour, its real chips with their names on, and copper you can see under the lacquer. Turn it round and zoom in
 - **Pick one from the pictures** on the Board Lab page, or change boards while your design is running
 
 One correction: on the Tang Nano 9K, BitFlow had the names of the two buttons the wrong way round. S1 is pin 4 and S2 is pin 3. On boards made before October 2022, the printing itself is the other way round.`,
