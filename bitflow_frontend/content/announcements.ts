@@ -11,7 +11,7 @@ export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
     id: "three-more-analog-circuits",
     kind: "feature",
-    publishedAt: "2027-02-08T00:00:00Z",
+    publishedAt: "2026-12-28T04:44:00Z",
     title: "Three more circuits to shape",
     body: `bitflowvlsi.com/analog now has six circuits. The new ones:
 
