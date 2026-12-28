@@ -11,7 +11,7 @@ export const RELEASE_POSTS: (AnnouncementPost & { publishedAt: string })[] = [
   {
     id: "twenty-three-boards-to-run-it-on",
     kind: "feature",
-    publishedAt: "2027-02-10T12:00:00Z",
+    publishedAt: "2026-12-28T04:45:00Z",
     title: "Twenty-three boards, up close",
     body: `The Board Lab has fourteen new boards, and all of them now look like the real thing: bitflowvlsi.com/lab
 
