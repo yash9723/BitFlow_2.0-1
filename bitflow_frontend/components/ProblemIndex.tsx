@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import PixelEmpty from "@/components/pixel/PixelEmpty";
 import SaveStar from "@/components/SaveStar";
 import { useSaved } from "@/lib/saved";
@@ -45,22 +45,26 @@ export default function ProblemIndex({ problems, signedIn }: { problems: IndexPr
   const inAddress = useSearchParams(), [drawn, setDrawn] = useState(signedIn);
   useEffect(() => setDrawn(true), []);
   const params = drawn ? inAddress : null;
-  const router = useRouter();
   const pathname = usePathname();
   const saved = useSaved("problems");
   const get = (k: string) => params?.get(k) ?? "";
-  const q = get("q"), level = get("level"), category = get("category"), difficulty = get("difficulty"), tag = get("tag"), status = get("status"), onlySaved = get("saved") === "1";
+  // The box keeps its own text: the address follows a moment later, and drawing from it would drop letters typed meanwhile.
+  const box = useRef<HTMLInputElement>(null), inBox = get("q"), [q, setTyped] = useState(signedIn ? inBox : "");
+  useEffect(() => { if (document.activeElement !== box.current) setTyped(inBox); }, [inBox]);
+  const level = get("level"), category = get("category"), difficulty = get("difficulty"), tag = get("tag"), status = get("status"), onlySaved = get("saved") === "1";
 
   const [view, setView] = useState<"list" | "grid">("list");
   useEffect(() => { try { if (localStorage.getItem(VIEW_KEY) === "grid") setView("grid"); } catch { /* no storage */ } }, []);
   const pickView = (v: "list" | "grid") => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* no storage */ } };
   const more = useRef<HTMLDetailsElement>(null);
 
+  /** Everything is already on the page, so a filter only changes the address: no question to the server. */
+  const show = (url: string) => window.history.replaceState(null, "", url);
   const setParams = (kv: Record<string, string>) => {
     const next = new URLSearchParams(params?.toString());
     for (const [k, v] of Object.entries(kv)) { if (v) next.set(k, v); else next.delete(k); }
     const qs = next.toString();
-    router.replace(`${pathname}${qs ? `?${qs}` : ""}`, { scroll: false });
+    show(`${pathname}${qs ? `?${qs}` : ""}`);
   };
   const setParam = (k: string, v: string) => setParams({ [k]: v });
 
@@ -122,7 +126,7 @@ export default function ProblemIndex({ problems, signedIn }: { problems: IndexPr
 
       <div className="space-y-4 min-w-0">
         <div className="flex flex-wrap gap-2 items-center">
-          <input type="search" value={q} onChange={(e) => setParam("q", e.target.value)} placeholder="Search problems or tags…"
+          <input ref={box} type="search" value={q} onChange={(e) => { setTyped(e.target.value); setParam("q", e.target.value); }} placeholder="Search problems or tags…"
                  aria-label="Search problems" className={`${field} flex-1 min-w-[12rem]`} />
           <select aria-label="Tag" value={tag} onChange={(e) => setParam("tag", e.target.value)} className={field}>
             <option value="">Any tag</option>
@@ -165,7 +169,7 @@ export default function ProblemIndex({ problems, signedIn }: { problems: IndexPr
               </div>
             </details>
           )}
-          {filtered && <button onClick={() => router.replace(pathname, { scroll: false })} className="ml-1 text-[11px] text-ghost hover:text-bright underline">Clear</button>}
+          {filtered && <button onClick={() => { setTyped(""); show(pathname); }} className="ml-1 text-[11px] text-ghost hover:text-bright underline">Clear</button>}
         </div>
 
         <p className="font-term text-[11px] text-dim uppercase" role="status">{shown.length} of {problems.length}</p>
