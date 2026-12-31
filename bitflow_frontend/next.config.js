@@ -77,6 +77,10 @@ const nextConfig = {
       // openFPGALoader (scripts/vendor-openfpgaloader.mjs), same: versioned path
       { source: "/vendor/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       { source: "/analog/:file(spice|models).bin", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
+      // The simulator that runs in the browser: its addresses carry a version (lib/sim/icarus.worker.ts), so they never change
+      { source: "/iverilog/:path*", has: [{ type: "query", key: "v" }], headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      // The code editor: a week, so an updated one still arrives.
+      { source: "/monaco/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
       { source: "/pyodide/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       // Board Lab 3D models (scripts/board-models.mjs): a week, so a rebuilt model still arrives.
       { source: "/models/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=604800" }] },
@@ -102,7 +106,13 @@ const nextConfig = {
 
   // The credential-signing public key at its conventional address (app/api/credentials/jwks/route.ts).
   async rewrites() {
-    return [{ source: "/.well-known/jwks.json", destination: "/api/credentials/jwks" }];
+    // Someone without a session gets the copy of these pages that was built ahead of time (app/visitor/), served from
+    // near them instead of from the server. With one, nothing changes: the page itself still checks who it is.
+    const visitor = (path) => ({ source: path, missing: [{ type: "cookie", key: "bitflow_session" }], destination: `/visitor${path}` });
+    return {
+      beforeFiles: ["/problems", "/problems/:slug", "/sandbox", "/live"].map(visitor),
+      afterFiles: [{ source: "/.well-known/jwks.json", destination: "/api/credentials/jwks" }],
+    };
   },
 
   // elkjs (schematic/FSM layout in /api/synthesize) is a large prebuilt

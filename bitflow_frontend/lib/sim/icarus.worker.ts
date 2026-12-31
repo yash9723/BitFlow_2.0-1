@@ -4,12 +4,13 @@
  * WebAssembly programs (public/iverilog/, served by this site) have loaded, then the result.
  */
 import { runIcarus, type Factories, type Factory, type IcarusRequest } from "./icarus";
+import { ICARUS_VERSION } from "./icarus-version";
 
-const BASE = "/iverilog/";
+const at = (file: string) => `/iverilog/${file}?v=${ICARUS_VERSION}`;
 let factories: Promise<Factories> | null = null;
 const load = () => (factories ??= Promise.all(["ivlpp", "ivl", "vvp"].map(
-  (n) => import(/* webpackIgnore: true */ `${BASE}${n}.js`).then((m) => m.default as Factory),
-)).then(([ivlpp, ivl, vvp]) => ({ ivlpp, ivl, vvp, locateFile: (p: string) => BASE + p })));
+  (n) => import(/* webpackIgnore: true */ at(`${n}.js`)).then((m) => m.default as Factory),
+)).then(([ivlpp, ivl, vvp]) => ({ ivlpp, ivl, vvp, locateFile: at })));
 
 self.onmessage = async (e: MessageEvent<IcarusRequest>) => {
   let f: Factories;

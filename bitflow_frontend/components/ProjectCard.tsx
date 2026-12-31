@@ -6,10 +6,9 @@
 import Link from "next/link";
 import Avatar from "@/components/Avatar";
 import UserLink from "@/components/UserLink";
-import { shareHref } from "@/components/SharedDesignView";
 import { avatarFor, encodeAvatar } from "@/lib/avatar";
 import { publicName } from "@/lib/privacy";
-import { isRepo, ownerShown, parseTopics } from "@/lib/repo";
+import { isRepo, ownerShown, parseTopics, shareHref } from "@/lib/repo";
 import type { searchProjects } from "@/lib/search-server";
 
 const LANG: Record<string, string> = { verilog: "Verilog", vhdl: "VHDL" };

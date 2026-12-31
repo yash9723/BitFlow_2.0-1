@@ -41,7 +41,10 @@ export function topicsByCount(problems: Pick<IndexProblem, "category">[]): strin
 }
 
 export default function ProblemIndex({ problems, signedIn }: { problems: IndexProblem[]; signedIn: boolean }) {
-  const params = useSearchParams();
+  // A visitor's page is built ahead of time, without the filters in the address: the first drawing has to match it, then they apply.
+  const inAddress = useSearchParams(), [drawn, setDrawn] = useState(signedIn);
+  useEffect(() => setDrawn(true), []);
+  const params = drawn ? inAddress : null;
   const router = useRouter();
   const pathname = usePathname();
   const saved = useSaved("problems");

@@ -8,7 +8,8 @@
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
-import SharedDesignView, { SHARE_SELECT, shareHref } from "@/components/SharedDesignView";
+import SharedDesignView, { SHARE_SELECT } from "@/components/SharedDesignView";
+import { shareHref } from "@/lib/repo";
 import { hiddenNotice, visibility } from "@/lib/repo-server";
 
 export const dynamic = "force-dynamic";

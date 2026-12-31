@@ -63,6 +63,8 @@ const MORE_LINKS: { href: string; label: string }[] = [
   { href: "/contact", label: "Contact" },
 ];
 
+/** The address people see: a page built for visitors is drawn at /visitor/... (next.config.js) and shown at the usual one. */
+const shownPath = (path: string | null) => (path ?? "/").replace(/^\/visitor(?=\/)/, "");
 const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
 function accountLinks(role?: string) {
@@ -127,7 +129,7 @@ function AccountMenu() {
 }
 
 export default function SiteHeader({ children }: { children?: ReactNode }) {
-  const pathname = usePathname() ?? "/";
+  const pathname = shownPath(usePathname());
   return (
     <header className="sticky top-0 z-30 h-14 flex items-center gap-3 px-4 sm:px-6 border-b border-rim/50 bg-void/85 backdrop-blur-md font-mono">
       <Link href="/" className="flex items-center gap-2 shrink-0" aria-label="BitFlow home">
@@ -173,7 +175,7 @@ export function NavMenuButton({ className = "" }: { className?: string }) {
 
 export function NavDrawer() {
   const [open, setOpen] = useState(false);
-  const pathname = usePathname() ?? "/";
+  const pathname = shownPath(usePathname());
   const { user, logout } = useAuth();
   const closeRef = useRef<HTMLButtonElement>(null);
 

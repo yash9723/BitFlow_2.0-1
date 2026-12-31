@@ -41,6 +41,7 @@ for (const c of CHAPTERS) {
 const NO_TASK: [page: RegExp, why: string][] = [
   [/^\/(privacy|terms|about|socials|contact|announcements|compare|lab\/credits)$/, "pages to read, with nothing to do"],
   [/^\/admin(\/|$)/, "only for our own team"],
+  [/^\/visitor\//, "the same pages, built ahead of time for people who aren't signed in"],
   [/^\/checks\//, "a report: a task in Checks for your repository opens one"],
   [/^\/embed\//, "only inside other people's pages"],
   [/^\/import$/, "opened by the browser extension's button, and by a famous bug's link"],

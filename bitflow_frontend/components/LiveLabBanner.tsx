@@ -18,17 +18,22 @@ export default function LiveLabBanner({ designCode, testbenchCode, files, result
   const [canJoin, setCanJoin] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const inClass = useRef(false);
   const check = useCallback(async () => {
     const res = await fetch("/api/live/mine").catch(() => null);
     if (!res?.ok) return;
     const j = await res.json();
+    inClass.current = !!j.inClass;
     setLabs(j.labs ?? []);
     setCanJoin(j.canJoin !== false);
   }, []);
   useEffect(() => {
     check();
-    const t = setInterval(() => { if (document.visibilityState === "visible") check(); }, CHECK_MS);
-    return () => clearInterval(t);
+    // Every question wakes the database, so somebody without a class asks only when they come back to the tab.
+    const back = () => { if (document.visibilityState === "visible") check(); };
+    const t = setInterval(() => { if (inClass.current) back(); }, CHECK_MS);
+    document.addEventListener("visibilitychange", back);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", back); };
   }, [check]);
 
   // While joined: the latest state a few seconds after the last change (or run).

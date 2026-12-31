@@ -8,8 +8,7 @@ import { getSessionUser } from "@/lib/auth-utils";
 import { rateLimit } from "@/lib/rate-limit";
 import { asOffset, asPeopleSort, cleanQuery } from "@/lib/search";
 import { PROJECT_SORTS, searchIp, searchPeople, searchProjects, type ProjectSort } from "@/lib/search-server";
-import { isRepo, ownerShown } from "@/lib/repo";
-import { shareHref } from "@/components/SharedDesignView";
+import { isRepo, ownerShown, shareHref } from "@/lib/repo";
 
 export const dynamic = "force-dynamic";
 

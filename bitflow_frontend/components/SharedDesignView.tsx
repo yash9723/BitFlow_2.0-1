@@ -22,7 +22,7 @@ import OpenSharedCircuit from "@/components/studio/OpenSharedCircuit";
 import LabBench from "@/components/lab/LabBench";
 import { avatarFor, encodeAvatar } from "@/lib/avatar";
 import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
-import { isRepo, ownerShown, parseTopics, readmeOf, repoPath, slugify } from "@/lib/repo";
+import { isRepo, ownerShown, parseTopics, readmeOf, repoPath, shareHref, slugify } from "@/lib/repo";
 import { fileNames, parseFiles, runsInBrowser } from "@/lib/share";
 import { visibility } from "@/lib/repo-server";
 import { generateVerilog } from "@/lib/studio/circuit";
@@ -43,9 +43,6 @@ type Share = {
   slug: string | null; description: string | null; topics: string | null; stars: number; publishedAt: Date | null; owner: Owner;
 };
 
-/** Where a share lives: its repo page when it's a published repo whose owner is shown, otherwise /s/<id>. */
-export const shareHref = (s: { id: string; public: boolean; slug: string | null; publishedAt: Date | null; owner: Owner }) =>
-  isRepo(s) && ownerShown(s.owner) ? repoPath(s.owner.username, s.slug!) : `/s/${s.id}`;
 
 function Code({ name, code }: { name: string; code: string }) {
   return (

@@ -83,6 +83,10 @@ export const isRepo = (s: { public: boolean; slug: string | null; publishedAt: D
 
 export const repoPath = (username: string, slug: string) => `/u/${username}/${slug}`;
 
+/** Where a share lives: its repo page when it's a published repo whose owner is shown, otherwise /s/<id>. */
+export const shareHref = (s: { id: string; public: boolean; slug: string | null; publishedAt: Date | null; owner: Owner & { username: string } }) =>
+  isRepo(s) && ownerShown(s.owner) ? repoPath(s.owner.username, s.slug!) : `/s/${s.id}`;
+
 /** README.md among a share's extra files (any case), shown on the repo page. */
 export const readmeOf = (files: { name: string; content: string }[]) =>
   files.find((f) => f.name.toLowerCase() === "readme.md")?.content ?? null;
