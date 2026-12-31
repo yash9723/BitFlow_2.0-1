@@ -9,13 +9,14 @@
  */
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { publicRead } from "@/lib/public-cache";
 import { adminDenied, getSessionUser } from "@/lib/auth-utils";
 import { audit } from "@/lib/privacy-server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const notice = await prisma.siteNotice.findFirst({ where: { active: true }, orderBy: { createdAt: "desc" }, select: { id: true, message: true, createdAt: true } })
+  const notice = await publicRead("notice", ["active"], () => prisma.siteNotice.findFirst({ where: { active: true }, orderBy: { createdAt: "desc" }, select: { id: true, message: true, createdAt: true } }))
     .catch(() => null);
   return NextResponse.json({ notice }, { headers: { "Cache-Control": "no-store" } });
 }

@@ -8,6 +8,8 @@
 
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
+import { problemIndex } from "@/lib/db-loader";
+import { publicRead } from "@/lib/public-cache";
 import { SITE_URL } from "@/lib/site";
 import { CASES as CASES_OF_FAB } from "@/lib/fab/cases";
 import { TASKS } from "@/lib/firmware/tasks";
@@ -42,10 +44,7 @@ export const dynamic = "force-dynamic";
 /** Problems a visitor can read: live, in the main path (Arena has its own pages), not a "find the bug" follow-up. */
 async function problemPaths(): Promise<[string, number][]> {
   try {
-    const rows = await prisma.question.findMany({
-      where: { archived: false, unlockAfter: null, NOT: { learningLevel: "Arena" } },
-      orderBy: { orderIndex: "asc" }, select: { slug: true },
-    });
+    const rows = (await problemIndex()).filter((q) => !q.archived && !q.unlockAfter && q.learningLevel !== "Arena");
     return rows.map((r): [string, number] => [`/problems/${r.slug}`, 0.6]);
   } catch {
     return [];   // no database (a build, a test): the rest of the sitemap still works
@@ -76,6 +75,6 @@ async function communityPaths(): Promise<[string, number][]> {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const pages = [...SITEMAP_PAGES, ...(await problemPaths()), ...(await communityPaths())];
+  const pages = [...SITEMAP_PAGES, ...(await problemPaths()), ...(await publicRead("people", ["sitemap"], communityPaths))];
   return pages.map(([path, priority]) => ({ url: `${SITE_URL}${path}`, priority }));
 }

@@ -13,6 +13,7 @@ import file from "@/lib/bench/tasks.enc.json";
 import { designPolicyViolation, gradeTestbench, sentinelPassed, simulate, testbenchPolicyViolation } from "@/lib/grading";
 import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
 import { prisma } from "@/lib/prisma";
+import { publicRead } from "@/lib/public-cache";
 
 export const MAX_ANSWER = 60_000;
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9 ._:/+-]{1,59}$/;
@@ -73,7 +74,10 @@ export async function answer(userId: string, id: string, taskId: string, reply: 
   throw new Error("this run is being changed from somewhere else");
 }
 
-export async function board(viewerId: string | null) {
+/** For a visitor (no viewer) this comes from the cache, lib/public-cache.ts. */
+export const board = (viewerId: string | null) =>
+  viewerId ? boardFor(viewerId) : publicRead("people", ["bench", String(bench().version)], () => boardFor(viewerId));
+async function boardFor(viewerId: string | null) {
   const { version } = bench(), of = totals(), n = of.write + of.test + of.debug;
   // ponytail: 200 finished runs a version; past that, store the total and let the database order by it.
   const runs = await prisma.benchRun.findMany({

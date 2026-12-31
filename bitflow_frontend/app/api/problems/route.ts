@@ -14,6 +14,7 @@
 
 import { NextResponse }   from "next/server";
 import { prisma }         from "@/lib/prisma";
+import { problemIndex }   from "@/lib/db-loader";
 import { adminDenied }    from "@/lib/auth-utils";
 import { reportError } from "@/lib/error-log";
 import { auditAdmin } from "@/lib/privacy-server";
@@ -34,23 +35,11 @@ export async function GET(request: Request) {
     const difficulty = searchParams.get("difficulty");
     const moduleId   = searchParams.get("moduleId");
 
-    const where: Record<string, unknown> = { archived: false };
-    if (level)      where.learningLevel = level;
-    if (category)   where.category      = category;
-    if (difficulty) where.difficulty    = difficulty;
-    if (moduleId)   where.moduleId      = moduleId;
+    // The list only: statements, code and testbenches come from /api/problems/[slug].
+    const questions = (await problemIndex()).filter((q) => !q.archived && (!level || q.learningLevel === level)
+      && (!category || q.category === category) && (!difficulty || q.difficulty === difficulty) && (!moduleId || q.moduleId === moduleId));
 
-    const questions = await prisma.question.findMany({
-      where,
-      orderBy: { orderIndex: "asc" },
-      // The list only: statements, code and testbenches come from /api/problems/[slug].
-      select: {
-        id: true, slug: true, title: true, difficulty: true, category: true, tags: true,
-        learningLevel: true, orderIndex: true, moduleId: true, xpReward: true, problemType: true,
-      },
-    });
-
-    const parsed = questions.map(q => ({ ...q, tags: safeParseJson(q.tags, []) }));
+    const parsed = questions.map(({ archived: _archived, unlockAfter: _parent, ...q }) => ({ ...q, tags: safeParseJson(q.tags, []) }));
 
     // The problem bank is public and changes only when an admin adds a problem.
     return NextResponse.json({ problems: parsed }, {

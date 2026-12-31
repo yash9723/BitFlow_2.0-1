@@ -9,6 +9,7 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import SocialLinks from "@/components/SocialLinks";
 import { prisma } from "@/lib/prisma";
+import { publicRead } from "@/lib/public-cache";
 
 export const revalidate = 3600;
 
@@ -30,12 +31,12 @@ const BUILD = [
 
 async function figures() {
   try {
-    const [learners, problems, accepted, designs] = await Promise.all([
+    const [learners, problems, accepted, designs] = await publicRead("people", ["about"], () => Promise.all([
       prisma.user.count(),
       prisma.question.count({ where: { archived: false } }),
       prisma.submission.count({ where: { accepted: true } }),
       prisma.sharedDesign.count({ where: { public: true, removedAt: null } }),
-    ]);
+    ]));
     return [
       { label: "Learners", value: learners },
       { label: "Problems", value: problems },

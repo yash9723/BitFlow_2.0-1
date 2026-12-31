@@ -15,6 +15,7 @@ import { boardOnBackend } from "@/lib/backend";
 import { designPolicyViolation } from "@/lib/grading";
 import { photoUrl } from "@/lib/photo";
 import { prisma } from "@/lib/prisma";
+import { publicRead } from "@/lib/public-cache";
 import { PRIVACY_SELECT, isMinor, publicName } from "@/lib/privacy";
 import { hiddenRefs } from "@/lib/repo-server";
 import { HOUSE } from "@/lib/sumo/house";
@@ -122,7 +123,10 @@ async function table(kind: ClassId): Promise<Stood[]> {
 async function place(kind: ClassId, id: string) { const t = await table(kind); return { rank: t.findIndex((b) => b.id === id) + 1, of: t.length }; }
 
 const LIMIT = 100;
-export async function standings(viewerId: string | null) {
+/** For a visitor (no viewer) this comes from the cache, lib/public-cache.ts. */
+export const standings = (viewerId: string | null) =>
+  viewerId ? standingsFor(viewerId) : publicRead("people", ["sumo"], () => standingsFor(viewerId));
+async function standingsFor(viewerId: string | null) {
   const [tables, hidden, mine] = await Promise.all([
     Promise.all(CLASSES.map((c) => table(c.id))), hiddenRefs("user"),
     viewerId ? prisma.sumoBot.findMany({ where: { userId: viewerId, rules: RULES }, orderBy: { createdAt: "desc" }, select: { ...FACTS, code: true } }) : [],

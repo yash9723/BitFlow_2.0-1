@@ -20,6 +20,7 @@ import { designPolicyViolation } from "@/lib/grading";
 import { layoutFetch, layoutVerdict } from "@/lib/layout";
 import { startLayout, type Started } from "@/lib/layout-start";
 import { prisma } from "@/lib/prisma";
+import { publicRead } from "@/lib/public-cache";
 import { PRIVACY_SELECT, isMinor, publicName } from "@/lib/privacy";
 import { isStaff } from "@/lib/admin-rules";
 import { hiddenRefs, type Viewer } from "@/lib/repo-server";
@@ -102,7 +103,9 @@ export const nameFor = (name: string, owner: Parameters<typeof publicName>[0], v
 export const remove = (userId: string) => prisma.chipTile.deleteMany({ where: { userId } });
 
 export interface OnChip { id: string; slot: number; name: string; note: string | null; owner: string; profile: string | null; house: boolean; you: boolean; /** Off the chip for everyone but its owner and staff, until staff have looked at its reports. */ hidden: boolean; weight: number; cells: number; areaUm2: number | null; tile: string }
-export async function chip(viewer: Viewer): Promise<{ tiles: OnChip[]; mine: { name: string; code: string } | null }> {
+/** For a visitor this comes from the cache, lib/public-cache.ts. */
+export const chip = (viewer: Viewer) => (viewer ? chipFor(viewer) : publicRead("people", ["chip"], () => chipFor(null)));
+async function chipFor(viewer: Viewer): Promise<{ tiles: OnChip[]; mine: { name: string; code: string } | null }> {
   const viewerId = viewer?.id ?? null, staff = isStaff(viewer?.role), off = (r: { id: string; userId: string }) => badTiles.has(r.id) || badUsers.has(r.userId);
   const [rows, badTiles, badUsers] = await Promise.all([
     prisma.chipTile.findMany({ where: { user: { bannedAt: null } }, orderBy: { slot: "asc" }, take: MAX_SHOWN - house.length, include: { user: { select: { id: true, username: true, publicProfile: true, ...PRIVACY_SELECT } } } }),

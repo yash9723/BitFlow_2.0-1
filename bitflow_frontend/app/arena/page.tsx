@@ -1,7 +1,6 @@
-import { getArenaHubRows } from "@/lib/db-loader";
+import { getArenaHubRows, problemIndex } from "@/lib/db-loader";
 import ArenaHubClient, { type HubProblem } from "@/components/ArenaHubClient";
 import { getSessionUser } from "@/lib/auth-utils";
-import { prisma } from "@/lib/prisma";
 import { problemHref } from "@/lib/problem-href";
 import { solvedSlugs } from "@/lib/unlock";
 
@@ -12,10 +11,7 @@ export default async function ArenaHubPage() {
   const solved = await solvedSlugs(user?.id);
 
   // Find-the-bug problems name the problem that unlocks them.
-  const parentSlugs = problems.map((p) => p.unlockAfter).filter((s): s is string => !!s);
-  const parents = new Map((await prisma.question.findMany({
-    where: { slug: { in: parentSlugs } }, select: { slug: true, title: true, learningLevel: true, category: true },
-  })).map((q) => [q.slug, q]));
+  const parents = new Map((await problemIndex()).map((q) => [q.slug, q]));
 
   // Only list fields go to the browser: a locked problem's starter code would give its parent's answer away.
   const list: HubProblem[] = problems.map((p) => {

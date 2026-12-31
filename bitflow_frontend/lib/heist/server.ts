@@ -10,6 +10,7 @@
  * is read from solve times, never stored. Names follow the public-boards rule: under-18s show as "Student xxxx".
  */
 import { prisma } from "@/lib/prisma";
+import { publicRead } from "@/lib/public-cache";
 import { formalOnBackend } from "@/lib/backend";
 import { awardXp } from "@/lib/xp";
 import { checkAchievements } from "@/lib/achievements-server";
@@ -34,7 +35,10 @@ async function solvedRows(ids: string[]) {
 
 export interface BoardRow { rank: number; name: string; points: number; solved: number; firstBloods: number; you: boolean }
 
-export async function overview(viewerId: string | null, season: number = SEASONS[SEASONS.length - 1].id) {
+/** For a visitor (no viewer) this comes from the cache, lib/public-cache.ts. */
+export const overview = (viewerId: string | null, season: number = SEASONS[SEASONS.length - 1].id) =>
+  viewerId ? overviewFor(viewerId, season) : publicRead("people", ["heist", String(season)], () => overviewFor(viewerId, season));
+async function overviewFor(viewerId: string | null, season: number = SEASONS[SEASONS.length - 1].id) {
   const list = CHALLENGES.filter((c) => c.season === season);
   const [rows, mine] = await Promise.all([
     solvedRows(list.map((c) => c.id)),
@@ -69,12 +73,17 @@ export async function overview(viewerId: string | null, season: number = SEASONS
   return { season: SEASONS.find((s) => s.id === season)!, challenges, board };
 }
 
+/** How many have solved each challenge. The same for everyone, and all a visitor's page needs. */
+const solveCounts = () => publicRead("people", ["heist-solves"], async () => Object.fromEntries((await prisma.heistSolve.groupBy({
+  by: ["challengeId"], where: { solvedAt: { not: null }, user: RANKED_USER }, _count: { _all: true },
+})).map((g) => [g.challengeId, g._count._all])));
+
 export async function detail(id: string, viewerId: string | null) {
   const ch = challengeById(id);
   if (!ch) return null;
   const [mine, solves] = await Promise.all([
     viewerId ? prisma.heistSolve.findUnique({ where: { userId_challengeId: { userId: viewerId, challengeId: id } } }) : null,
-    prisma.heistSolve.count({ where: { challengeId: id, solvedAt: { not: null }, user: RANKED_USER } }),
+    solveCounts().then((all) => all[id] ?? 0),
   ]);
   const used = mine?.hintsUsed ?? 0;
   const solved = !!mine?.solvedAt;

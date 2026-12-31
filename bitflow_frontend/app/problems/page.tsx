@@ -7,7 +7,7 @@ import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import ProblemIndex, { type IndexProblem } from "@/components/ProblemIndex";
 import { getSessionUser } from "@/lib/auth-utils";
-import { prisma } from "@/lib/prisma";
+import { problemIndex } from "@/lib/db-loader";
 import { problemHref } from "@/lib/problem-href";
 import { pageMeta } from "@/lib/site";
 import { solvedSlugs } from "@/lib/unlock";
@@ -21,11 +21,7 @@ const tagsOf = (json: string) => { try { const t = JSON.parse(json); return Arra
 
 export default async function ProblemsPage() {
   const [rows, user] = await Promise.all([
-    prisma.question.findMany({
-      where: { archived: false },
-      orderBy: { orderIndex: "asc" },
-      select: { slug: true, title: true, difficulty: true, category: true, tags: true, learningLevel: true, xpReward: true, unlockAfter: true },
-    }),
+    problemIndex().then((all) => all.filter((q) => !q.archived)),
     getSessionUser(),
   ]);
   // Easiest first; any other level goes last. Array.sort is stable, so orderIndex holds within a level.

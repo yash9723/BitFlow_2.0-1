@@ -209,11 +209,14 @@ jobs:
       - run: npm run build
       - name: Start the site
         run: |
-          nohup npx next start -p 3100 -H 127.0.0.1 > /tmp/next.log 2>&1 &
+          # DEBUG: one line per database query, which e2e/visitor-db.spec.ts counts
+          DEBUG=prisma:client:libraryEngine nohup npx next start -p 3100 -H 127.0.0.1 > /tmp/next.log 2>&1 &
           for i in $(seq 1 60); do curl -fs -o /dev/null http://127.0.0.1:3100/ && curl -fs -o /dev/null http://127.0.0.1:8100/health && exit 0; sleep 2; done
-          cat /tmp/next.log; docker logs api; exit 1
+          grep -v prisma:client /tmp/next.log; docker logs api; exit 1
       - name: Smoke tests
         working-directory: bitflow_frontend/e2e
+        env:
+          SITE_LOG: /tmp/next.log
         run: |
           npm ci
           npx playwright install --with-deps chromium

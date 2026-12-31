@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { getSessionUser } from "@/lib/auth-utils";
 import { isInterviewProblem, tierOf, TOP_25, TOPICS, type InterviewProblem } from "@/lib/interview";
-import { prisma } from "@/lib/prisma";
+import { problemIndex } from "@/lib/db-loader";
 import { problemHref } from "@/lib/problem-href";
 import { solvedSlugs } from "@/lib/unlock";
 import MockPanel from "./MockPanel";
@@ -51,11 +51,7 @@ function TopicList({ title, blurb, problems, solved, open }: { title: string; bl
 
 export default async function InterviewPage() {
   const [rows, user] = await Promise.all([
-    prisma.question.findMany({
-      where: { archived: false },
-      orderBy: { orderIndex: "asc" },
-      select: { slug: true, title: true, difficulty: true, category: true, tags: true, learningLevel: true, problemType: true, unlockAfter: true },
-    }),
+    problemIndex().then((all) => all.filter((q) => !q.archived)),
     getSessionUser(),
   ]);
   const solved = await solvedSlugs(user?.id);

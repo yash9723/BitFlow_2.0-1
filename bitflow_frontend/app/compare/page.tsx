@@ -3,7 +3,7 @@ import Link from "next/link";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { BEHIND, CHECKED, CHIPDEV, OURS, ROWS, SITES, type Fact, type Row } from "@/lib/compare";
-import { prisma } from "@/lib/prisma";
+import { problemIndex } from "@/lib/db-loader";
 import { SITE_URL, breadcrumbs, jsonLd, pageMeta } from "@/lib/site";
 
 export const revalidate = 3600;
@@ -18,7 +18,7 @@ function Said({ fact }: { fact: Fact }) {
 }
 
 export default async function ComparePage() {
-  const count = await prisma.question.count({ where: { archived: false } }).catch(() => null);      // no database while building: the row says less
+  const count = await problemIndex().then((all) => all.filter((q) => !q.archived).length).catch(() => null);      // no database while building: the row says less
   const ours: Record<Row, Fact> = { ...OURS, problems: { text: count ? String(count) : "See the list", from: "/problems" } };
   return (
     <main className="min-h-screen bg-void font-ui text-bright">

@@ -1,16 +1,18 @@
 /** lib/announcements-server.ts — announcements in the database (rules: lib/announcements.ts). */
 import { prisma } from "@/lib/prisma";
+import { publicRead } from "@/lib/public-cache";
 import { sortAnnouncements } from "@/lib/announcements";
 
 /** What students may see: not archived, and not dated in the future. */
 const visible = (now: Date) => ({ archived: false, publishedAt: { lte: now } });
 
 export async function publishedAnnouncements(now: Date = new Date()) {
-  const rows = await prisma.announcement.findMany({
-    where: visible(now), orderBy: { publishedAt: "desc" }, take: 100,
+  // The cache (lib/public-cache.ts) holds scheduled posts too, so that each one shows on time.
+  const rows = await publicRead("people", ["announcements"], () => prisma.announcement.findMany({
+    where: { archived: false }, orderBy: { publishedAt: "desc" }, take: 100,
     select: { id: true, title: true, body: true, kind: true, version: true, pinned: true, publishedAt: true },
-  });
-  return sortAnnouncements(rows);
+  }));
+  return sortAnnouncements(rows.filter((r) => r.publishedAt <= now));
 }
 
 export async function seenAt(userId: string): Promise<Date | null> {

@@ -10,6 +10,7 @@
  * ponytail: LIKE scans the table and the candidates are capped at CANDIDATES then sorted in memory. Fine at today's
  * size; past a few thousand users, move to Postgres pg_trgm / full-text indexes and SQL-side ordering.
  */
+import { publicRead } from "@/lib/public-cache";
 import { prisma } from "./prisma";
 import { PRIVACY_SELECT, publicName } from "./privacy";
 import { isRepo, parseTopics, TOPIC_RE } from "./repo";
@@ -113,7 +114,11 @@ async function trending(): Promise<Map<string, number>> {
  * Listed designs and repos (SharedDesign.public) matching `q` in title, description or slug, of owners not banned
  * and not hidden by reports. Trending keeps repos only, ordered by recent stars.
  */
-export async function searchProjects(o: { q: string; sort: ProjectSort; topic?: string | null; offset: number }) {
+type ProjectQuery = { q: string; sort: ProjectSort; topic?: string | null; offset: number };
+/** Browsing comes from the cache (lib/public-cache.ts); a typed search or a made-up topic always asks the database. */
+export const searchProjects = (o: ProjectQuery) =>
+  o.q || o.topic ? projects(o) : publicRead("people", ["projects", o.sort, String(o.offset)], () => projects(o));
+async function projects(o: ProjectQuery) {
   const topic = o.topic && TOPIC_RE.test(o.topic) ? o.topic : null;
   const trend = o.sort === "trending" ? await trending() : null;
   const ids = o.q
@@ -143,7 +148,9 @@ export async function searchProjects(o: { q: string; sort: ProjectSort; topic?: 
 export type IpResult = { name: string; description: string; license: string; owner: string; updatedAt: Date; version: string; badges: unknown[] };
 
 /** Published IP blocks (with a version that isn't yanked) matching `q` in name or description, newest first. */
-export async function searchIp(o: { q: string; offset: number; size?: number }) {
+type IpQuery = { q: string; offset: number; size?: number };
+export const searchIp = (o: IpQuery) => (o.q ? blocksFor(o) : publicRead("people", ["ip", String(o.offset), String(o.size ?? "")], () => blocksFor(o)));
+async function blocksFor(o: IpQuery) {
   const ids = o.q
     ? (await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "IpPackage" WHERE LOWER("name") LIKE ${likePattern(o.q)} OR LOWER("description") LIKE ${likePattern(o.q)} LIMIT ${CANDIDATES}`).map((r) => r.id)
     : null;

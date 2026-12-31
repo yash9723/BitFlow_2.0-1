@@ -10,39 +10,34 @@ import SiteHeader from "@/components/SiteHeader";
 import Readme from "@/components/Readme";
 import ReportIssueLink from "@/components/feedback/ReportIssueLink";
 import { getSessionUser } from "@/lib/auth-utils";
-import { prisma } from "@/lib/prisma";
+import { guestProblem } from "@/lib/db-loader";
 import { GATED, SITE_URL, breadcrumbs, jsonLd, pageMeta } from "@/lib/site";
 import { plainStatement, problemFaq } from "@/lib/problem-faq";
 
 const listOf = (json: string): string[] => { try { const v = JSON.parse(json); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } };
 const examplesOf = (json: string): { input?: string; output?: string; explanation?: string }[] => { try { const v = JSON.parse(json); return Array.isArray(v) ? v : []; } catch { return []; } };
 
-/** A guest may read a problem that is live and not a "find the bug" problem (those give away their parent's answer). */
-const readable = (q: { archived: boolean; unlockAfter: string | null } | null) => !!q && !q.archived && !q.unlockAfter;
-
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const q = await prisma.question.findUnique({ where: { slug: params.slug }, select: { title: true, difficulty: true, archived: true, unlockAfter: true } });
+  const q = await guestProblem(params.slug);
   if (!q) return { ...GATED, title: "Problem not found" };
   const level = q.difficulty.toLowerCase();
   const description = `${q.title}: ${/^[aeiou]/.test(level) ? "an" : "a"} ${level} Verilog problem on BitFlow. Write the module, simulate it and get graded against hidden tests.`;
-  return readable(q) ? pageMeta(`/problems/${params.slug}`, q.title, description) : { ...GATED, title: q.title, description };
+  return q.text ? pageMeta(`/problems/${params.slug}`, q.title, description) : { ...GATED, title: q.title, description };
 }
 
 export default async function Layout({ children, params }: { children: React.ReactNode; params: { slug: string } }) {
   const me = await getSessionUser();
   if (me) return <AuthGate>{children}</AuthGate>;
 
-  const q = await prisma.question.findUnique({
-    where: { slug: params.slug },
-    select: { title: true, difficulty: true, category: true, tags: true, statement: true, constraints: true, examples: true, xpReward: true, archived: true, unlockAfter: true },
-  });
-  if (!q || !readable(q)) return <AuthGate>{children}</AuthGate>;   // sends the visitor to sign in
+  // text is only there for a problem that is live and not a "find the bug" problem (those give away their parent's answer).
+  const q = await guestProblem(params.slug);
+  if (!q?.text) return <AuthGate>{children}</AuthGate>;   // sends the visitor to sign in
 
   // The page has the title already; and one version without formatting marks, for the questions and the search data.
-  const text = q.statement.trim().replace(/^#{1,3} (.*)\n+/, (line, title: string) => (title.trim() === q.title ? "" : line));
+  const text = q.text.statement.trim().replace(/^#{1,3} (.*)\n+/, (line, title: string) => (title.trim() === q.title ? "" : line));
   const statement = plainStatement(text);
-  const constraints = listOf(q.constraints);
-  const examples = examplesOf(q.examples);
+  const constraints = listOf(q.text.constraints);
+  const examples = examplesOf(q.text.examples);
   const faq = problemFaq({ title: q.title, statement, category: q.category, tags: listOf(q.tags), constraints, examples });
   const login = `/login?mode=register&next=${encodeURIComponent(`/problems/${params.slug}`)}`;
   const schema = {

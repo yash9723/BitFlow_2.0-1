@@ -22,6 +22,7 @@ import { designPolicyViolation } from "@/lib/grading";
 import { ordinal } from "@/lib/leagues";
 import { photoUrl } from "@/lib/photo";
 import { prisma } from "@/lib/prisma";
+import { publicRead } from "@/lib/public-cache";
 import { PRIVACY_SELECT, isMinor, publicName } from "@/lib/privacy";
 import { hiddenRefs } from "@/lib/repo-server";
 import { disasm } from "@/lib/riscv/iss";
@@ -186,7 +187,10 @@ async function rows(season: number, viewerId: string | null, only?: readonly str
 }
 export type Boards = Awaited<ReturnType<typeof rows>>;
 
-export async function league(viewerId: string | null, wanted?: number) {
+/** For a visitor (no viewer) this comes from the cache, lib/public-cache.ts. */
+export const league = (viewerId: string | null, wanted?: number) =>
+  viewerId ? leagueFor(viewerId, wanted) : publicRead("people", ["core", String(seasonAt().id), String(seasonAt().week), String(wanted ?? "")], () => leagueFor(viewerId, wanted));
+async function leagueFor(viewerId: string | null, wanted?: number) {
   const now = seasonAt(), season = wanted && wanted >= 1 && wanted < now.id ? wanted : now.id, count = counting(season), list = programsOf(season), { programs, steps, house } = marks(season);
   const mine = viewerId ? await prisma.coreEntry.findMany({ where: { userId: viewerId, season, rules: RULES }, orderBy: { createdAt: "desc" }, select: FACTS, take: 20 }) : [];
   return {

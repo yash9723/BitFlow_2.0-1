@@ -5,7 +5,7 @@ import { ACADEMY_TOPIC_META } from "@/lib/academy-meta";
 import { HOME_FAQ } from "@/lib/home-faq";
 import { type HomeFacts, homePath } from "@/lib/home-path";
 import { LESSONS } from "@/lib/lab/lessons";
-import { prisma } from "@/lib/prisma";
+import { problemIndex } from "@/lib/db-loader";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL, jsonLd } from "@/lib/site";
 
 // The counts on the page are read from the product, at most an hour old.
@@ -20,7 +20,7 @@ export const metadata = {
 /** Counts shown on the page. The problem count needs the database; without it the page just leaves that number out. */
 async function readFacts(): Promise<HomeFacts> {
   let problems: number | null = null;
-  try { problems = (await prisma.question.count({ where: { archived: false } })) || null; } catch { /* no database (a build, a test) */ }
+  try { problems = (await problemIndex()).filter((q) => !q.archived).length || null; } catch { /* no database (a build, a test) */ }
   return { chapters: ACADEMY_TOPIC_META.length, lessons: LESSONS.length, problems };
 }
 
