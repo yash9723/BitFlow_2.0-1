@@ -174,9 +174,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [guide, pages]      # the user guide's tasks take as long as everything else together
+        # Everything but the user guide is shared out over three machines, each with its own site and database. Each builds
+        # the site itself: waiting for one shared build would take longer than the build.
+        part: [guide, pages-1, pages-2, pages-3]
     runs-on: ubuntu-latest
-    timeout-minutes: 60      # about 35 when all is well; a run that hung on 2026-12-25 would have gone on for six hours
+    timeout-minutes: 40      # about 12 when all is well; a run that hung on 2026-12-25 would have gone on for six hours
     defaults:
       run:
         working-directory: bitflow_frontend
@@ -201,8 +203,8 @@ jobs:
       - name: Start the simulation API
         working-directory: .
         run: |
-          docker build -q -f Dockerfile.api -t bitflow-api .
-          docker run -d --name api -p 127.0.0.1:8100:8080 -e JWT_SECRET="$JWT_SECRET" bitflow-api
+          # In the background, beside the site's own build. "Start the site" waits until it answers.
+          nohup sh -c 'docker build -q -f Dockerfile.api -t bitflow-api . && docker run -d --name api -p 127.0.0.1:8100:8080 -e JWT_SECRET="$JWT_SECRET" bitflow-api' > /tmp/api.log 2>&1 &
       - run: npm ci
       - name: Database (SQLite) with the problems
         run: npx prisma db push --skip-generate && npx prisma generate && npx tsx prisma/seed.ts
@@ -211,8 +213,8 @@ jobs:
         run: |
           # DEBUG: one line per database query, which e2e/visitor-db.spec.ts counts
           DEBUG=prisma:client:libraryEngine nohup npx next start -p 3100 -H 127.0.0.1 > /tmp/next.log 2>&1 &
-          for i in $(seq 1 60); do curl -fs -o /dev/null http://127.0.0.1:3100/ && curl -fs -o /dev/null http://127.0.0.1:8100/health && exit 0; sleep 2; done
-          grep -v prisma:client /tmp/next.log; docker logs api; exit 1
+          for i in $(seq 1 90); do curl -fs -o /dev/null http://127.0.0.1:3100/ && curl -fs -o /dev/null http://127.0.0.1:8100/health && exit 0; sleep 2; done
+          grep -v prisma:client /tmp/next.log; cat /tmp/api.log; docker logs api; exit 1
       - name: Smoke tests
         working-directory: bitflow_frontend/e2e
         env:
@@ -220,7 +222,8 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
-          if [ "${{ matrix.part }}" = pages ]; then npx playwright test $(ls *.spec.ts | grep -v '^guide'); exit; fi
+          part="${{ matrix.part }}"
+          if [ "$part" != guide ]; then npx playwright test $(ls *.spec.ts | grep -v '^guide') --shard="${part#pages-}/3"; exit; fi
           # The user guide: only the chapters this change could affect. All of them are run by hand before a release.
           if git rev-parse -q --verify HEAD^2 > /dev/null; then export GUIDE_CHAPTERS="$(git diff --name-only HEAD^1 HEAD | (cd .. && npx tsx e2e/guide-chapters.ts))"; fi
           echo "guide chapters: ${GUIDE_CHAPTERS:-all}"
