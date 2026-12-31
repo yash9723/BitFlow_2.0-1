@@ -31,10 +31,15 @@ test("a visitor gets the built copy, at the usual address", async ({ page, reque
   await page.goto("/problems", { waitUntil: "networkidle" });
   const box = page.getByRole("searchbox").or(page.getByPlaceholder(/search/i)).first();
   await box.click();
-  await page.keyboard.type("counter", { delay: 60 });
+  await page.keyboard.type("counter", { delay: 60 });   // as people type: every letter has to stay
   await expect(box).toHaveValue("counter");
   await expect(box).toBeFocused();
   await expect(page).toHaveURL(/\/problems\?q=counter$/);
+  await expect(page.getByText("AND Gate", { exact: true })).toHaveCount(0);   // and the list has followed
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Delete");
+  await expect(page.getByText("AND Gate", { exact: true }).first()).toBeVisible();
+  await expect(page).toHaveURL(/\/problems$/);
 });
 
 test("a locked problem and a made-up one still ask a visitor to sign in", async ({ page }) => {
