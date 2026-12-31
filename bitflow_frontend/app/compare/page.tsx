@@ -3,7 +3,7 @@ import Link from "next/link";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { BEHIND, CHECKED, CHIPDEV, OURS, ROWS, SITES, type Fact, type Row } from "@/lib/compare";
-import { problemIndex } from "@/lib/db-loader";
+import { problemIndex } from "@/lib/problem-index";
 import { SITE_URL, breadcrumbs, jsonLd, pageMeta } from "@/lib/site";
 
 export const revalidate = 3600;

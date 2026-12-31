@@ -14,7 +14,7 @@
 
 import { NextResponse }   from "next/server";
 import { prisma }         from "@/lib/prisma";
-import { problemIndex }   from "@/lib/db-loader";
+import { problemIndex }   from "@/lib/problem-index";
 import { adminDenied }    from "@/lib/auth-utils";
 import { reportError } from "@/lib/error-log";
 import { auditAdmin } from "@/lib/privacy-server";

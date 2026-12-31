@@ -10,7 +10,7 @@ import SiteHeader from "@/components/SiteHeader";
 import Readme from "@/components/Readme";
 import ReportIssueLink from "@/components/feedback/ReportIssueLink";
 import { getSessionUser } from "@/lib/auth-utils";
-import { guestProblem } from "@/lib/db-loader";
+import { guestProblem } from "@/lib/problem-index";
 import { GATED, SITE_URL, breadcrumbs, jsonLd, pageMeta } from "@/lib/site";
 import { plainStatement, problemFaq } from "@/lib/problem-faq";
 

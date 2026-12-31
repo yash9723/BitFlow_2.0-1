@@ -5,7 +5,7 @@ import { ACADEMY_TOPIC_META } from "@/lib/academy-meta";
 import { HOME_FAQ } from "@/lib/home-faq";
 import { type HomeFacts, homePath } from "@/lib/home-path";
 import { LESSONS } from "@/lib/lab/lessons";
-import { problemIndex } from "@/lib/db-loader";
+import { problemIndex } from "@/lib/problem-index";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL, jsonLd } from "@/lib/site";
 
 // The counts on the page are read from the product, at most an hour old.

@@ -7,7 +7,7 @@ import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import ProblemIndex, { type IndexProblem } from "@/components/ProblemIndex";
 import { getSessionUser } from "@/lib/auth-utils";
-import { problemIndex } from "@/lib/db-loader";
+import { problemIndex } from "@/lib/problem-index";
 import { problemHref } from "@/lib/problem-href";
 import { pageMeta } from "@/lib/site";
 import { solvedSlugs } from "@/lib/unlock";

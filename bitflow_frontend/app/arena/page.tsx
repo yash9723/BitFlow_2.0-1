@@ -1,4 +1,5 @@
-import { getArenaHubRows, problemIndex } from "@/lib/db-loader";
+import { getArenaHubRows } from "@/lib/db-loader";
+import { problemIndex } from "@/lib/problem-index";
 import ArenaHubClient, { type HubProblem } from "@/components/ArenaHubClient";
 import { getSessionUser } from "@/lib/auth-utils";
 import { problemHref } from "@/lib/problem-href";

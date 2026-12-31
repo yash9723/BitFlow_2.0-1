@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { getSessionUser } from "@/lib/auth-utils";
 import { isInterviewProblem, tierOf, TOP_25, TOPICS, type InterviewProblem } from "@/lib/interview";
-import { problemIndex } from "@/lib/db-loader";
+import { problemIndex } from "@/lib/problem-index";
 import { problemHref } from "@/lib/problem-href";
 import { solvedSlugs } from "@/lib/unlock";
 import MockPanel from "./MockPanel";

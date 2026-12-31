@@ -8,7 +8,7 @@
 
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
-import { problemIndex } from "@/lib/db-loader";
+import { problemIndex } from "@/lib/problem-index";
 import { publicRead } from "@/lib/public-cache";
 import { SITE_URL } from "@/lib/site";
 import { CASES as CASES_OF_FAB } from "@/lib/fab/cases";
