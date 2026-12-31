@@ -3,6 +3,7 @@
  * is spent; a learner's tile goes on, shows as theirs, never gives away its code, and comes off again. The layout machine is a
  * stand-in (the site must run with LAYOUT_URL=http://127.0.0.1:8200), and nothing here depends on what the canvas shows.
  */
+import { changeThroughSite } from "./site-write";
 import { execFileSync } from "node:child_process";
 import { createServer, type Server } from "node:http";
 import { join } from "node:path";
@@ -95,7 +96,7 @@ test("a learner's tile goes on the chip, keeps its code to itself, and comes off
     const link = async () => (await (await guest.request.get(`${base}/chip?tile=${mine.id}`)).text()).match(/<meta property="og:title" content="([^"]*)"/)![1];
     expect(await link()).toBe(`Echo ${stamp} on the Living Chip · BitFlow`);
     // Under 18: no name.
-    db("minor"); seen = await others(); mine = seen.tiles.find((t) => t.id === mine.id)!;
+    db("minor"); await changeThroughSite(base, full); seen = await others(); mine = seen.tiles.find((t) => t.id === mine.id)!;
     expect(mine.owner).toMatch(/^Student /); expect(mine.name).toBe(`${mine.owner}'s tile`); expect(seen.text).not.toContain(`Echo ${stamp}`); expect(mine.profile).toBeNull(); expect(seen.text).not.toContain(`layout_${stamp}`);
     expect(await link()).toMatch(/^Student .*tile on the Living Chip/);
 
@@ -109,7 +110,7 @@ test("a learner's tile goes on the chip, keeps its code to itself, and comes off
     expect((await others()).tiles.some((t) => t.id === mine.id)).toBe(true);
 
     // Three reports hide it from everyone but its owner and staff, and a new tile in its place doesn't shed them.
-    db("hide", mine.id); expect((await others()).tiles.some((t) => t.id === mine.id)).toBe(false);
+    db("hide", mine.id); await changeThroughSite(base, full); expect((await others()).tiles.some((t) => t.id === mine.id)).toBe(false);
     expect(await link()).toBe("The Living Chip · BitFlow"); expect((await guest.request.get(`${base}/share/tile/${mine.id}`)).status()).toBe(404);
     const staff = (await (await other.request.get(`${base}/api/chip`)).json()).tiles.find((t: { id: string }) => t.id === mine.id); expect(staff.hidden).toBe(true);
     const queue = (await (await other.request.get(`${base}/api/admin/reports`)).json()).reports.find((r: { ref: string }) => r.ref === mine.id); expect([queue.kind, queue.title, queue.href]).toEqual(["tile", mine.name, `/chip?tile=${mine.id}`]);

@@ -3,6 +3,7 @@
  * mistakes are explained, a robot is entered and ranked, and nobody is ever sent someone else's code or gates.
  * CI draws 3D without a graphics card, so nothing here depends on what the canvas shows.
  */
+import { changeThroughSite } from "./site-write";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -56,6 +57,7 @@ test("a robot is entered, ranked and watched, and nobody gets its code", async (
   test.setTimeout(240_000);
   const { token, ids } = JSON.parse(execFileSync("npx", ["tsx", "e2e/sumo-setup.ts", stamp], { cwd: root, encoding: "utf8", shell: true, env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL ?? "file:./e2e.db" } }).trim().split("\n").pop()!) as { token: string; ids: string[] };
   const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3100";
+  await changeThroughSite(base, token);   // the robots were put straight into the database
   await quiet(page);
 
   // As a guest: robots and records, never code or gates. A 15-year-old's name stays out of it.
