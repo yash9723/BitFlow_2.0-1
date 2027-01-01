@@ -534,7 +534,7 @@ export function expectedOutputs(c: Circuit, events: InputEvent[], lib: Library =
 }
 
 /** Deterministic pseudo-random numbers (testbenches must not change between clicks). */
-function rng(seed: number) {
+export function rng(seed: number) {
   let s = seed >>> 0 || 1;
   return () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 2 ** 32);
 }

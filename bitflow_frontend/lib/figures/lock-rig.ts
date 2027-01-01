@@ -10,7 +10,7 @@
  * stepLock is the model; scripts/figures.check.ts checks Q against latchFfTick's flip-flop.
  */
 import * as k from "@/components/iso/iso-kit";
-import { prismXZ, rectXZ, turnXZ, type XZ } from "@/components/iso/xz";
+import { prismXZ, rectXZ, turnXZ, type XZ, discXZ } from "@/components/iso/xz";
 import { bench, type Layer } from "./bench";
 
 export const WIDTH = 640, HEIGHT = 400;
@@ -29,7 +29,6 @@ const PIPE = { x: -98, z: RIM + 4, r: 2.6 };
 const GLASS_R = 4.2, GUIDE = 14;
 /** A level (0 empty .. 1 full) as a height. */
 export const zOf = (level: number) => 9 + 28 * Math.min(1, Math.max(0, level));
-const discXZ = (cx: number, cz: number, r: number, n = 20): XZ[] => Array.from({ length: n }, (_, i) => [cx + r * Math.cos((i / n) * Math.PI * 2), cz + r * Math.sin((i / n) * Math.PI * 2)]);
 
 // ── the model ────────────────────────────────────────────────────────────────
 export const AREA_MASTER = MASTER.w * MASTER.d, AREA_WELL = WELL.w * WELL.d;

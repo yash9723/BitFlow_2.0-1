@@ -14,10 +14,10 @@ import { MOCK_MINUTES, pickMockProblems } from "@/lib/interview";
 import { activeMock, mockReport } from "@/lib/interview-server";
 import { solvedSlugs } from "@/lib/unlock";
 import { isMinor } from "@/lib/privacy";
+import { tagsOf } from "@/lib/safe-json";
 
 export const dynamic = "force-dynamic";
 
-const tagsOf = (json: string) => { try { const t = JSON.parse(json); return Array.isArray(t) ? t.map(String) : []; } catch { return []; } };
 
 export async function GET() {
   const now = new Date();

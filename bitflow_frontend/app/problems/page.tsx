@@ -11,13 +11,13 @@ import { problemIndex } from "@/lib/problem-index";
 import { problemHref } from "@/lib/problem-href";
 import { pageMeta } from "@/lib/site";
 import { solvedSlugs } from "@/lib/unlock";
+import { tagsOf } from "@/lib/safe-json";
 
 export const dynamic = "force-dynamic";
 export const metadata = pageMeta("/problems", "All problems",
   "Every Verilog and SystemVerilog problem on BitFlow, from logic gates to RISC-V, FSMs, formal and timing: search by topic, tag and difficulty.");
 
 const LEVEL_ORDER = ["Verilog Beginner", "Verilog Intermediate", "Verilog Advanced", "Arena"];
-const tagsOf = (json: string) => { try { const t = JSON.parse(json); return Array.isArray(t) ? t.map(String) : []; } catch { return []; } };
 
 export default async function ProblemsPage() {
   const [rows, user] = await Promise.all([

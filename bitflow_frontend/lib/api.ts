@@ -219,3 +219,11 @@ export function downloadVcd(
   // but releasing explicitly is best practice
   setTimeout(() => URL.revokeObjectURL(url), 5_000);
 }
+
+/** JSON to one of our own routes and back; a refusal throws the route's own message, with its status. */
+export async function sendJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json" } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error ?? `Request failed (${res.status})`), { status: res.status });
+  return data as T;
+}

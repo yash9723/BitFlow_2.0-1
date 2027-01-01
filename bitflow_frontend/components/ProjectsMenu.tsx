@@ -11,6 +11,7 @@ import type { ProjectFile } from "@/lib/project-files";
 import type { SandboxProject } from "@/hooks/useSimulation";
 import type { DesignLanguage, TestbenchLanguage } from "@/lib/types";
 import PixelEmpty from "@/components/pixel/PixelEmpty";
+import { sendJson as api } from "@/lib/api";
 
 const ProjectHistory = dynamic(() => import("./ProjectHistory"), { ssr: false });
 
@@ -47,12 +48,6 @@ function pinsFor(c: { designCode: string; files: ProjectFile[] }): Record<string
   return pins;
 }
 
-async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json" } });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error ?? `Request failed (${res.status})`), { status: res.status });
-  return data as T;
-}
 
 export default function ProjectsMenu({ content, onLoad, disabled, onCurrent }: {
   content: EditorContent; onLoad: (p: SandboxProject) => void; disabled?: boolean;

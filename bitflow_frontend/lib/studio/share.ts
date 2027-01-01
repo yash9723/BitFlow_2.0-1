@@ -1,4 +1,5 @@
-/**
+
+import { from64 as fromB64url } from "@/lib/live/code";/**
  * lib/studio/share.ts — Studio share links: a tool's drafts (its localStorage entries) as
  * JSON, deflated and base64url-encoded into the URL fragment (#s=…). Nothing is stored on
  * a server, and the fragment never reaches one. Used by components/studio/ShareControl.tsx.
@@ -13,7 +14,6 @@ const toB64url = (bytes: Uint8Array) => {
   for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 };
-const fromB64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 
 async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {
   const out = new Response(new Blob([bytes as BlobPart]).stream().pipeThrough(stream));

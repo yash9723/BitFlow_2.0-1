@@ -10,6 +10,7 @@
 import crypto from "crypto";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import type { ArtData, SceneKind } from "@/lib/email-art/scenes";
+import { hashToken as tokenHash } from "@/lib/secret-hash";
 
 export const TOKEN_TTL_MS = 24 * 3600_000;
 export const DAILY_CAP = 290;            // Brevo's free plan: 300 a day, shared by every kind of message
@@ -44,7 +45,7 @@ export function normalizeEmail(input: unknown): string | null {
 }
 
 export const emailHash = (normalized: string) => crypto.createHash("sha256").update(normalized).digest("hex");
-export const tokenHash = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
+export { tokenHash };
 
 /** A verification link's token (24 random bytes) and the hash that's stored. */
 export function newToken(): { token: string; hash: string } {

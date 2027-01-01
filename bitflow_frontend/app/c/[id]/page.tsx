@@ -11,12 +11,12 @@ import CertificateActions from "@/components/CertificateActions";
 import ShareButtons from "@/components/ShareButtons";
 import { certificateById } from "@/lib/tracks";
 import { OPERATOR, SITE_NAME, SITE_URL } from "@/lib/site";
+import { longDate as fmt } from "@/lib/credentials";
 
 export const dynamic = "force-dynamic";
 
 type Props = { params: { id: string } };
 
-const fmt = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = await certificateById(params.id);

@@ -9,7 +9,7 @@
  * lib/academy/anim.ts, shifting right.
  */
 import * as k from "@/components/iso/iso-kit";
-import { prismXZ, rectXZ, turnXZ, type XZ } from "@/components/iso/xz";
+import { prismXZ, rectXZ, turnXZ, type XZ, discXZ } from "@/components/iso/xz";
 import { bench, type Layer } from "./bench";
 
 export const WIDTH = 640, HEIGHT = 380;
@@ -24,7 +24,6 @@ const TRAY = { x: 96, y: -11, w: 18, d: 22, r: 3 }, TRAY_Z = 3;
 const FLAG_Y = -30;
 const CRANK = { x: -100, z: 22, r: 11, y: 30 };
 const COMB_Y = [-17, -13] as const;
-const discXZ = (cx: number, cz: number, r: number, n = 20): XZ[] => Array.from({ length: n }, (_, i) => [cx + r * Math.cos((i / n) * Math.PI * 2), cz + r * Math.sin((i / n) * Math.PI * 2)]);
 
 export const P = k.fitProjection(
   [...k.boxCorners(PLATE, -17, 0), [HOPPER.x, HOPPER.y, 50], [pocketX(0), FLAG_Y, 40], [pocketX(N - 1), FLAG_Y, 40], [CRANK.x, CRANK.y + 10, CRANK.z + CRANK.r + 4]],

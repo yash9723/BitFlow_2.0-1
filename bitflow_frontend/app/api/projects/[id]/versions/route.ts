@@ -7,11 +7,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
+import { safeParseJson as parse } from "@/lib/safe-json";
 
 export const dynamic = "force-dynamic";
 
 const notFound = () => NextResponse.json({ error: "Project not found." }, { status: 404 });
-const parse = (json: string | null, fallback: unknown) => { try { return json ? JSON.parse(json) : fallback; } catch { return fallback; } };
 
 export async function GET(request: Request, { params }: { params: { id: string } }) {
   const me = await getSessionUser();

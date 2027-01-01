@@ -11,6 +11,7 @@
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { publicRead } from "@/lib/public-cache";
+import { safeParseJson } from "@/lib/safe-json";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types (mirrors problem-types.ts)
@@ -44,11 +45,6 @@ export interface DbProblem {
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-function safeParseJson<T>(value: string | null | undefined, fallback: T): T {
-  if (!value) return fallback;
-  try { return JSON.parse(value) as T; }
-  catch { return fallback; }
-}
 
 // Rows from here end up in pages sent to the browser (e.g. the Arena hub), so the
 // hidden tests and the reference solution are dropped: grading reads them

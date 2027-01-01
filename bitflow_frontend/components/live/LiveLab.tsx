@@ -16,13 +16,13 @@ import first from "@/lib/live/start.json";
 import type { Shown } from "@/lib/live/worker";
 import { H, W, type Film } from "@/lib/reveal/draw";
 import { record, videoKind } from "@/lib/reveal/record";
+import { store } from "@/lib/local-store";
 
 const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor";
 const BUTTON = `rounded-md border border-rim px-3 py-1.5 text-small text-pale transition-colors hover:border-ghost hover:text-bright disabled:opacity-50 ${FOCUS}`;
 const LINK = `text-pale underline decoration-rim underline-offset-4 transition-colors hover:text-bright hover:decoration-phosphor ${FOCUS}`;
 const JOIN = `/login?mode=register&next=${encodeURIComponent(TO_SANDBOX)}`;
 const FIRST: Shown = { tile: first.tile, io: first.io, wires: Float32Array.from(first.wires), from: new Int32Array(first.tile.cells.length).fill(-1), name: "fibonacci" } as unknown as Shown;
-const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage is off: the page still works */ } } };
 
 function Video({ chip, code, ready }: { chip: Shown; code: string; /** The chip on screen is this code's. */ ready: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null), stop = useRef<AbortController | null>(null), [t, setT] = useState<number | null>(null), [file, setFile] = useState<{ url: string; ext: string } | null>(null), [error, setError] = useState<string | null>(null), film = useRef<Film | null>(null);

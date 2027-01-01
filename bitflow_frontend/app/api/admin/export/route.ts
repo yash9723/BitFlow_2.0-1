@@ -3,17 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { adminDenied } from "@/lib/auth-utils";
 import { reportError } from "@/lib/error-log";
 import { auditAdmin } from "@/lib/privacy-server";
+import { safeParseJson } from "@/lib/safe-json";
 
 export const dynamic = "force-dynamic";
 
-function safeParseJson<T>(value: string | null | undefined, fallback: T): T {
-  if (!value) return fallback;
-  try {
-    return JSON.parse(value) as T;
-  } catch {
-    return fallback;
-  }
-}
 
 function asJsonl(rows: unknown[]) {
   return rows.map((row) => JSON.stringify(row)).join("\n") + "\n";

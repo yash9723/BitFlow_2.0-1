@@ -11,7 +11,7 @@
  * mosCurrent for the chapter's 0.42 × 0.15 µm NMOS; scripts/figures.check.ts checks the flume against it.
  */
 import * as k from "@/components/iso/iso-kit";
-import { prismXZ, turnXZ, type XZ } from "@/components/iso/xz";
+import { prismXZ, turnXZ, type XZ, discXZ as disc } from "@/components/iso/xz";
 import { SKY130_TEACH, mosCurrent, type Region } from "@/lib/analog/mos";
 import { bench, type Layer } from "./bench";
 
@@ -45,7 +45,6 @@ const STAND = { x: -90, y: -4, r: 3 };
 /** Heights: the sill's top for a gate voltage, the drain's level for a drain voltage. */
 export const sillZ = (vgs: number) => Z_SRC - KV * (vgs - VT);
 export const drainZ = (vds: number) => Z_SRC - KV * vds;
-const disc = (cx: number, cz: number, r: number, n = 20): XZ[] => Array.from({ length: n }, (_, i) => [cx + r * Math.cos((i / n) * Math.PI * 2), cz + r * Math.sin((i / n) * Math.PI * 2)]);
 
 const X0 = SRC.x0 - 4, X1 = OUT.x1 + 4, INFLOW_X = -76;
 export const P = k.fitProjection(

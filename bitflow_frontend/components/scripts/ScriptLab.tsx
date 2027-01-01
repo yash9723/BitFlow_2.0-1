@@ -12,10 +12,10 @@ import ChipStage from "@/components/scripts/ChipStage";
 import { CHIPS } from "@/lib/scripts/chip3d";
 import type { Files, Ran } from "@/lib/scripts/py-worker";
 import type { Task } from "@/lib/scripts/tasks";
+import { store } from "@/lib/local-store";
 
 const FOCUS = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-phosphor";
 const BUTTON = `rounded-md border border-rim px-3 py-1.5 text-small text-pale transition-colors hover:border-ghost hover:text-bright disabled:opacity-40 aria-pressed:border-phosphor aria-pressed:text-bright ${FOCUS}`, GO = `rounded-md bg-phosphor px-4 py-1.5 text-body font-semibold text-void transition-colors hover:bg-phosphor-glow disabled:opacity-50 ${FOCUS}`;
-const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage is off: the page still works */ } } };
 /** Lines of a file that are drawn at once: a real report can have ten thousand, and a browser would choke on them. */
 const LINES = 1500, count = (name: string) => navigator.sendBeacon?.(`/api/core/event?name=${name}`), n = (v: number) => v.toLocaleString("en");
 

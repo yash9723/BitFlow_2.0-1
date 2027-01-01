@@ -13,10 +13,11 @@ import { PRIVACY_SELECT } from "@/lib/privacy";
 export const TOKEN_PREFIX = "bf_";
 export const MAX_ACTIVE_TOKENS = 10;
 import { type Scope } from "@/lib/token-scopes";
+import { hashToken } from "@/lib/secret-hash";
 export { SCOPES, SCOPE_LABEL, DEFAULT_SCOPES, parseScopes, type Scope } from "@/lib/token-scopes";
 
 export const newToken = () => TOKEN_PREFIX + crypto.randomBytes(32).toString("base64url");   // bf_ + 43 chars
-export const hashToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
+export { hashToken };
 export const looksLikeToken = (t: string) => /^bf_[A-Za-z0-9_-]{43}$/.test(t);
 /** The part of a token shown in the list, enough to tell two apart. */
 export const tokenPrefix = (t: string) => t.slice(0, 9);

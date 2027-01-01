@@ -6,17 +6,16 @@
  *            contest starts in the next 24 hours. At most one push a learner a day: the worker shows the most
  *            important thing (app/api/push/pending).
  */
-import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { currentStreak, todayKey } from "@/lib/daily";
 import { closePastWeeks } from "@/lib/leagues-server";
 import { pushTo } from "@/lib/push-server";
+import { sameSecret as same } from "@/lib/secret-hash";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const same = (a: string, b: string) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;

@@ -18,11 +18,11 @@ import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
 import { ownerShown } from "@/lib/repo";
 import { CLI } from "@/lib/site";
 import type { ModuleInfo } from "@/lib/studio/tbgen";
+import { safeParseJson as parse } from "@/lib/safe-json";
 
 export const dynamic = "force-dynamic";
 
 type Props = { params: { name: string }; searchParams: { v?: string } };
-const parse = <T,>(s: string | null, d: T): T => { try { return s ? JSON.parse(s) : d; } catch { return d; } };
 
 async function load(name: string) {
   return prisma.ipPackage.findUnique({

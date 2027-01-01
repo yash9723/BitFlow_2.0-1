@@ -13,6 +13,7 @@
  */
 import { type Values, type Widths, evaluate, evaluateIn, exprProblem, parseExpr, widthOf } from "./expr";
 import { nameProblem } from "./logic-min";
+import { rng } from "@/lib/studio/circuit";
 
 export interface Port { name: string; width: number }
 export interface FsmState { id: string; name: string; x: number; y: number; outputs: Record<string, string> }
@@ -215,11 +216,6 @@ endmodule
 `;
 }
 
-/** Deterministic pseudo-random numbers (testbenches must not change between clicks). */
-function rng(seed: number) {
-  let s = seed >>> 0 || 1;
-  return () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 2 ** 32);
-}
 
 /**
  * Inputs for `cycles` clock cycles from reset that try to take every transition:

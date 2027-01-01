@@ -13,11 +13,11 @@ import { getSessionUser } from "@/lib/auth-utils";
 import { rateLimit } from "@/lib/rate-limit";
 import { MAX_VERSIONS, contentOf, projectContent, projectName, versionAction } from "@/lib/projects";
 import { checkJson } from "@/lib/project-kinds";
+import { safeParseJson as parse } from "@/lib/safe-json";
 
 export const dynamic = "force-dynamic";
 
 const notFound = () => NextResponse.json({ error: "Project not found." }, { status: 404 });
-const parse = (json: string | null, fallback: unknown) => { try { return json ? JSON.parse(json) : fallback; } catch { return fallback; } };
 
 export async function GET(_request: Request, { params }: { params: { id: string } }) {
   const me = await getSessionUser();

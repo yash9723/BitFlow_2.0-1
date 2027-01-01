@@ -9,10 +9,10 @@ import { problemIndex } from "@/lib/problem-index";
 import { problemHref } from "@/lib/problem-href";
 import { solvedSlugs } from "@/lib/unlock";
 import MockPanel from "./MockPanel";
+import { tagsOf } from "@/lib/safe-json";
 
 export const dynamic = "force-dynamic";
 
-const tagsOf = (json: string) => { try { const t = JSON.parse(json); return Array.isArray(t) ? t.map(String) : []; } catch { return []; } };
 const TIER_STYLE: Record<string, string> = { Easy: "text-phosphor", Medium: "text-info", Hard: "text-warn" };
 
 type Row = InterviewProblem & { href: string };

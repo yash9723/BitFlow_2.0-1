@@ -13,6 +13,7 @@ import { getSessionUser } from "@/lib/auth-utils";
 import { requestUser } from "@/lib/api-tokens";
 import { lockedBehind } from "@/lib/unlock";
 import { closedByMock } from "@/lib/interview-server";
+import { safeParseJson } from "@/lib/safe-json";
 
 export const dynamic = "force-dynamic";
 
@@ -99,11 +100,3 @@ async function carriedStarter(starter: string): Promise<string> {
   return starter.replace(STEP_BLOCK, () => replacements[i++]);
 }
 
-function safeParseJson<T>(value: string | null | undefined, fallback: T): T {
-  if (!value) return fallback;
-  try {
-    return JSON.parse(value) as T;
-  } catch {
-    return fallback;
-  }
-}

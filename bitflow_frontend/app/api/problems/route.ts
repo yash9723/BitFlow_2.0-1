@@ -18,6 +18,7 @@ import { problemIndex }   from "@/lib/problem-index";
 import { adminDenied }    from "@/lib/auth-utils";
 import { reportError } from "@/lib/error-log";
 import { auditAdmin } from "@/lib/privacy-server";
+import { safeParseJson } from "@/lib/safe-json";
 
 export const dynamic = "force-dynamic";
 
@@ -134,8 +135,3 @@ export async function POST(request: Request) {
 // Helper
 // ─────────────────────────────────────────────────────────────────────────────
 
-function safeParseJson<T>(value: string | null | undefined, fallback: T): T {
-  if (!value) return fallback;
-  try { return JSON.parse(value) as T; }
-  catch { return fallback; }
-}

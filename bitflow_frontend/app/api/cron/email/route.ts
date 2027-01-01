@@ -10,7 +10,6 @@
  * Who gets mail is checked at send time: adult, not banned, address confirmed, switch on, not sent today.
  */
 import { liftExpiredBans } from "@/lib/privacy-server";
-import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { PRIVACY_SELECT } from "@/lib/privacy";
@@ -23,6 +22,7 @@ import { problemHref } from "@/lib/problem-href";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { artUrl, digestDay, emailEnabled, isEmailKind, oneClickUrl, parseEmailPrefs, render, sendEmail, unsubscribeUrl, type EmailKind, type Line } from "@/lib/email";
 import { claimSend, mayEmail, reserveSend } from "@/lib/email-server";
+import { sameSecret as same } from "@/lib/secret-hash";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -30,7 +30,6 @@ export const maxDuration = 60;
 const BATCH = 40;
 const TIME_BUDGET_MS = 45_000;   // stop well inside maxDuration (each send can take up to 15 s)
 const DAY_MS = 86_400_000;
-const same = (a: string, b: string) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const abs = (href: string) => (href.startsWith("http") ? href : `${SITE_URL}${href}`);
 
 type Recipient = { id: string; username: string; avatar: string | null; email: string | null; emailPrefs: string | null; createdAt: Date; xp: { lastDailyBonus: string | null; dailyStreak: number; streakFreezes: number } | null };

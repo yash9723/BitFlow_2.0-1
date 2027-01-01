@@ -12,8 +12,8 @@ import { mockReport } from "@/lib/interview-server";
 import { trackById, trackCounts } from "@/lib/tracks";
 import { computeSkills, isLevel, skillById, type PassedAssessment, type SkillProblem, type Solve } from "@/lib/skills";
 import { credentialClaims, credentialKey, newCredentialId, signCredential, type Achievement, type CredentialKind, type Evidence } from "@/lib/credentials";
+import { tagsOf } from "@/lib/safe-json";
 
-const tagsOf = (json: string) => { try { const t = JSON.parse(json); return Array.isArray(t) ? t.map(String) : []; } catch { return []; } };
 const countOf = (json: string) => { try { const v = JSON.parse(json); return Array.isArray(v) ? v.length : 0; } catch { return 0; } };
 
 export async function skillBank(): Promise<SkillProblem[]> {

@@ -27,6 +27,10 @@ export const turnXZ = (ring: XZ[], cx: number, cz: number, angle: number): XZ[] 
     return [cx + dx * c - dz * s, cz + dx * s + dz * c];
   });
 
+/** A disc in the x–z plane, centred at (cx, cz), as a ring of n points. */
+export const discXZ = (cx: number, cz: number, r: number, n: number): XZ[] =>
+  Array.from({ length: n }, (_, i) => [cx + r * Math.cos((i / n) * Math.PI * 2), cz + r * Math.sin((i / n) * Math.PI * 2)]);
+
 /** A rounded rectangle in the x–z plane, centred at (cx, cz), w along x and h along z, as a ring. */
 export function rectXZ(cx: number, cz: number, w: number, h: number, r = 0, steps = 3): XZ[] {
   const rr = Math.min(r, w / 2, h / 2), out: XZ[] = [];

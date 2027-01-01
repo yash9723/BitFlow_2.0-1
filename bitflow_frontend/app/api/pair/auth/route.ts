@@ -4,7 +4,6 @@
  * Given only to a signed-in account allowed to share (canShareWithClass), while the project has a live session,
  * and only to its owner or the holder of its link. Errors come back as { error, reason } with the reason to show.
  */
-import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
@@ -13,12 +12,12 @@ import { audit } from "@/lib/privacy-server";
 import { rateLimit } from "@/lib/rate-limit";
 import { colorFor, parseInvite } from "@/lib/pair";
 import { hashInvite, pairEnabled, roomAccess } from "@/lib/pair-server";
+import { sameSecret as sameHash } from "@/lib/secret-hash";
 
 export const dynamic = "force-dynamic";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const refuse = (reason: string, status: number) => NextResponse.json({ error: "forbidden", reason }, { status });
-const sameHash = (a: string, b: string) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 export async function POST(req: Request) {
   if (!pairEnabled()) return refuse("Pair mode isn't available on this site yet.", 503);

@@ -10,10 +10,10 @@ import { getSessionUser } from "@/lib/auth-utils";
 import { isStaff } from "@/lib/admin-rules";
 import { compareSemver } from "@/lib/ip";
 import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
+import { safeParseJson as parse } from "@/lib/safe-json";
 
 export const dynamic = "force-dynamic";
 
-const parse = <T,>(s: string | null, d: T): T => { try { return s ? JSON.parse(s) : d; } catch { return d; } };
 
 export async function GET(request: Request, { params }: { params: { name: string } }) {
   const want = new URL(request.url).searchParams.get("version");

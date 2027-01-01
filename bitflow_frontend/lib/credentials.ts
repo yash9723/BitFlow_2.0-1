@@ -108,3 +108,6 @@ export function linkedInUrl(site: string, id: string, name: string, issuedAt: Da
   });
   return `https://www.linkedin.com/profile/add?${q}`;
 }
+
+/** "31 December 2026", as certificates and their checks print it. */
+export const longDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });

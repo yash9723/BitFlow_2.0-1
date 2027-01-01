@@ -27,7 +27,7 @@ export interface Step {
 }
 export interface Stats { accesses: number; hits: number; compulsory: number; capacity: number; conflict: number; writebacks: number; memWrites: number; blocksRead: number }
 
-const isPow2 = (n: number) => Number.isInteger(n) && n > 0 && (n & (n - 1)) === 0;
+export const isPow2 = (n: number) => Number.isInteger(n) && n > 0 && (n & (n - 1)) === 0;
 const log2 = (n: number) => Math.round(Math.log2(n));
 
 export function geometry(c: CacheConfig): { sets: number; blocks: number; offsetBits: number; indexBits: number; tagBits: number } | string {

@@ -9,11 +9,12 @@ import { prisma } from "@/lib/prisma";
 import { reportError } from "@/lib/error-log";
 import { backendUrl } from "@/lib/backend";
 import { generateBackendJwt, generatePairJwt, hasBackendKey } from "@/lib/jwt";
+import { hashToken as hashInvite } from "@/lib/secret-hash";
 
 export const pairEnabled = () => hasBackendKey();
 
 export const newInviteToken = () => crypto.randomBytes(24).toString("base64url");   // 32 characters
-export const hashInvite = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
+export { hashInvite };
 
 /** The backend that hosts the rooms: one host, so both people land in the same room.
  *  ponytail: a single sync host; shard rooms by project across BACKEND_URLS if one host isn't enough. */

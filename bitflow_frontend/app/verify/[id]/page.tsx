@@ -14,13 +14,12 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth-utils";
 import { PRIVACY_SELECT, publicName } from "@/lib/privacy";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
-import { credentialKey, linkedInUrl, verifyCredential, type CredentialClaims } from "@/lib/credentials";
+import { credentialKey, linkedInUrl, verifyCredential, type CredentialClaims, longDate as fmt } from "@/lib/credentials";
 
 export const dynamic = "force-dynamic";
 
 type Props = { params: { id: string } };
 
-const fmt = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 const load = cache(async (id: string) => {
   const c = await prisma.credential.findUnique({

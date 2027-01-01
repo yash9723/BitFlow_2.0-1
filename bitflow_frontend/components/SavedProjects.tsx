@@ -8,17 +8,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import PixelEmpty from "@/components/pixel/PixelEmpty";
+import { sendJson as api } from "@/lib/api";
 
 interface Listed { id: string; name: string; updatedAt: string; versions: number }
 interface Version { id: string; createdAt: string; message: string | null }
 export interface OpenProject { id: string; name: string }
 
-async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json" } });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error ?? `Request failed (${res.status})`), { status: res.status });
-  return data as T;
-}
 
 export default function SavedProjects({ kind, noun, name: suggested, json, current, setCurrent, open: openJson, undo }: {
   kind: "circuit" | "bench"; noun: string; name: string;

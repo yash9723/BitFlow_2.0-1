@@ -6,14 +6,13 @@
  * It never calls the simulation server, so checking doesn't keep that awake.
  */
 
-import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sweepExpiredPairs } from "@/lib/pair-server";
+import { sameSecret as same } from "@/lib/secret-hash";
 
 export const dynamic = "force-dynamic";
 
-const same = (a: string, b: string) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;

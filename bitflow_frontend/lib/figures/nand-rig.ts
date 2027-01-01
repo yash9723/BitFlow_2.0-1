@@ -10,7 +10,7 @@
  * layers(pose) lists every layer back to front; static ones are built once, live ones each frame.
  */
 import * as k from "@/components/iso/iso-kit";
-import { prismXZ, rectXZ, turnXZ, type XZ } from "@/components/iso/xz";
+import { prismXZ, rectXZ, turnXZ, type XZ, discXZ } from "@/components/iso/xz";
 import { METER_A, TECH, nOpen, pOpen } from "./cmos";
 
 export const WIDTH = 600, HEIGHT = 520;
@@ -48,7 +48,6 @@ const D = (points: k.Flat[], style: Parameters<typeof k.dotsSvg>[1] = {}) => k.d
 const byDepth = (pts: [number, number][]) => [...pts].sort((a, b) => k.depthOf([a[0], a[1], 0], P) - k.depthOf([b[0], b[1], 0], P));
 const circle = (cx: number, cy: number, r: number, n: number, z: number, from = 0) =>
   Array.from({ length: n }, (_, i) => { const a = from + (i / n) * Math.PI * 2; return at([cx + Math.cos(a) * r, cy + Math.sin(a) * r, z]); });
-const discXZ = (cx: number, cz: number, r: number, n = 18): XZ[] => Array.from({ length: n }, (_, i) => [cx + r * Math.cos((i / n) * Math.PI * 2), cz + r * Math.sin((i / n) * Math.PI * 2)]);
 
 // ── static parts ─────────────────────────────────────────────────────────────
 function plate() {
@@ -181,7 +180,7 @@ function post() {
 }
 
 /** The shaft, in the three pieces the levers split it into, so each sits at its own depth. */
-const shaft = (y0: number, y1: number) => S(prismXZ(discXZ(PIVOT[0], PIVOT[1], 2.4), y0, y1, P), { tone: "mid", crease: "none" });
+const shaft = (y0: number, y1: number) => S(prismXZ(discXZ(PIVOT[0], PIVOT[1], 2.4, 18), y0, y1, P), { tone: "mid", crease: "none" });
 const shaftCap = () => S(prismXZ(discXZ(PIVOT[0], PIVOT[1], 3.4, 6), 17, 20, P), { tone: "mid" }) + D([at([PIVOT[0], 20, PIVOT[1]])], { size: 0.5 });
 
 /** The quadrant a lever moves against: a tick every 0.18 V, 0 V at the bottom. */

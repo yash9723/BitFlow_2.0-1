@@ -9,7 +9,7 @@
  * alone (Moore). stepCam is the model; scripts/figures.check.ts checks it against MOORE_101.
  */
 import * as k from "@/components/iso/iso-kit";
-import { prismXZ, rectXZ, turnXZ, type XZ } from "@/components/iso/xz";
+import { prismXZ, rectXZ, turnXZ, discXZ as disc } from "@/components/iso/xz";
 import { MOORE_101 } from "@/lib/academy/anim";
 import { bench, type Layer } from "./bench";
 
@@ -57,7 +57,6 @@ export const P = k.fitProjection(
 );
 const B = bench(P);
 const { at, S, L, D } = B;
-const disc = (cx: number, cz: number, r: number, n = 18): XZ[] => Array.from({ length: n }, (_, i) => [cx + r * Math.cos((i / n) * Math.PI * 2), cz + r * Math.sin((i / n) * Math.PI * 2)]);
 /** Where sector k's centre sits, in radians, with the table at phi: the feeler reads at angle 0 (+x). */
 const sectorAngle = (k0: number, phi: number) => ((k0 - phi) * Math.PI) / 2;
 const polar = (r: number, a: number): [number, number] => [r * Math.cos(a), r * Math.sin(a)];

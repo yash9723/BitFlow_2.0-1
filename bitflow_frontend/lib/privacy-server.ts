@@ -10,9 +10,10 @@ import { clientId } from "@/lib/rate-limit";
 import { GUARDIAN_LINK_DAYS } from "@/lib/privacy";
 import { getSessionUser } from "@/lib/auth-utils";
 import { starBumps } from "@/lib/social-server";
+import { hashToken } from "@/lib/secret-hash";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-export const hashToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
+export { hashToken };
 
 /** Record what happened (never throws: the audit must not break the request). */
 export async function audit(actorId: string | null, action: string, targetId?: string | null, detail?: string): Promise<void> {
