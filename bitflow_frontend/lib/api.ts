@@ -1,94 +1,50 @@
 /**
- * lib/api.ts — FastAPI backend client
- *
- * All network calls go through this module. Components never import Axios
- * directly — they call the typed functions here.
- *
- * Why centralise this?
- *   - One place to change the base URL (env var → staging → production).
- *   - Typed request/response — callers get autocomplete, not `any`.
- *   - Error normalisation: Axios errors are caught here and re-thrown
- *     as plain Error objects with human-readable messages.
+ * lib/api.ts — the browser's side of running and grading: typed calls to our own /api routes, which reach the simulator
+ * on the server (lib/backend.ts). Whatever goes wrong comes back as an Error with a sentence a learner can use.
  */
 
-import axios, { AxiosError } from "axios";
 import type { SimulateRequest, SimulateResponse } from "./types";
 import { awakeRecently, shouldRetrySimulation, simulatorAwake, trackWake } from "./sim-status";
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Axios instance
-// ─────────────────────────────────────────────────────────────────────────────
+/** A request that didn't work out. No status: nothing answered (offline, the connection dropped, or it took too long). */
+class Refused extends Error {
+  constructor(readonly status?: number, readonly statusText = "", readonly body: unknown = null) { super("The request was refused."); }
+}
 
-/**
- * The browser only talks to our own Next.js routes; /api/simulate forwards to
- * the FastAPI backend server-side (see lib/backend.ts, BACKEND_URL).
- */
-const BASE_URL = "/api/simulate";
-
-const apiClient = axios.create({
-  baseURL: BASE_URL,
-  // How long (ms) to wait for the HTTP response headers.
-  // Simulation itself can take up to 30 s; add buffer for Docker startup.
-  timeout: 90_000,
-  headers: {
-    "Content-Type": "application/json",
-    Accept: "application/json",
-  },
-});
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Error normalisation
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * Convert an Axios error into a plain Error with a useful message.
- * This is the only function that knows what the backend's error envelope
- * looks like ({ error: string, detail: string }).
- */
-function normaliseError(err: unknown): Error {
-  if (axios.isAxiosError(err)) {
-    const axErr = err as AxiosError<{ error?: string; detail?: string }>;
-
-    // Network-level failure (server down, connection dropped, timeout)
-    if (!axErr.response) {
-      return new Error(
-        "Cannot reach the BitFlow server. Check your connection and try again."
-      );
-    }
-
-    // Backend returned a response body
-    const data: any = axErr.response.data; // may be a plain string (e.g. proxy 429 page)
-    if (typeof data === "string" && data.includes("Too Many Requests")) {
-      return new Error("Rate limit reached. Please wait a few seconds before retrying.");
-    }
-    if (data?.detail) return new Error(data.detail);
-    if (data?.error) {
-      if (typeof data.error === "string" && data.error.includes("Too Many Requests")) {
-        return new Error("Rate limit reached. Please wait a few seconds before retrying.");
-      }
-      return new Error(data.error);
-    }
-
-    // 429 / 502 / 503 / 504 Gateway & Rate limit errors
-    if (
-      axErr.response.status === 429 ||
-      axErr.response.status === 502 ||
-      axErr.response.status === 503 ||
-      axErr.response.status === 504
-    ) {
-      return new Error(
-        "Simulation server is busy or restarting. Please try again in a few seconds."
-      );
-    }
-
-    // Fall back to HTTP status text
-    return new Error(
-      `Server error ${axErr.response.status}: ${axErr.response.statusText || "Bad Gateway"}`
-    );
+/** GET, or POST when there is something to send. */
+async function ask<T>(url: string, timeoutMs: number, send?: unknown): Promise<T> {
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), timeoutMs);
+  let res: Response, text: string;
+  try {
+    res = await fetch(url, {
+      method: send === undefined ? "GET" : "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: send === undefined ? undefined : JSON.stringify(send), signal: stop.signal,
+    });
+    text = await res.text();
+  } catch {
+    throw new Refused();
+  } finally {
+    clearTimeout(timer);
   }
+  let body: unknown = text;
+  try { body = JSON.parse(text); } catch { /* not JSON, such as a proxy's own "Too Many Requests" page */ }
+  if (!res.ok) throw new Refused(res.status, res.statusText, body);
+  return body as T;
+}
 
-  // Not an Axios error — re-wrap as Error
-  return err instanceof Error ? err : new Error(String(err));
+const SLOW_DOWN = "Rate limit reached. Please wait a few seconds before retrying.";
+const tooMany = (v: unknown) => typeof v === "string" && v.includes("Too Many Requests");
+
+/** The sentence to show. The routes answer { error } and the simulator { detail }. */
+function normaliseError(err: unknown): Error {
+  if (!(err instanceof Refused)) return err instanceof Error ? err : new Error(String(err));
+  if (err.status === undefined) return new Error("Cannot reach the BitFlow server. Check your connection and try again.");
+  const { detail, error } = (err.body && typeof err.body === "object" ? err.body : {}) as { detail?: string; error?: string };
+  if (tooMany(err.body)) return new Error(SLOW_DOWN);
+  if (detail) return new Error(detail);
+  if (error) return new Error(tooMany(error) ? SLOW_DOWN : error);
+  if ([429, 502, 503, 504].includes(err.status)) return new Error("Simulation server is busy or restarting. Please try again in a few seconds.");
+  return new Error(`Server error ${err.status}: ${err.statusText || "Bad Gateway"}`);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -114,13 +70,12 @@ export async function runSimulation(
 ): Promise<SimulateResponse> {
   const wasAwake = simulatorAwake();
   try {
-    const { data } = await trackWake(apiClient.post<SimulateResponse>("", payload));
-    return data;
+    return await trackWake(ask<SimulateResponse>("/api/simulate", 90_000, payload));   // a run takes up to 30 s, and the simulator may have to start
   } catch (err) {
     // Retry only real outages and cold starts (lib/sim-status.ts shouldRetrySimulation):
     // never a 504 from an awake simulator (a long run would just run again), never a 429.
     const isRetryable =
-      axios.isAxiosError(err) && shouldRetrySimulation(err.response?.status, wasAwake);
+      err instanceof Refused && shouldRetrySimulation(err.status, wasAwake);
 
     if (isRetryable && retries > 0) {
       const delayMs = Math.min((7 - retries) * 3000, 10000); // 3s, 6s, 9s, 10s, 10s, 10s backoff
@@ -145,12 +100,8 @@ export async function submitSolution<T>(
   languages: { language?: "verilog" | "vhdl"; testbenchLanguage?: "verilog" | "python" } = {},
 ): Promise<T> {
   try {
-    const { data } = await trackWake(axios.post<{ submission: T }>(
-      `/api/problems/${encodeURIComponent(slug)}/submit`,
-      { designCode, testbenchCode, ...languages },
-      { timeout: 300_000 } // several hidden testcases, each up to 30 s
-    ));
-    return data.submission;
+    // several hidden testcases, each up to 30 s
+    return (await trackWake(ask<{ submission: T }>(`/api/problems/${encodeURIComponent(slug)}/submit`, 300_000, { designCode, testbenchCode, ...languages }))).submission;
   } catch (err) {
     throw normaliseError(err);
   }
@@ -168,7 +119,7 @@ let healthCheck: Promise<boolean> | null = null;
 export function checkHealth(): Promise<boolean> {
   if (awakeRecently()) return Promise.resolve(true);
   // Pages that open together (or a quick back-and-forth) share one request.
-  healthCheck ??= trackWake(axios.get("/api/simulate/health", { timeout: 120_000 }))
+  healthCheck ??= trackWake(ask("/api/simulate/health", 120_000))
     .then(() => true, () => false)
     .finally(() => { healthCheck = null; });
   return healthCheck;
@@ -218,12 +169,4 @@ export function downloadVcd(
   // Clean up the object URL — browsers garbage-collect after a short delay
   // but releasing explicitly is best practice
   setTimeout(() => URL.revokeObjectURL(url), 5_000);
-}
-
-/** JSON to one of our own routes and back; a refusal throws the route's own message, with its status. */
-export async function sendJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json" } });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error ?? `Request failed (${res.status})`), { status: res.status });
-  return data as T;
 }

@@ -11,7 +11,7 @@ import type { ProjectFile } from "@/lib/project-files";
 import type { SandboxProject } from "@/hooks/useSimulation";
 import type { DesignLanguage, TestbenchLanguage } from "@/lib/types";
 import PixelEmpty from "@/components/pixel/PixelEmpty";
-import { sendJson as api } from "@/lib/api";
+import { sendJson as api } from "@/lib/send-json";
 
 const ProjectHistory = dynamic(() => import("./ProjectHistory"), { ssr: false });
 

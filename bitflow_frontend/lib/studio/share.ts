@@ -1,11 +1,10 @@
-
-import { from64 as fromB64url } from "@/lib/live/code";/**
+/**
  * lib/studio/share.ts — Studio share links: a tool's drafts (its localStorage entries) as
  * JSON, deflated and base64url-encoded into the URL fragment (#s=…). Nothing is stored on
  * a server, and the fragment never reaches one. Used by components/studio/ShareControl.tsx.
  * Self-check: scripts/share.check.ts.
  */
-
+import { from64 as fromB64url } from "@/lib/base64url";
 /** Longest fragment we hand out: links much longer than this break in chat apps and some browsers. */
 export const MAX_SHARE_CHARS = 8000;
 

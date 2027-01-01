@@ -38,8 +38,10 @@ test("the second visit to a public page runs no database query", async ({ reques
   await settle();
   // Only when something did ask: go through them one at a time to name the pages.
   if (queries() > before) for (const path of pages) {
-    const was = queries(); await open(path); await settle();
-    if (queries() > was) woke.push(`${path} (${queries() - was})`);
+    // A page another test left open may be asking for itself, so a page only counts when every try finds a query.
+    let asked = 0;
+    for (let i = 0; i < 3; i++) { const was = queries(); await open(path); await settle(); if (queries() === was) { asked = 0; break; } asked = queries() - was; }
+    if (asked) woke.push(`${path} (${asked})`);
   }
   expect(woke, "these pages asked the database again").toEqual([]);
 });

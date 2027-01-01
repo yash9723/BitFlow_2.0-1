@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import PixelEmpty from "@/components/pixel/PixelEmpty";
-import { sendJson as api } from "@/lib/api";
+import { sendJson as api } from "@/lib/send-json";
 
 interface Listed { id: string; name: string; updatedAt: string; versions: number }
 interface Version { id: string; createdAt: string; message: string | null }

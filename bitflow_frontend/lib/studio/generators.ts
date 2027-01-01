@@ -1,5 +1,4 @@
-
-import { isPow2 } from "@/lib/studio/cache";/**
+/**
  * lib/studio/generators.ts — parameterised Verilog building blocks for /studio/generators:
  * LFSR, CRC, clock divider, PWM, debouncer, FIFO, Gray counter, ROM, edge detector, shift,
  * register, binary-to-BCD, UART receiver, SPI master, round-robin arbiter, async FIFO, CDC
@@ -8,7 +7,7 @@ import { isPow2 } from "@/lib/studio/cache";/**
  * (async FIFO, CDC) get their own testbenches with a scoreboard.
  * Self-check: scripts/generators.check.ts; scripts/studio-sim.check.ts runs them on Icarus.
  */
-
+import { isPow2 } from "@/lib/studio/cache";
 export type Values = Record<string, number | string>;
 export interface Param {
   key: string; label: string; kind: "int" | "hex" | "text"; default: number | string;

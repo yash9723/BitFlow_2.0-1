@@ -74,7 +74,7 @@ test("a learner finds, mends and proves; the solver says where a wrong answer br
   await page.goto("/famous-bugs/pentium-division"); const box = page.getByRole("textbox", { name: "A division, like 22 / 7" }); await page.getByRole("heading", { name: "Now mend it" }).scrollIntoViewIfNeeded();
   const answer = async (text: string) => { await box.fill(text); await page.getByRole("button", { name: "Submit for grading" }).click(); };
   await answer("22 / 7"); await expect(page.getByText("This chip gets that one right: 3.14285714285714286.")).toBeVisible({ timeout: 30_000 });
-  await answer("8391670 / 3145727"); await expect(page.getByText(/one of the three on this page/)).toBeVisible();
+  await answer("8391670 / 3145727"); await expect(page.getByRole("status").filter({ hasText: /one of the three on this page/ })).toBeVisible();   // the puzzle's own text says it too
   await answer("1 / 824633702443"); await expect(page.getByText("Solved. +50 points.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Writeup" })).toBeVisible();
 

@@ -1,4 +1,5 @@
 /** lib/live/code.ts — the live chip's examples, its share links, and where a visitor's code and time are kept: in their own browser only. */
+import { from64 } from "@/lib/base64url";
 
 /** A visitor without an account gets this long from their first change, and chips up to this size: enough for any example, and for a line from the front page. The clock is in their own browser, so clearing it starts over. */
 export const FREE_MS = 5 * 60_000, FREE_CELLS = 250, MOST_CELLS = 1000;
@@ -65,7 +66,6 @@ endmodule
 
 const LONGEST = 20_000;
 const to64 = (b: Uint8Array) => { let s = ""; b.forEach((c) => { s += String.fromCharCode(c); }); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
-export const from64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 const through = async (b: Uint8Array, t: GenericTransformStream) => new Uint8Array(await new Response(new Blob([b as BlobPart]).stream().pipeThrough(t)).arrayBuffer());
 
 /** The code, packed into the part of a link that's never sent to a server. */
