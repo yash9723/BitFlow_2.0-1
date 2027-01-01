@@ -1,69 +1,9 @@
 /**
- * app/page.tsx — BitFlow IDE layout orchestration (v2)
- *
- * ─── What changed from v1 ─────────────────────────────────────────────────────
- *
- *  All child components (Toolbar, Editor, Terminal, WaveformPanel) are
- *  completely unchanged.  useSimulation hook is completely unchanged.
- *  Only this file — the layout shell — was modified.
- *
- *  NEW: Resizable editor / bottom split (vertical)
- *    A VSplitter bar between the editor row and the bottom panels lets the
- *    user drag up/down to balance screen real estate.  The split is stored
- *    as a fraction (editorFrac) so it scales correctly when the window is
- *    resized.  Default: 68% for editors (satisfies "dominate the screen").
- *
- *  NEW: Resizable left / right editor split (horizontal)
- *    An HSplitter bar between design.v and tb.v lets the user pull either
- *    panel wider.  Stored as leftFrac (0..1).  Default: 50/50.
- *
- *  NEW: Drag overlay div
- *    A zero-content fixed div rendered during any active drag.  It sits
- *    above Monaco's iframe at z-50 and carries the correct resize cursor,
- *    preventing the cursor from flickering to `text` as it crosses editors.
- *    useSplitter already sets document.body.style.userSelect="none" for
- *    the same reason.
- *
- *  NEW: ResizeObserver on the main container
- *    Measures the available height below the toolbar.  On window resize the
- *    pixel height of the editor section is recomputed from editorFrac ×
- *    new container height — the fraction stays fixed, the pixels scale.
- *
- *  NEW: Ctrl+Enter / ⌘+Enter → Run simulation
- *    A global keydown listener; the callback ref pattern ensures the handler
- *    always sees the latest `isRunning` and `simulate` values without being
- *    re-registered on every render.
- *
- * ─── Layout diagram ───────────────────────────────────────────────────────────
- *
- *   ┌──────────────────────────────────────────────────────┐
- *   │  Toolbar (48px, fixed)                               │
- *   ├────────────────────────┬─────────────────────────────┤
- *   │                        │                             │
- *   │   design.v  (Monaco)   │   tb.v  (Monaco)            │ editorFrac × containerH
- *   │                        │                             │
- *   │       ◀ leftFrac ▶     │ ◀ 1−leftFrac ▶             │
- *   ├════════════════════════╪═════════════════════════════╡ ← VSplitter (drag ↕)
- *   │          HSplitter (drag ↔) is the vertical bar above│
- *   ├──────────────────────────────────────────────────────┤
- *   │  Terminal (fixed 240px, fills then scrolls)          │ ┐
- *   ├──────────────────────────────────────────────────────┤ │ (1−editorFrac) × containerH
- *   │  WaveformPanel (220px open / 32px collapsed)         │ ┘
- *   └──────────────────────────────────────────────────────┘
- *
- * ─── Files changed ───────────────────────────────────────────────────────────
- *   MODIFIED  app/page.tsx          ← this file
- *   NEW       hooks/useSplitter.ts  ← reusable drag primitive
- *   UNCHANGED hooks/useSimulation.ts
- *   UNCHANGED components/Toolbar.tsx
- *   UNCHANGED components/Editor.tsx
- *   UNCHANGED components/Terminal.tsx
- *   UNCHANGED components/WaveformPanel.tsx
- *   UNCHANGED lib/vcd-parser.ts
- *   UNCHANGED lib/types.ts
- *   UNCHANGED lib/api.ts
+ * app/sandbox/page.tsx — the Sandbox: toolbar on top, the design and its testbench side by side, and below them the
+ * terminal and the waveforms. The dividers (components/sandbox/Panes.tsx) keep fractions, not pixels, so the split
+ * survives a resized window; while one is dragged, a cover keeps the editors from taking the mouse. Ctrl+Enter runs.
+ * Access is decided in layout.tsx.
  */
-
 "use client";
 
 import LiveLabBanner from "@/components/LiveLabBanner";
@@ -90,7 +30,7 @@ import { compileInBrowser, runPreferBrowser } from "@/lib/sim/browser-sim";
 import { generateTestbench, parseModule } from "@/lib/studio/tbgen";
 import { parseDiagnostics }           from "@/lib/diagnostics";
 import { TEMPLATES }                  from "@/lib/templates";
-import type { Coverage, DesignLanguage, Simulator, TestbenchLanguage } from "@/lib/types";
+import type { DesignLanguage, Simulator, TestbenchLanguage } from "@/lib/types";
 import ExportCard                     from "@/components/ExportCard";
 import AuthGate                       from "@/components/AuthGate";
 import { useSimulation }              from "@/hooks/useSimulation";
@@ -101,6 +41,7 @@ import { CODE_FILE, combineDesign, dataFiles, fileNameProblem, relabelOutput } f
 import { exportSnapshotPng }          from "@/lib/export-image";
 import EditorSettings                 from "@/components/EditorSettings";
 import { usePrefs }                   from "@/hooks/usePrefs";
+import { DESIGN_FILES, EditorTab, FileTabs, HSplitter, LanguageSelect, lowestCoverage, SPLITTER_V_H, TESTBENCH_FILES, VSplitter } from "@/components/sandbox/Panes";
 
 
 
@@ -126,14 +67,6 @@ const CdcPanel = dynamic(() => import("@/components/CdcPanel"), { ssr: false });
 const EquivalencePanel = dynamic(() => import("@/components/EquivalencePanel"), { ssr: false });
 const TestsPanel = dynamic(() => import("@/components/TestsPanel"), { ssr: false });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Layout constants
-// ─────────────────────────────────────────────────────────────────────────────
-
-
-/** Pixel thickness of each splitter bar. */
-const SPLITTER_V_H      = 6;   // vertical bar (controls editor height)
-const SPLITTER_H_W      = 6;   // horizontal bar (controls left editor width)
 const SPLITTER_WF_H     = 6;   // vertical bar (controls terminal vs waveform height)
 
 /** Fraction of container height the editor section occupies at default. */
@@ -156,200 +89,6 @@ const MAX_LEFT_FRAC   = 0.85;
 const DEFAULT_WAVEFORM_FRAC = 0.55;
 const MIN_WAVEFORM_FRAC     = 0.15;   // terminal can be squeezed to ~15%
 const MAX_WAVEFORM_FRAC     = 0.88;   // waveform can be squeezed to ~12%
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Splitter bar components
-// Purely presentational — all state/handlers come from useSplitter() above.
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * VSplitter — horizontal bar between the editor row and the bottom panels.
- * Drag it up/down to trade screen space between editors and terminal/waveform.
- */
-function VSplitter({
-  onMouseDown,
-  isDragging,
-}: {
-  onMouseDown: (e: React.MouseEvent) => void;
-  isDragging:  boolean;
-}) {
-  return (
-    <div
-      role="separator"
-      aria-orientation="horizontal"
-      aria-label="Resize editors vs output panels"
-      onMouseDown={onMouseDown}
-      className="group flex-none flex items-center justify-center transition-colors duration-100 select-none"
-      style={{
-        height:     SPLITTER_V_H,
-        cursor:     "row-resize",
-        background: isDragging
-          ? "rgba(0,232,122,0.30)"
-          : "var(--color-rim, #22232d)",
-        // Expand the visual hit-target on hover without affecting layout
-        boxShadow: isDragging
-          ? "0 0 0 1px rgba(0,232,122,0.40)"
-          : undefined,
-      }}
-    >
-      {/* Grip dots — horizontal row */}
-      <div className="flex gap-[3px] pointer-events-none">
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <div
-            key={i}
-            className="rounded-full transition-colors duration-100"
-            style={{
-              width:      3,
-              height:     3,
-              background: isDragging
-                ? "rgba(0,232,122,0.80)"
-                : "rgba(74,77,96,0.50)",
-            }}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/**
- * HSplitter — vertical bar between the left and right editor panes.
- * Drag it left/right to shift the design.v / tb.v width balance.
- */
-function HSplitter({
-  onMouseDown,
-  isDragging,
-}: {
-  onMouseDown: (e: React.MouseEvent) => void;
-  isDragging:  boolean;
-}) {
-  return (
-    <div
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Resize design.v vs tb.v editor"
-      onMouseDown={onMouseDown}
-      className="group flex-none flex flex-col items-center justify-center transition-colors duration-100 select-none"
-      style={{
-        width:      SPLITTER_H_W,
-        cursor:     "col-resize",
-        background: isDragging
-          ? "rgba(0,232,122,0.30)"
-          : "var(--color-rim, #22232d)",
-        boxShadow: isDragging
-          ? "0 0 0 1px rgba(0,232,122,0.40)"
-          : undefined,
-      }}
-    >
-      {/* Grip dots — vertical column */}
-      <div className="flex flex-col gap-[3px] pointer-events-none">
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <div
-            key={i}
-            className="rounded-full transition-colors duration-100"
-            style={{
-              width:      3,
-              height:     3,
-              background: isDragging
-                ? "rgba(0,232,122,0.80)"
-                : "rgba(74,77,96,0.50)",
-            }}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// EditorTab — label strip above each Monaco pane
-// ─────────────────────────────────────────────────────────────────────────────
-
-function EditorTab({
-  filename,
-  sublabel,
-  action,
-}: {
-  filename:  string;
-  sublabel:  string;
-  action?:   JSX.Element | false;
-}) {
-  return (
-    <div
-      className="flex items-center justify-between px-4 shrink-0 bg-surface border-b border-rim select-none"
-      style={{ height: 36 }}
-    >
-      <div className="flex items-center gap-2">
-        <svg
-          viewBox="0 0 10 12"
-          className="text-dim shrink-0"
-          fill="currentColor"
-          style={{ width: 10, height: 12 }}
-        >
-          <path d="M1 0h6l3 3v9H1V0zm6 0v3h3" fillRule="evenodd" />
-        </svg>
-        <span className="font-mono text-[12px] text-pale">{filename}</span>
-      </div>
-      <span className="flex items-center gap-3 font-mono text-[10px] text-dim tracking-wider">
-        {action}
-        {sublabel}
-      </span>
-    </div>
-  );
-}
-
-/** Tabs for the design files of a Verilog project: design.v first, then any added files. */
-function FileTabs({ files, active, onSelect, onAdd, onRemove, errors, disabled }: {
-  files: string[]; active: string; onSelect: (name: string) => void; onAdd: () => void;
-  onRemove: (name: string) => void; errors: (name: string) => boolean; disabled?: boolean;
-}) {
-  return (
-    <div className="flex items-stretch shrink-0 bg-surface border-b border-rim select-none overflow-x-auto" style={{ height: 36 }}
-         role="tablist" aria-label="Design files">
-      {files.map((name) => (
-        <div key={name} role="tab" aria-selected={name === active} tabIndex={0}
-             className={`flex items-center gap-1.5 px-3 border-r border-rim/60 font-mono text-[12px] cursor-pointer whitespace-nowrap ${name === active ? "bg-void text-pale shadow-[inset_0_-2px_0_#00e87a]" : "text-dim hover:text-ghost"}`}
-             onClick={() => onSelect(name)} onKeyDown={(e) => { if (e.key === "Enter") onSelect(name); }}>
-          {errors(name) && <span className="w-1.5 h-1.5 rounded-full bg-danger" aria-label="has errors" />}
-          {name}
-          {name !== "design.v" && !disabled && (
-            <button className="ml-1 text-dim hover:text-danger" aria-label={`Delete ${name}`} title={`Delete ${name}`}
-                    onClick={(e) => { e.stopPropagation(); onRemove(name); }}>×</button>
-          )}
-        </div>
-      ))}
-      <button onClick={onAdd} disabled={disabled} title="Add a design file (another module, or a data file for $readmemh)"
-              aria-label="Add a design file" className="px-3 font-mono text-[14px] text-dim hover:text-phosphor disabled:opacity-40">+</button>
-      <span className="ml-auto self-center pr-4 font-mono text-[10px] text-dim tracking-wider">DUT</span>
-    </div>
-  );
-}
-
-const DESIGN_FILES:    Record<DesignLanguage, [string, string]>    = { verilog: ["design.v", "systemverilog"], vhdl: ["design.vhd", "vhdl"] };
-const TESTBENCH_FILES: Record<TestbenchLanguage, [string, string]> = {
-  verilog: ["tb.v", "systemverilog"], vhdl: ["tb.vhd", "vhdl"], python: ["test_tb.py", "python"],
-};
-
-/** The weakest of line and branch coverage: the honest single number for the Coverage button. */
-function lowestCoverage(c: Coverage | null | undefined): number | null {
-  const ps = [c?.summary.line.percent, c?.summary.branch.percent].filter((p): p is number => typeof p === "number");
-  return ps.length ? Math.min(...ps) : null;
-}
-
-/** Small native select for the editor languages (same look as the template menu). */
-function LanguageSelect<T extends string>({ label, value, options, onChange, disabled }: {
-  label: string; value: T; options: [T, string][]; onChange: (v: T) => void; disabled?: boolean;
-}) {
-  return (
-    <label className="flex items-center gap-1.5 font-mono text-[9px] text-dim tracking-wider uppercase select-none">
-      <span className="hidden sm:inline">{label}</span>
-      <select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as T)} aria-label={`${label} language`}
-              className="font-mono text-[10px] normal-case tracking-normal h-6 bg-surface border border-rim rounded text-ghost hover:text-pale px-1.5 cursor-pointer disabled:opacity-40">
-        {options.map(([v, text]) => <option key={v} value={v} style={{ backgroundColor: "#13141a" }}>{text}</option>)}
-      </select>
-    </label>
-  );
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Page
