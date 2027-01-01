@@ -9,7 +9,7 @@
 
 import Link from "next/link";
 import { useSubmitFx } from "@/hooks/useSubmitFx";
-import type { ArenaRunState, UseArenaProblemReturn } from "@/hooks/useArenaProblem";
+import type { UseArenaProblemReturn } from "@/hooks/useArenaProblem";
 import type { ArenaSubmissionResult } from "@/lib/arena/types";
 import { NavMenuButton } from "@/components/SiteHeader";
 import { PixelSpinner } from "@/components/pixel/PixelLoader";

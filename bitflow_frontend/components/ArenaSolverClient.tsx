@@ -15,7 +15,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { parseVcd } from "@/lib/vcd-parser";
 import Terminal from "@/components/Terminal";
-import WaveformPanel, { CounterexampleView, FailingWaveformView } from "@/components/WaveformPanel";
+import { CounterexampleView, FailingWaveformView } from "@/components/WaveformPanel";
 import { WaveformPanelWrapper } from "./WaveformPanelWrapper";
 import PixelLoader from "@/components/pixel/PixelLoader";
 import ShareButtons from "@/components/ShareButtons";
@@ -150,10 +150,6 @@ export function ArenaSolverClient({ problem }: Props) {
     try { return parseVcd(atob(b64)); } catch { return null; }
   }, [reportOpen, hook.runResult]);
 
-  const showWaveform =
-    hook.runResult?.waveform?.available ||
-    (hook.submission?.accepted === false &&
-      hook.submission?.verdicts?.some((v) => v.passed));
 
   return (
     <div className="h-screen flex flex-col bg-void text-bright overflow-hidden">

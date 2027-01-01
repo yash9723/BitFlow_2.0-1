@@ -43,8 +43,6 @@ export const OBJECTIVES: Objective[] = [
   { key: "powerMw", label: "Power (mW)", minimize: true },
 ];
 export const BROWSER_KEYS = ["gates", "depth", "ffBits"];
-export const SERVER_KEYS = ["areaUm2", "fmaxMhz", "powerMw", "wnsNs"];
-
 /** "4, 8, 16" or "2..10" or "2..10 step 2" (inclusive) as numbers, or an error. */
 export function parseValues(text: string): number[] | string {
   const t = text.trim();

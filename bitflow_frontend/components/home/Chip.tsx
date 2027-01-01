@@ -5,7 +5,6 @@
  * switching can be seen; the small picture beside it came out of these same cells at full speed. Loaded on its own, for its data.
  * The five taps were laid out by the real tools. A visitor's own line is laid out here, when they ask for it (hooks/useLiveChip.ts).
  */
-import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLine } from "@/components/home/line";
 import { CLOCK, FLOOR, GLOW, LOGIC, REGISTER, ROW_UM, paintOf } from "@/lib/chip/paint";

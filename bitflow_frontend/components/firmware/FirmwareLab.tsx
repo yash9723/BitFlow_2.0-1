@@ -4,7 +4,7 @@
  * (hooks/useMyCpu.ts). With a `task` its answer is checked on the server; without one the page opens on ready-made programs anybody can run. Building new C needs an account.
  */
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import CodeBox from "@/components/CodeBox";
 import Board, { type BoardHandle } from "@/components/firmware/Board";
 import Pins, { type PinsHandle } from "@/components/firmware/Pins";

@@ -298,7 +298,7 @@ function SectionTitle({ children, action }: { children: React.ReactNode; action?
 
 
 function DashboardContent() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const celebrate = useCelebrate();
   // undefined = loading, null = unavailable
   const [stats, setStats] = useState<ProfileStats | null | undefined>(undefined);
@@ -365,7 +365,6 @@ function DashboardContent() {
 
   const name = user?.username || "there";
   const weeks = buildCompactWeeks(stats?.activity ?? {});
-  const dash = stats === undefined ? "…" : "–";
   const lab = stats?.tracks.find((t) => t.id === "board-lab");
   // The reader's section order and hidden sections (lib/prefs.ts dash, components/dashboard/LayoutEditor.tsx).
   const [prefs, setPrefs] = usePrefs();

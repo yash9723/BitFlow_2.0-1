@@ -24,6 +24,3 @@ export const isRgb = (p: Port) => RGB.test(p.name) && p.width === 3;
 
 /** Segments (bit 0 = a … bit 6 = g) lit for the hex digits 0–F. */
 export const HEX_SEGS = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f, 0x77, 0x7c, 0x39, 0x5e, 0x79, 0x71];
-/** The segments a digit port lights (bit 0 = a … bit 7 = dp). */
-export const segmentsOf = (p: Port, bits: number[]) =>
-  isHex(p) ? Array.from({ length: 7 }, (_, i) => (HEX_SEGS[bits.reduce((n, b, k) => n + b * 2 ** k, 0)] >> i) & 1) : bits;

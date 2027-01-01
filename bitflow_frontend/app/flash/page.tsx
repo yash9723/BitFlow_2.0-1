@@ -3,12 +3,10 @@
  * (components/FlashTool.tsx) and talk to its serial port (components/SerialMonitor.tsx). Public. Cross-origin isolated (next.config.js headers) so
  * openFPGALoader's WebAssembly threads can share memory.
  */
-import Image from "next/image";
-import Link from "next/link";
 import FlashTool from "@/components/FlashTool";
 import SerialMonitor from "@/components/SerialMonitor";
 import SiteFooter from "@/components/SiteFooter";
-import { SITE_NAME, pageMeta } from "@/lib/site";
+import { pageMeta } from "@/lib/site";
 import SiteHeader from "@/components/SiteHeader";
 
 export const metadata = pageMeta("/flash", "Flash an FPGA board",

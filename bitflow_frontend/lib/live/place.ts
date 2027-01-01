@@ -8,9 +8,6 @@ import { PER_ROW, SHAPES, SITE, TRACK, dice, type Job, type Places } from "./gri
 
 export interface PlaceOptions { /** Moves per cell at each temperature. */ effort?: number; seed?: number; /** Start here and only tidy up: for a design that changed a little. */ from?: Places; /** With `from`: how much of the design is new, 0 to 1. */ loose?: number; /** With `from`: which cells were there before. Moving one of those has to save wire for every µm it goes. */ held?: Uint8Array; pull?: number }
 
-/** Half the way round the box that holds each net, added up, in µm. The usual quick measure of a placement. */
-export function boxLength(job: Job, at: Places): number { return new Nets(job, at).total(); }
-
 class Nets {
   /** For each net: cell and pin position, flattened. */
   start: Int32Array; cell: Int32Array; dx: Float64Array; dy: Float64Array; box: Float64Array; of: Int32Array[];

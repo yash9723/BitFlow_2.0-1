@@ -6,7 +6,7 @@
  * Problems are looked up by slug only.
  */
 
-import type { ArenaProblem, ArenaCategory, ArenaDifficulty } from "./types";
+import type { ArenaProblem } from "./types";
 import { FSM_PROBLEMS } from "./fsm";
 // Parked while the problem set is revised (2026-11): verification, formal, timing, practice, combinational,
 // sequential and protocol sets. Their files stay; prisma/seed.ts archives their rows.
@@ -24,45 +24,12 @@ const BY_SLUG = new Map<string, ArenaProblem>(
   ALL_ARENA_PROBLEMS.map((p) => [p.slug, p]),
 );
 
-/** O(1) id lookup */
-const BY_ID = new Map<string, ArenaProblem>(
-  ALL_ARENA_PROBLEMS.map((p) => [p.id, p]),
-);
 
 export function getArenaProblemBySlug(slug: string): ArenaProblem | undefined {
   return BY_SLUG.get(slug);
-}
-
-export function getArenaProblemById(id: string): ArenaProblem | undefined {
-  return BY_ID.get(id);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Filtered views — used by the Arena hub page
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function getArenaByCategory(category: ArenaCategory): ArenaProblem[] {
-  return ALL_ARENA_PROBLEMS.filter((p) => p.category === category);
-}
-
-export function getArenaByDifficulty(difficulty: ArenaDifficulty): ArenaProblem[] {
-  return ALL_ARENA_PROBLEMS.filter((p) => p.difficulty === difficulty);
-}
-
-/** All unique categories that have at least one problem */
-export function getArenaCategories(): ArenaCategory[] {
-  const seen = new Set<ArenaCategory>();
-  ALL_ARENA_PROBLEMS.forEach((p) => seen.add(p.category));
-  return Array.from(seen);
-}
-
-/** Stats for the hub page header */
-export function getArenaStats() {
-  return {
-    total:  ALL_ARENA_PROBLEMS.length,
-    easy:   ALL_ARENA_PROBLEMS.filter((p) => p.difficulty === "Easy").length,
-    medium: ALL_ARENA_PROBLEMS.filter((p) => p.difficulty === "Medium").length,
-    hard:   ALL_ARENA_PROBLEMS.filter((p) => p.difficulty === "Hard").length,
-    expert: ALL_ARENA_PROBLEMS.filter((p) => p.difficulty === "Expert").length,
-  };
-}

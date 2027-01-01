@@ -1,6 +1,5 @@
 /** app/contact/page.tsx — contact form (components/ContactForm.tsx → POST /api/contact). Public. */
 
-import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import ContactForm from "@/components/ContactForm";

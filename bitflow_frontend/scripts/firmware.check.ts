@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { PartsCore } from "@/lib/core/machine";
-import { Board, IRQ, RETURN, TICKS, VECTOR, jumpFrom, softLsu, type Event } from "@/lib/firmware/board";
+import { Board, RETURN, TICKS, VECTOR, jumpFrom, softLsu, type Event } from "@/lib/firmware/board";
 import { EXAMPLES } from "@/lib/firmware/examples";
 import examples from "@/lib/firmware/examples.json";
 import { imageOf, lineMap, movesStack, type Built } from "@/lib/firmware/image";

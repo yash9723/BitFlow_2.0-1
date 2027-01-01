@@ -7,7 +7,7 @@ import { VIDEO } from "./benches";
 import type { LabEngine } from "./engine";
 import { TRACK, type RobotView } from "./parts/robot";
 import { MODES, cyclesOf, screenHz, type ScreenView } from "./parts/screen";
-import type { LabLesson, Tester } from "./run";
+import type { LabLesson } from "./run";
 
 const SCREEN = { hz: screenHz(MODES[1]), params: {} }, FRAME = cyclesOf(MODES[1]), W = 160;
 const SCREEN_PORTS: LabLesson["ports"] = { vga_hs: ["output", 1], vga_vs: ["output", 1], vga_rgb: ["output", 6] };

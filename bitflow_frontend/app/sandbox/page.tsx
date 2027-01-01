@@ -99,7 +99,6 @@ import { useLocalStorage }            from "@/hooks/useLocalStorage";
 import { exportProjectZip }           from "@/lib/export-zip";
 import { CODE_FILE, combineDesign, dataFiles, fileNameProblem, relabelOutput } from "@/lib/project-files";
 import { exportSnapshotPng }          from "@/lib/export-image";
-import { saveSubmission, loadSubmission, submissionAge } from "@/lib/submission-storage";
 import EditorSettings                 from "@/components/EditorSettings";
 import { usePrefs }                   from "@/hooks/usePrefs";
 
@@ -131,8 +130,6 @@ const TestsPanel = dynamic(() => import("@/components/TestsPanel"), { ssr: false
 // Layout constants
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Height of the Toolbar component (must match h-toolbar in tailwind.config). */
-const TOOLBAR_H         = 48;
 
 /** Pixel thickness of each splitter bar. */
 const SPLITTER_V_H      = 6;   // vertical bar (controls editor height)
@@ -539,37 +536,6 @@ function SandboxContent() {
    */
   const exportCardRef = useRef<HTMLDivElement>(null);
 
-  // ── Submission persistence ────────────────────────────────────────────────
-
-  /**
-   * lastSubmission: the stored record from localStorage.
-   * Loaded once on mount (SSR-safe via loadSubmission guard).
-   * Updated whenever a successful simulation completes.
-   */
-  const [lastSubmission, setLastSubmission] = useState<ReturnType<typeof loadSubmission>>(null);
-
-  // Load stored submission on mount (client-side only)
-  useEffect(() => {
-    setLastSubmission(loadSubmission());
-  }, []);
-
-  /**
-   * Save submission whenever a successful simulation completes.
-   * "Successful" = HTTP 200 AND status === "success" (iverilog compiled + ran).
-   * Compile errors, timeouts, and runtime errors are NOT saved.
-   */
-  useEffect(() => {
-    if (result?.success) {
-      const record = {
-          designCode,
-          testbenchCode,
-          timestamp: Date.now(),
-          status: result.success?"success":"error",   // add this
-       };
-      }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result]); // only re-run when result changes, not on every keystroke
-
   // ── Export handlers ───────────────────────────────────────────────────────
 
   const handleExportZip = useCallback(async () => {
@@ -847,16 +813,6 @@ function SandboxContent() {
               className={`h-6 px-2 rounded border font-mono text-[10px] ${(result?.assertions?.length ?? 0) > 0 ? "border-danger/50 text-danger" : "border-phosphor/40 text-phosphor"} hover:bg-phosphor/10`}>
               Coverage{lowestCoverage(result?.coverage) !== null ? ` ${lowestCoverage(result?.coverage)}%` : ""}
             </button>
-          )}
-          {/* Last submission metadata — shown when a prior successful run exists */}
-          {lastSubmission && (
-            <span
-              className="hidden md:flex items-center gap-1.5 font-mono text-[9px] text-dim/70"
-              title={`Last saved: ${new Date(lastSubmission.timestamp).toLocaleString()}`}
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-phosphor/40" />
-              Saved {submissionAge(lastSubmission.timestamp)}
-            </span>
           )}
         </div>
         <span className="font-mono text-[8px] text-dim/30 select-none hidden md:block">

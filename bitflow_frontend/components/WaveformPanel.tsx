@@ -54,7 +54,7 @@ import React, {
   useMemo,
 } from "react";
 import type { ParsedVcd, VcdSignal } from "@/lib/vcd-parser";
-import { binToHex, niceTimeStep } from "@/lib/vcd-parser";
+import { niceTimeStep } from "@/lib/vcd-parser";
 import { downloadBlob, downloadVcd } from "@/lib/api";
 import { series, toCsv, valueAt as getValueAtTime, xyPoints } from "@/lib/plot";
 import { diffRuns, inScope, matchRanges, nextAnyChange, nextChange, nextMatch, parseQuery, scopesOf, signalFor, splitBus } from "@/lib/wave-nav";

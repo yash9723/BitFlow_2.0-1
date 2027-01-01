@@ -141,7 +141,7 @@ module hj_d(input clk); reg q = 1'b0; hj_c c(.x(q)); always @* assert(1'b1); end
     "reset-ghost": () => ["always @* if (step > 8'd1) assert(rdata == 8'h00);"],          // too strict: fails on the clean store
     "heater-pwm": (src) => [src.replace("seen == 2'd2 && duty == 8'h3C", "seen == 2'd3 && duty == 8'h3C && phase == 4'hF")],   // harder to set, still there
   };
-  for (const [id, make] of Object.entries(NEAR_MISSES)) assert.ok(challengeById(id), `near miss for unknown challenge ${id}`);
+  for (const [id] of Object.entries(NEAR_MISSES)) assert.ok(challengeById(id), `near miss for unknown challenge ${id}`);
 
   const idle = (ch: (typeof CHALLENGES)[number]) =>
     ch.kind === "trigger" ? ch.inputs.map(() => "0").join(" ")

@@ -31,11 +31,6 @@ export async function setStar(userId: string, kind: StarKind, ref: string, on: b
   return true;
 }
 
-/** A ban takes a user's stars off the counters (delta -1); lifting it puts them back (+1). */
-export async function adjustStarsFor(userId: string, delta: 1 | -1) {
-  await prisma.$transaction(await starBumps(userId, delta));
-}
-
 /** The counter updates for every star `userId` gave, to run in a caller's transaction. */
 export async function starBumps(userId: string, delta: 1 | -1) {
   const stars = await prisma.star.findMany({ where: { userId }, select: { kind: true, ref: true } });

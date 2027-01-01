@@ -9,7 +9,7 @@ import path from "node:path";
 import { ACADEMY_TOPICS } from "../lib/academy-content";
 import { ACADEMY_TOPIC_META } from "../lib/academy-meta";
 import { articleBySlug } from "../lib/articles";
-import type { AcademyBlock, AcademyTopic } from "../lib/academy-types";
+import type { AcademyBlock } from "../lib/academy-types";
 import { GateSim, toNumber } from "../lib/gate-sim";
 import { getProblemBySlug } from "../lib/problems/index";
 import { getArenaProblemBySlug } from "../lib/arena";
@@ -29,7 +29,7 @@ import { draw } from "../lib/academy/draw";
 import { DEFAULT_DELAYS, findHazards } from "../lib/studio/delay-sim";
 import { HAZARD } from "../content/timing/chapter";
 import { DelaySim } from "../lib/studio/delay-sim";
-import { minimizePos, minimizeSop, posText, realizes, sopText } from "../lib/studio/logic-min";
+import { minimizePos, minimizeSop, posText, sopText } from "../lib/studio/logic-min";
 
 const ROOT = process.cwd();
 

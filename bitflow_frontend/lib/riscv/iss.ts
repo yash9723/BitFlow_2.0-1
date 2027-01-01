@@ -4,7 +4,7 @@
  * imm_of/alu/branch_taken/run in scripts/riscv/rv.py. Values are unsigned 32-bit numbers.
  */
 
-import { ABI, HALT, NOP } from "./asm";
+import { HALT, NOP } from "./asm";
 
 export const MEM_WORDS = 256;
 
@@ -140,5 +140,3 @@ export function disasm(w: number, pc = 0, labelAt: Record<number, string> = {}):
   return `.word ${hex(w)}`;
 }
 
-/** "x5 (t0)" */
-export const regName = (n: number) => `x${n} (${ABI[n]})`;

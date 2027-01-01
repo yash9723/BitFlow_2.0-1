@@ -37,16 +37,6 @@ export const glowTexture = () => canvasTexture(64, 64, (g) => {
   g.fillStyle = r; g.fillRect(0, 0, 64, 64);
 });
 
-/** Text and outlines on a board's top face; `at` maps board units (x, z) to the canvas. */
-export function silk(w: number, d: number, paint: (text: (s: string, x: number, z: number, size?: number) => void, at: (x: number, z: number) => [number, number], g: CanvasRenderingContext2D) => void) {
-  const W = 1600, H = Math.round((1600 * d) / w);
-  return canvasTexture(W, H, (g) => {
-    const at = (x: number, z: number): [number, number] => [((x + w / 2) / w) * W, ((z + d / 2) / d) * H];
-    g.fillStyle = "rgba(225,240,230,.85)"; g.strokeStyle = "rgba(225,240,230,.5)"; g.lineWidth = 3;
-    g.textAlign = "center"; g.textBaseline = "middle";
-    paint((s, x, z, size = 24) => { g.font = `600 ${size}px ${FONT}`; g.fillText(s, ...at(x, z)); }, at, g);
-  });
-}
 export const chipLabel = (lines: [string, string]) => canvasTexture(256, 256, (g) => {
   g.fillStyle = "#15181b"; g.fillRect(0, 0, 256, 256);
   g.fillStyle = "rgba(200,210,205,.75)"; g.textAlign = "center";

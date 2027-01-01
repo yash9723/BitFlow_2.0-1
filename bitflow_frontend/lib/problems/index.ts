@@ -19,7 +19,6 @@
 import type {
   Problem,
   LearningPath,
-  PathLevel,
   PathModule,
   ModuleStats,
   ProgressRecord,
@@ -143,12 +142,3 @@ export function getModuleStats(
   };
 }
 
-/**
- * Check if a PathLevel is unlocked for the user.
- */
-export function isLevelUnlocked(
-  level:    PathLevel,
-  progress: ProgressRecord,
-): boolean {
-  return progress.totalXp >= level.xpToUnlock;
-}

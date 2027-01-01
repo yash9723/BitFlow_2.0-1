@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CYCLES, FACTS, FILM, faultsOf, firstWrong, inputs, outputs, stuck } from "@/lib/chip/faults";
 import { CLOCK, FLOOR, GLOW, LOGIC, REGISTER, ROW_UM, paintOf } from "@/lib/chip/paint";
 import { runTile } from "@/lib/chip/run";
-import { CELLS, TILE_UM, pinsOf, toNet, treeOf, widthOf, type Tile } from "@/lib/chip/tile";
+import { CELLS, TILE_UM, toNet, treeOf, widthOf, type Tile } from "@/lib/chip/tile";
 
 type Show = "run" | "kinds" | "cell" | "clock" | "break";
 const n = (v: number) => v.toLocaleString("en-US");

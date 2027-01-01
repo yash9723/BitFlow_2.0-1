@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import ScrollUnlock from "@/components/ScrollUnlock";
 import VLSIRoadmap from "@/components/VLSIRoadmap";
 import SiteHeader from "@/components/SiteHeader";

@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { reducedMotion, softwareGl, webglOk } from "@/lib/3d/stage";
-import { HZ, RIM, RING, STARTS, TOP, replay, type Ending } from "@/lib/sumo/ring";
+import { HZ, RING, STARTS, TOP, replay, type Ending } from "@/lib/sumo/ring";
 import type { Film, Show } from "./ring3d";
 
 export interface Side { name: string; owner: string; colour: string }

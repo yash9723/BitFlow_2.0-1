@@ -11,7 +11,7 @@
  * mosCurrent for the chapter's 0.42 × 0.15 µm NMOS; scripts/figures.check.ts checks the flume against it.
  */
 import * as k from "@/components/iso/iso-kit";
-import { prismXZ, rectXZ, turnXZ, type XZ } from "@/components/iso/xz";
+import { prismXZ, turnXZ, type XZ } from "@/components/iso/xz";
 import { SKY130_TEACH, mosCurrent, type Region } from "@/lib/analog/mos";
 import { bench, type Layer } from "./bench";
 

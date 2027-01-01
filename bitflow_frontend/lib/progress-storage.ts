@@ -19,7 +19,6 @@ import type {
   SubmissionResult,
 } from "@/lib/problem-types";
 
-const STORAGE_KEY = "bitflow_progress";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Default empty record
@@ -37,37 +36,6 @@ export function createEmptyProgress(): ProgressRecord {
 // ─────────────────────────────────────────────────────────────────────────────
 // Persistence layer
 // ─────────────────────────────────────────────────────────────────────────────
-
-/** Load progress from localStorage. Returns empty record if nothing saved. */
-export function loadProgress(): ProgressRecord {
-  if (typeof window === "undefined") return createEmptyProgress();
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createEmptyProgress();
-    return JSON.parse(raw) as ProgressRecord;
-  } catch {
-    return createEmptyProgress();
-  }
-}
-
-/** Save progress to localStorage. Silently fails if storage unavailable. */
-export function saveProgress(record: ProgressRecord): void {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      ...record,
-      lastUpdatedAt: Date.now(),
-    }));
-  } catch {
-    // Storage quota exceeded or unavailable — non-fatal
-  }
-}
-
-/** Reset all progress. Used for "start over" button (future). */
-export function clearProgress(): void {
-  if (typeof window === "undefined") return;
-  localStorage.removeItem(STORAGE_KEY);
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Business logic
@@ -158,7 +126,3 @@ export function isSolved(record: ProgressRecord, problemId: string): boolean {
   return record.problems[problemId]?.solved ?? false;
 }
 
-/** Format XP as a readable string e.g. "1,250 XP" */
-export function formatXp(xp: number): string {
-  return `${xp.toLocaleString()} XP`;
-}

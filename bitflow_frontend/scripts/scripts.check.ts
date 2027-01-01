@@ -7,7 +7,6 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { EXAMPLE } from "@/lib/scripts/example";
 import { POOL, SETS, WANT, draw, filesOf, judge, metrics, ticketFor, ticketSays, wrongWith, type Files } from "@/lib/scripts/judge";
 import { TASKS } from "@/lib/scripts/tasks";
 import { CHIPS, blocksOf, pathsOf, waysOf, type Layout } from "@/lib/scripts/chip3d";

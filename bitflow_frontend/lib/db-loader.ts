@@ -70,16 +70,6 @@ function parseQuestion(q: Record<string, unknown>): DbProblem {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Get a single problem by slug.
- * Returns null if not found.
- */
-export async function getProblemBySlugFromDb(slug: string): Promise<DbProblem | null> {
-  const q = await prisma.question.findUnique({ where: { slug } });
-  if (!q || q.archived) return null;
-  return parseQuestion(q as unknown as Record<string, unknown>);
-}
-
-/**
  * Get all problems for a specific learning level.
  * level: "Beginner" | "Intermediate" | "Advanced" | "Arena"
  */
@@ -89,36 +79,6 @@ export async function getProblemsByLevel(level: string): Promise<DbProblem[]> {
     orderBy: { orderIndex: "asc" },
   });
   return questions.map(q => parseQuestion(q as unknown as Record<string, unknown>));
-}
-
-/**
- * Get all problems for a specific module.
- */
-export async function getProblemsByModule(moduleId: string): Promise<DbProblem[]> {
-  const questions = await prisma.question.findMany({
-    where:   { moduleId, archived: false },
-    orderBy: { orderIndex: "asc" },
-  });
-  return questions.map(q => parseQuestion(q as unknown as Record<string, unknown>));
-}
-
-/**
- * Get all problems grouped by moduleId.
- * Returns a Map: moduleId → DbProblem[]
- */
-export async function getProblemsByModuleGrouped(
-  level: string
-): Promise<Map<string, DbProblem[]>> {
-  const problems = await getProblemsByLevel(level);
-  const map = new Map<string, DbProblem[]>();
-
-  for (const p of problems) {
-    const existing = map.get(p.moduleId) ?? [];
-    existing.push(p);
-    map.set(p.moduleId, existing);
-  }
-
-  return map;
 }
 
 /**
@@ -148,16 +108,3 @@ export const getArenaProblemBySlugFromDb = cache(async (slug: string): Promise<D
   return parseQuestion(q as unknown as Record<string, unknown>);
 });
 
-/**
- * Get total problem count by level.
- */
-export async function getProblemCounts() {
-  const [beginner, intermediate, advanced, arena] = await Promise.all([
-    prisma.question.count({ where: { learningLevel: "Beginner" } }),
-    prisma.question.count({ where: { learningLevel: "Intermediate" } }),
-    prisma.question.count({ where: { learningLevel: "Advanced" } }),
-    prisma.question.count({ where: { learningLevel: "Arena" } }),
-  ]);
-
-  return { beginner, intermediate, advanced, arena, total: beginner + intermediate + advanced + arena };
-}

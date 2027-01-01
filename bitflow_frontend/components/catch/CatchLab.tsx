@@ -5,7 +5,7 @@
  * The test, the tries and what's been found stay in this browser's storage.
  */
 import { useEffect, useMemo, useState } from "react";
-import { MOST, TRIES, play, signed, type Catch, type Claim, type Port, type Rows } from "@/lib/catch/game";
+import { MOST, TRIES, play, signed, type Catch, type Claim, type Rows } from "@/lib/catch/game";
 import type { Found } from "@/lib/catch/list";
 import { compile } from "@/lib/core/compile";
 import { unpackNet } from "@/lib/sumo/robot";

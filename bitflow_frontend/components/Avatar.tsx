@@ -3,7 +3,7 @@
  * a missing or malformed one draws the default for `seed`. A two-frame avatar (a2) swaps frames only with
  * `animate` (the profile header), and never under reduced motion (globals.css .av-f2); lists show frame 1. Server-safe.
  */
-import { SIZE, decodeAvatar, defaultAvatar, type Avatar as AvatarData } from "@/lib/avatar";
+import { SIZE, decodeAvatar, defaultAvatar } from "@/lib/avatar";
 
 /** One rect per horizontal run of equal non-zero cells in a w×h grid, so a 12×12 avatar is ~40 rects, not 144. */
 export function cellRuns(cells: number[], w: number, h: number) {
@@ -19,8 +19,6 @@ export function cellRuns(cells: number[], w: number, h: number) {
   }
   return rects;
 }
-export const avatarRects = (a: AvatarData) => cellRuns(a.cells, SIZE, SIZE);
-
 const frame = (cells: number[], palette: string[]) =>
   cellRuns(cells, SIZE, SIZE).map((r) => <rect key={`${r.x}-${r.y}`} x={r.x} y={r.y} width={r.w} height={1} fill={palette[r.v]} />);
 

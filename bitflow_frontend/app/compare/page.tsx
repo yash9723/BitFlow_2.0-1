@@ -4,7 +4,7 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { BEHIND, CHECKED, CHIPDEV, OURS, ROWS, SITES, type Fact, type Row } from "@/lib/compare";
 import { problemIndex } from "@/lib/problem-index";
-import { SITE_URL, breadcrumbs, jsonLd, pageMeta } from "@/lib/site";
+import { breadcrumbs, jsonLd, pageMeta } from "@/lib/site";
 
 export const revalidate = 3600;
 export const metadata = pageMeta("/compare", "Which Verilog practice site is right for you?", "HDLBits, Codiode, QuickSilicon, HDL2Chips, EDA Playground and BitFlow side by side: price, problems, languages and how far they go towards a chip, with a source for every fact.");
